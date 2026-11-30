@@ -1,0 +1,65 @@
+# --- Python -----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# --- Secrets / credentials (never commit) -----------------------------------
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+*.cer
+credentials*.json
+secrets*.json
+.claude/settings.local.json
+
+# --- Reproducible / downloadable artifacts ----------------------------------
+# Tectonic is downloaded on demand by the app (see dkpreadeditor/latextab.py).
+tools/*.exe
+tools/*.zip
+# Windows shortcut is machine-specific; regenerate with tools/make_shortcut.ps1
+*.lnk
+
+# --- Application runtime data -----------------------------------------------
+.dkp-history.sqlite
+*.sqlite-journal
+.dkp-profile/
+
+# --- Development contours / test output -------------------------------------
+.stable/
+.testing/
+tests/_out/
+
+# --- User documents accidentally dropped into the repo root ------------------
+/*.pdf
+/*.doc
+/*.docx
+/*.odt
+/*.rtf
+/*.epub
+/*.fb2
+/*.mobi
+/*.azw3
+/*.tex
+
+# --- OS / editors -----------------------------------------------------------
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.swp

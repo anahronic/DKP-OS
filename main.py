@@ -1,0 +1,63 @@
+"""Запуск DKPReadEditor: python main.py [файл ...]"""
+import os
+import sys
+
+from PySide6.QtCore import Qt, QTranslator, QLibraryInfo, QLocale
+from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor, QFont
+from PySide6.QtWidgets import QApplication
+
+from dkpreadeditor.mainwindow import MainWindow
+from dkpreadeditor.utils import APP_NAME, settings
+from dkpreadeditor import theme
+
+
+ICON_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "DKPReadEditor.ico")  # tools/make_icon.py
+
+
+def app_icon():
+    if os.path.exists(ICON_FILE):
+        icon = QIcon(ICON_FILE)
+        if not icon.isNull():
+            return icon
+    pm = QPixmap(64, 64)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(QColor("#c62828"))
+    p.setPen(Qt.NoPen)
+    p.drawRoundedRect(4, 4, 56, 56, 12, 12)
+    p.setPen(QColor("white"))
+    p.setFont(QFont("Segoe UI", 15, QFont.Bold))
+    p.drawText(pm.rect(), Qt.AlignCenter, "DKP")
+    p.end()
+    return QIcon(pm)
+
+
+def main():
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DKPReadEditor.App")
+        except Exception:
+            pass
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP_NAME)
+    app.setStyle("Fusion")
+    lang = settings().value("ui/language", "ru")
+    if lang == "ru":
+        qt_tr = QTranslator(app)
+        if qt_tr.load(QLocale("ru_RU"), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+            app.installTranslator(qt_tr)
+    theme.apply_theme(app)
+    theme.apply_font(app)
+    app.setWindowIcon(app_icon())
+    w = MainWindow()
+    w.show()
+    files = [a for a in sys.argv[1:] if os.path.exists(a)]
+    if files:
+        w.open_files(files)
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
