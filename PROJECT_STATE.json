@@ -253,7 +253,7 @@
         {
           "id": "DKP-DEV-001.05",
           "title": "Unified tab protocol (core/tabs.py)",
-          "status": "IN_PROGRESS"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.06",

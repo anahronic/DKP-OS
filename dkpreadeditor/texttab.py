@@ -880,6 +880,10 @@ class TextDocTab(QWidget):
     def toolbar_kind(self):
         return "rich" if self.rich else "plain"
 
+    @property
+    def tab_kind(self):  # core/tabs.py
+        return self.toolbar_kind()
+
     def _apply_paper(self):
         if not isinstance(self.editor, RichEdit):
             return

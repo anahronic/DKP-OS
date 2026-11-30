@@ -29,6 +29,8 @@ from .toolbars import REGISTRY
 from .prefs import PreferencesDialog
 from .i18n import _t
 from .core.handlers import REGISTRY as HANDLERS
+from .core.events import BUS
+from .core.tabs import capabilities as tab_capabilities, tab_info
 from .studios import register_builtin
 
 OPEN_FILTER = (_t("Все поддерживаемые (*.pdf *.docx *.doc *.odt *.rtf *.txt *.md *.htm *.html *.csv *.log *.ini "
@@ -540,7 +542,7 @@ class MainWindow(QMainWindow):
                   self.act_optimize, self.act_edit_pdf, self.export_menu.menuAction(), *self.view_pdf_actions,
                   *(m.menuAction() for m in self.pdf_menus)):
             a.setEnabled(has)
-        self.act_replace.setEnabled(isinstance(ct, TextDocTab))
+        self.act_replace.setEnabled("replace" in tab_capabilities(ct))
         self.act_export_pdf.setEnabled(ct is not None)
         paged = getattr(ct, "ruler", None) is not None  # документ с листом (Word, ODT, RTF, HTML, книга)
         self.act_page_setup.setEnabled(paged)
@@ -609,6 +611,9 @@ class MainWindow(QMainWindow):
             self.search_info.setText("")
         self.update_page_info()
         self.update_actions()
+        info = tab_info(self.tabs.currentWidget())
+        if info is not None:
+            BUS.publish("tab.activated", info, source="shell")
 
     def _zoom_changed(self, z):
         if self.cur and self.cur.fit_mode == "width":
@@ -882,17 +887,21 @@ class MainWindow(QMainWindow):
     def save(self):
         if self.ctab:
             return self._text_saved(self.ctab, self.ctab.save())
-        t = self.cur
+        return self.save_pdf_tab(self.cur)
+
+    def save_pdf_tab(self, t):
         if not t:
             return False
         if not t.path:
-            return self.save_as()
+            return self.save_pdf_tab_as(t)
         return self._save_to(t, t.path)
 
     def save_as(self):
         if self.ctab:
             return self._text_saved(self.ctab, self.ctab.save_as())
-        t = self.cur
+        return self.save_pdf_tab_as(self.cur)
+
+    def save_pdf_tab_as(self, t):
         if not t:
             return False
         path, _ = QFileDialog.getSaveFileName(self, _t("Сохранить как"), t.path or _t("Документ.pdf"), "PDF (*.pdf)")

@@ -119,6 +119,7 @@ class BookView(QWidget):
 
 
 class BookTab(QWidget):
+    tab_kind = "book"  # core/tabs.py
     modifiedChanged = Signal(bool)
     statusChanged = Signal()
 

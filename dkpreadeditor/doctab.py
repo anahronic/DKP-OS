@@ -27,6 +27,7 @@ class _Scroll(QScrollArea):
 
 
 class DocumentTab(QWidget):
+    tab_kind = "pdf"  # core/tabs.py
     pageChanged = Signal(int)
     modifiedChanged = Signal(bool)
     zoomChanged = Signal(float)
@@ -474,6 +475,12 @@ class DocumentTab(QWidget):
 
     def schedule_panels(self):
         self._annot_timer.start(300)
+
+    def save(self):
+        return self.main.save_pdf_tab(self)
+
+    def save_as(self):
+        return self.main.save_pdf_tab_as(self)
 
     def close_document(self):
         """Остановить отложенные задачи и закрыть PDF.
