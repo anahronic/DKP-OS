@@ -52,7 +52,7 @@
 | `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | APPROVED |
 | `DKP-DEV-001.08` | Contextual toolbars declared by studios | APPROVED |
 | `DKP-DEV-001.09` | Command palette | IMPLEMENTED |
-| `DKP-DEV-001.10` | Platform layer (core/platform.py), Linux CI | IN_PROGRESS |
+| `DKP-DEV-001.10` | Platform layer (core/platform.py), Linux CI | IMPLEMENTED |
 | `DKP-DEV-001.11` | RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI | IMPLEMENTED |
 | `DKP-DEV-001.12` | Universal workspace prototype (docks, file tree, log, session restore) | APPROVED |
 | `DKP-DEV-001.13` | AI readiness: command JSON schemas, permission model, agent filter | IMPLEMENTED |

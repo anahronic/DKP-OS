@@ -9,7 +9,6 @@ import tempfile
 import threading
 import time
 import urllib.request
-import zipfile
 from pathlib import Path
 
 import pymupdf as fitz
@@ -24,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from . import officeio
 from .texttab import TextDocTab, PlainEdit
+from .core import platform
 from .utils import APP_NAME, settings, data_dir
 from . import theme
 from .toolbars import REGISTRY
@@ -32,8 +32,6 @@ from .i18n import _t
 LATEX_EXTS = {".tex", ".latex", ".ltx", ".sty", ".cls", ".bib", ".bbl", ".dtx", ".ins"}
 TEXT_PROJECT_EXTS = LATEX_EXTS | {".txt", ".md", ".bst", ".cfg", ".def", ".csv", ".dat"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".pdf", ".eps", ".svg", ".gif", ".bmp"}
-TECTONIC_URL = ("https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/"
-                "tectonic-0.17.0-x86_64-pc-windows-msvc.zip")
 
 PREAMBLE = r"""\usepackage{iftex}
 \ifXeTeX
@@ -221,7 +219,8 @@ def app_root():
 
 
 def find_tectonic():
-    for p in (app_root() / "tools" / "tectonic.exe", data_dir() / "tools" / "tectonic.exe"):
+    exe = platform.executable_name("tectonic")
+    for p in (app_root() / "tools" / exe, data_dir() / "tools" / exe):
         if p.exists():
             return str(p)
     return shutil.which("tectonic")
@@ -1378,13 +1377,19 @@ class LatexTab(TextDocTab):
         dest.mkdir(exist_ok=True)
         result = {}
 
+        asset = platform.tectonic_asset()
+
         def work():
             try:
-                tmp = dest / "tectonic.zip"
-                urllib.request.urlretrieve(TECTONIC_URL, tmp)
-                with zipfile.ZipFile(tmp) as z:
-                    z.extractall(dest)
+                if asset is None:
+                    raise RuntimeError(_t("Для этой системы нет готовой сборки Tectonic — установите LaTeX "
+                                          "(TeX Live, MiKTeX) или Tectonic вручную."))
+                url, kind = asset
+                tmp = dest / ("tectonic." + kind)
+                urllib.request.urlretrieve(url, tmp)
+                platform.extract_archive(tmp, kind, dest)
                 tmp.unlink()
+                platform.make_executable(dest / platform.executable_name("tectonic"))
                 result["ok"] = True
             except Exception as e:
                 result["error"] = str(e)

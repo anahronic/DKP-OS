@@ -35,12 +35,8 @@ def app_icon():
 
 
 def main():
-    if sys.platform == "win32":
-        try:
-            import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DKPReadEditor.App")
-        except Exception:
-            pass
+    from dkpreadeditor.core.platform import set_app_user_model_id
+    set_app_user_model_id("DKPReadEditor.App")
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")

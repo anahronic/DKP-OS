@@ -369,44 +369,27 @@ def _colorref(hexcolor):
 
 
 def apply_titlebar(widget, refresh=False):
-    """Тёмный/цветной заголовок окна (DWM). Windows 10 — светлый/тёмный, Windows 11 — цвет темы."""
-    if sys.platform != "win32":
+    """Тёмный/цветной заголовок окна (DWM). Windows 10 — светлый/тёмный, Windows 11 — цвет темы.
+    Вызовы Windows — в слое платформы (core/platform.py)."""
+    from .core import platform
+    if platform.os_name() != "windows":
         return
     try:
-        import ctypes
-        from ctypes import wintypes
-        hwnd = wintypes.HWND(int(widget.winId()))
-        dwm = ctypes.windll.dwmapi
+        hwnd = int(widget.winId())
         t = _effective()
-        val = ctypes.c_int(1 if t in DARK_THEMES else 0)
-        for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (новые и старые сборки Windows 10)
-            if dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(val), ctypes.sizeof(val)) == 0:
-                break
         spec = _PALETTES.get(t)
-        default = ctypes.c_uint(0xFFFFFFFF)  # DWMWA_COLOR_DEFAULT
         if spec and t != "dark":
-            cap = ctypes.c_uint(_colorref(spec["caption"]))
-            txt = ctypes.c_uint(_colorref(spec["text"]))
-            brd = ctypes.c_uint(_colorref(spec["highlight"] if t == "dikenocracy" else spec["light"]))
-            dwm.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(cap), 4)  # цвет заголовка (Windows 11)
-            dwm.DwmSetWindowAttribute(hwnd, 36, ctypes.byref(txt), 4)  # цвет текста заголовка
-            dwm.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(brd), 4)  # цвет рамки
+            platform.win_set_titlebar(hwnd, t in DARK_THEMES, _colorref(spec["caption"]), _colorref(spec["text"]),
+                                      _colorref(spec["highlight"] if t == "dikenocracy" else spec["light"]))
         else:
-            for attr in (34, 35, 36):
-                dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(default), 4)
+            platform.win_set_titlebar(hwnd, t in DARK_THEMES)
         if refresh:
-            # Windows 10 перерисовывает заголовок только после смены состояния окна
-            user32 = ctypes.windll.user32
-            user32.SetWindowPos(hwnd, None, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020)
-            active = user32.GetForegroundWindow() == hwnd.value
-            user32.SendMessageW(hwnd, 0x0086, 0 if active else 1, 0)  # WM_NCACTIVATE: перерисовать заголовок
-            user32.SendMessageW(hwnd, 0x0086, 1 if active else 0, 0)
-            if not widget.isMaximized() and not widget.isFullScreen():
+            maximized = widget.isMaximized() or widget.isFullScreen()
+            platform.win_refresh_titlebar(hwnd, redraw=maximized)
+            if not maximized:
                 g = widget.geometry()
                 widget.resize(g.width() + 1, g.height())
                 widget.resize(g.width(), g.height())
-            else:
-                user32.RedrawWindow(hwnd, None, None, 0x0001 | 0x0400 | 0x0004)
     except Exception:
         pass
 

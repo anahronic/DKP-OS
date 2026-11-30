@@ -36,12 +36,8 @@ def max_versions():
 
 
 def _hide(path):
-    if os.name == "nt":
-        try:
-            import ctypes
-            ctypes.windll.kernel32.SetFileAttributesW(str(path), 0x02)
-        except Exception:
-            pass
+    from .core.platform import hide_file
+    hide_file(path)
 
 
 class History:

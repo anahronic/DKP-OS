@@ -7,6 +7,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtGui import QColor
 from .i18n import _t
 from . import profile
+from .core import platform
 
 APP_NAME = "DKPReadEditor"
 APP_VERSION = "1.4.1"
@@ -18,7 +19,7 @@ def data_dir() -> Path:
         base = iso / "data"
         base.mkdir(parents=True, exist_ok=True)
         return base
-    root = Path(os.environ.get("APPDATA", str(Path.home())))
+    root = platform.user_data_root()  # %APPDATA% на Windows (как в 1.4), XDG/macOS — на других ОС
     base = root / "DKPReadEditor"
     old = root / "PDFStudio"  # данные прежней версии (PDF Studio)
     if not base.exists() and old.exists():
@@ -42,17 +43,8 @@ def certificates_dir() -> Path:
     return d
 
 
-def _find_font(names):
-    fonts = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
-    for n in names:
-        p = fonts / n
-        if p.exists():
-            return str(p)
-    return None
-
-
-# Шрифт с кириллицей для вставляемого текста и штампов цифровой подписи
-FONT_FILE = _find_font(["arial.ttf", "segoeui.ttf", "tahoma.ttf", "calibri.ttf"])
+# Шрифт с кириллицей для вставляемого текста и штампов цифровой подписи (поиск — core/platform.py)
+FONT_FILE = platform.find_font()
 
 
 _migrated = False
@@ -73,7 +65,7 @@ def settings() -> QSettings:
 
 
 def author_name() -> str:
-    return settings().value("author", os.environ.get("USERNAME", _t("Пользователь")))
+    return settings().value("author", os.environ.get("USERNAME") or os.environ.get("USER") or _t("Пользователь"))
 
 
 def rgb(c: QColor):

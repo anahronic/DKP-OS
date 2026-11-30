@@ -280,7 +280,7 @@
         {
           "id": "DKP-DEV-001.10",
           "title": "Platform layer (core/platform.py), Linux CI",
-          "status": "IN_PROGRESS"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.11",
