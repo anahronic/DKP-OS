@@ -14,8 +14,8 @@
 
 ## Текущее состояние
 Основа DKP OS — настольное приложение **DKPReadEditor 1.4.1** (Windows). Это **Phase 0**
-(аудит, тесты, архитектура) из [дорожной карты](docs/MASTER_ROADMAP.md); дальше — Phase 1:
-модульное ядро. Подробно — [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md).
+(аудит, тесты, архитектура) из [дорожной карты](MASTER_ROADMAP.md); дальше — Phase 1:
+модульное ядро. Подробно — [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Что умеет DKPReadEditor (русский и английский интерфейс):
 - **PDF** — просмотр, поиск, комментарии, заполнение форм, собственноручная и цифровая подпись,
@@ -42,7 +42,7 @@ python -m venv .venv
   Development).
 * Напрямую: `.venv\Scripts\python.exe main.py [файлы …]`. Файлы можно перетаскивать в окно.
 
-Контуры Stable, Development и Testing описаны в [ADR 0005](docs/adr/0005-stable-development-testing.md).
+Контуры Stable, Development и Testing описаны в [ADR 0005](docs/architecture/adr/0005-stable-development-testing.md).
 
 ## Тесты
 ```powershell
@@ -58,11 +58,12 @@ python -m venv .venv
 | Пользователям | [ДОКУМЕНТАЦИЯ.md](ДОКУМЕНТАЦИЯ.md) · [DOCUMENTATION_EN.md](DOCUMENTATION_EN.md) · в программе: **Справка → Руководство (F1)** |
 | Миссия | [MANIFESTO.md](MANIFESTO.md) |
 | Разработчикам и ИИ-агентам | [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md) |
-| Архитектура и планы | [ARCHITECTURE](docs/ARCHITECTURE.md) · [MASTER_ROADMAP](docs/MASTER_ROADMAP.md) · [PROJECT_STATE](docs/PROJECT_STATE.md) · [ADR](docs/adr/README.md) |
+| Управление проектом | [TEAM](docs/governance/TEAM.md) · [DEVELOPMENT_RULES](docs/governance/DEVELOPMENT_RULES.md) · [TASK_REGISTRY](docs/governance/TASK_REGISTRY.md) · [DECISION_LOG](docs/governance/DECISION_LOG.md) · [RISK_REGISTER](docs/governance/RISK_REGISTER.md) · `PROJECT_STATE.json` |
+| Архитектура и планы | [ARCHITECTURE](docs/ARCHITECTURE.md) · [MASTER_ROADMAP](MASTER_ROADMAP.md) · [PROJECT_STATE](PROJECT_STATE.md) · [ADR](docs/architecture/adr/README.md) |
 | Возможности | [FORMAT_REGISTRY](docs/FORMAT_REGISTRY.md) · [FEATURE_MATRIX](docs/FEATURE_MATRIX.md) · [COMPATIBILITY_MATRIX](docs/COMPATIBILITY_MATRIX.md) · [KNOWN_LIMITATIONS](docs/KNOWN_LIMITATIONS.md) |
 | Качество и безопасность | [TEST_PLAN](docs/TEST_PLAN.md) · [SECURITY_MODEL](docs/SECURITY_MODEL.md) · [AI_INTEGRATION](docs/AI_INTEGRATION.md) |
 | Зависимости и лицензии | [DEPENDENCIES](docs/DEPENDENCIES.md) · [LICENSE_MATRIX](docs/LICENSE_MATRIX.md) |
-| История | [CHANGELOG.md](CHANGELOG.md) · отчёты этапов: [docs/reports/](docs/reports/) |
+| История и передача | [CHANGELOG.md](CHANGELOG.md) · [отчёты](docs/reports/) · [HANDOFF](docs/handoffs/) · [исследования](docs/research/) · [аудиты](docs/reviews/) |
 | Исходное ТЗ | [DKP OS.md](DKP%20OS.md) |
 
 ## Технологии
@@ -71,6 +72,6 @@ Tectonic (скачивается программой при первой ком
 
 ## Лицензия
 **Лицензия проекта ещё не выбрана** — решение за владельцем. Рекомендация — AGPL-3.0-or-later
-([ADR 0006](docs/adr/0006-project-license.md)). Пока файла LICENSE нет, действуют условия
+([ADR 0006](docs/architecture/adr/0006-project-license.md)). Пока файла LICENSE нет, действуют условия
 авторского права по умолчанию. Лицензии зависимостей — в
 [docs/LICENSE_MATRIX.md](docs/LICENSE_MATRIX.md).

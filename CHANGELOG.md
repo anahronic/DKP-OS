@@ -1,6 +1,6 @@
 # Журнал изменений
 
-Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/); версии — SemVer ([ADR 0008](docs/adr/0008-git-workflow.md)).
+Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/); версии — SemVer ([ADR 0008](docs/architecture/adr/0008-git-workflow.md)).
 
 ## [Unreleased]
 Phase 1 — Universal Foundation (в работе).

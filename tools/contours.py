@@ -1,4 +1,4 @@
-"""Контуры Stable / Development / Testing (docs/adr/0005-stable-development-testing.md).
+"""Контуры Stable / Development / Testing (docs/architecture/adr/0005-stable-development-testing.md).
 
 Независимый внешний механизм запуска и восстановления: только стандартная библиотека Python и git,
 код приложения не импортируется — поэтому работает, даже если Development сломан.

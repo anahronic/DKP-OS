@@ -1,0 +1,96 @@
+<!-- Сгенерировано из PROJECT_STATE.json командой `python tools/project_state.py render`. Не редактировать вручную. -->
+
+# Состояние проекта DKP OS
+
+**Обновлено:** 2026-11-30 · **Версия:** 1.4.1 · **Стабильный релиз:** `v1.4.1` (b4a6314, 2026-11-30; ручной чек-лист: not performed)
+
+**Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`. Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
+
+Миссия — [MANIFESTO.md](MANIFESTO.md). План — [MASTER_ROADMAP.md](MASTER_ROADMAP.md). Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Источник данных — `PROJECT_STATE.json`.
+
+## Последний прогон тестов
+
+* Локально (2026-11-30, коммит `c9c08d2`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)): всего **123**, прошло **120**, упало **0**, xfail **3**, пропущено **0**.
+* CI: `success` на `b4a6314` (windows-latest, not network).
+
+## Активные задачи
+
+| ID | Задача | Исполнитель | Приоритет | Статус |
+|----|--------|-------------|-----------|--------|
+| `DKP-DEV-000` | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** |
+| `DKP-DEV-001` | Phase 1 — Universal Foundation | Claude Code | HIGH | **APPROVED** |
+| `DKP-DEV-002` | Phase 2 — Development environment and AI agents | Claude Code | HIGH | **BLOCKED** |
+| `DKP-RD-001` | Feasibility of integrating professional open-source engines | Z.ai | HIGH | **ASSIGNED** |
+| `DKP-ARCH-001` | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **ASSIGNED** |
+| `DKP-QA-001` | Independent audit of Phase 1 | Z.ai | HIGH | **ASSIGNED** |
+| `DKP-LIC-001` | Choose the project license | Founder | CRITICAL | **PROPOSED** |
+| `DKP-BUG-001` | KL-004: password-protected PDF could not be opened (infinite prompt) | Claude Code | HIGH | **IMPLEMENTED** |
+| `DKP-BUG-002` | KL-005: timers accessed a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** |
+| `DKP-BUG-003` | KL-006 (security): editing a protected PDF and saving removed its password | Claude Code | CRITICAL | **IMPLEMENTED** |
+| `DKP-BUG-004` | KL-007 (security): 'Save protected copy' later encrypted the original | Claude Code | HIGH | **IMPLEMENTED** |
+| `DKP-BUG-005` | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **APPROVED** |
+| `DKP-BUG-006` | KL-002: Word OMML equations dropped on DOCX import | Claude Code | MEDIUM | **PROPOSED** |
+| `DKP-BUG-007` | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **PROPOSED** |
+| `DKP-INFRA-001` | Test infrastructure and CI | Claude Code | HIGH | **IMPLEMENTED** |
+| `DKP-INFRA-002` | Stable / Development / Testing contours | Claude Code | HIGH | **IMPLEMENTED** |
+| `DKP-INFRA-003` | Pull-request workflow via gh | Founder | LOW | **BLOCKED** |
+| `DKP-SEC-001` | Network and telemetry audit of 1.4 | Claude Code | MEDIUM | **IMPLEMENTED** |
+| `DKP-DOC-001` | Multi-agent governance infrastructure | Claude Code | HIGH | **IN_PROGRESS** |
+| `DKP-REL-001` | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** |
+
+### Подзадачи `DKP-DEV-001`
+
+| ID | Подзадача | Статус |
+|----|-----------|--------|
+| `DKP-DEV-001.01` | Event bus (core/events.py) | APPROVED |
+| `DKP-DEV-001.02` | Command registry (core/commands.py) | APPROVED |
+| `DKP-DEV-001.03` | Format registry with signature detection (core/formats.py) | APPROVED |
+| `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | APPROVED |
+| `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | APPROVED |
+| `DKP-DEV-001.06` | Commands for existing File/Edit/View/PDF actions | APPROVED |
+| `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | APPROVED |
+| `DKP-DEV-001.08` | Contextual toolbars declared by studios | APPROVED |
+| `DKP-DEV-001.09` | Command palette | APPROVED |
+| `DKP-DEV-001.10` | Platform layer (core/platform.py), Linux CI | APPROVED |
+| `DKP-DEV-001.11` | RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI | APPROVED |
+| `DKP-DEV-001.12` | Universal workspace prototype (docks, file tree, log, session restore) | APPROVED |
+| `DKP-DEV-001.13` | AI readiness: command JSON schemas, permission model, agent filter | APPROVED |
+| `DKP-DEV-001.14` | PDF backend facade, import pymupdf (KL-011) | APPROVED |
+| `DKP-DEV-001.15` | Full regression, docs, release tag, DKP-QA-001 package | APPROVED |
+
+## Блокирующие проблемы
+
+* **BLK-001** — Project license not chosen: without LICENSE the public code is not legally free software (KL-015) (ждёт: founder; задача `DKP-LIC-001`)
+* **BLK-002** — Phase 2 requires founder approval after DKP-QA-001 and DKP-ARCH-001 (ждёт: founder; задача `DKP-DEV-002`)
+
+## Непринятые решения и открытые вопросы
+
+* **ADR-0006** — Project license (recommended AGPL-3.0-or-later) → решает: founder ([docs/architecture/adr/0006-project-license.md](docs/architecture/adr/0006-project-license.md))
+* **Q-001** — Status vocabulary: governance §2 uses PLANNED and BLOCKED_PENDING_APPROVAL, absent from the §5 list; mapped to ASSIGNED/APPROVED and BLOCKED → решает: architect ([docs/governance/DEVELOPMENT_RULES.md](docs/governance/DEVELOPMENT_RULES.md))
+* **Q-002** — What are 'Dikenocracy protocols' (spec §3)? No dedicated handling exists in code → решает: founder ([docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md))
+
+## Ожидаемые результаты исследований
+
+* `DKP-RD-001` (Z.ai): DKP-RD-001.zip (REPORT, ENGINE_REGISTRY, ENGINE_INTEGRATION_MATRIX.csv, ENGINE_ADAPTER_PROPOSAL, LICENSE_COMPATIBILITY, ENGINE_PROTOTYPES/, RECOMMENDATIONS, HANDOFF). Приём: [docs/research/DKP-RD-001/README.md](docs/research/DKP-RD-001/README.md)
+
+## Контрольные точки
+
+| ID | Контрольная точка | Критерий | Статус |
+|----|-------------------|----------|--------|
+| M-0 | Phase 0 handed off to coordinator | DKP-DEV-000 handoff + audit package published | IMPLEMENTED |
+| M-1 | Phase 1 core: events, commands, formats, handlers, tab protocol (DKP-DEV-001.01–.05) | all tests green, open_path uses handler registry | APPROVED |
+| M-2 | Phase 1 complete, release v1.5.0, DKP-QA-001 package | MASTER_ROADMAP Phase 1 criteria | APPROVED |
+| M-3 | Independent audit DKP-QA-001 and architectural acceptance DKP-ARCH-001 | no open CRITICAL/HIGH findings | ASSIGNED |
+| M-4 | Founder approval of Phase 2 | M-3 done | BLOCKED |
+
+## Контуры
+
+| Контур | Где | Запуск |
+|--------|-----|--------|
+| Stable | .stable/ (git worktree, v1.4.1) | DKPReadEditor.bat, DKPReadEditor.lnk |
+| Development | working copy, profile .dkp-profile/dev | DKPReadEditor-dev.bat / tools/contours.py dev-run |
+| Testing | pytest, temporary profile | tools/contours.py test |
+
+## Phase 2
+
+Не начинать без отдельного разрешения основателя, после DKP-QA-001 и DKP-ARCH-001.

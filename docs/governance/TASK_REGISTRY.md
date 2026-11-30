@@ -1,0 +1,326 @@
+<!-- Сгенерировано из PROJECT_STATE.json командой `python tools/project_state.py render`. Не редактировать вручную. -->
+
+# Реестр задач
+
+Правила (идентификаторы, статусы, уровни проверки): [DEVELOPMENT_RULES.md](DEVELOPMENT_RULES.md). IMPLEMENTED ≠ ACCEPTED: реализованная задача ещё не проверена независимо и не принята.
+
+| ID | Задача | Исполнитель | Приоритет | Статус | Зависит от |
+|----|--------|-------------|-----------|--------|------------|
+| [`DKP-DEV-000`](#dkp-dev-000) | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** | — |
+| [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **APPROVED** | `DKP-DEV-000` |
+| [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Development environment and AI agents | Claude Code | HIGH | **BLOCKED** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
+| [`DKP-RD-001`](#dkp-rd-001) | Feasibility of integrating professional open-source engines | Z.ai | HIGH | **ASSIGNED** | — |
+| [`DKP-ARCH-001`](#dkp-arch-001) | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **ASSIGNED** | `DKP-DEV-000`, `DKP-DEV-001`, `DKP-RD-001` |
+| [`DKP-QA-001`](#dkp-qa-001) | Independent audit of Phase 1 | Z.ai | HIGH | **ASSIGNED** | `DKP-DEV-001` |
+| [`DKP-LIC-001`](#dkp-lic-001) | Choose the project license | Founder | CRITICAL | **PROPOSED** | — |
+| [`DKP-BUG-001`](#dkp-bug-001) | KL-004: password-protected PDF could not be opened (infinite prompt) | Claude Code | HIGH | **IMPLEMENTED** | — |
+| [`DKP-BUG-002`](#dkp-bug-002) | KL-005: timers accessed a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** | — |
+| [`DKP-BUG-003`](#dkp-bug-003) | KL-006 (security): editing a protected PDF and saving removed its password | Claude Code | CRITICAL | **IMPLEMENTED** | — |
+| [`DKP-BUG-004`](#dkp-bug-004) | KL-007 (security): 'Save protected copy' later encrypted the original | Claude Code | HIGH | **IMPLEMENTED** | — |
+| [`DKP-BUG-005`](#dkp-bug-005) | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **APPROVED** | `DKP-DEV-001` |
+| [`DKP-BUG-006`](#dkp-bug-006) | KL-002: Word OMML equations dropped on DOCX import | Claude Code | MEDIUM | **PROPOSED** | — |
+| [`DKP-BUG-007`](#dkp-bug-007) | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **PROPOSED** | — |
+| [`DKP-INFRA-001`](#dkp-infra-001) | Test infrastructure and CI | Claude Code | HIGH | **IMPLEMENTED** | — |
+| [`DKP-INFRA-002`](#dkp-infra-002) | Stable / Development / Testing contours | Claude Code | HIGH | **IMPLEMENTED** | `DKP-INFRA-001` |
+| [`DKP-INFRA-003`](#dkp-infra-003) | Pull-request workflow via gh | Founder | LOW | **BLOCKED** | — |
+| [`DKP-SEC-001`](#dkp-sec-001) | Network and telemetry audit of 1.4 | Claude Code | MEDIUM | **IMPLEMENTED** | — |
+| [`DKP-DOC-001`](#dkp-doc-001) | Multi-agent governance infrastructure | Claude Code | HIGH | **IN_PROGRESS** | — |
+| [`DKP-REL-001`](#dkp-rel-001) | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-000` |
+
+## DKP-DEV-000
+
+**Phase 0 — Architecture & Audit**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
+* **Описание:** Audit of DKPReadEditor 1.4, Git/GitHub setup, test infrastructure and smoke tests, dependency and license audit, architecture docs and ADRs, roadmap, agent rules, CI, Stable/Development/Testing contours, multi-agent governance infrastructure.
+* **Зависимости:** —
+* **Критерии приёмки:** Spec amendment §9 items 1–18 done; Governance amendment §4, §5, §14 infrastructure in place; Full test suite green locally and in CI; Handoff to coordinator prepared
+* **Компоненты:** `repository`, `tests/`, `docs/`, `tools/`, `dkpreadeditor/profile.py`, `dkpreadeditor/doctab.py`, `dkpreadeditor/mainwindow.py`
+* **Коммиты:** `919c38a`, `391b7da`, `7dee1a2`, `d11f4e0`, `5cf3aad`, `bd646c4`, `5dd73fd`, `a6cb6e8`, `bba78d0`, `5bd98cd`, `b4a6314`, `c9c08d2`, `ee0877a`
+* **Тесты:** `tests/`
+* **Результаты проверки:** Level 1: 123 tests (120 passed, 3 strict xfail = pre-existing KL-001..003), CI success on b4a6314. Level 2/3 pending (DKP-ARCH-001).
+* **Известные ограничения:** Manual checklist (printing, TTS, drag&drop, signature dialogs) not performed — KL-014; License undecided — KL-015; phase-0-done tag predates governance infrastructure; see handoff for final commit
+
+## DKP-DEV-001
+
+**Phase 1 — Universal Foundation**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** APPROVED
+* **Описание:** Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression.
+* **Зависимости:** `DKP-DEV-000`
+* **Критерии приёмки:** MASTER_ROADMAP.md Phase 1 task criteria; All 1.4.1 functions preserved (regression suite green); Release tag and DKP-QA-001 audit package prepared
+* **Компоненты:** `dkpreadeditor/core/`, `dkpreadeditor/mainwindow.py`, `dkpreadeditor/studios/`
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** —
+
+| Подзадача | Название | Статус |
+|-----------|----------|--------|
+| `DKP-DEV-001.01` | Event bus (core/events.py) | APPROVED |
+| `DKP-DEV-001.02` | Command registry (core/commands.py) | APPROVED |
+| `DKP-DEV-001.03` | Format registry with signature detection (core/formats.py) | APPROVED |
+| `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | APPROVED |
+| `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | APPROVED |
+| `DKP-DEV-001.06` | Commands for existing File/Edit/View/PDF actions | APPROVED |
+| `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | APPROVED |
+| `DKP-DEV-001.08` | Contextual toolbars declared by studios | APPROVED |
+| `DKP-DEV-001.09` | Command palette | APPROVED |
+| `DKP-DEV-001.10` | Platform layer (core/platform.py), Linux CI | APPROVED |
+| `DKP-DEV-001.11` | RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI | APPROVED |
+| `DKP-DEV-001.12` | Universal workspace prototype (docks, file tree, log, session restore) | APPROVED |
+| `DKP-DEV-001.13` | AI readiness: command JSON schemas, permission model, agent filter | APPROVED |
+| `DKP-DEV-001.14` | PDF backend facade, import pymupdf (KL-011) | APPROVED |
+| `DKP-DEV-001.15` | Full regression, docs, release tag, DKP-QA-001 package | APPROVED |
+
+## DKP-DEV-002
+
+**Phase 2 — Development environment and AI agents**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** BLOCKED
+* **Описание:** Code Studio (editor, LSP, DAP, terminal, Git), Claude Code and Codex integration, local models, MCP, AI tool system.
+* **Зависимости:** `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001`
+* **Критерии приёмки:** Defined at phase start
+* **Компоненты:** —
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Blocked: explicit founder approval required (BLK-002)
+
+## DKP-RD-001
+
+**Feasibility of integrating professional open-source engines**
+
+* **Исполнитель:** Z.ai · **Приоритет:** HIGH · **Статус:** ASSIGNED
+* **Описание:** Research of audio, video, raster/vector, animation, 3D, engineering and science engines, licensing and a universal engine adapter architecture. Task text: docs/research/DKP-RD-001/TASK.md.
+* **Зависимости:** —
+* **Критерии приёмки:** Deliverables listed in TASK.md §11
+* **Компоненты:** `docs/research/DKP-RD-001/`
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** —
+
+## DKP-ARCH-001
+
+**Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001**
+
+* **Исполнитель:** ChatGPT · **Приоритет:** HIGH · **Статус:** ASSIGNED
+* **Описание:** Level 3 acceptance of Phase 0 and Phase 1 results and of the engine research.
+* **Зависимости:** `DKP-DEV-000`, `DKP-DEV-001`, `DKP-RD-001`
+* **Критерии приёмки:** Acceptance recommendation and list of required changes
+* **Компоненты:** —
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** —
+
+## DKP-QA-001
+
+**Independent audit of Phase 1**
+
+* **Исполнитель:** Z.ai · **Приоритет:** HIGH · **Статус:** ASSIGNED
+* **Описание:** Level 2 verification of the Phase 1 implementation using the audit package in docs/reviews/DKP-QA-001/.
+* **Зависимости:** `DKP-DEV-001`
+* **Критерии приёмки:** Findings classified CRITICAL..INFO with reproduction
+* **Компоненты:** `docs/reviews/DKP-QA-001/`
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** —
+
+## DKP-LIC-001
+
+**Choose the project license**
+
+* **Исполнитель:** Founder · **Приоритет:** CRITICAL · **Статус:** PROPOSED
+* **Описание:** ADR 0006 recommends AGPL-3.0-or-later (docs CC BY-SA 4.0, contributions under DCO). Until decided the repository has no LICENSE.
+* **Зависимости:** —
+* **Критерии приёмки:** Founder decision recorded in DECISION_LOG and ADR 0006
+* **Компоненты:** `LICENSE`, `docs/architecture/adr/0006-project-license.md`
+* **Коммиты:** `bba78d0`
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Agents must not add LICENSE without founder decision
+
+## DKP-BUG-001
+
+**KL-004: password-protected PDF could not be opened (infinite prompt)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Описание:** PyMuPDF 1.28 keeps needs_pass truthy after authenticate(); loop now breaks on success.
+* **Зависимости:** —
+* **Критерии приёмки:** Protected PDF opens after one correct password
+* **Компоненты:** `dkpreadeditor/mainwindow.py`
+* **Коммиты:** `7dee1a2`
+* **Тесты:** `tests/test_pdf.py::test_password_protected_pdf_opens`, `tests/test_pdf.py::test_wrong_password_then_cancel`
+* **Результаты проверки:** Level 1 passed
+* **Известные ограничения:** —
+
+## DKP-BUG-002
+
+**KL-005: timers accessed a closed PDF after tab close**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IMPLEMENTED
+* **Описание:** DocumentTab.close_document() stops thumbnail and panel timers before closing.
+* **Зависимости:** —
+* **Критерии приёмки:** No exceptions in the Qt event loop after closing PDF tabs
+* **Компоненты:** `dkpreadeditor/doctab.py`, `dkpreadeditor/mainwindow.py`
+* **Коммиты:** `7dee1a2`
+* **Тесты:** `tests/test_pdf.py`
+* **Результаты проверки:** Level 1 passed
+* **Известные ограничения:** —
+
+## DKP-BUG-003
+
+**KL-006 (security): editing a protected PDF and saving removed its password**
+
+* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** IMPLEMENTED
+* **Описание:** Undo snapshots used tobytes() without ENCRYPT_KEEP, stripping encryption from the open document.
+* **Зависимости:** —
+* **Критерии приёмки:** Encryption preserved after edit, undo/redo and save
+* **Компоненты:** `dkpreadeditor/doctab.py`, `dkpreadeditor/mainwindow.py`
+* **Коммиты:** `7dee1a2`
+* **Тесты:** `tests/test_pdf.py::test_edit_keeps_encryption_on_save`, `tests/test_pdf.py::test_optimized_copy_keeps_encryption`
+* **Результаты проверки:** Level 1 passed
+* **Известные ограничения:** —
+
+## DKP-BUG-004
+
+**KL-007 (security): 'Save protected copy' later encrypted the original**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Описание:** Protected and optimized copies are written from a separate snapshot instance.
+* **Зависимости:** —
+* **Критерии приёмки:** Original stays unencrypted after creating a protected copy
+* **Компоненты:** `dkpreadeditor/mainwindow.py`
+* **Коммиты:** `7dee1a2`
+* **Тесты:** `tests/test_pdf.py::test_protected_copy_does_not_encrypt_original`
+* **Результаты проверки:** Level 1 passed
+* **Известные ограничения:** —
+
+## DKP-BUG-005
+
+**KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** APPROVED
+* **Описание:** Scheduled in DKP-DEV-001.11.
+* **Зависимости:** `DKP-DEV-001`
+* **Критерии приёмки:** strict xfail test passes and xfail removed
+* **Компоненты:** `dkpreadeditor/officeio.py`
+* **Коммиты:** —
+* **Тесты:** `tests/test_io_rich.py::test_docx_rtl_paragraph_direction_preserved`
+* **Результаты проверки:** —
+* **Известные ограничения:** —
+
+## DKP-BUG-006
+
+**KL-002: Word OMML equations dropped on DOCX import**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
+* **Описание:** Needs a design decision (render to image, convert to LaTeX/MathML, or keep as opaque object).
+* **Зависимости:** —
+* **Критерии приёмки:** strict xfail test passes
+* **Компоненты:** `dkpreadeditor/officeio.py`
+* **Коммиты:** —
+* **Тесты:** `tests/test_io_rich.py::test_docx_omml_equation_text_kept`
+* **Результаты проверки:** —
+* **Известные ограничения:** —
+
+## DKP-BUG-007
+
+**KL-003: BOM-less UTF-16 Cyrillic text not detected**
+
+* **Исполнитель:** Claude Code · **Приоритет:** LOW · **Статус:** PROPOSED
+* **Описание:** Encoding heuristic relies on ASCII zero bytes.
+* **Зависимости:** —
+* **Критерии приёмки:** strict xfail test passes
+* **Компоненты:** `dkpreadeditor/officeio.py`
+* **Коммиты:** —
+* **Тесты:** `tests/test_io_text.py::test_utf16le_without_bom_cyrillic_detected`
+* **Результаты проверки:** —
+* **Известные ограничения:** —
+
+## DKP-INFRA-001
+
+**Test infrastructure and CI**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Описание:** pytest + pytest-qt, isolated profile, synthetic samples, GitHub Actions (Windows), failure annotations, constraints.txt.
+* **Зависимости:** —
+* **Критерии приёмки:** CI green
+* **Компоненты:** `tests/`, `.github/workflows/tests.yml`, `tools/ci_annotate.py`, `constraints.txt`
+* **Коммиты:** `391b7da`, `d11f4e0`, `bd646c4`, `5dd73fd`, `a6cb6e8`
+* **Тесты:** `tests/`
+* **Результаты проверки:** CI success on b4a6314
+* **Известные ограничения:** CI runs Windows only (Linux after DKP-DEV-001.10)
+
+## DKP-INFRA-002
+
+**Stable / Development / Testing contours**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Описание:** tools/contours.py (stdlib only), .stable worktree, isolated dev profile, launchers.
+* **Зависимости:** `DKP-INFRA-001`
+* **Критерии приёмки:** Stable runs v1.4.1 independent of working copy
+* **Компоненты:** `tools/contours.py`, `DKPReadEditor.bat`, `DKPReadEditor-dev.bat`, `tools/make_shortcut.ps1`
+* **Коммиты:** `5bd98cd`, `c9c08d2`
+* **Тесты:** `tests/test_contours.py`
+* **Результаты проверки:** Level 1 passed; Stable smoke-run offscreen OK
+* **Известные ограничения:** Stable and Development share .venv — KL-010
+
+## DKP-INFRA-003
+
+**Pull-request workflow via gh**
+
+* **Исполнитель:** Founder · **Приоритет:** LOW · **Статус:** BLOCKED
+* **Описание:** gh CLI is not authenticated; PRs cannot be created. Founder may run 'gh auth login' once.
+* **Зависимости:** —
+* **Критерии приёмки:** gh auth status OK
+* **Компоненты:** —
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Phase branches are merged locally with --no-ff after green tests and CI
+
+## DKP-SEC-001
+
+**Network and telemetry audit of 1.4**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IMPLEMENTED
+* **Описание:** All network access is user-initiated (Tectonic download with consent, Tectonic packages, optional TSA). No telemetry.
+* **Зависимости:** —
+* **Критерии приёмки:** Documented in ADR 0009 and SECURITY_MODEL.md
+* **Компоненты:** `docs/SECURITY_MODEL.md`
+* **Коммиты:** `bba78d0`, `5bd98cd`
+* **Тесты:** —
+* **Результаты проверки:** Code review (grep of network APIs)
+* **Известные ограничения:** —
+
+## DKP-DOC-001
+
+**Multi-agent governance infrastructure**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
+* **Описание:** docs/governance, architecture/adr with full ADR template, research/reviews/handoffs, PROJECT_STATE.json with generated summaries, task IDs in commits.
+* **Зависимости:** —
+* **Критерии приёмки:** Governance amendment §4, §5, §8, §10, §11, §14 satisfied; Generated docs in sync (tests/test_project_state.py)
+* **Компоненты:** `docs/governance/`, `docs/architecture/`, `PROJECT_STATE.json`, `tools/project_state.py`
+* **Коммиты:** `ee0877a`
+* **Тесты:** `tests/test_project_state.py`
+* **Результаты проверки:** —
+* **Известные ограничения:** —
+
+## DKP-REL-001
+
+**Release v1.4.1 (Stable)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Описание:** Tag v1.4.1 on b4a6314; Stable worktree installed.
+* **Зависимости:** `DKP-DEV-000`
+* **Критерии приёмки:** Full test suite and CI green
+* **Компоненты:** —
+* **Коммиты:** `b4a6314`
+* **Тесты:** `tests/`
+* **Результаты проверки:** CI success; manual checklist not performed
+* **Известные ограничения:** No GitHub Release object (gh not authenticated)

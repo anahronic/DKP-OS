@@ -1,6 +1,6 @@
 # План тестирования
 
-Стратегия — [ADR 0010](adr/0010-testing-strategy.md).
+Стратегия — [ADR 0010](architecture/adr/0010-testing-strategy.md).
 
 ## Запуск
 ```powershell

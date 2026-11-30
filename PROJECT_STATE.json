@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "updated": "2026-11-30",
+  "project": {
+    "name": "DKP OS",
+    "application": "DKPReadEditor",
+    "version": "1.4.1",
+    "repository": "https://github.com/anahronic/DKP-OS",
+    "mission": "MANIFESTO.md"
+  },
+  "current_phase": {
+    "id": "phase-1",
+    "title": "Phase 1 — Universal Foundation",
+    "task": "DKP-DEV-001",
+    "branch": "phase-1-foundation",
+    "previous": {"id": "phase-0", "task": "DKP-DEV-000", "status": "UNDER_REVIEW", "handoff": "docs/handoffs/DKP-DEV-000_HANDOFF.md"}
+  },
+  "stable_release": {"tag": "v1.4.1", "commit": "b4a6314", "date": "2026-11-30", "manual_checklist": "not performed"},
+  "contours": [
+    {"name": "Stable", "location": ".stable/ (git worktree, v1.4.1)", "launch": "DKPReadEditor.bat, DKPReadEditor.lnk"},
+    {"name": "Development", "location": "working copy, profile .dkp-profile/dev", "launch": "DKPReadEditor-dev.bat / tools/contours.py dev-run"},
+    {"name": "Testing", "location": "pytest, temporary profile", "launch": "tools/contours.py test"}
+  ],
+  "team": [
+    {"role": "founder", "name": "Founder (repository owner)", "responsibility": "mission, strategic priorities, approval of fundamental decisions and phase transitions, final arbitration"},
+    {"role": "architect", "name": "ChatGPT", "responsibility": "system architecture, technical specifications, coordination, Level 3 acceptance"},
+    {"role": "lead_developer", "name": "Claude Code", "responsibility": "implementation, integration, testing (Level 1), Git/GitHub, documentation, releases"},
+    {"role": "researcher_auditor", "name": "Z.ai", "responsibility": "research, isolated prototypes, independent audit (Level 2)"}
+  ],
+  "last_test_run": {
+    "date": "2026-11-30",
+    "commit": "c9c08d2",
+    "environment": "Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)",
+    "total": 123, "passed": 120, "failed": 0, "xfailed": 3, "skipped": 0,
+    "ci": {"commit": "b4a6314", "conclusion": "success", "platform": "windows-latest", "scope": "not network"}
+  },
+  "blockers": [
+    {"id": "BLK-001", "description": "Project license not chosen: without LICENSE the public code is not legally free software (KL-015)", "waiting_for": "founder", "task": "DKP-LIC-001"},
+    {"id": "BLK-002", "description": "Phase 2 requires founder approval after DKP-QA-001 and DKP-ARCH-001", "waiting_for": "founder", "task": "DKP-DEV-002"}
+  ],
+  "pending_decisions": [
+    {"id": "ADR-0006", "title": "Project license (recommended AGPL-3.0-or-later)", "file": "docs/architecture/adr/0006-project-license.md", "decides": "founder"},
+    {"id": "Q-001", "title": "Status vocabulary: governance §2 uses PLANNED and BLOCKED_PENDING_APPROVAL, absent from the §5 list; mapped to ASSIGNED/APPROVED and BLOCKED", "file": "docs/governance/DEVELOPMENT_RULES.md", "decides": "architect"},
+    {"id": "Q-002", "title": "What are 'Dikenocracy protocols' (spec §3)? No dedicated handling exists in code", "file": "docs/handoffs/DKP-DEV-000_HANDOFF.md", "decides": "founder"}
+  ],
+  "expected_research": [
+    {"task": "DKP-RD-001", "assignee": "Z.ai", "deliverable": "DKP-RD-001.zip (REPORT, ENGINE_REGISTRY, ENGINE_INTEGRATION_MATRIX.csv, ENGINE_ADAPTER_PROPOSAL, LICENSE_COMPATIBILITY, ENGINE_PROTOTYPES/, RECOMMENDATIONS, HANDOFF)", "intake": "docs/research/DKP-RD-001/README.md"}
+  ],
+  "milestones": [
+    {"id": "M-0", "title": "Phase 0 handed off to coordinator", "status": "IMPLEMENTED", "criteria": "DKP-DEV-000 handoff + audit package published"},
+    {"id": "M-1", "title": "Phase 1 core: events, commands, formats, handlers, tab protocol (DKP-DEV-001.01–.05)", "status": "APPROVED", "criteria": "all tests green, open_path uses handler registry"},
+    {"id": "M-2", "title": "Phase 1 complete, release v1.5.0, DKP-QA-001 package", "status": "APPROVED", "criteria": "MASTER_ROADMAP Phase 1 criteria"},
+    {"id": "M-3", "title": "Independent audit DKP-QA-001 and architectural acceptance DKP-ARCH-001", "status": "ASSIGNED", "criteria": "no open CRITICAL/HIGH findings"},
+    {"id": "M-4", "title": "Founder approval of Phase 2", "status": "BLOCKED", "criteria": "M-3 done"}
+  ],
+  "tasks": [
+    {
+      "id": "DKP-DEV-000", "title": "Phase 0 — Architecture & Audit", "assignee": "Claude Code", "priority": "HIGH",
+      "status": "UNDER_REVIEW",
+      "description": "Audit of DKPReadEditor 1.4, Git/GitHub setup, test infrastructure and smoke tests, dependency and license audit, architecture docs and ADRs, roadmap, agent rules, CI, Stable/Development/Testing contours, multi-agent governance infrastructure.",
+      "depends_on": [],
+      "acceptance": ["Spec amendment §9 items 1–18 done", "Governance amendment §4, §5, §14 infrastructure in place", "Full test suite green locally and in CI", "Handoff to coordinator prepared"],
+      "components": ["repository", "tests/", "docs/", "tools/", "dkpreadeditor/profile.py", "dkpreadeditor/doctab.py", "dkpreadeditor/mainwindow.py"],
+      "commits": ["919c38a", "391b7da", "7dee1a2", "d11f4e0", "5cf3aad", "bd646c4", "5dd73fd", "a6cb6e8", "bba78d0", "5bd98cd", "b4a6314", "c9c08d2", "ee0877a"],
+      "tests": ["tests/"],
+      "verification": "Level 1: 123 tests (120 passed, 3 strict xfail = pre-existing KL-001..003), CI success on b4a6314. Level 2/3 pending (DKP-ARCH-001).",
+      "limitations": ["Manual checklist (printing, TTS, drag&drop, signature dialogs) not performed — KL-014", "License undecided — KL-015", "phase-0-done tag predates governance infrastructure; see handoff for final commit"]
+    },
+    {
+      "id": "DKP-DEV-001", "title": "Phase 1 — Universal Foundation", "assignee": "Claude Code", "priority": "HIGH",
+      "status": "APPROVED",
+      "description": "Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression.",
+      "depends_on": ["DKP-DEV-000"],
+      "acceptance": ["MASTER_ROADMAP.md Phase 1 task criteria", "All 1.4.1 functions preserved (regression suite green)", "Release tag and DKP-QA-001 audit package prepared"],
+      "components": ["dkpreadeditor/core/", "dkpreadeditor/mainwindow.py", "dkpreadeditor/studios/"],
+      "commits": [], "tests": [], "verification": "", "limitations": [],
+      "subtasks": [
+        {"id": "DKP-DEV-001.01", "title": "Event bus (core/events.py)", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.02", "title": "Command registry (core/commands.py)", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.03", "title": "Format registry with signature detection (core/formats.py)", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.04", "title": "Handler registry; open_path via registry (core/handlers.py)", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.05", "title": "Unified tab protocol (core/tabs.py)", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.06", "title": "Commands for existing File/Edit/View/PDF actions", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.07", "title": "Split MainWindow; PDF operations into studios/pdf", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.08", "title": "Contextual toolbars declared by studios", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.09", "title": "Command palette", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.10", "title": "Platform layer (core/platform.py), Linux CI", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.11", "title": "RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.12", "title": "Universal workspace prototype (docks, file tree, log, session restore)", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.13", "title": "AI readiness: command JSON schemas, permission model, agent filter", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.14", "title": "PDF backend facade, import pymupdf (KL-011)", "status": "APPROVED"},
+        {"id": "DKP-DEV-001.15", "title": "Full regression, docs, release tag, DKP-QA-001 package", "status": "APPROVED"}
+      ]
+    },
+    {
+      "id": "DKP-DEV-002", "title": "Phase 2 — Development environment and AI agents", "assignee": "Claude Code", "priority": "HIGH",
+      "status": "BLOCKED",
+      "description": "Code Studio (editor, LSP, DAP, terminal, Git), Claude Code and Codex integration, local models, MCP, AI tool system.",
+      "depends_on": ["DKP-DEV-001", "DKP-QA-001", "DKP-ARCH-001"],
+      "acceptance": ["Defined at phase start"], "components": [], "commits": [], "tests": [],
+      "verification": "", "limitations": ["Blocked: explicit founder approval required (BLK-002)"]
+    },
+    {
+      "id": "DKP-RD-001", "title": "Feasibility of integrating professional open-source engines", "assignee": "Z.ai", "priority": "HIGH",
+      "status": "ASSIGNED",
+      "description": "Research of audio, video, raster/vector, animation, 3D, engineering and science engines, licensing and a universal engine adapter architecture. Task text: docs/research/DKP-RD-001/TASK.md.",
+      "depends_on": [], "acceptance": ["Deliverables listed in TASK.md §11"], "components": ["docs/research/DKP-RD-001/"],
+      "commits": [], "tests": [], "verification": "", "limitations": []
+    },
+    {
+      "id": "DKP-ARCH-001", "title": "Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001", "assignee": "ChatGPT", "priority": "HIGH",
+      "status": "ASSIGNED",
+      "description": "Level 3 acceptance of Phase 0 and Phase 1 results and of the engine research.",
+      "depends_on": ["DKP-DEV-000", "DKP-DEV-001", "DKP-RD-001"], "acceptance": ["Acceptance recommendation and list of required changes"],
+      "components": [], "commits": [], "tests": [], "verification": "", "limitations": []
+    },
+    {
+      "id": "DKP-QA-001", "title": "Independent audit of Phase 1", "assignee": "Z.ai", "priority": "HIGH",
+      "status": "ASSIGNED",
+      "description": "Level 2 verification of the Phase 1 implementation using the audit package in docs/reviews/DKP-QA-001/.",
+      "depends_on": ["DKP-DEV-001"], "acceptance": ["Findings classified CRITICAL..INFO with reproduction"],
+      "components": ["docs/reviews/DKP-QA-001/"], "commits": [], "tests": [], "verification": "", "limitations": []
+    },
+    {
+      "id": "DKP-LIC-001", "title": "Choose the project license", "assignee": "Founder", "priority": "CRITICAL",
+      "status": "PROPOSED",
+      "description": "ADR 0006 recommends AGPL-3.0-or-later (docs CC BY-SA 4.0, contributions under DCO). Until decided the repository has no LICENSE.",
+      "depends_on": [], "acceptance": ["Founder decision recorded in DECISION_LOG and ADR 0006"],
+      "components": ["LICENSE", "docs/architecture/adr/0006-project-license.md"], "commits": ["bba78d0"], "tests": [],
+      "verification": "", "limitations": ["Agents must not add LICENSE without founder decision"]
+    },
+    {
+      "id": "DKP-BUG-001", "title": "KL-004: password-protected PDF could not be opened (infinite prompt)", "assignee": "Claude Code", "priority": "HIGH",
+      "status": "IMPLEMENTED", "description": "PyMuPDF 1.28 keeps needs_pass truthy after authenticate(); loop now breaks on success.",
+      "depends_on": [], "acceptance": ["Protected PDF opens after one correct password"], "components": ["dkpreadeditor/mainwindow.py"],
+      "commits": ["7dee1a2"], "tests": ["tests/test_pdf.py::test_password_protected_pdf_opens", "tests/test_pdf.py::test_wrong_password_then_cancel"],
+      "verification": "Level 1 passed", "limitations": []
+    },
+    {
+      "id": "DKP-BUG-002", "title": "KL-005: timers accessed a closed PDF after tab close", "assignee": "Claude Code", "priority": "MEDIUM",
+      "status": "IMPLEMENTED", "description": "DocumentTab.close_document() stops thumbnail and panel timers before closing.",
+      "depends_on": [], "acceptance": ["No exceptions in the Qt event loop after closing PDF tabs"], "components": ["dkpreadeditor/doctab.py", "dkpreadeditor/mainwindow.py"],
+      "commits": ["7dee1a2"], "tests": ["tests/test_pdf.py"], "verification": "Level 1 passed", "limitations": []
+    },
+    {
+      "id": "DKP-BUG-003", "title": "KL-006 (security): editing a protected PDF and saving removed its password", "assignee": "Claude Code", "priority": "CRITICAL",
+      "status": "IMPLEMENTED", "description": "Undo snapshots used tobytes() without ENCRYPT_KEEP, stripping encryption from the open document.",
+      "depends_on": [], "acceptance": ["Encryption preserved after edit, undo/redo and save"], "components": ["dkpreadeditor/doctab.py", "dkpreadeditor/mainwindow.py"],
+      "commits": ["7dee1a2"], "tests": ["tests/test_pdf.py::test_edit_keeps_encryption_on_save", "tests/test_pdf.py::test_optimized_copy_keeps_encryption"],
+      "verification": "Level 1 passed", "limitations": []
+    },
+    {
+      "id": "DKP-BUG-004", "title": "KL-007 (security): 'Save protected copy' later encrypted the original", "assignee": "Claude Code", "priority": "HIGH",
+      "status": "IMPLEMENTED", "description": "Protected and optimized copies are written from a separate snapshot instance.",
+      "depends_on": [], "acceptance": ["Original stays unencrypted after creating a protected copy"], "components": ["dkpreadeditor/mainwindow.py"],
+      "commits": ["7dee1a2"], "tests": ["tests/test_pdf.py::test_protected_copy_does_not_encrypt_original"],
+      "verification": "Level 1 passed", "limitations": []
+    },
+    {
+      "id": "DKP-BUG-005", "title": "KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT", "assignee": "Claude Code", "priority": "MEDIUM",
+      "status": "APPROVED", "description": "Scheduled in DKP-DEV-001.11.",
+      "depends_on": ["DKP-DEV-001"], "acceptance": ["strict xfail test passes and xfail removed"], "components": ["dkpreadeditor/officeio.py"],
+      "commits": [], "tests": ["tests/test_io_rich.py::test_docx_rtl_paragraph_direction_preserved"], "verification": "", "limitations": []
+    },
+    {
+      "id": "DKP-BUG-006", "title": "KL-002: Word OMML equations dropped on DOCX import", "assignee": "Claude Code", "priority": "MEDIUM",
+      "status": "PROPOSED", "description": "Needs a design decision (render to image, convert to LaTeX/MathML, or keep as opaque object).",
+      "depends_on": [], "acceptance": ["strict xfail test passes"], "components": ["dkpreadeditor/officeio.py"],
+      "commits": [], "tests": ["tests/test_io_rich.py::test_docx_omml_equation_text_kept"], "verification": "", "limitations": []
+    },
+    {
+      "id": "DKP-BUG-007", "title": "KL-003: BOM-less UTF-16 Cyrillic text not detected", "assignee": "Claude Code", "priority": "LOW",
+      "status": "PROPOSED", "description": "Encoding heuristic relies on ASCII zero bytes.",
+      "depends_on": [], "acceptance": ["strict xfail test passes"], "components": ["dkpreadeditor/officeio.py"],
+      "commits": [], "tests": ["tests/test_io_text.py::test_utf16le_without_bom_cyrillic_detected"], "verification": "", "limitations": []
+    },
+    {
+      "id": "DKP-INFRA-001", "title": "Test infrastructure and CI", "assignee": "Claude Code", "priority": "HIGH",
+      "status": "IMPLEMENTED", "description": "pytest + pytest-qt, isolated profile, synthetic samples, GitHub Actions (Windows), failure annotations, constraints.txt.",
+      "depends_on": [], "acceptance": ["CI green"], "components": ["tests/", ".github/workflows/tests.yml", "tools/ci_annotate.py", "constraints.txt"],
+      "commits": ["391b7da", "d11f4e0", "bd646c4", "5dd73fd", "a6cb6e8"], "tests": ["tests/"], "verification": "CI success on b4a6314", "limitations": ["CI runs Windows only (Linux after DKP-DEV-001.10)"]
+    },
+    {
+      "id": "DKP-INFRA-002", "title": "Stable / Development / Testing contours", "assignee": "Claude Code", "priority": "HIGH",
+      "status": "IMPLEMENTED", "description": "tools/contours.py (stdlib only), .stable worktree, isolated dev profile, launchers.",
+      "depends_on": ["DKP-INFRA-001"], "acceptance": ["Stable runs v1.4.1 independent of working copy"], "components": ["tools/contours.py", "DKPReadEditor.bat", "DKPReadEditor-dev.bat", "tools/make_shortcut.ps1"],
+      "commits": ["5bd98cd", "c9c08d2"], "tests": ["tests/test_contours.py"], "verification": "Level 1 passed; Stable smoke-run offscreen OK", "limitations": ["Stable and Development share .venv — KL-010"]
+    },
+    {
+      "id": "DKP-INFRA-003", "title": "Pull-request workflow via gh", "assignee": "Founder", "priority": "LOW",
+      "status": "BLOCKED", "description": "gh CLI is not authenticated; PRs cannot be created. Founder may run 'gh auth login' once.",
+      "depends_on": [], "acceptance": ["gh auth status OK"], "components": [], "commits": [], "tests": [], "verification": "", "limitations": ["Phase branches are merged locally with --no-ff after green tests and CI"]
+    },
+    {
+      "id": "DKP-SEC-001", "title": "Network and telemetry audit of 1.4", "assignee": "Claude Code", "priority": "MEDIUM",
+      "status": "IMPLEMENTED", "description": "All network access is user-initiated (Tectonic download with consent, Tectonic packages, optional TSA). No telemetry.",
+      "depends_on": [], "acceptance": ["Documented in ADR 0009 and SECURITY_MODEL.md"], "components": ["docs/SECURITY_MODEL.md"],
+      "commits": ["bba78d0", "5bd98cd"], "tests": [], "verification": "Code review (grep of network APIs)", "limitations": []
+    },
+    {
+      "id": "DKP-DOC-001", "title": "Multi-agent governance infrastructure", "assignee": "Claude Code", "priority": "HIGH",
+      "status": "IN_PROGRESS", "description": "docs/governance, architecture/adr with full ADR template, research/reviews/handoffs, PROJECT_STATE.json with generated summaries, task IDs in commits.",
+      "depends_on": [], "acceptance": ["Governance amendment §4, §5, §8, §10, §11, §14 satisfied", "Generated docs in sync (tests/test_project_state.py)"],
+      "components": ["docs/governance/", "docs/architecture/", "PROJECT_STATE.json", "tools/project_state.py"],
+      "commits": ["ee0877a"], "tests": ["tests/test_project_state.py"], "verification": "", "limitations": []
+    },
+    {
+      "id": "DKP-REL-001", "title": "Release v1.4.1 (Stable)", "assignee": "Claude Code", "priority": "HIGH",
+      "status": "IMPLEMENTED", "description": "Tag v1.4.1 on b4a6314; Stable worktree installed.",
+      "depends_on": ["DKP-DEV-000"], "acceptance": ["Full test suite and CI green"], "components": [],
+      "commits": ["b4a6314"], "tests": ["tests/"], "verification": "CI success; manual checklist not performed", "limitations": ["No GitHub Release object (gh not authenticated)"]
+    }
+  ]
+}
