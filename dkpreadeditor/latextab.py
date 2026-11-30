@@ -705,8 +705,12 @@ class PdfPreview(QScrollArea):
         self._relayout()
         QTimer.singleShot(0, lambda: sb.setValue(int(ratio * sb.maximum())))
 
+    def _alive(self):
+        """Документ открыт и не пуст (после закрытия вкладки таймеры ещё могут сработать — KL-020)."""
+        return self.doc is not None and not self.doc.is_closed and len(self.doc) > 0
+
     def _relayout(self):
-        if not self.doc or not len(self.doc):
+        if not self._alive():
             return
         avail = max(200, self.viewport().width() - 30)
         w0 = self.doc[0].rect.width
@@ -719,7 +723,7 @@ class PdfPreview(QScrollArea):
         self._timer.start(10)
 
     def _render_visible(self):
-        if not self.doc:
+        if not self._alive():
             return
         top = self.verticalScrollBar().value()
         bottom = top + self.viewport().height()
@@ -737,7 +741,7 @@ class PdfPreview(QScrollArea):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        if self.doc:
+        if self._alive():
             QTimer.singleShot(0, self._relayout)
 
     def wheelEvent(self, e):
@@ -1475,6 +1479,8 @@ class LatexTab(TextDocTab):
         if self.process:
             self.process.kill()
             self.process.waitForFinished(2000)
-        if self.preview.doc:
+        if self.preview.doc is not None:
+            self.preview._timer.stop()
             self.preview.doc.close()
+            self.preview.doc = None
         super().close_document()

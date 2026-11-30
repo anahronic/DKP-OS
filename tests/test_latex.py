@@ -33,3 +33,13 @@ def test_compile_with_tectonic(main_window, tmp_path, qtbot):
         assert "Hello DKP" in d[0].get_text().replace("\xa0", " ")
     assert tab.pdf_path and os.path.normcase(tab.pdf_path) == os.path.normcase(str(pdf))
     assert tab.synctex is not None
+
+
+def test_closing_tab_with_preview_does_not_touch_closed_pdf(main_window, tmp_path, qtbot):
+    """KL-020 (было до реорганизации): таймер предпросмотра рисовал закрытый PDF после закрытия вкладки."""
+    tex = S.make_tex(str(tmp_path / "main.tex"))
+    S.make_pdf(str(tmp_path / "main.pdf"), pages=3)   # уже скомпилированный PDF показывается в предпросмотре
+    tab = main_window.open_path(tex)
+    assert tab.preview.doc is not None and len(tab.preview.doc) == 3
+    main_window.close_tab(main_window.tabs.indexOf(tab))
+    qtbot.wait(100)                                    # даём сработать отложенным таймерам

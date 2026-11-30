@@ -26,6 +26,7 @@
 | [`DKP-SEC-001`](#dkp-sec-001) | Network and telemetry audit of 1.4 | Claude Code | MEDIUM | **IMPLEMENTED** | — |
 | [`DKP-DOC-001`](#dkp-doc-001) | Multi-agent governance infrastructure | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-REL-001`](#dkp-rel-001) | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-000` |
+| [`DKP-BUG-008`](#dkp-bug-008) | KL-020: LaTeX preview rendered a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** | — |
 
 ## DKP-DEV-000
 
@@ -324,3 +325,17 @@
 * **Тесты:** `tests/`
 * **Результаты проверки:** CI success; manual checklist not performed
 * **Известные ограничения:** No GitHub Release object (gh not authenticated)
+
+## DKP-BUG-008
+
+**KL-020: LaTeX preview rendered a closed PDF after tab close**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IMPLEMENTED
+* **Описание:** Pre-existing in 1.4 (same class as KL-005). Found in Phase 1 as an intermittent teardown error of the slow LaTeX test; commit 0a9fb4a was pushed while that run showed '1 error' and its message omitted it.
+* **Зависимости:** —
+* **Критерии приёмки:** Deterministic regression test passes
+* **Компоненты:** `dkpreadeditor/latextab.py`
+* **Коммиты:** —
+* **Тесты:** `tests/test_latex.py::test_closing_tab_with_preview_does_not_touch_closed_pdf`
+* **Результаты проверки:** Level 1: test failed before the fix, passes after; LaTeX tests repeated 3x
+* **Известные ограничения:** —
