@@ -74,7 +74,7 @@ def test_russian_is_source_language(monkeypatch):
 def test_english_translation_exact_and_template(monkeypatch):
     from dkpreadeditor.lang_en import STRINGS, TEMPLATES
     monkeypatch.setattr(i18n, "_lang", "en")
-    monkeypatch.setattr(i18n, "_exact", None)
+    monkeypatch.setattr(i18n, "_tables", None)
     key = next(k for k in STRINGS if "Сохранить" in k)
     assert i18n._t(key) == STRINGS[key]
     tpl = next(k for k in TEMPLATES if "{0}" in k)

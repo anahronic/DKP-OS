@@ -8,9 +8,10 @@ from PySide6.QtWidgets import QApplication
 
 from dkpreadeditor.mainwindow import MainWindow
 from dkpreadeditor.utils import APP_NAME, settings
-from dkpreadeditor import theme
+from dkpreadeditor import theme, i18n
 
 
+QT_LOCALES = {"ru": "ru_RU", "he": "he_IL"}
 ICON_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "DKPReadEditor.ico")  # tools/make_icon.py
 
 
@@ -43,11 +44,13 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
-    lang = settings().value("ui/language", "ru")
-    if lang == "ru":
+    lang = i18n.language()
+    if lang in QT_LOCALES:  # стандартные диалоги Qt на языке интерфейса
         qt_tr = QTranslator(app)
-        if qt_tr.load(QLocale("ru_RU"), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        if qt_tr.load(QLocale(QT_LOCALES[lang]), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
             app.installTranslator(qt_tr)
+    if i18n.is_rtl(lang):  # иврит и другие языки письма справа налево (DKP-DEV-001.11)
+        app.setLayoutDirection(Qt.RightToLeft)
     theme.apply_theme(app)
     theme.apply_font(app)
     app.setWindowIcon(app_icon())

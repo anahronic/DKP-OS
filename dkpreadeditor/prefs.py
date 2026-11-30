@@ -11,7 +11,7 @@ from .toolbars import REGISTRY, KIND_TITLES
 from .utils import settings, author_name
 from .i18n import _t
 
-LANGUAGES = [("ru", _t("Русский")), ("en", "English")]
+LANGUAGES = [("ru", _t("Русский")), ("en", "English"), ("he", "עברית")]
 
 
 class PreferencesDialog(QDialog):

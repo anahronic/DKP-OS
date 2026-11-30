@@ -280,12 +280,12 @@
         {
           "id": "DKP-DEV-001.10",
           "title": "Platform layer (core/platform.py), Linux CI",
-          "status": "APPROVED"
+          "status": "IN_PROGRESS"
         },
         {
           "id": "DKP-DEV-001.11",
           "title": "RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.12",

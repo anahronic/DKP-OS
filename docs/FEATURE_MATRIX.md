@@ -25,13 +25,13 @@ Production ready · Blocked.
 | Редактирование PDF (аннотации, формы, страницы, подпись, защита) | Tested | `test_pdf.py`; правка основного текста PDF — нет |
 | Электронные книги (чтение, редактирование, EPUB/FB2) | Tested | `test_io_books.py` |
 | Презентации | Not implemented | |
-| Многоязычность документов (русский, иврит, CJK, эмодзи) | Tested | флаг RTL-абзаца теряется (KL-001) |
+| Многоязычность документов (русский, иврит, CJK, эмодзи) | Tested | направление RTL сохраняется в DOCX/ODT/RTF (KL-001 исправлена) |
 | Перевод документов | Not implemented | |
 | Печать | Implemented | ручная проверка (KL-014) |
 | Экспорт (PDF, DOCX, ODT, RTF, HTML, TXT, EPUB, FB2) | Tested | |
 | Чтение вслух (TTS) | Implemented | ручная проверка |
 | Интерфейс: русский, английский | Tested | `test_core.py` |
-| Интерфейс: иврит, RTL | Not implemented | KL-008 → Phase 1 |
+| Интерфейс: иврит, RTL | Partial | RTL-раскладка — Tested; перевод — частичный, резерв — английский (KL-008) |
 
 ## Платформа (Phase 1)
 | Функция | Сейчас | Цель Phase 1 |
@@ -46,6 +46,6 @@ Production ready · Blocked.
 | Док-панели, дерево файлов, журнал | Not implemented | Implemented/Tested |
 | Сохранение рабочего пространства | Partial (геометрия, последняя страница) | Tested |
 | Настраиваемые горячие клавиши | Partial (список клавиш, без переназначения) | Planned (через реестр команд) |
-| RTL-интерфейс | Not implemented | Implemented |
+| RTL-интерфейс | Implemented (Phase 1) | Tested |
 | Модель разрешений для агентов | Not implemented | Tested (без MCP) |
 | Контуры Stable / Development / Testing | Implemented | Tested |
