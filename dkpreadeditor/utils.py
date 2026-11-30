@@ -6,12 +6,18 @@ from pathlib import Path
 from PySide6.QtCore import QSettings
 from PySide6.QtGui import QColor
 from .i18n import _t
+from . import profile
 
 APP_NAME = "DKPReadEditor"
 APP_VERSION = "1.4"
 
 
 def data_dir() -> Path:
+    iso = profile.profile_dir()
+    if iso is not None:  # изолированный профиль (тесты, Development) — см. profile.py
+        base = iso / "data"
+        base.mkdir(parents=True, exist_ok=True)
+        return base
     root = Path(os.environ.get("APPDATA", str(Path.home())))
     base = root / "DKPReadEditor"
     old = root / "PDFStudio"  # данные прежней версии (PDF Studio)
@@ -54,9 +60,11 @@ _migrated = False
 
 def settings() -> QSettings:
     global _migrated
-    s = QSettings("DKPReadEditor", "DKPReadEditor")
+    s = profile.qsettings()
     if not _migrated:
         _migrated = True
+        if profile.is_isolated():
+            return s
         if not s.allKeys():  # перенос настроек прежней версии (PDF Studio)
             old = QSettings("PDFStudio", "PDFStudio")
             for k in old.allKeys():

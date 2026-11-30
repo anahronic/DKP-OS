@@ -5,11 +5,11 @@ f-строк, где {0}, {1}… — подставляемые значения
 """
 import re
 
-from PySide6.QtCore import QSettings
+from . import profile
 
 LANGUAGES = {"ru": "Русский", "en": "English"}
 _CYR = re.compile("[А-Яа-яЁё]")
-_lang = QSettings("DKPReadEditor", "DKPReadEditor").value("ui/language", "ru")
+_lang = profile.qsettings().value("ui/language", "ru")
 if _lang not in LANGUAGES:
     _lang = "ru"
 _exact = None
