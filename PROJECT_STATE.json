@@ -518,7 +518,7 @@
       "title": "KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "APPROVED",
+      "status": "IMPLEMENTED",
       "description": "Scheduled in DKP-DEV-001.11.",
       "depends_on": [
         "DKP-DEV-001"
@@ -531,9 +531,10 @@
       ],
       "commits": [],
       "tests": [
-        "tests/test_io_rich.py::test_docx_rtl_paragraph_direction_preserved"
+        "tests/test_io_rich.py::test_docx_rtl_paragraph_direction_preserved",
+        "tests/test_io_rich.py::test_rtl_direction_roundtrip"
       ],
-      "verification": "",
+      "verification": "Level 1: strict xfail turned into regression test; 6 RTL roundtrips",
       "limitations": []
     },
     {

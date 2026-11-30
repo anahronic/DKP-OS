@@ -28,7 +28,7 @@
 | `DKP-BUG-002` | KL-005: timers accessed a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-BUG-003` | KL-006 (security): editing a protected PDF and saving removed its password | Claude Code | CRITICAL | **IMPLEMENTED** |
 | `DKP-BUG-004` | KL-007 (security): 'Save protected copy' later encrypted the original | Claude Code | HIGH | **IMPLEMENTED** |
-| `DKP-BUG-005` | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **APPROVED** |
+| `DKP-BUG-005` | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-BUG-006` | KL-002: Word OMML equations dropped on DOCX import | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-BUG-007` | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **PROPOSED** |
 | `DKP-INFRA-001` | Test infrastructure and CI | Claude Code | HIGH | **IMPLEMENTED** |

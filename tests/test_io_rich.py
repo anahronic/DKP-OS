@@ -112,10 +112,8 @@ def test_export_pdf_contains_text(app, tmp_path):
     assert "французских" in text
 
 
-@pytest.mark.preexisting
-@pytest.mark.xfail(reason="PRE-EXISTING (KL-001): направление абзаца RTL (w:bidi) не читается и не "
-                          "записывается; символы иврита сохраняются, флаг направления теряется")
 def test_docx_rtl_paragraph_direction_preserved(app, tmp_path):
+    """KL-001 (было до реорганизации, исправлено в DKP-DEV-001.11): флаг w:bidi сохраняется."""
     src = S.make_docx(str(tmp_path / "rtl.docx"), with_bidi=True)
     doc, _ = load(src)
     out = tmp_path / "rtl_out.docx"
@@ -132,3 +130,28 @@ def test_docx_omml_equation_text_kept(app, tmp_path):
     src = S.make_docx(str(tmp_path / "m.docx"), with_omml=True)
     doc, _ = load(src)
     assert "E=mc2" in doc.toPlainText()
+
+
+def _rtl_blocks(doc):
+    from PySide6.QtCore import Qt
+    out = []
+    b = doc.begin()
+    while b.isValid():
+        if b.blockFormat().layoutDirection() == Qt.RightToLeft:
+            out.append(b.text().strip())
+        b = b.next()
+    return out
+
+
+@pytest.mark.parametrize("dst", [".docx", ".odt", ".rtf"])
+@pytest.mark.parametrize("src", [".docx", ".html"])
+def test_rtl_direction_roundtrip(app, tmp_path, src, dst):
+    """KL-001: направление RTL читается (DOCX w:bidi, HTML dir=rtl) и сохраняется в DOCX/ODT/RTF."""
+    doc, _ = load(S.make(tmp_path, src, name="src"))
+    assert S.SAMPLE_HE in _rtl_blocks(doc)
+    assert S.SAMPLE_RU not in " ".join(_rtl_blocks(doc))  # русские абзацы остаются LTR
+    out = tmp_path / ("rtl" + dst)
+    officeio.save_rich(doc, str(out))
+    doc2, _ = load(out)
+    assert S.SAMPLE_HE in _rtl_blocks(doc2), f"{src}->{dst}: потерян RTL"
+    assert S.TITLE_RU not in _rtl_blocks(doc2)

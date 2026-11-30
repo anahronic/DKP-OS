@@ -191,7 +191,13 @@ def _block_format(b):
         bf.setHeadingLevel(int(b["heading"]))
     if b.get("page_break"):
         bf.setPageBreakPolicy(QTextFormat.PageBreak_AlwaysBefore)
+    if b.get("rtl"):  # абзац справа налево (иврит, арабский) — KL-001
+        bf.setLayoutDirection(Qt.RightToLeft)
     return bf
+
+
+def _is_rtl(bf: QTextBlockFormat) -> bool:
+    return bf.hasProperty(QTextFormat.LayoutDirection) and bf.layoutDirection() == Qt.RightToLeft
 
 
 def add_image_resource(doc: QTextDocument, data: bytes):
@@ -460,6 +466,9 @@ class _DocxReader:
         jc = ppr.find(_w("jc"))
         if jc is not None and _wv(jc) in JC:
             p["align"] = JC[_wv(jc)]
+        bidi = ppr.find(_w("bidi"))
+        if bidi is not None:
+            p["rtl"] = _on(bidi)
         ind = ppr.find(_w("ind"))
         if ind is not None:
             left = ind.get(_w("left")) or ind.get(_w("start"))
@@ -594,7 +603,7 @@ class _DocxReader:
         runs = []
         self.runs(p, base, runs, None)
         blk = {"type": "p", "runs": runs}
-        for k in ("align", "left", "right", "first", "before", "after", "line", "page_break"):
+        for k in ("align", "left", "right", "first", "before", "after", "line", "page_break", "rtl"):
             if pp.get(k) is not None:
                 blk[k] = pp[k]
         heading = self.heading_of(sid)
@@ -927,6 +936,9 @@ class _OdtReader:
         if al:
             p["align"] = {"start": "left", "left": "left", "center": "center", "end": "right",
                           "right": "right", "justify": "justify"}.get(al)
+        wm = pp.get(_o("style", "writing-mode"))
+        if wm in ("rl-tb", "rl"):
+            p["rtl"] = True
         for attr, key in (("margin-left", "left"), ("margin-right", "right"), ("text-indent", "first"),
                           ("margin-top", "before"), ("margin-bottom", "after")):
             v = pp.get(_o("fo", attr))
@@ -1241,7 +1253,7 @@ class _RtfReader:
 
     def _finish_para(self, st, in_cell=False):
         blk = {"type": "p", "runs": self.runs}
-        for k in ("align", "left", "first", "before", "after", "heading"):
+        for k in ("align", "left", "first", "before", "after", "heading", "rtl"):
             if st["para"].get(k) is not None:
                 blk[k] = st["para"][k]
         if self.next_page_break:
@@ -1464,6 +1476,8 @@ class _RtfReader:
             st["hidden"] = p != 0
         elif w in ("ql", "qc", "qr", "qj", "qd"):
             para["align"] = {"ql": "left", "qc": "center", "qr": "right", "qj": "justify", "qd": "justify"}[w]
+        elif w in ("rtlpar", "ltrpar"):
+            para["rtl"] = w == "rtlpar"
         elif w in ("li", "lin"):
             para["left"] = (p or 0) / 20
         elif w == "fi":
@@ -1818,6 +1832,14 @@ class _DocxWriter:
             pf.line_spacing = bf.lineHeight() / 100
         if bf.pageBreakPolicy() & QTextFormat.PageBreak_AlwaysBefore:
             pf.page_break_before = True
+        if _is_rtl(bf):
+            from docx.oxml import OxmlElement
+            ppr = p._p.get_or_add_pPr()
+            if ppr.find(_w("bidi")) is None:
+                _insert_ordered(ppr, OxmlElement("w:bidi"), (
+                    "adjustRightInd", "snapToGrid", "spacing", "ind", "contextualSpacing", "mirrorIndents",
+                    "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl",
+                    "divId", "cnfStyle", "rPr", "sectPr", "pPrChange"))
         for fr in _fragments(block):
             fmt = fr.charFormat()
             if fmt.isImageFormat():
@@ -2036,6 +2058,8 @@ class _RtfWriter:
         al = _align(bf)
         if al:
             s.append({"center": "\\qc", "right": "\\qr", "justify": "\\qj"}[al])
+        if _is_rtl(bf):
+            s.append("\\rtlpar")
         qlist = block.textList()
         prefix = ""
         if qlist is not None:
@@ -2325,6 +2349,8 @@ class _OdtWriter:
         al = _align(bf)
         if al:
             a.append(f'fo:text-align="{ {"center": "center", "right": "end", "justify": "justify"}[al]}"')
+        if _is_rtl(bf):
+            a.append('style:writing-mode="rl-tb"')
         if block.textList() is None:
             left = bf.leftMargin() + bf.indent() * self.qdoc.indentWidth()
             if left:

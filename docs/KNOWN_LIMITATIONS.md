@@ -13,7 +13,7 @@
 
 | № | Описание | Статус | Тест |
 |---|----------|--------|------|
-| KL-001 | DOCX/ODT: направление абзаца RTL (`w:bidi`) не читается и не записывается. Символы иврита сохраняются, на экране направление определяется автоматически, но явный флаг теряется при сохранении. | open (Phase 1, задача 1.11) | `test_io_rich.py::test_docx_rtl_paragraph_direction_preserved` (strict xfail) |
+| KL-001 | DOCX/ODT: направление абзаца RTL (`w:bidi`) не читалось и не записывалось; символы иврита сохранялись, а явный флаг терялся при сохранении. | **fixed** (DKP-DEV-001.11): DOCX `w:bidi`, ODT `style:writing-mode`, RTF `tlpar` — чтение и запись; HTML `dir=rtl` → DOCX/ODT/RTF | `test_io_rich.py::test_docx_rtl_paragraph_direction_preserved`, `test_rtl_direction_roundtrip` (6 сочетаний) |
 | KL-002 | DOCX: формулы Word (OMML, `m:oMath`) при импорте теряются вместе с текстом. | open | `test_io_rich.py::test_docx_omml_equation_text_kept` (strict xfail) |
 | KL-003 | Текст в UTF-16 **без BOM** с преимущественно кириллическим содержимым не распознаётся (эвристика ищет нулевые байты ASCII). | open | `test_io_text.py::test_utf16le_without_bom_cyrillic_detected` (strict xfail) |
 | KL-004 | PDF с паролем не открывался: в PyMuPDF 1.28 `needs_pass` остаётся истинным после `authenticate()`, и окно ввода пароля повторялось бесконечно. | **fixed** (7dee1a2) | `test_pdf.py::test_password_protected_pdf_opens` |

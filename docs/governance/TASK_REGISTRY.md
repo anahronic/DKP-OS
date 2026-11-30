@@ -17,7 +17,7 @@
 | [`DKP-BUG-002`](#dkp-bug-002) | KL-005: timers accessed a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** | — |
 | [`DKP-BUG-003`](#dkp-bug-003) | KL-006 (security): editing a protected PDF and saving removed its password | Claude Code | CRITICAL | **IMPLEMENTED** | — |
 | [`DKP-BUG-004`](#dkp-bug-004) | KL-007 (security): 'Save protected copy' later encrypted the original | Claude Code | HIGH | **IMPLEMENTED** | — |
-| [`DKP-BUG-005`](#dkp-bug-005) | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **APPROVED** | `DKP-DEV-001` |
+| [`DKP-BUG-005`](#dkp-bug-005) | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **IMPLEMENTED** | `DKP-DEV-001` |
 | [`DKP-BUG-006`](#dkp-bug-006) | KL-002: Word OMML equations dropped on DOCX import | Claude Code | MEDIUM | **PROPOSED** | — |
 | [`DKP-BUG-007`](#dkp-bug-007) | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **PROPOSED** | — |
 | [`DKP-INFRA-001`](#dkp-infra-001) | Test infrastructure and CI | Claude Code | HIGH | **IMPLEMENTED** | — |
@@ -203,14 +203,14 @@
 
 **KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** APPROVED
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IMPLEMENTED
 * **Описание:** Scheduled in DKP-DEV-001.11.
 * **Зависимости:** `DKP-DEV-001`
 * **Критерии приёмки:** strict xfail test passes and xfail removed
 * **Компоненты:** `dkpreadeditor/officeio.py`
 * **Коммиты:** —
-* **Тесты:** `tests/test_io_rich.py::test_docx_rtl_paragraph_direction_preserved`
-* **Результаты проверки:** —
+* **Тесты:** `tests/test_io_rich.py::test_docx_rtl_paragraph_direction_preserved`, `tests/test_io_rich.py::test_rtl_direction_roundtrip`
+* **Результаты проверки:** Level 1: strict xfail turned into regression test; 6 RTL roundtrips
 * **Известные ограничения:** —
 
 ## DKP-BUG-006

@@ -291,15 +291,15 @@ BUILTIN = [
                sniff=lambda p: any(n.lower().endswith(".fdseq") for n in p.zip_names), priority=60),
     FormatInfo("docx", "Word (DOCX)", "document", (".docx",),
                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-               {**RICH, "lossless": ("partial", "стили, колонтитулы и поля — из исходного файла; OMML (KL-002) "
-                                                "и RTL-флаг (KL-001) теряются")},
+               {**RICH, "lossless": ("partial", "стили, колонтитулы и поля — из исходного файла; формулы OMML "
+                                                "теряются (KL-002)")},
                sniff=_zip_has("word/document.xml"), priority=60),
     FormatInfo("doc", "Word 97–2003 (DOC)", "document", (".doc",), "application/msword",
                {"detect": "implemented", "read": ("partial", "только текст (KL-012)"), "preview": "implemented",
                 "edit": ("partial", "сохранение только в DOCX"), "convert": ("implemented", "→ DOCX")},
                sniff=_is_doc, priority=50),
     FormatInfo("odt", "OpenDocument Text", "document", (".odt",), "application/vnd.oasis.opendocument.text",
-               {**RICH, "lossless": ("partial", "KL-001")},
+               {**RICH, "lossless": "partial"},
                sniff=_zip_mime("application/vnd.oasis.opendocument.text"), priority=60),
     FormatInfo("epub", "EPUB", "ebook", (".epub",), "application/epub+zip",
                {"detect": "tested", "read": ("tested", "текст, главы, метаданные, обложка"),
