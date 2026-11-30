@@ -243,12 +243,12 @@
         {
           "id": "DKP-DEV-001.03",
           "title": "Format registry with signature detection (core/formats.py)",
-          "status": "IN_PROGRESS"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.04",
           "title": "Handler registry; open_path via registry (core/handlers.py)",
-          "status": "APPROVED"
+          "status": "IN_PROGRESS"
         },
         {
           "id": "DKP-DEV-001.05",

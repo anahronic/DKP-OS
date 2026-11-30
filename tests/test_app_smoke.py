@@ -111,10 +111,16 @@ def test_text_export_pdf(main_window, tmp_path):
         assert "французских" in "".join(p.get_text() for p in pdf)
 
 
-def test_image_opens_as_pdf_view(main_window, tmp_path):
+@pytest.mark.parametrize("pil_fmt,ext", [("PNG", ".png"), ("JPEG", ".jpg"), ("GIF", ".gif"), ("BMP", ".bmp"),
+                                          ("TIFF", ".tif"), (None, ".svg")])
+def test_image_opens_as_pdf_view(main_window, tmp_path, pil_fmt, ext):
     from PIL import Image
-    p = tmp_path / "pic.png"
-    Image.new("RGB", (200, 100), "green").save(p)
+    p = tmp_path / ("pic" + ext)
+    if pil_fmt:
+        Image.new("RGB", (200, 100), "green").save(p, pil_fmt)
+    else:
+        p.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="9" height="9"/></svg>',
+                     encoding="utf-8")
     tab = main_window.open_path(str(p))
     assert isinstance(tab, DocumentTab)
     assert tab.path is None  # изображение показывается через временный PDF
