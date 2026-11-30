@@ -330,7 +330,7 @@
         {
           "id": "DKP-DEV-001.17",
           "title": "Handler isolation: a failing studio/handler cannot crash the shell",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.18",

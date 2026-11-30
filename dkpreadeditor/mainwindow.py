@@ -28,7 +28,7 @@ from . import theme, history
 from .toolbars import REGISTRY
 from .prefs import PreferencesDialog
 from .i18n import _t
-from .core.handlers import REGISTRY as HANDLERS
+from .core.handlers import REGISTRY as HANDLERS, HandlerFailure
 from .core.events import BUS
 from .core.tabs import capabilities as tab_capabilities, tab_info
 from .core.commands import REGISTRY as COMMANDS
@@ -786,7 +786,11 @@ class MainWindow(QMainWindow):
             self._remove_recent(path)
             return None
         # формат распознаётся реестром форматов, вкладку создаёт обработчик студии (DKP-DEV-001.04)
-        return HANDLERS.open(self, path)
+        try:
+            return HANDLERS.open(self, path)
+        except HandlerFailure as e:  # все обработчики упали — оболочка продолжает работать (DKP-DEV-001.17)
+            QMessageBox.critical(self, APP_NAME, _t(f"Не удалось открыть файл:\n{path}\n\n{e}"))
+            return None
 
     def open_pdf_view(self, path):
         """PDF и всё, что открывает MuPDF (XPS, изображения, SVG…); нераспознанный текст — в редактор."""

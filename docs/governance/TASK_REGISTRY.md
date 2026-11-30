@@ -85,7 +85,7 @@
 | `DKP-DEV-001.14` | PDF backend facade, import pymupdf (KL-011) | APPROVED |
 | `DKP-DEV-001.15` | Full regression, docs, release tag, DKP-QA-001 package | APPROVED |
 | `DKP-DEV-001.16` | Versioned resource model and project manifest (minimal, schema-versioned) | APPROVED |
-| `DKP-DEV-001.17` | Handler isolation: a failing studio/handler cannot crash the shell | APPROVED |
+| `DKP-DEV-001.17` | Handler isolation: a failing studio/handler cannot crash the shell | IMPLEMENTED |
 | `DKP-DEV-001.18` | Safe (atomic) saving audit for every writer; crash/state recovery checks | IMPLEMENTED |
 
 ## DKP-DEV-002

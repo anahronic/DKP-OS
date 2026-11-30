@@ -9,11 +9,14 @@
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Any, Callable
 
 from .events import BUS, EventBus
 from .formats import REGISTRY as FORMATS, Detection, FormatRegistry
+
+log = logging.getLogger("dkp.handlers")
 
 
 @dataclass(frozen=True)
@@ -68,17 +71,44 @@ class HandlerRegistry:
                 return hs[0]
         return self.fallback()
 
+    def candidates(self, detection: Detection | None) -> list[Handler]:
+        """Обработчики по убыванию приоритета; резервный — последним (DKP-DEV-001.17)."""
+        hs = self.for_format(detection.format.id) if detection is not None else []
+        fb = self.fallback()
+        if fb is not None and fb not in hs:
+            hs.append(fb)
+        return hs
+
     def open(self, host, path: str):
+        """Открыть файл. Исключение обработчика изолируется: событие ``document.open_failed``,
+        затем следующий обработчик. Если упали все — ``HandlerFailure`` (оболочка показывает ошибку).
+        ``None`` от обработчика означает «обработано без вкладки» (например, пользователь отменил ввод
+        пароля), и следующие обработчики не пробуются."""
         detection = self.formats.detect(path)
-        handler = self.choose(detection)
-        if handler is None:
-            return None
-        tab = handler.open(host, path, detection)
-        if tab is not None:
-            self.bus.publish("document.opened", {
-                "path": path, "format": detection.format.id if detection else None,
-                "method": detection.method if detection else None, "handler": handler.id}, source="handlers")
-        return tab
+        failures = []
+        for handler in self.candidates(detection):
+            try:
+                tab = handler.open(host, path, detection)
+            except Exception as e:  # изоляция: сбой студии не роняет оболочку
+                log.exception("Обработчик %s не открыл %s", handler.id, path)
+                failures.append((handler.id, f"{type(e).__name__}: {e}"))
+                self.bus.publish("document.open_failed", {"path": path, "handler": handler.id,
+                                                          "error": type(e).__name__}, source="handlers")
+                continue
+            if tab is not None:
+                self.bus.publish("document.opened", {
+                    "path": path, "format": detection.format.id if detection else None,
+                    "method": detection.method if detection else None, "handler": handler.id}, source="handlers")
+            return tab
+        if failures:
+            raise HandlerFailure(path, failures)
+        return None
+
+
+class HandlerFailure(Exception):
+    def __init__(self, path, failures):
+        self.path, self.failures = path, failures
+        super().__init__("; ".join(f"{h}: {err}" for h, err in failures))
 
 
 REGISTRY = HandlerRegistry()
