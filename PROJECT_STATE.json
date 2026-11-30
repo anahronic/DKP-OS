@@ -295,7 +295,7 @@
         {
           "id": "DKP-DEV-001.13",
           "title": "AI readiness: command JSON schemas, permission model, agent filter",
-          "status": "IN_PROGRESS"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.14",

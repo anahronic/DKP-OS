@@ -270,6 +270,26 @@ class CommandRegistry:
                                          (time.perf_counter() - t0) * 1000))
 
     # ---------------------------------------------------------- описание
+    def render_markdown(self) -> str:
+        """Справочник команд (docs/COMMANDS.md), генерируется ``python tools/gen_docs.py``."""
+        out = ["<!-- Сгенерировано из реестра команд командой `python tools/gen_docs.py`. "
+               "Не редактировать вручную. -->", "", "# Команды DKP OS", "",
+               "Все действия платформы выполняются через реестр команд (ADR-0003). Вызов: "
+               "`REGISTRY.execute(id, params, caller)`. Разрешения: "
+               + ", ".join(f"`{k}` — {v}" for k, v in PERMISSIONS.items()) + ". Для ИИ-агентов команды "
+               "фильтруются политикой (`core/permissions.py`): по умолчанию агенту не видна ни одна.", "",
+               f"Всего команд: **{len(self._commands)}**.", ""]
+        cats = sorted({c.category for c in self._commands.values()})
+        for cat in cats:
+            out += [f"## {cat}", "", "| Идентификатор | Название | Контекст | Разрешения | Клавиши | Параметры |",
+                    "|---|---|---|---|---|---|"]
+            for c in self.list(cat):
+                params = ", ".join(f"`{k}`" for k in c.params.get("properties", {})) or "—"
+                out.append(f"| `{c.id}` | {c.title} | {', '.join(c.context) or '—'} | "
+                           f"{', '.join(sorted(c.permissions)) or '—'} | {c.shortcut or '—'} | {params} |")
+            out.append("")
+        return "\n".join(out)
+
     def describe(self, caller: Caller | None = None) -> list[dict]:
         """Описания команд (для палитры, документации и — через фильтр разрешений — для ИИ)."""
         cmds = self.list() if caller is None else [c for c in self.list() if caller.allows(c.permissions)]
