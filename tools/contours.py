@@ -53,7 +53,7 @@ def stable_ref():
     if not (STABLE / "main.py").exists():
         return None
     head = _git("rev-parse", "HEAD", cwd=STABLE, check=False)
-    tag = _git("describe", "--tags", "--exact-match", "HEAD", cwd=STABLE, check=False)
+    tag = _git("describe", "--tags", "--exact-match", "--match", "v*", "HEAD", cwd=STABLE, check=False)
     return tag or head[:10]
 
 
