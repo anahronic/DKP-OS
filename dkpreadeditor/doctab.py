@@ -330,6 +330,10 @@ class DocumentTab(QWidget):
             it.setIcon(QIcon(QPixmap.fromImage(img)))
 
     def _render_thumbs_batch(self):
+        if self.doc.is_closed:  # вкладку закрыли, пока миниатюры ещё рисовались (KL-005)
+            self._thumb_queue = []
+            self._thumb_timer.stop()
+            return
         for _ in range(4):
             if not self._thumb_queue:
                 self._thumb_timer.stop()
@@ -401,6 +405,8 @@ class DocumentTab(QWidget):
             self.go_to_page(data[0], to)
 
     def refresh_panels(self):
+        if self.doc.is_closed:
+            return
         # комментарии
         self.annots.clear()
         total = 0
@@ -469,6 +475,20 @@ class DocumentTab(QWidget):
     def schedule_panels(self):
         self._annot_timer.start(300)
 
+    def close_document(self):
+        """Остановить отложенные задачи и закрыть PDF.
+
+        Раньше окно закрывало только self.doc, а таймеры миниатюр и панелей срабатывали
+        уже по закрытому документу (ValueError в цикле событий, KL-005).
+        """
+        self._thumb_timer.stop()
+        self._annot_timer.stop()
+        self._thumb_queue = []
+        try:
+            self.doc.close()
+        except Exception:
+            pass
+
     def _banner_link(self, link):
         if link == "verify":
             self.main.verify_signatures()
@@ -525,11 +545,26 @@ class DocumentTab(QWidget):
                 self, APP_NAME, _t("Документ подписан цифровой подписью. Изменения будут сохранены "
                 "отдельной ревизией: подписанная версия останется неизменной, но при проверке "
                 "будет видно, что после подписания документ изменялся."))
-        self.undo_stack.append(self.doc.tobytes())
+        self.undo_stack.append(self.snapshot())
         if len(self.undo_stack) > MAX_UNDO:
             self.undo_stack.pop(0)
         self.redo_stack.clear()
         self.main.update_actions()
+
+    def snapshot(self) -> bytes:
+        """Байты текущего состояния PDF.
+
+        tobytes() по умолчанию пишет без шифрования и при этом СНИМАЕТ шифрование с открытого
+        документа (MuPDF), из-за чего следующее сохранение молча удаляло пароль (KL-006).
+        """
+        return self.doc.tobytes(encryption=fitz.PDF_ENCRYPT_KEEP)
+
+    def open_snapshot(self, data: bytes):
+        """Отдельный экземпляр документа из snapshot(); зашифрованный — с тем же паролем."""
+        doc = fitz.open("pdf", data)
+        if doc.needs_pass and self.password:
+            doc.authenticate(self.password)
+        return doc
 
     def end_edit(self, pages):
         self.canvas.invalidate(pages)
@@ -540,7 +575,7 @@ class DocumentTab(QWidget):
 
     def _restore(self, data):
         old = self.doc
-        self.doc = fitz.open("pdf", data)
+        self.doc = self.open_snapshot(data)
         try:
             old.close()
         except Exception:
@@ -551,12 +586,12 @@ class DocumentTab(QWidget):
 
     def undo(self):
         if self.undo_stack:
-            self.redo_stack.append(self.doc.tobytes())
+            self.redo_stack.append(self.snapshot())
             self._restore(self.undo_stack.pop())
 
     def redo(self):
         if self.redo_stack:
-            self.undo_stack.append(self.doc.tobytes())
+            self.undo_stack.append(self.snapshot())
             self._restore(self.redo_stack.pop())
 
     def structure_changed(self, snapshot_taken=True):

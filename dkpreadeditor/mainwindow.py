@@ -715,6 +715,8 @@ class MainWindow(QMainWindow):
         else:
             path_for_tab = path
         password = None
+        # needs_pass в PyMuPDF ≥ 1.2x остаётся истинным и после успешного authenticate(),
+        # поэтому цикл завершается явно (KL-004, исправлено в Phase 0)
         while doc.needs_pass:
             pw, ok = QInputDialog.getText(self, _t("Защищённый документ"),
                                           _t(f"«{os.path.basename(path)}» защищён паролем.\nВведите пароль:"),
@@ -724,8 +726,8 @@ class MainWindow(QMainWindow):
                 return None
             if doc.authenticate(pw):
                 password = pw
-            else:
-                QMessageBox.warning(self, APP_NAME, _t("Неверный пароль."))
+                break
+            QMessageBox.warning(self, APP_NAME, _t("Неверный пароль."))
         return self.add_tab(doc, path_for_tab, password)
 
     def add_tab(self, doc, path, password=None):
@@ -863,10 +865,7 @@ class MainWindow(QMainWindow):
             tab.close_document()
         else:
             self._remember_page(tab)
-            try:
-                tab.doc.close()
-            except Exception:
-                pass
+            tab.close_document()
         tab.deleteLater()
         self.update_actions()
         return True
@@ -949,9 +948,15 @@ class MainWindow(QMainWindow):
         if not path:
             return
         try:
-            t.doc.save(path, garbage=3, deflate=True, encryption=fitz.PDF_ENCRYPT_AES_256,
-                       user_pw=d.user.text(), owner_pw=d.owner.text() or d.user.text() + "_owner",
-                       permissions=d.permissions())
+            # копия пишется из отдельного экземпляра: сохранение открытого документа с новым
+            # шифрованием меняло его состояние, и следующее «Сохранить» шифровало оригинал (KL-007)
+            copy = t.open_snapshot(t.snapshot())
+            try:
+                copy.save(path, garbage=3, deflate=True, encryption=fitz.PDF_ENCRYPT_AES_256,
+                          user_pw=d.user.text(), owner_pw=d.owner.text() or d.user.text() + "_owner",
+                          permissions=d.permissions())
+            finally:
+                copy.close()
             QMessageBox.information(self, APP_NAME, _t(f"Защищённая копия сохранена:\n{path}"))
         except Exception as e:
             QMessageBox.critical(self, APP_NAME, _t(f"Ошибка:\n{e}"))
@@ -966,14 +971,15 @@ class MainWindow(QMainWindow):
             return
         try:
             QApplication.setOverrideCursor(Qt.WaitCursor)
-            data = t.doc.tobytes()
-            d = fitz.open("pdf", data)
+            data = t.snapshot()  # не снимает шифрование с открытого документа (KL-006)
+            d = t.open_snapshot(data)
             try:
                 d.rewrite_images(dpi_threshold=160, dpi_target=150, quality=75)
             except Exception:
                 pass
             d.subset_fonts()
-            d.save(path, garbage=4, deflate=True, deflate_images=True, deflate_fonts=True, clean=True)
+            d.save(path, garbage=4, deflate=True, deflate_images=True, deflate_fonts=True, clean=True,
+                   encryption=fitz.PDF_ENCRYPT_KEEP)  # уменьшенная копия защищённого PDF остаётся защищённой
             d.close()
         except Exception as e:
             QMessageBox.critical(self, APP_NAME, _t(f"Ошибка:\n{e}"))
