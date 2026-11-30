@@ -31,7 +31,7 @@ jobs:
           cache-dependency-path: requirements*.txt
 
       - name: Install dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: python -m pip install -r requirements-dev.txt -c constraints.txt
 
       - name: Run tests (без сетевых)
         run: python -m pytest -m "not network" --junitxml=test-results.xml

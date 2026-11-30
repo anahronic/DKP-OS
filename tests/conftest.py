@@ -120,4 +120,5 @@ def main_window(app, qtbot, dialogs):
 
 @pytest.fixture
 def profile_dir():
-    return Path(os.environ["DKP_PROFILE_DIR"])
+    # resolve(): на CI временная папка может прийти в виде короткого имени 8.3 (RUNNER~1)
+    return Path(os.environ["DKP_PROFILE_DIR"]).resolve()
