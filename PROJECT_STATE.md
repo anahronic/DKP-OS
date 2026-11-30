@@ -43,8 +43,8 @@
 | ID | Подзадача | Статус |
 |----|-----------|--------|
 | `DKP-DEV-001.01` | Event bus (core/events.py) | IMPLEMENTED |
-| `DKP-DEV-001.02` | Command registry (core/commands.py) | IN_PROGRESS |
-| `DKP-DEV-001.03` | Format registry with signature detection (core/formats.py) | APPROVED |
+| `DKP-DEV-001.02` | Command registry (core/commands.py) | IMPLEMENTED |
+| `DKP-DEV-001.03` | Format registry with signature detection (core/formats.py) | IN_PROGRESS |
 | `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | APPROVED |
 | `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | APPROVED |
 | `DKP-DEV-001.06` | Commands for existing File/Edit/View/PDF actions | APPROVED |

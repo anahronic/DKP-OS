@@ -238,12 +238,12 @@
         {
           "id": "DKP-DEV-001.02",
           "title": "Command registry (core/commands.py)",
-          "status": "IN_PROGRESS"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.03",
           "title": "Format registry with signature detection (core/formats.py)",
-          "status": "APPROVED"
+          "status": "IN_PROGRESS"
         },
         {
           "id": "DKP-DEV-001.04",
