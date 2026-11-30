@@ -18,7 +18,7 @@
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
 | `DKP-DEV-000` | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** |
-| `DKP-DEV-001` | Phase 1 — Universal Foundation | Claude Code | HIGH | **APPROVED** |
+| `DKP-DEV-001` | Phase 1 — Universal Foundation | Claude Code | HIGH | **IN_PROGRESS** |
 | `DKP-DEV-002` | Phase 2 — Development environment and AI agents | Claude Code | HIGH | **BLOCKED** |
 | `DKP-RD-001` | Feasibility of integrating professional open-source engines | Z.ai | HIGH | **ASSIGNED** |
 | `DKP-ARCH-001` | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **ASSIGNED** |
@@ -42,8 +42,8 @@
 
 | ID | Подзадача | Статус |
 |----|-----------|--------|
-| `DKP-DEV-001.01` | Event bus (core/events.py) | APPROVED |
-| `DKP-DEV-001.02` | Command registry (core/commands.py) | APPROVED |
+| `DKP-DEV-001.01` | Event bus (core/events.py) | IMPLEMENTED |
+| `DKP-DEV-001.02` | Command registry (core/commands.py) | IN_PROGRESS |
 | `DKP-DEV-001.03` | Format registry with signature detection (core/formats.py) | APPROVED |
 | `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | APPROVED |
 | `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | APPROVED |

@@ -7,7 +7,7 @@
 | ID | Задача | Исполнитель | Приоритет | Статус | Зависит от |
 |----|--------|-------------|-----------|--------|------------|
 | [`DKP-DEV-000`](#dkp-dev-000) | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** | — |
-| [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **APPROVED** | `DKP-DEV-000` |
+| [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **IN_PROGRESS** | `DKP-DEV-000` |
 | [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Development environment and AI agents | Claude Code | HIGH | **BLOCKED** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
 | [`DKP-RD-001`](#dkp-rd-001) | Feasibility of integrating professional open-source engines | Z.ai | HIGH | **ASSIGNED** | — |
 | [`DKP-ARCH-001`](#dkp-arch-001) | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **ASSIGNED** | `DKP-DEV-000`, `DKP-DEV-001`, `DKP-RD-001` |
@@ -45,7 +45,7 @@
 
 **Phase 1 — Universal Foundation**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** APPROVED
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
 * **Описание:** Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression.
 * **Зависимости:** `DKP-DEV-000`
 * **Критерии приёмки:** MASTER_ROADMAP.md Phase 1 task criteria; All 1.4.1 functions preserved (regression suite green); Release tag and DKP-QA-001 audit package prepared
@@ -57,8 +57,8 @@
 
 | Подзадача | Название | Статус |
 |-----------|----------|--------|
-| `DKP-DEV-001.01` | Event bus (core/events.py) | APPROVED |
-| `DKP-DEV-001.02` | Command registry (core/commands.py) | APPROVED |
+| `DKP-DEV-001.01` | Event bus (core/events.py) | IMPLEMENTED |
+| `DKP-DEV-001.02` | Command registry (core/commands.py) | IN_PROGRESS |
 | `DKP-DEV-001.03` | Format registry with signature detection (core/formats.py) | APPROVED |
 | `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | APPROVED |
 | `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | APPROVED |

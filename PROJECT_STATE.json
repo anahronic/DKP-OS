@@ -210,7 +210,7 @@
       "title": "Phase 1 — Universal Foundation",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "APPROVED",
+      "status": "IN_PROGRESS",
       "description": "Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression.",
       "depends_on": [
         "DKP-DEV-000"
@@ -233,12 +233,12 @@
         {
           "id": "DKP-DEV-001.01",
           "title": "Event bus (core/events.py)",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.02",
           "title": "Command registry (core/commands.py)",
-          "status": "APPROVED"
+          "status": "IN_PROGRESS"
         },
         {
           "id": "DKP-DEV-001.03",
