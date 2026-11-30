@@ -1,17 +1,20 @@
 ﻿# Ярлык DKPReadEditor.lnk с иконкой Dikenocracy (запуск без консоли через pythonw.exe).
 # В ярлык записывается AppUserModelID "DKPReadEditor.App" — тот же, что задаёт main.py,
 # поэтому ярлык, закреплённый на панели задач, и запущенное окно объединяются в одну кнопку.
-# Запуск: powershell -ExecutionPolicy Bypass -File tools\make_shortcut.ps1 [папка для ярлыка]
-param([string]$Dest = "")
+# Ярлык запускает контур Stable через tools\contours.py (docs\adr\0005): если стабильная версия
+# установлена — её, иначе рабочую копию. -Contour dev создаёт ярлык разрабатываемой версии.
+# Запуск: powershell -ExecutionPolicy Bypass -File tools\make_shortcut.ps1 [папка] [-Contour stable|dev]
+param([string]$Dest = "", [ValidateSet("stable", "dev")][string]$Contour = "stable")
 
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $Dest) { $Dest = $root }
-$lnk = Join-Path $Dest "DKPReadEditor.lnk"
+$name = if ($Contour -eq "dev") { "DKPReadEditor (Dev).lnk" } else { "DKPReadEditor.lnk" }
+$lnk = Join-Path $Dest $name
 
 $sh = New-Object -ComObject WScript.Shell
 $s = $sh.CreateShortcut($lnk)
 $s.TargetPath = Join-Path $root ".venv\Scripts\pythonw.exe"
-$s.Arguments = '"' + (Join-Path $root "main.py") + '"'
+$s.Arguments = '"' + (Join-Path $root "tools\contours.py") + '" ' + $Contour + '-run'
 $s.WorkingDirectory = $root
 $s.IconLocation = (Join-Path $root "DKPReadEditor.ico") + ",0"
 $s.Description = "DKPReadEditor: PDF, Word, e-books, LaTeX"  # WScript.Shell теряет кириллицу в описании

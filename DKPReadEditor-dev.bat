@@ -1,0 +1,4 @@
+@echo off
+rem DKP OS - контур Development: рабочая копия с изолированным профилем .dkp-profile\dev
+rem (настройки и данные стабильной версии не затрагиваются).
+start "" "%~dp0.venv\Scripts\pythonw.exe" "%~dp0tools\contours.py" dev-run %*

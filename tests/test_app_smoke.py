@@ -126,6 +126,36 @@ def test_missing_file_reports_warning(main_window, tmp_path, dialogs):
     assert dialogs.kinds("warning")
 
 
+_RUN_MAIN = """
+import runpy, sys
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+_exec = QApplication.exec
+def _short_exec(*_):
+    QTimer.singleShot(1500, QApplication.quit)
+    return _exec()
+QApplication.exec = _short_exec
+sys.argv = ["main.py"] + sys.argv[1:]
+runpy.run_path("main.py", run_name="__main__")
+"""
+
+
+def test_main_entry_point_starts_and_opens_file(tmp_path):
+    """Реальная точка входа: QApplication, тема, перевод, окно, открытие файла из командной строки."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    doc = S.make(tmp_path, ".docx")
+    env = dict(os.environ, DKP_PROFILE_DIR=str(tmp_path / "profile"), QT_QPA_PLATFORM="offscreen")
+    r = subprocess.run([sys.executable, "-c", _RUN_MAIN, doc], cwd=root, env=env, capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", timeout=90)
+    assert r.returncode == 0, r.stderr[-3000:]
+    assert "Traceback" not in r.stderr, r.stderr[-3000:]
+    assert (tmp_path / "profile" / "settings.ini").exists()   # недавние файлы записаны в изолированный профиль
+
+
 def test_language_switch_roundtrip(main_window):
     """Интерфейс строится и на английском (перевод применяется к уже созданным строкам)."""
     from dkpreadeditor import i18n

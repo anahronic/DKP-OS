@@ -9,7 +9,7 @@ from .i18n import _t
 from . import profile
 
 APP_NAME = "DKPReadEditor"
-APP_VERSION = "1.4"
+APP_VERSION = "1.4.1"
 
 
 def data_dir() -> Path:

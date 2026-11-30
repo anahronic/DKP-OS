@@ -1,32 +1,76 @@
-# DKPReadEditor
+# DKP OS
 
-Настольная программа для Windows (русский интерфейс):
+**DKP OS** — бесплатная свободная универсальная вычислительная среда для чтения, создания,
+редактирования, обработки, конвертации и исполнения любого цифрового контента. В перспективе это
+самостоятельная операционная система на базе Linux. Проект — первый практический шаг к
+Дикенократии (<https://dikenocracy.com>). Он создаётся не ради прибыли, а чтобы дать человечеству
+универсальный цифровой инструментарий: бесплатно, с открытым кодом, без рекламы, телеметрии и
+обязательной регистрации, с полноценной работой офлайн. Подробнее — **[MANIFESTO.md](MANIFESTO.md)**.
 
+> *English:* DKP OS is a free, open universal computing environment — and eventually a Linux-based
+> operating system — for reading, creating, editing, processing, converting and running any digital
+> content. It is the first practical step towards Dikenocracy: no paid editions, no ads, no hidden
+> telemetry, no mandatory registration, full offline operation; commercial AI services are optional.
+
+## Текущее состояние
+Основа DKP OS — настольное приложение **DKPReadEditor 1.4.1** (Windows). Это **Phase 0**
+(аудит, тесты, архитектура) из [дорожной карты](docs/MASTER_ROADMAP.md); дальше — Phase 1:
+модульное ядро. Подробно — [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md).
+
+Что умеет DKPReadEditor (русский и английский интерфейс):
 - **PDF** — просмотр, поиск, комментарии, заполнение форм, собственноручная и цифровая подпись,
-  проверка подписей, работа со страницами, защита паролем, экспорт (в т.ч. в Word), печать;
-- **документы** Word (DOCX, DOC), ODT, RTF, HTML — редактор с форматированием, таблицами и рисунками;
-- **текстовые файлы** любых видов — номера строк, кодировки, найти и заменить;
-- **LaTeX** в стиле Overleaf — исходник и PDF рядом, компиляция встроенным Tectonic, SyncTeX,
-  автодополнение, список ошибок, проекты из нескольких файлов;
-- **электронные книги** EPUB, FB2, MOBI, AZW3, CBZ — читалка с темами, шрифтами, оглавлением и
-  закладками, а также редактирование книг с сохранением в EPUB/FB2.
+  проверка подписей, работа со страницами, защита паролем, экспорт (в том числе в Word), печать.
+- **Документы** Word (DOCX, DOC), ODT, RTF, HTML — редактор с форматированием, таблицами и рисунками.
+- **Текстовые файлы** любых видов — номера строк, кодировки, поиск и замена.
+- **LaTeX** в стиле Overleaf: исходник и PDF рядом, компиляция встроенным Tectonic, SyncTeX,
+  автодополнение, список ошибок, проекты из нескольких файлов.
+- **Электронные книги** EPUB, FB2, MOBI, AZW3, CBZ — читалка с темами, шрифтами, оглавлением и
+  закладками, а также редактирование книг с сохранением в EPUB и FB2.
 
-Изменения сохраняются автоматически, все версии файлов хранятся в истории (`.dkp-history.sqlite` в
-папке проекта) с возможностью отката. Интерфейс на русском и английском, светлая и тёмная тема,
-настраиваемые шрифт интерфейса и панели инструментов.
+Изменения сохраняются автоматически. Все версии файлов хранятся в истории
+(`.dkp-history.sqlite` в папке проекта), к любой можно откатиться. Фактическая поддержка
+форматов — в [docs/FORMAT_REGISTRY.md](docs/FORMAT_REGISTRY.md).
 
-## Запуск
+## Установка и запуск (Windows)
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt -c constraints.txt
+```
+* **`DKPReadEditor.bat`** или ярлык `DKPReadEditor.lnk` (создаётся `tools\make_shortcut.ps1`) —
+  стабильная версия (контур Stable). Если она не установлена, запускается рабочая копия.
+* **`DKPReadEditor-dev.bat`** — разрабатываемая версия с отдельным профилем настроек (контур
+  Development).
+* Напрямую: `.venv\Scripts\python.exe main.py [файлы …]`. Файлы можно перетаскивать в окно.
 
-Двойной щелчок по ярлыку **`DKPReadEditor`** (иконка Dikenocracy) или по **`DKPReadEditor.bat`**, или `.venv\Scripts\python.exe main.py [файлы ...]`.
-Файлы можно перетаскивать прямо в окно.
+Контуры Stable, Development и Testing описаны в [ADR 0005](docs/adr/0005-stable-development-testing.md).
+
+## Тесты
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -c constraints.txt
+.venv\Scripts\python.exe -m pytest
+```
+Тесты используют только синтетические документы и изолированный профиль. Они автоматически
+запускаются в GitHub Actions. План тестирования — [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
 
 ## Документация
-
-Подробное руководство по всем функциям — **[ДОКУМЕНТАЦИЯ.md](ДОКУМЕНТАЦИЯ.md)**
-(по-английски — **[DOCUMENTATION_EN.md](DOCUMENTATION_EN.md)**), в программе —
-**Справка → Руководство пользователя (F1)**.
+| Для кого | Документ |
+|----------|----------|
+| Пользователям | [ДОКУМЕНТАЦИЯ.md](ДОКУМЕНТАЦИЯ.md) · [DOCUMENTATION_EN.md](DOCUMENTATION_EN.md) · в программе: **Справка → Руководство (F1)** |
+| Миссия | [MANIFESTO.md](MANIFESTO.md) |
+| Разработчикам и ИИ-агентам | [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md) |
+| Архитектура и планы | [ARCHITECTURE](docs/ARCHITECTURE.md) · [MASTER_ROADMAP](docs/MASTER_ROADMAP.md) · [PROJECT_STATE](docs/PROJECT_STATE.md) · [ADR](docs/adr/README.md) |
+| Возможности | [FORMAT_REGISTRY](docs/FORMAT_REGISTRY.md) · [FEATURE_MATRIX](docs/FEATURE_MATRIX.md) · [COMPATIBILITY_MATRIX](docs/COMPATIBILITY_MATRIX.md) · [KNOWN_LIMITATIONS](docs/KNOWN_LIMITATIONS.md) |
+| Качество и безопасность | [TEST_PLAN](docs/TEST_PLAN.md) · [SECURITY_MODEL](docs/SECURITY_MODEL.md) · [AI_INTEGRATION](docs/AI_INTEGRATION.md) |
+| Зависимости и лицензии | [DEPENDENCIES](docs/DEPENDENCIES.md) · [LICENSE_MATRIX](docs/LICENSE_MATRIX.md) |
+| История | [CHANGELOG.md](CHANGELOG.md) · отчёты этапов: [docs/reports/](docs/reports/) |
+| Исходное ТЗ | [DKP OS.md](DKP%20OS.md) |
 
 ## Технологии
+Python 3.12, PySide6 (Qt 6), PyMuPDF, pyHanko, python-docx, olefile, lxml, Pillow, cryptography,
+Tectonic (скачивается программой при первой компиляции LaTeX).
 
-Python 3.12, PySide6 (Qt 6), PyMuPDF, pyHanko, python-docx, olefile, lxml, Tectonic
-(`tools\tectonic.exe`). Зависимости — `requirements.txt`.
+## Лицензия
+**Лицензия проекта ещё не выбрана** — решение за владельцем. Рекомендация — AGPL-3.0-or-later
+([ADR 0006](docs/adr/0006-project-license.md)). Пока файла LICENSE нет, действуют условия
+авторского права по умолчанию. Лицензии зависимостей — в
+[docs/LICENSE_MATRIX.md](docs/LICENSE_MATRIX.md).
