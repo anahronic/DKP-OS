@@ -31,6 +31,8 @@ from .i18n import _t
 from .core.handlers import REGISTRY as HANDLERS
 from .core.events import BUS
 from .core.tabs import capabilities as tab_capabilities, tab_info
+from .core.commands import REGISTRY as COMMANDS
+from .shell.commands_ui import bind, ensure_command, register_contexts
 from .studios import register_builtin
 
 OPEN_FILTER = (_t("Все поддерживаемые (*.pdf *.docx *.doc *.odt *.rtf *.txt *.md *.htm *.html *.csv *.log *.ini "
@@ -55,6 +57,8 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         register_builtin(HANDLERS)  # встроенные студии (идемпотентно)
+        COMMANDS.services["main_window"] = self  # обработчики команд работают с текущим окном
+        register_contexts(lambda: COMMANDS.services.get("main_window"))
         self.setWindowTitle(APP_NAME)
         self.resize(1300, 860)
         self.setAcceptDrops(True)
@@ -133,14 +137,26 @@ class MainWindow(QMainWindow):
         self._fill_recent_list()
         return w
 
-    def _act(self, text, slot=None, shortcut=None, checkable=False, tip=None, icon=None):
+    def _act(self, text, slot=None, shortcut=None, checkable=False, tip=None, icon=None, cmd=None, run=None,
+             context=(), perms=()):
+        """QAction; при ``cmd`` действие выполняется через реестр команд (ADR-0003, DKP-DEV-001.06).
+        ``run(main_window, params)`` — обработчик; по умолчанию вызывается метод окна с именем слота."""
         a = QAction(text, self)
         if shortcut:
             a.setShortcuts([QKeySequence(s) for s in shortcut] if isinstance(shortcut, list)
                            else [QKeySequence(shortcut)])
-        if slot:
-            a.triggered.connect(slot)
         a.setCheckable(checkable)
+        if cmd:
+            if run is None:
+                name = slot.__name__
+                run = ((lambda mw, p, n=name: getattr(mw, n)(p["on"])) if checkable
+                       else (lambda mw, p, n=name: getattr(mw, n)()))
+            ensure_command(cmd, text, run, checkable=checkable, context=context, permissions=perms,
+                           shortcut=(shortcut[0] if isinstance(shortcut, list) else shortcut or ""),
+                           description=tip or "")
+            bind(a, cmd, on_error=lambda e: self.statusBar().showMessage(_t(f"Ошибка: {e.message}"), 8000))
+        elif slot:
+            a.triggered.connect(slot)
         if tip:
             a.setToolTip(tip)
         if icon is not None:
@@ -150,55 +166,85 @@ class MainWindow(QMainWindow):
     def _build_actions(self):
         S = QStyle
         A = self._act
-        self.act_open = A(_t("Открыть…"), self.open_dialog, "Ctrl+O", icon=S.SP_DialogOpenButton)
-        self.act_save = A(_t("Сохранить"), self.save, "Ctrl+S", icon=S.SP_DialogSaveButton)
-        self.act_save_as = A(_t("Сохранить как…"), self.save_as, "Ctrl+Shift+S")
-        self.act_protect = A(_t("Защитить паролем (сохранить копию)…"), self.save_protected)
-        self.act_print = A(_t("Печать…"), self.print_doc, "Ctrl+P")
-        self.act_props = A(_t("Свойства документа…"), self.properties, "Ctrl+D")
-        self.act_close = A(_t("Закрыть вкладку"), lambda: self.close_tab(self.tabs.currentIndex()), "Ctrl+W")
-        self.act_undo = A(_t("Отменить"), self.undo, "Ctrl+Z", icon=S.SP_ArrowBack)
-        self.act_redo = A(_t("Повторить"), self.redo, ["Ctrl+Y", "Ctrl+Shift+Z"], icon=S.SP_ArrowForward)
-        self.act_copy = A(_t("Копировать текст"), self.copy, "Ctrl+C")
-        self.act_select_all = A(_t("Выделить всё"), self.select_all, "Ctrl+A")
-        self.act_find = A(_t("Найти…"), self.focus_search, "Ctrl+F")
-        self.act_replace = A(_t("Найти и заменить…"), lambda: hasattr(self.ctab, "show_replace") and self.ctab.show_replace(),
-                             "Ctrl+H")
-        self.act_new_latex = A(_t("Новый документ LaTeX…"), self.new_latex_doc)
-        self.act_edit_book = A(_t("Открыть книгу для редактирования…"), self.edit_book_dialog)
-        self.act_new_doc = A(_t("Новый документ (Word)"), lambda: self.new_text_doc(True), "Ctrl+N")
-        self.act_new_txt = A(_t("Новый текстовый файл"), lambda: self.new_text_doc(False), "Ctrl+Shift+T")
-        self.act_export_pdf = A(_t("Сохранить как PDF…"), self.text_to_pdf)
-        self.act_page_setup = A(_t("Параметры страницы…"), lambda: self.ctab and self.ctab.page_setup(),
+        P, D, AN, PG = ("tab.pdf",), ("tab.document",), ("tab.any",), ("tab.paged",)
+        self.act_open = A(_t("Открыть…"), self.open_dialog, "Ctrl+O", icon=S.SP_DialogOpenButton,
+                          cmd="file.open", perms={"ui", "read"})
+        self.act_save = A(_t("Сохранить"), self.save, "Ctrl+S", icon=S.SP_DialogSaveButton,
+                          cmd="file.save", context=AN, perms={"write"})
+        self.act_save_as = A(_t("Сохранить как…"), self.save_as, "Ctrl+Shift+S",
+                             cmd="file.save_as", context=AN, perms={"ui", "write"})
+        self.act_protect = A(_t("Защитить паролем (сохранить копию)…"), self.save_protected,
+                             cmd="pdf.save_protected_copy", context=P, perms={"ui", "write"})
+        self.act_print = A(_t("Печать…"), self.print_doc, "Ctrl+P", cmd="file.print", context=AN, perms={"ui"})
+        self.act_props = A(_t("Свойства документа…"), self.properties, "Ctrl+D",
+                           cmd="pdf.properties", context=P, perms={"ui"})
+        self.act_close = A(_t("Закрыть вкладку"), None, "Ctrl+W", cmd="file.close_tab", context=AN,
+                           run=lambda mw, p: mw.close_tab(mw.tabs.currentIndex()))
+        self.act_undo = A(_t("Отменить"), self.undo, "Ctrl+Z", icon=S.SP_ArrowBack,
+                          cmd="edit.undo", context=AN, perms={"write"})
+        self.act_redo = A(_t("Повторить"), self.redo, ["Ctrl+Y", "Ctrl+Shift+Z"], icon=S.SP_ArrowForward,
+                          cmd="edit.redo", context=AN, perms={"write"})
+        self.act_copy = A(_t("Копировать текст"), self.copy, "Ctrl+C", cmd="edit.copy", context=AN, perms={"read"})
+        self.act_select_all = A(_t("Выделить всё"), self.select_all, "Ctrl+A", cmd="edit.select_all", context=AN)
+        self.act_find = A(_t("Найти…"), self.focus_search, "Ctrl+F", cmd="edit.find")
+        self.act_replace = A(_t("Найти и заменить…"), None, "Ctrl+H", cmd="edit.replace", context=("tab.replace",),
+                             perms={"ui"}, run=lambda mw, p: mw.ctab.show_replace())
+        self.act_new_latex = A(_t("Новый документ LaTeX…"), self.new_latex_doc,
+                               cmd="file.new_latex", perms={"ui", "write"})
+        self.act_edit_book = A(_t("Открыть книгу для редактирования…"), self.edit_book_dialog,
+                               cmd="file.edit_book", perms={"ui", "read"})
+        self.act_new_doc = A(_t("Новый документ (Word)"), None, "Ctrl+N", cmd="file.new_document",
+                             run=lambda mw, p: mw.new_text_doc(True))
+        self.act_new_txt = A(_t("Новый текстовый файл"), None, "Ctrl+Shift+T", cmd="file.new_text",
+                             run=lambda mw, p: mw.new_text_doc(False))
+        self.act_export_pdf = A(_t("Сохранить как PDF…"), self.text_to_pdf, cmd="file.export_pdf", context=D,
+                                perms={"ui", "write"})
+        self.act_page_setup = A(_t("Параметры страницы…"), None, cmd="file.page_setup", context=PG, perms={"ui"},
+                                run=lambda mw, p: mw.ctab.page_setup(),
                                 tip=_t("Размер бумаги, ориентация и поля документа"))
-        self.act_ruler = A(_t("Линейка"), self.toggle_ruler, checkable=True,
+        self.act_ruler = A(_t("Линейка"), self.toggle_ruler, checkable=True, cmd="view.ruler",
                            tip=_t("Линейка над документом: поля страницы и отступы абзаца"))
         self.act_ruler.setChecked(settings().value("ui/ruler", True, type=bool))
-        self.act_find_next = A(_t("Найти далее"), lambda: self.search_step(True), "F3")
-        self.act_find_prev = A(_t("Найти ранее"), lambda: self.search_step(False), "Shift+F3")
+        self.act_find_next = A(_t("Найти далее"), None, "F3", cmd="edit.find_next",
+                               run=lambda mw, p: mw.search_step(True))
+        self.act_find_prev = A(_t("Найти ранее"), None, "Shift+F3", cmd="edit.find_previous",
+                               run=lambda mw, p: mw.search_step(False))
 
-        self.act_zoom_in = A(_t("Увеличить"), lambda: self.zoom_step(1), ["Ctrl++", "Ctrl+="])
-        self.act_zoom_out = A(_t("Уменьшить"), lambda: self.zoom_step(-1), "Ctrl+-")
-        self.act_zoom_100 = A(_t("Фактический размер"), lambda: self.zoom_step(0), "Ctrl+0")
-        self.act_fit_page = A(_t("Страница целиком"), lambda: self.cur and self.cur.fit_page(), "Ctrl+1")
-        self.act_fit_width = A(_t("По ширине"), self.fit_width, "Ctrl+2")
+        self.act_zoom_in = A(_t("Увеличить"), None, ["Ctrl++", "Ctrl+="], cmd="view.zoom_in", context=AN,
+                             run=lambda mw, p: mw.zoom_step(1))
+        self.act_zoom_out = A(_t("Уменьшить"), None, "Ctrl+-", cmd="view.zoom_out", context=AN,
+                              run=lambda mw, p: mw.zoom_step(-1))
+        self.act_zoom_100 = A(_t("Фактический размер"), None, "Ctrl+0", cmd="view.zoom_reset", context=AN,
+                              run=lambda mw, p: mw.zoom_step(0))
+        self.act_fit_page = A(_t("Страница целиком"), None, "Ctrl+1", cmd="view.fit_page", context=P,
+                              run=lambda mw, p: mw.cur.fit_page())
+        self.act_fit_width = A(_t("По ширине"), self.fit_width, "Ctrl+2", cmd="view.fit_width", context=AN)
         self.act_full_width = A(_t("Документ во всю ширину окна"), self.toggle_full_width, "Ctrl+3", checkable=True,
+                                cmd="view.full_width",
                                 tip=_t("Режим чтения: текст документа занимает всю ширину окна"))
         self.act_full_width.setChecked(settings().value("text/full_width", False, type=bool))
-        self.act_two_pages = A(_t("Разворот (две страницы)"), self.toggle_two_pages, checkable=True)
-        self.act_sidebar = A(_t("Боковая панель"), self.toggle_sidebar, "F4", checkable=True)
+        self.act_two_pages = A(_t("Разворот (две страницы)"), self.toggle_two_pages, checkable=True,
+                               cmd="view.two_pages")
+        self.act_sidebar = A(_t("Боковая панель"), self.toggle_sidebar, "F4", checkable=True, cmd="view.sidebar")
         self.act_sidebar.setChecked(True)
-        self.act_night = A(_t("Ночной режим страниц"), self.toggle_night, checkable=True)
-        self.act_fields = A(_t("Подсветка полей форм"), self.toggle_fields, checkable=True)
+        self.act_night = A(_t("Ночной режим страниц"), self.toggle_night, checkable=True, cmd="view.night")
+        self.act_fields = A(_t("Подсветка полей форм"), self.toggle_fields, checkable=True, cmd="view.form_fields")
         self.act_fields.setChecked(True)
-        self.act_fullscreen = A(_t("Полноэкранный режим"), self.toggle_fullscreen, ["F11", "Ctrl+L"], checkable=True)
-        self.act_first = A(_t("Первая страница"), lambda: self.cur and self.cur.go_to_page(0), "Home")
-        self.act_last = A(_t("Последняя страница"), lambda: self.cur and self.cur.go_to_page(len(self.cur.doc) - 1), "End")
-        self.act_prev = A(_t("Предыдущая страница"), self.prev_page, ["Left", "PgUp"], icon=S.SP_ArrowUp)
-        self.act_next = A(_t("Следующая страница"), self.next_page, ["Right", "PgDown"], icon=S.SP_ArrowDown)
-        self.act_goto = A(_t("Перейти к странице…"), self.goto_dialog, "Ctrl+Shift+N")
-        self.act_read = A(_t("Читать страницу вслух"), self.read_aloud, "Ctrl+Shift+Y")
-        self.act_read_stop = A(_t("Остановить чтение"), self.stop_reading)
+        self.act_fullscreen = A(_t("Полноэкранный режим"), self.toggle_fullscreen, ["F11", "Ctrl+L"], checkable=True,
+                                cmd="view.fullscreen")
+        self.act_first = A(_t("Первая страница"), None, "Home", cmd="view.first_page", context=P,
+                           run=lambda mw, p: mw.cur.go_to_page(0))
+        self.act_last = A(_t("Последняя страница"), None, "End", cmd="view.last_page", context=P,
+                          run=lambda mw, p: mw.cur.go_to_page(len(mw.cur.doc) - 1))
+        self.act_prev = A(_t("Предыдущая страница"), self.prev_page, ["Left", "PgUp"], icon=S.SP_ArrowUp,
+                          cmd="view.previous_page", context=P)
+        self.act_next = A(_t("Следующая страница"), self.next_page, ["Right", "PgDown"], icon=S.SP_ArrowDown,
+                          cmd="view.next_page", context=P)
+        self.act_goto = A(_t("Перейти к странице…"), self.goto_dialog, "Ctrl+Shift+N", cmd="view.goto_page",
+                          context=P, perms={"ui"})
+        self.act_read = A(_t("Читать страницу вслух"), self.read_aloud, "Ctrl+Shift+Y", cmd="view.read_aloud",
+                          context=AN)
+        self.act_read_stop = A(_t("Остановить чтение"), self.stop_reading, cmd="view.stop_reading")
 
         # инструменты
         self.tool_group = QActionGroup(self)
@@ -232,34 +278,46 @@ class MainWindow(QMainWindow):
         m.addAction(self.act_new_latex)
         m.addAction(self.act_open)
         m.addAction(self.act_edit_book)
-        self.act_edit_pdf = m.addAction(_t("Редактировать текст PDF…"), self.pdf_to_editor)
+        self.act_edit_pdf = self._act(_t("Редактировать текст PDF…"), self.pdf_to_editor, cmd="pdf.to_editor",
+                                      context=("tab.pdf",))
+        m.addAction(self.act_edit_pdf)
         self.act_edit_pdf.setToolTip(_t("Перенести текст, шрифты и рисунки PDF в редактор документов"))
         m.addSeparator()
-        self.act_project = m.addAction(_t("Папка проекта…"), self.choose_project_dir)
-        self.act_history = m.addAction(_t("История изменений…"), self.show_history, QKeySequence("Ctrl+Alt+Z"))
+        self.act_project = self._act(_t("Папка проекта…"), self.choose_project_dir, cmd="file.project_folder",
+                                     perms={"ui"})
+        m.addAction(self.act_project)
+        self.act_history = self._act(_t("История изменений…"), self.show_history, "Ctrl+Alt+Z",
+                                     cmd="file.history", perms={"ui"})
+        m.addAction(self.act_history)
         self.recent_menu = m.addMenu(_t("Недавние файлы"))
         self._fill_recent_menu()
-        m.addAction(_t("Объединить файлы в один PDF…"), self.merge_files)
-        m.addAction(_t("Создать PDF из изображений…"), self.pdf_from_images)
+        m.addAction(self._act(_t("Объединить файлы в один PDF…"), self.merge_files, cmd="pdf.merge_files",
+                              perms={"ui", "read"}))
+        m.addAction(self._act(_t("Создать PDF из изображений…"), self.pdf_from_images, cmd="pdf.from_images",
+                              perms={"ui", "read"}))
         m.addSeparator()
         m.addAction(self.act_save)
         m.addAction(self.act_save_as)
         m.addAction(self.act_protect)
-        self.act_optimize = m.addAction(_t("Сохранить уменьшенный размер…"), self.save_optimized)
+        self.act_optimize = self._act(_t("Сохранить уменьшенный размер…"), self.save_optimized,
+                                      cmd="pdf.save_optimized_copy", context=("tab.pdf",), perms={"ui", "write"})
+        m.addAction(self.act_optimize)
         ex = m.addMenu(_t("Экспорт PDF"))
         self.export_menu = ex
-        ex.addAction(_t("Страницы в изображения (PNG/JPG)…"), self.export_images)
-        ex.addAction(_t("Текст (TXT)…"), self.export_text)
-        ex.addAction(_t("Документ Word (DOCX)…"), self.export_docx)
+        for text, slot, cid in ((_t("Страницы в изображения (PNG/JPG)…"), self.export_images, "pdf.export_images"),
+                                (_t("Текст (TXT)…"), self.export_text, "pdf.export_text"),
+                                (_t("Документ Word (DOCX)…"), self.export_docx, "pdf.export_docx")):
+            ex.addAction(self._act(text, slot, cmd=cid, context=("tab.pdf",), perms={"ui", "write"}))
         m.addAction(self.act_export_pdf)
-        ex.addAction(_t("Документ как изображения в PDF (растровая копия)…"), self.export_rasterized)
+        ex.addAction(self._act(_t("Документ как изображения в PDF (растровая копия)…"), self.export_rasterized,
+                               cmd="pdf.export_rasterized", context=("tab.pdf",), perms={"ui", "write"}))
         m.addSeparator()
         m.addAction(self.act_page_setup)
         m.addAction(self.act_print)
         m.addAction(self.act_props)
         m.addSeparator()
         m.addAction(self.act_close)
-        m.addAction(_t("Выход"), self.close, QKeySequence("Ctrl+Q"))
+        m.addAction(self._act(_t("Выход"), None, "Ctrl+Q", cmd="app.quit", run=lambda mw, p: mw.close()))
 
         m = mb.addMenu(_t("&Правка"))
         m.addAction(self.act_undo)
@@ -273,7 +331,8 @@ class MainWindow(QMainWindow):
         m.addAction(self.act_find_prev)
         m.addAction(self.act_replace)
         m.addSeparator()
-        m.addAction(_t("Настройки…"), self.open_settings, QKeySequence("Ctrl+,"))
+        m.addAction(self._act(_t("Настройки…"), None, "Ctrl+,", cmd="app.settings", perms={"ui"},
+                              run=lambda mw, p: mw.open_settings()))
 
         m = mb.addMenu(_t("&Вид"))
         for a in (self.act_zoom_in, self.act_zoom_out, self.act_zoom_100, self.act_fit_page,
@@ -308,8 +367,10 @@ class MainWindow(QMainWindow):
         for k, name in enumerate(STAMP_NAMES_RU):
             sm.addAction(name, lambda k=k: self.use_stamp(k))
         m.addSeparator()
-        m.addAction(_t("Сделать комментарии постоянными (сгладить)…"), self.flatten)
-        m.addAction(_t("Удалить все комментарии…"), self.delete_all_annots)
+        m.addAction(self._act(_t("Сделать комментарии постоянными (сгладить)…"), self.flatten,
+                              cmd="pdf.annotations.flatten", context=("tab.pdf",), perms={"write"}))
+        m.addAction(self._act(_t("Удалить все комментарии…"), self.delete_all_annots,
+                              cmd="pdf.annotations.delete_all", context=("tab.pdf",), perms={"write"}))
 
         m = mb.addMenu(_t("&Заполнить и подписать"))
         self.pdf_menus.append(m)
@@ -318,38 +379,55 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         self.sign_menu = m.addMenu(_t("✍ Подписать собственноручно"))
         self.sign_menu.aboutToShow.connect(self._fill_sign_menu)
-        m.addAction(_t("Управление сохранёнными подписями…"), self.manage_signatures)
+        m.addAction(self._act(_t("Управление сохранёнными подписями…"), self.manage_signatures,
+                              cmd="sign.manage_signatures", perms={"ui"}))
         m.addSeparator()
         m.addAction(self.tool_actions[Tool.DIGSIG])
-        m.addAction(_t("🔏 Невидимая цифровая подпись…"), self.sign_invisible)
-        m.addAction(_t("🛡 Проверить подписи…"), self.verify_signatures)
+        m.addAction(self._act(_t("🔏 Невидимая цифровая подпись…"), self.sign_invisible,
+                              cmd="sign.invisible_signature", context=("tab.pdf",), perms={"ui", "write"}))
+        m.addAction(self._act(_t("🛡 Проверить подписи…"), self.verify_signatures,
+                              cmd="sign.verify", context=("tab.pdf",), perms={"ui", "read"}))
         m.addSeparator()
-        m.addAction(_t("Создать цифровое удостоверение (сертификат)…"), self.create_certificate)
-        m.addAction(_t("Доверенные сертификаты…"), self.manage_trust)
+        m.addAction(self._act(_t("Создать цифровое удостоверение (сертификат)…"), self.create_certificate,
+                              cmd="sign.create_certificate", perms={"ui", "write"}))
+        m.addAction(self._act(_t("Доверенные сертификаты…"), self.manage_trust, cmd="sign.trusted_certificates",
+                              perms={"ui"}))
 
         m = mb.addMenu(_t("&Страницы"))
         self.pdf_menus.append(m)
-        m.addAction(_t("Повернуть по часовой"), lambda: self._pages_op("rot", 90), QKeySequence("Ctrl+Shift+="))
-        m.addAction(_t("Повернуть против часовой"), lambda: self._pages_op("rot", -90), QKeySequence("Ctrl+Shift+-"))
-        m.addAction(_t("Повернуть все страницы…"), self.rotate_all)
+        A, W = self._act, {"write"}
+        m.addAction(A(_t("Повернуть по часовой"), None, "Ctrl+Shift+=", cmd="pdf.pages.rotate_cw", context=("tab.pdf",),
+                      perms=W, run=lambda mw, p: mw._pages_op("rot", 90)))
+        m.addAction(A(_t("Повернуть против часовой"), None, "Ctrl+Shift+-", cmd="pdf.pages.rotate_ccw", context=("tab.pdf",),
+                      perms=W, run=lambda mw, p: mw._pages_op("rot", -90)))
+        m.addAction(A(_t("Повернуть все страницы…"), self.rotate_all, cmd="pdf.pages.rotate_all", context=("tab.pdf",),
+                      perms={"ui", "write"}))
         m.addSeparator()
-        m.addAction(_t("Вставить пустую страницу"), lambda: self.cur and self.cur.insert_blank(self.cur.current_page))
-        m.addAction(_t("Вставить страницы из файла…"), lambda: self.cur and self.insert_from_file(self.cur.current_page))
-        m.addAction(_t("Извлечь страницы…"), lambda: self.cur and self.extract_pages(None))
-        m.addAction(_t("Разделить документ…"), self.split_document)
+        m.addAction(A(_t("Вставить пустую страницу"), None, cmd="pdf.pages.insert_blank", context=("tab.pdf",), perms=W,
+                      run=lambda mw, p: mw.cur.insert_blank(mw.cur.current_page)))
+        m.addAction(A(_t("Вставить страницы из файла…"), None, cmd="pdf.pages.insert_from_file", context=("tab.pdf",),
+                      perms={"ui", "read", "write"}, run=lambda mw, p: mw.insert_from_file(mw.cur.current_page)))
+        m.addAction(A(_t("Извлечь страницы…"), None, cmd="pdf.pages.extract", context=("tab.pdf",), perms={"ui", "write"},
+                      run=lambda mw, p: mw.extract_pages(None)))
+        m.addAction(A(_t("Разделить документ…"), self.split_document, cmd="pdf.pages.split", context=("tab.pdf",),
+                      perms={"ui", "write"}))
         m.addSeparator()
-        m.addAction(_t("Переместить страницу вверх"), lambda: self.cur and self.cur.move_page(self.cur.current_page, -1))
-        m.addAction(_t("Переместить страницу вниз"), lambda: self.cur and self.cur.move_page(self.cur.current_page, 1))
+        m.addAction(A(_t("Переместить страницу вверх"), None, cmd="pdf.pages.move_up", context=("tab.pdf",), perms=W,
+                      run=lambda mw, p: mw.cur.move_page(mw.cur.current_page, -1)))
+        m.addAction(A(_t("Переместить страницу вниз"), None, cmd="pdf.pages.move_down", context=("tab.pdf",), perms=W,
+                      run=lambda mw, p: mw.cur.move_page(mw.cur.current_page, 1)))
         m.addSeparator()
-        m.addAction(_t("Удалить страницы…"), self.delete_pages_dialog)
+        m.addAction(A(_t("Удалить страницы…"), self.delete_pages_dialog, cmd="pdf.pages.delete", context=("tab.pdf",),
+                      perms={"ui", "write"}))
 
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
         self.tools_menu.aboutToShow.connect(self._fill_tools_menu)
 
         m = mb.addMenu(_t("&Справка"))
-        m.addAction(_t("Руководство пользователя"), self.show_manual, QKeySequence("F1"))
-        m.addAction(_t("Горячие клавиши"), lambda: ShortcutsDialog(self).exec())
-        m.addAction(_t("О программе"), self.about)
+        m.addAction(self._act(_t("Руководство пользователя"), self.show_manual, "F1", cmd="help.manual"))
+        m.addAction(self._act(_t("Горячие клавиши"), None, cmd="help.shortcuts", perms={"ui"},
+                              run=lambda mw, p: ShortcutsDialog(mw).exec()))
+        m.addAction(self._act(_t("О программе"), self.about, cmd="help.about", perms={"ui"}))
 
     def _build_toolbars(self):
         tb = QToolBar(_t("Основная"))

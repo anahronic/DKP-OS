@@ -53,7 +53,7 @@
 * **Коммиты:** —
 * **Тесты:** —
 * **Результаты проверки:** —
-* **Известные ограничения:** —
+* **Известные ограничения:** DKP-DEV-001.06: annotation tool actions (QActionGroup), stamp/sign/recent/tools submenus and toolbar widgets are not yet commands
 
 | Подзадача | Название | Статус |
 |-----------|----------|--------|
@@ -62,10 +62,10 @@
 | `DKP-DEV-001.03` | Format registry with signature detection (core/formats.py) | IMPLEMENTED |
 | `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | IMPLEMENTED |
 | `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | IMPLEMENTED |
-| `DKP-DEV-001.06` | Commands for existing File/Edit/View/PDF actions | APPROVED |
+| `DKP-DEV-001.06` | Commands for existing File/Edit/View/PDF actions | IMPLEMENTED |
 | `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | APPROVED |
 | `DKP-DEV-001.08` | Contextual toolbars declared by studios | APPROVED |
-| `DKP-DEV-001.09` | Command palette | APPROVED |
+| `DKP-DEV-001.09` | Command palette | IN_PROGRESS |
 | `DKP-DEV-001.10` | Platform layer (core/platform.py), Linux CI | APPROVED |
 | `DKP-DEV-001.11` | RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI | APPROVED |
 | `DKP-DEV-001.12` | Universal workspace prototype (docks, file tree, log, session restore) | APPROVED |
