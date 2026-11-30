@@ -18,7 +18,7 @@ from .canvas import Tool, STAMPS
 from .doctab import DocumentTab
 from .texttab import TextDocTab
 from .booktab import BookTab
-from .latextab import LatexTab, LATEX_EXTS
+from .latextab import LatexTab
 from .dialogs import (SignatureDialog, ManageSignaturesDialog, CreateCertificateDialog,
                       DigitalSignDialog, VerifyDialog, PropertiesDialog, AnnotPropertiesDialog,
                       ProtectDialog, SettingsDialog, ExportImagesDialog, ShortcutsDialog,
@@ -28,6 +28,8 @@ from . import theme, history
 from .toolbars import REGISTRY
 from .prefs import PreferencesDialog
 from .i18n import _t
+from .core.handlers import REGISTRY as HANDLERS
+from .studios import register_builtin
 
 OPEN_FILTER = (_t("Все поддерживаемые (*.pdf *.docx *.doc *.odt *.rtf *.txt *.md *.htm *.html *.csv *.log *.ini "
                "*.json *.xml *.xps *.epub *.fb2 *.fbz *.zip *.mobi *.azw *.azw3 *.cbz *.tex *.bib "
@@ -50,6 +52,7 @@ STAMP_NAMES_RU = [_t("Утверждено (Approved)"), _t("Как есть (As
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
+        register_builtin(HANDLERS)  # встроенные студии (идемпотентно)
         self.setWindowTitle(APP_NAME)
         self.resize(1300, 860)
         self.setAcceptDrops(True)
@@ -688,13 +691,11 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, APP_NAME, _t(f"Файл не найден:\n{path}"))
             self._remove_recent(path)
             return None
-        ext = officeio.ext_of(path)
-        if ext in LATEX_EXTS:
-            return self.open_latex(path)
-        if bookio.is_book(path):
-            return self.open_book(path)
-        if officeio.is_document(path):
-            return self.open_text(path)
+        # формат распознаётся реестром форматов, вкладку создаёт обработчик студии (DKP-DEV-001.04)
+        return HANDLERS.open(self, path)
+
+    def open_pdf_view(self, path):
+        """PDF и всё, что открывает MuPDF (XPS, изображения, SVG…); нераспознанный текст — в редактор."""
         try:
             doc = fitz.open(path)
         except Exception as e:

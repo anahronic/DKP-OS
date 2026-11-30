@@ -74,7 +74,11 @@ def test_detect_cbz_fbz_and_generic_zip(tmp_path):
     plain = tmp_path / "data.zip"
     with zipfile.ZipFile(plain, "w") as z:
         z.writestr("readme.txt", "x")
-    assert REGISTRY.detect(str(cbz)).format.id == "cbz"
+    # .zip с изображениями остаётся zip (в 1.4 он открывался через MuPDF), .cbz и без расширения — cbz
+    assert REGISTRY.detect(str(cbz)).format.id == "zip"
+    for name in ("comic.cbz", "comic_noext"):
+        shutil.copy(cbz, tmp_path / name)
+        assert REGISTRY.detect(str(tmp_path / name)).format.id == "cbz"
     assert REGISTRY.detect(str(fbz)).format.id == "fbz"
     assert REGISTRY.detect(str(plain)).format.id == "zip"
 

@@ -248,12 +248,12 @@
         {
           "id": "DKP-DEV-001.04",
           "title": "Handler registry; open_path via registry (core/handlers.py)",
-          "status": "IN_PROGRESS"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.05",
           "title": "Unified tab protocol (core/tabs.py)",
-          "status": "APPROVED"
+          "status": "IN_PROGRESS"
         },
         {
           "id": "DKP-DEV-001.06",
