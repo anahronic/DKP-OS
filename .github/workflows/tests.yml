@@ -36,9 +36,13 @@ jobs:
       - name: Run tests (без сетевых)
         run: python -m pytest -m "not network" --junitxml=test-results.xml
 
+      - name: Report failing tests as annotations
+        if: failure()
+        run: python tools/ci_annotate.py test-results.xml
+
       - name: License inventory
         if: always()
-        run: python -m pip_licenses --format=markdown --with-urls --order=license --output-file=licenses.md
+        run: python -m piplicenses --format=markdown --with-urls --order=license --output-file=licenses.md
 
       - uses: actions/upload-artifact@v7
         if: always()
