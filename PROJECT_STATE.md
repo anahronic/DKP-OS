@@ -7,16 +7,16 @@
 **Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
 Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
 
-**Следующее действие:** DKP-INFRA-004 (backup/DR: tools/backup.py, RECOVERY.md, tested restore), then DKP-DEV-001.07
+**Следующее действие:** DKP-DEV-001.07 — split MainWindow: move PDF operations into studios/pdf (then .08, .14, .16-.18, .15)
 
-**Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `3f964284e649ce53a1f0999356f07c7f7ea1b707`
+**Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `38be3fa9821621608ae7bcb6527f0f1458b6d422`
 
 Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP GPT.md](MASTER_ROADMAP%20GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.1. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
 
 ## Последний прогон тестов
 
-* Локально (2026-11-30, коммит `3f96428`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)): всего **281**, прошло **279**, упало **0**, xfail **2**, пропущено **0**.
-* CI: `success` на `e641a8b` (windows-latest + ubuntu-latest, not network).
+* Локально (2026-11-30, коммит `38be3fa`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)): всего **315**, прошло **313**, упало **0**, xfail **2**, пропущено **0**.
+* CI: `success` на `38be3fa` (windows-latest + ubuntu-latest, not network).
 
 ## Активные задачи
 
@@ -52,7 +52,7 @@
 | `DKP-REL-001` | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-BUG-008` | KL-020: LaTeX preview rendered a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-DOC-002` | Integrate the architect's master roadmap v1.0 | Claude Code | HIGH | **IMPLEMENTED** |
-| `DKP-INFRA-004` | Backup and disaster recovery (master roadmap §8) | Claude Code | HIGH | **IN_PROGRESS** |
+| `DKP-INFRA-004` | Backup and disaster recovery (master roadmap §8) | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-INFRA-005` | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **IMPLEMENTED** |
 
 ### Подзадачи `DKP-DEV-001`

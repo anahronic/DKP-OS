@@ -63,6 +63,7 @@ python -m venv .venv
 | Возможности | [FORMAT_REGISTRY](docs/FORMAT_REGISTRY.md) · [FEATURE_MATRIX](docs/FEATURE_MATRIX.md) · [COMPATIBILITY_MATRIX](docs/COMPATIBILITY_MATRIX.md) · [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) |
 | Качество и безопасность | [TEST_PLAN](docs/TEST_PLAN.md) · [SECURITY_MODEL](docs/SECURITY_MODEL.md) · [AI_INTEGRATION](docs/AI_INTEGRATION.md) |
 | Зависимости и лицензии | [DEPENDENCIES](docs/DEPENDENCIES.md) · [LICENSE_MATRIX](docs/LICENSE_MATRIX.md) |
+| Восстановление | [RECOVERY.md](RECOVERY.md) — резервные копии, аварийное восстановление, передача контекста новому агенту |
 | История и передача | [CHANGELOG.md](CHANGELOG.md) · [отчёты](docs/reports/) · [HANDOFF](docs/handoffs/) · [исследования](docs/research/) · [аудиты](docs/reviews/) |
 | Исходное ТЗ | [DKP OS.md](DKP%20OS.md) |
 

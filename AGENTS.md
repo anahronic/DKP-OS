@@ -187,6 +187,8 @@ python -m venv .venv
 (Level 3); статус этапа — UNDER_REVIEW, пока они не завершены.
 
 ## 10. Восстановление (без кода приложения)
+Полная процедура (резервы, аварийное восстановление, контекст нового агента) — [RECOVERY.md](RECOVERY.md).
+Кратко для контуров:
 ```powershell
 git fetch --tags
 git worktree list                                  # где Stable

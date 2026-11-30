@@ -28,18 +28,18 @@
     "acceptance": "Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)"
   },
   "baseline_sha": "919c38a924e8522b1c3af16be878c2cddff850f1",
-  "last_verified_sha": "3f964284e649ce53a1f0999356f07c7f7ea1b707",
+  "last_verified_sha": "38be3fa9821621608ae7bcb6527f0f1458b6d422",
   "last_test_summary": {
     "date": "2026-11-30",
-    "commit": "3f96428",
+    "commit": "38be3fa",
     "environment": "Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)",
-    "total": 281,
-    "passed": 279,
+    "total": 315,
+    "passed": 313,
     "failed": 0,
     "xfailed": 2,
     "skipped": 0,
     "ci": {
-      "commit": "e641a8b",
+      "commit": "38be3fa",
       "conclusion": "success",
       "platform": "windows-latest + ubuntu-latest",
       "scope": "not network"
@@ -62,7 +62,7 @@
       "decides": "founder"
     }
   ],
-  "next_action": "DKP-INFRA-004 (backup/DR: tools/backup.py, RECOVERY.md, tested restore), then DKP-DEV-001.07",
+  "next_action": "DKP-DEV-001.07 — split MainWindow: move PDF operations into studios/pdf (then .08, .14, .16-.18, .15)",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -990,7 +990,7 @@
       "title": "Backup and disaster recovery (master roadmap §8)",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "description": "tools/backup.py (git bundle --all, SHA-256, manifest, uncommitted patch, verify, restore test), RECOVERY.md (disaster recovery, AI context recovery, contours). Schedule and storage location await founder decision (Q-003).",
       "depends_on": [],
       "acceptance": [
@@ -1005,7 +1005,7 @@
       "tests": [
         "tests/test_backup.py"
       ],
-      "verification": "",
+      "verification": "Level 1: tests/test_backup.py (5); real repository: backup of 38be3fa (5 refs), SHA-256 and bundle verified, clone into a new directory, git fsck --full OK, all refs match the manifest, fast test scope passed inside the restored copy",
       "limitations": [
         "Cloud/offline copies are the founder's responsibility; no automatic upload"
       ]

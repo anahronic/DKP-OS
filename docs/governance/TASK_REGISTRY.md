@@ -36,7 +36,7 @@
 | [`DKP-REL-001`](#dkp-rel-001) | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-000` |
 | [`DKP-BUG-008`](#dkp-bug-008) | KL-020: LaTeX preview rendered a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** | — |
 | [`DKP-DOC-002`](#dkp-doc-002) | Integrate the architect's master roadmap v1.0 | Claude Code | HIGH | **IMPLEMENTED** | — |
-| [`DKP-INFRA-004`](#dkp-infra-004) | Backup and disaster recovery (master roadmap §8) | Claude Code | HIGH | **IN_PROGRESS** | — |
+| [`DKP-INFRA-004`](#dkp-infra-004) | Backup and disaster recovery (master roadmap §8) | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-INFRA-005`](#dkp-infra-005) | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **IMPLEMENTED** | `DKP-INFRA-001` |
 
 ## DKP-DEV-000
@@ -484,14 +484,14 @@
 
 **Backup and disaster recovery (master roadmap §8)**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
 * **Описание:** tools/backup.py (git bundle --all, SHA-256, manifest, uncommitted patch, verify, restore test), RECOVERY.md (disaster recovery, AI context recovery, contours). Schedule and storage location await founder decision (Q-003).
 * **Зависимости:** —
 * **Критерии приёмки:** Backup created and verified; Restore from bundle tested: fsck, refs match, tests pass
 * **Компоненты:** `tools/backup.py`, `RECOVERY.md`
 * **Коммиты:** —
 * **Тесты:** `tests/test_backup.py`
-* **Результаты проверки:** —
+* **Результаты проверки:** Level 1: tests/test_backup.py (5); real repository: backup of 38be3fa (5 refs), SHA-256 and bundle verified, clone into a new directory, git fsck --full OK, all refs match the manifest, fast test scope passed inside the restored copy
 * **Известные ограничения:** Cloud/offline copies are the founder's responsibility; no automatic upload
 
 ## DKP-INFRA-005
