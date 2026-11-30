@@ -24,7 +24,7 @@
 | [`DKP-INFRA-002`](#dkp-infra-002) | Stable / Development / Testing contours | Claude Code | HIGH | **IMPLEMENTED** | `DKP-INFRA-001` |
 | [`DKP-INFRA-003`](#dkp-infra-003) | Pull-request workflow via gh | Founder | LOW | **BLOCKED** | — |
 | [`DKP-SEC-001`](#dkp-sec-001) | Network and telemetry audit of 1.4 | Claude Code | MEDIUM | **IMPLEMENTED** | — |
-| [`DKP-DOC-001`](#dkp-doc-001) | Multi-agent governance infrastructure | Claude Code | HIGH | **IN_PROGRESS** | — |
+| [`DKP-DOC-001`](#dkp-doc-001) | Multi-agent governance infrastructure | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-REL-001`](#dkp-rel-001) | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-000` |
 
 ## DKP-DEV-000
@@ -36,9 +36,9 @@
 * **Зависимости:** —
 * **Критерии приёмки:** Spec amendment §9 items 1–18 done; Governance amendment §4, §5, §14 infrastructure in place; Full test suite green locally and in CI; Handoff to coordinator prepared
 * **Компоненты:** `repository`, `tests/`, `docs/`, `tools/`, `dkpreadeditor/profile.py`, `dkpreadeditor/doctab.py`, `dkpreadeditor/mainwindow.py`
-* **Коммиты:** `919c38a`, `391b7da`, `7dee1a2`, `d11f4e0`, `5cf3aad`, `bd646c4`, `5dd73fd`, `a6cb6e8`, `bba78d0`, `5bd98cd`, `b4a6314`, `c9c08d2`, `ee0877a`
+* **Коммиты:** `919c38a`, `391b7da`, `7dee1a2`, `d11f4e0`, `5cf3aad`, `bd646c4`, `5dd73fd`, `a6cb6e8`, `bba78d0`, `5bd98cd`, `b4a6314`, `c9c08d2`, `ee0877a`, `985f44c`
 * **Тесты:** `tests/`
-* **Результаты проверки:** Level 1: 123 tests (120 passed, 3 strict xfail = pre-existing KL-001..003), CI success on b4a6314. Level 2/3 pending (DKP-ARCH-001).
+* **Результаты проверки:** Level 1: 136 tests (133 passed, 3 strict xfail = pre-existing KL-001..003), CI success on 985f44c. Level 3 pending (DKP-ARCH-001).
 * **Известные ограничения:** Manual checklist (printing, TTS, drag&drop, signature dialogs) not performed — KL-014; License undecided — KL-015; phase-0-done tag predates governance infrastructure; see handoff for final commit
 
 ## DKP-DEV-001
@@ -301,14 +301,14 @@
 
 **Multi-agent governance infrastructure**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
 * **Описание:** docs/governance, architecture/adr with full ADR template, research/reviews/handoffs, PROJECT_STATE.json with generated summaries, task IDs in commits.
 * **Зависимости:** —
 * **Критерии приёмки:** Governance amendment §4, §5, §8, §10, §11, §14 satisfied; Generated docs in sync (tests/test_project_state.py)
 * **Компоненты:** `docs/governance/`, `docs/architecture/`, `PROJECT_STATE.json`, `tools/project_state.py`
-* **Коммиты:** `ee0877a`
+* **Коммиты:** `ee0877a`, `985f44c`
 * **Тесты:** `tests/test_project_state.py`
-* **Результаты проверки:** —
+* **Результаты проверки:** Level 1: tests/test_project_state.py, tests/test_handoff_package.py; CI success on 985f44c
 * **Известные ограничения:** —
 
 ## DKP-REL-001

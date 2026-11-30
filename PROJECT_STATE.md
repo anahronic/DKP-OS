@@ -10,8 +10,8 @@
 
 ## Последний прогон тестов
 
-* Локально (2026-11-30, коммит `c9c08d2`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)): всего **123**, прошло **120**, упало **0**, xfail **3**, пропущено **0**.
-* CI: `success` на `b4a6314` (windows-latest, not network).
+* Локально (2026-11-30, коммит `985f44c`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)): всего **136**, прошло **133**, упало **0**, xfail **3**, пропущено **0**.
+* CI: `success` на `985f44c` (windows-latest, not network).
 
 ## Активные задачи
 
@@ -35,7 +35,7 @@
 | `DKP-INFRA-002` | Stable / Development / Testing contours | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-INFRA-003` | Pull-request workflow via gh | Founder | LOW | **BLOCKED** |
 | `DKP-SEC-001` | Network and telemetry audit of 1.4 | Claude Code | MEDIUM | **IMPLEMENTED** |
-| `DKP-DOC-001` | Multi-agent governance infrastructure | Claude Code | HIGH | **IN_PROGRESS** |
+| `DKP-DOC-001` | Multi-agent governance infrastructure | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-REL-001` | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** |
 
 ### Подзадачи `DKP-DEV-001`
