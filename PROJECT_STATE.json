@@ -325,7 +325,7 @@
         {
           "id": "DKP-DEV-001.16",
           "title": "Versioned resource model and project manifest (minimal, schema-versioned)",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.17",
