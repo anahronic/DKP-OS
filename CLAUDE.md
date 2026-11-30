@@ -18,12 +18,16 @@
   Ищи конкретный PID по командной строке (`Get-CimInstance Win32_Process`).
 * Длинные прогоны тестов запускай с `--timeout`. Зависание обычно означает модальное окно, не
   подменённое в `tests/conftest.py`.
+* Не передавай Python-код с обратной косой чертой (`\v`, `\S`, пути Windows) через heredoc в Bash:
+  обратная косая черта может обработаться дважды (`tools\verify.py` превратился в символ VT).
+  Правки — через Edit/Write или скрипт в файле. После массовых правок — проверка на управляющие символы.
 * `QTest.keyClicks` / `qtbot.keyClicks` — только ASCII: на кириллице или иврите Qt завершает процесс
   (`qFatal`) без трассировки. Нелатинский текст в поля задавай через `setText`.
 
 ## GitHub
-* `git push` работает через Git Credential Manager. Ставь `GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never`,
-  чтобы не повиснуть на окне входа.
+* Публикуй через `tools/verify.py publish` (AGENTS §5): он сам ставит `GIT_TERMINAL_PROMPT=0
+  GCM_INTERACTIVE=never` и проверяет push через `ls-remote`. Если команда идёт через конвейер в Bash —
+  `set -o pipefail` и явная проверка `$?`; никогда `pytest … | tail -1 && git commit`.
 * `gh` не авторизован, поэтому PR через `gh` создать нельзя. До `gh auth login` владельцем ветки
   этапов сливаются локально (`--no-ff`) после зелёных тестов и CI.
   Токены не извлекать ни из GCM, ни откуда-либо ещё.

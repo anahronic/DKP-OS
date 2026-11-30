@@ -62,7 +62,7 @@
       "decides": "founder"
     }
   ],
-  "next_action": "DKP-INFRA-005 (verification/publication integrity), then DKP-INFRA-004 (backup/DR), then DKP-DEV-001.07",
+  "next_action": "DKP-INFRA-004 (backup/DR: tools/backup.py, RECOVERY.md, tested restore), then DKP-DEV-001.07",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -1015,7 +1015,7 @@
       "title": "Test execution and publication integrity (coordinator ref: DKP-INFRA-001)",
       "assignee": "Claude Code",
       "priority": "CRITICAL",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "description": "Exit codes of critical commands are preserved (pipefail / tools); a test run counts as passed only if pytest exit code is 0 and the report has no failures, errors or unexpected passes; publication to main only for verified commits (pre-push hook + tools/verify.py); push verified via exit code and remote ref; handoff packages built from a commit with content secret scanning. ID differs from the coordinator's DKP-INFRA-001 because that ID is already used (D-024).",
       "depends_on": [
         "DKP-INFRA-001"
@@ -1032,8 +1032,12 @@
         "tools/make_handoff_package.py"
       ],
       "commits": [],
-      "tests": [],
-      "verification": "",
+      "tests": [
+        "tests/test_verify.py",
+        "tests/test_secret_scan.py",
+        "tests/test_handoff_package.py"
+      ],
+      "verification": "Level 1: 11 integrity tests incl. artificially failing test blocking publication, masked-pipeline trap, hook blocking direct push to main/force push/stable tag without acceptance; whole-repo content scan clean",
       "limitations": [
         "Server-side branch protection needs gh auth (DKP-INFRA-003)"
       ]

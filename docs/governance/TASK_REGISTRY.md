@@ -37,7 +37,7 @@
 | [`DKP-BUG-008`](#dkp-bug-008) | KL-020: LaTeX preview rendered a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** | — |
 | [`DKP-DOC-002`](#dkp-doc-002) | Integrate the architect's master roadmap v1.0 | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-INFRA-004`](#dkp-infra-004) | Backup and disaster recovery (master roadmap §8) | Claude Code | HIGH | **IN_PROGRESS** | — |
-| [`DKP-INFRA-005`](#dkp-infra-005) | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **IN_PROGRESS** | `DKP-INFRA-001` |
+| [`DKP-INFRA-005`](#dkp-infra-005) | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **IMPLEMENTED** | `DKP-INFRA-001` |
 
 ## DKP-DEV-000
 
@@ -498,12 +498,12 @@
 
 **Test execution and publication integrity (coordinator ref: DKP-INFRA-001)**
 
-* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** IN_PROGRESS
+* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** IMPLEMENTED
 * **Описание:** Exit codes of critical commands are preserved (pipefail / tools); a test run counts as passed only if pytest exit code is 0 and the report has no failures, errors or unexpected passes; publication to main only for verified commits (pre-push hook + tools/verify.py); push verified via exit code and remote ref; handoff packages built from a commit with content secret scanning. ID differs from the coordinator's DKP-INFRA-001 because that ID is already used (D-024).
 * **Зависимости:** `DKP-INFRA-001`
 * **Критерии приёмки:** An artificially failing test blocks the publication procedure (automated test); Push result verified by exit code and ls-remote; Rules in AGENTS.md and DEVELOPMENT_RULES.md
 * **Компоненты:** `tools/verify.py`, `.githooks/pre-push`, `tools/secret_scan.py`, `tools/make_handoff_package.py`
 * **Коммиты:** —
-* **Тесты:** —
-* **Результаты проверки:** —
+* **Тесты:** `tests/test_verify.py`, `tests/test_secret_scan.py`, `tests/test_handoff_package.py`
+* **Результаты проверки:** Level 1: 11 integrity tests incl. artificially failing test blocking publication, masked-pipeline trap, hook blocking direct push to main/force push/stable tag without acceptance; whole-repo content scan clean
 * **Известные ограничения:** Server-side branch protection needs gh auth (DKP-INFRA-003)

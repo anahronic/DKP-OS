@@ -62,6 +62,10 @@ python -m venv .venv
 .venv\Scripts\python.exe tools\contours.py status        # состояние контуров
 .venv\Scripts\python.exe tools\contours.py dev-run       # запустить разрабатываемую версию
 .venv\Scripts\python.exe tools\contours.py stable-install --ref vX.Y.Z   # обновить Stable
+.venv\Scripts\python.exe tools\verify.py install-hooks  # один раз после клонирования: pre-push hook
+.venv\Scripts\python.exe tools\verify.py tests --scope full   # проверка коммита (DKP-INFRA-005)
+.venv\Scripts\python.exe tools\verify.py publish --branch phase-1-foundation
+.venv\Scripts\python.exe tools\secret_scan.py          # проверка содержимого на секреты
 .venv\Scripts\python.exe tools\project_state.py check    # PROJECT_STATE.json и сводки согласованы
 .venv\Scripts\python.exe tools\project_state.py set-status DKP-DEV-001.02 IMPLEMENTED
 .venv\Scripts\python.exe tools\make_handoff_package.py DKP-DEV-000 --files …   # пакет передачи → dist/
@@ -99,6 +103,15 @@ python -m venv .venv
   5. push.
 
   Не копить коммиты до конца этапа.
+* **Проверка и публикация — только через инструмент** (DKP-INFRA-005,
+  [правила](docs/governance/DEVELOPMENT_RULES.md#целостность-проверки-и-публикации-dkp-infra-005-у-координатора--dkp-infra-001)):
+  ```
+  git commit …                                         # коммит готовой задачи
+  python tools/verify.py tests --scope full            # успех = код 0 + отчёт без failures/errors/xpassed
+  python tools/verify.py publish --branch <ветка>      # только проверенный SHA; push проверяется ls-remote
+  ```
+  Не судить об успехе по последней строке вывода. Не передавать вывод критических команд через
+  `| tail` / `| grep` без `set -o pipefail`. Не пушить в `main` напрямую (хук отклонит).
 * Сообщение коммита начинается с идентификатора задачи: `[DKP-DEV-001] Introduce command registry`.
   Дальше — на английском, «что и зачем», ссылки на KL/ADR.
 * Теги:

@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
 Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
 
-**Следующее действие:** DKP-INFRA-005 (verification/publication integrity), then DKP-INFRA-004 (backup/DR), then DKP-DEV-001.07
+**Следующее действие:** DKP-INFRA-004 (backup/DR: tools/backup.py, RECOVERY.md, tested restore), then DKP-DEV-001.07
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `3f964284e649ce53a1f0999356f07c7f7ea1b707`
 
@@ -53,7 +53,7 @@
 | `DKP-BUG-008` | KL-020: LaTeX preview rendered a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-DOC-002` | Integrate the architect's master roadmap v1.0 | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-INFRA-004` | Backup and disaster recovery (master roadmap §8) | Claude Code | HIGH | **IN_PROGRESS** |
-| `DKP-INFRA-005` | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **IN_PROGRESS** |
+| `DKP-INFRA-005` | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **IMPLEMENTED** |
 
 ### Подзадачи `DKP-DEV-001`
 
