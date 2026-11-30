@@ -4,7 +4,7 @@
 
 Все действия платформы выполняются через реестр команд (ADR-0003). Вызов: `REGISTRY.execute(id, params, caller)`. Разрешения: `read` — читает документы и файлы, `write` — изменяет документы или файлы, `exec` — запускает внешние процессы, `net` — обращается к сети, `ui` — открывает окна и диалоги (нужен пользователь), `dangerous` — необратимое или опасное действие (требует подтверждения). Для ИИ-агентов команды фильтруются политикой (`core/permissions.py`): по умолчанию агенту не видна ни одна.
 
-Всего команд: **73**.
+Всего команд: **78**.
 
 ## app
 
@@ -39,6 +39,7 @@
 | `file.new_latex` | Новый документ LaTeX… | — | ui, write | — | — |
 | `file.new_text` | Новый текстовый файл | — | — | Ctrl+Shift+T | — |
 | `file.open` | Открыть… | — | read, ui | Ctrl+O | — |
+| `file.open_path` | Открыть файл по пути | — | read | — | `path` |
 | `file.page_setup` | Параметры страницы… | tab.paged | ui | — | — |
 | `file.print` | Печать… | tab.any | ui | Ctrl+P | — |
 | `file.project_folder` | Папка проекта… | — | ui | — | — |
@@ -104,6 +105,8 @@
 | `view.last_page` | Последняя страница | tab.pdf | — | End | — |
 | `view.next_page` | Следующая страница | tab.pdf | — | Right | — |
 | `view.night` | Ночной режим страниц | — | — | — | `on` |
+| `view.panel_files` | Панель «Файлы» | — | — | — | `on` |
+| `view.panel_log` | Панель «Журнал» | — | — | — | `on` |
 | `view.previous_page` | Предыдущая страница | tab.pdf | — | Left | — |
 | `view.read_aloud` | Читать страницу вслух | tab.any | — | Ctrl+Shift+Y | — |
 | `view.ruler` | Линейка | — | — | — | `on` |
@@ -113,3 +116,10 @@
 | `view.zoom_in` | Увеличить | tab.any | — | Ctrl++ | — |
 | `view.zoom_out` | Уменьшить | tab.any | — | Ctrl+- | — |
 | `view.zoom_reset` | Фактический размер | tab.any | — | Ctrl+0 | — |
+
+## workspace
+
+| Идентификатор | Название | Контекст | Разрешения | Клавиши | Параметры |
+|---|---|---|---|---|---|
+| `workspace.restore_on_start` | Восстанавливать вкладки при запуске | — | — | — | `on` |
+| `workspace.restore_session` | Открыть вкладки прошлого сеанса | — | read | — | — |

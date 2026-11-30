@@ -33,6 +33,7 @@ from .core.events import BUS
 from .core.tabs import capabilities as tab_capabilities, tab_info
 from .core.commands import REGISTRY as COMMANDS
 from .shell.commands_ui import bind, ensure_command, register_contexts
+from .shell.workspace import Workspace
 from .studios import register_builtin
 
 OPEN_FILTER = (_t("Все поддерживаемые (*.pdf *.docx *.doc *.odt *.rtf *.txt *.md *.htm *.html *.csv *.log *.ini "
@@ -78,6 +79,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.tabs)
 
         self._build_actions()
+        self.workspace = Workspace(self)  # док-панели и сеанс (DKP-DEV-001.12)
         self._build_menus()
         self._build_toolbars()
         self.status = self.statusBar()
@@ -93,6 +95,7 @@ class MainWindow(QMainWindow):
         geo = settings().value("geometry")
         if geo is not None:
             self.restoreGeometry(geo)
+        self.workspace.startup()
 
     # ================================================================ UI
     def _build_welcome(self):
@@ -356,6 +359,10 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction(self.act_read)
         m.addAction(self.act_read_stop)
+        m.addSeparator()
+        panels = m.addMenu(_t("Панели и сеанс"))
+        for a in self.workspace.menu_actions():
+            panels.addAction(a)
 
         self.view_pdf_actions = [self.act_sidebar, self.act_fields]
         m = mb.addMenu(_t("&Комментарии"))
@@ -959,6 +966,7 @@ class MainWindow(QMainWindow):
         return True
 
     def closeEvent(self, e):
+        self.workspace.save()  # вкладки сеанса и раскладка панелей — до закрытия вкладок
         while self.tabs.count():
             if not self.close_tab(self.tabs.count() - 1):
                 e.ignore()

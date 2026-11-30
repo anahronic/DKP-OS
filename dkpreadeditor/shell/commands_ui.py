@@ -32,7 +32,7 @@ def action_for(window, cmd_id: str):
 
 
 def ensure_command(cmd_id: str, title: str, run, *, checkable=False, context=(), permissions=(), category="",
-                   shortcut="", description="", side_effects="", undoable=False) -> Command:
+                   shortcut="", description="", side_effects="", undoable=False, params=None, result=None) -> Command:
     """Регистрирует команду, если её ещё нет. ``run(main_window, params)`` выполняет действие."""
     existing = REGISTRY.get(cmd_id)
     if existing is not None:
@@ -50,11 +50,12 @@ def ensure_command(cmd_id: str, title: str, run, *, checkable=False, context=(),
                 act.blockSignals(False)
             return run(mw, {"on": on})
     else:
-        params = object_schema()
+        params = params or object_schema()
 
         def handler(ctx, p):
             return run(ctx.service("main_window"), p)
     return REGISTRY.register(Command(cmd_id, clean_title(title), handler, description=description, params=params,
+                                     result=result or {},
                                      context=context, permissions=frozenset(permissions), side_effects=side_effects,
                                      undoable=undoable, category=category or cmd_id.split(".")[0],
                                      shortcut=shortcut))

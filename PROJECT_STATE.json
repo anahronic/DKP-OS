@@ -290,7 +290,7 @@
         {
           "id": "DKP-DEV-001.12",
           "title": "Universal workspace prototype (docks, file tree, log, session restore)",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.13",
