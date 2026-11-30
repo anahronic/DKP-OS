@@ -335,6 +335,10 @@ class MainWindow(QMainWindow):
                               run=lambda mw, p: mw.open_settings()))
 
         m = mb.addMenu(_t("&Вид"))
+        self.act_palette = self._act(_t("Палитра команд…"), None, "Ctrl+Shift+P", cmd="app.command_palette",
+                                     perms={"ui"}, run=lambda mw, p: mw.show_command_palette())
+        m.addAction(self.act_palette)
+        m.addSeparator()
         for a in (self.act_zoom_in, self.act_zoom_out, self.act_zoom_100, self.act_fit_page,
                   self.act_fit_width, self.act_full_width):
             m.addAction(a)
@@ -2066,6 +2070,13 @@ class MainWindow(QMainWindow):
     def stop_reading(self):
         if self.tts:
             self.tts.stop()
+
+    def show_command_palette(self):
+        from .shell.palette import CommandPalette
+        self._palette = CommandPalette(self)
+        self._palette.show()
+        self._palette.search.setFocus()
+        return self._palette
 
     def open_settings(self, page=0):
         d = PreferencesDialog(self, page if isinstance(page, int) else 0)

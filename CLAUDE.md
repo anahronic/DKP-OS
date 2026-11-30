@@ -18,6 +18,8 @@
   Ищи конкретный PID по командной строке (`Get-CimInstance Win32_Process`).
 * Длинные прогоны тестов запускай с `--timeout`. Зависание обычно означает модальное окно, не
   подменённое в `tests/conftest.py`.
+* `QTest.keyClicks` / `qtbot.keyClicks` — только ASCII: на кириллице или иврите Qt завершает процесс
+  (`qFatal`) без трассировки. Нелатинский текст в поля задавай через `setText`.
 
 ## GitHub
 * `git push` работает через Git Credential Manager. Ставь `GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never`,

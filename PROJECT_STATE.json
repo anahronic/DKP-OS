@@ -275,7 +275,7 @@
         {
           "id": "DKP-DEV-001.09",
           "title": "Command palette",
-          "status": "IN_PROGRESS"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.10",
@@ -295,7 +295,7 @@
         {
           "id": "DKP-DEV-001.13",
           "title": "AI readiness: command JSON schemas, permission model, agent filter",
-          "status": "APPROVED"
+          "status": "IN_PROGRESS"
         },
         {
           "id": "DKP-DEV-001.14",
