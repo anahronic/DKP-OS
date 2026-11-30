@@ -2,7 +2,6 @@
 import datetime as dt
 from collections import OrderedDict
 
-import pymupdf as fitz
 from PySide6.QtCore import Qt, QRect, QRectF, QPoint, QPointF, QUrl, Signal
 from PySide6.QtGui import (QPainter, QImage, QPixmap, QColor, QPen, QBrush,
                            QPainterPath, QGuiApplication, QDesktopServices, QPolygonF)
@@ -11,6 +10,7 @@ from PySide6.QtWidgets import QWidget, QMenu, QInputDialog, QMessageBox
 from .utils import author_name, rgb
 from .i18n import _t
 from . import theme
+from .pdfengine import fitz  # единственная точка импорта PyMuPDF (ADR-0007)
 
 GAP = 12
 MARGIN = 16

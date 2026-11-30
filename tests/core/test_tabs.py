@@ -1,5 +1,5 @@
 """DKP-DEV-001.05 — единая модель вкладки."""
-import fitz
+import pymupdf as fitz
 import pytest
 
 import samples as S

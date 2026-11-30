@@ -3,7 +3,6 @@ import datetime as dt
 import os
 import time
 
-import pymupdf as fitz
 from PySide6.QtCore import Qt, QPointF, QRectF, QBuffer, QByteArray, QIODevice, QSize
 from PySide6.QtGui import (QPainter, QImage, QPixmap, QColor, QPen, QFont, QFontDatabase,
                            QPainterPath, QIcon, QFontMetricsF)
@@ -19,6 +18,7 @@ from .utils import (signatures_dir, certificates_dir, settings, qcolor, rgb,
                     author_name, APP_NAME)
 from . import theme
 from .i18n import _t
+from .pdfengine import fitz  # единственная точка импорта PyMuPDF (ADR-0007)
 
 
 def image_to_png_bytes(img: QImage) -> bytes:

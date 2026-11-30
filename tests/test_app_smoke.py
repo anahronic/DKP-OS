@@ -1,7 +1,7 @@
 """Smoke-тесты уровня приложения: главное окно, открытие всех поддерживаемых форматов,
 правка, сохранение через логику окна, повторное открытие, история версий.
 """
-import fitz
+import pymupdf as fitz
 import pytest
 from PySide6.QtGui import QTextCursor
 

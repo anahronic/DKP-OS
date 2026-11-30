@@ -188,7 +188,7 @@ def sign_pdf(data: bytes, out_path, pfx_path, password, *, page_index=0, box=Non
 
 def _appearance_pdf(path, w, h, lines, image_png):
     """Внешний вид видимой подписи: векторная страница размером с поле."""
-    import pymupdf as fitz
+    from .pdfengine import fitz
     doc = fitz.open()
     page = doc.new_page(width=w, height=h)
     text_rect = fitz.Rect(3, 2, w - 3, h - 2)

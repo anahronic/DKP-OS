@@ -11,7 +11,6 @@ import time
 import urllib.request
 from pathlib import Path
 
-import pymupdf as fitz
 from PySide6.QtCore import Qt, Signal, QTimer, QProcess, QRectF, QStringListModel, QPointF
 from PySide6.QtGui import (QSyntaxHighlighter, QTextCharFormat, QColor, QFont, QTextCursor, QKeySequence,
                            QAction, QImage, QPixmap, QPainter, QPen, QTextDocument, QIcon)
@@ -28,6 +27,7 @@ from .utils import APP_NAME, settings, data_dir
 from . import theme
 from .toolbars import REGISTRY
 from .i18n import _t
+from . import pdfengine  # единственная точка импорта PyMuPDF (ADR-0007)
 
 LATEX_EXTS = {".tex", ".latex", ".ltx", ".sty", ".cls", ".bib", ".bbl", ".dtx", ".ins"}
 TEXT_PROJECT_EXTS = LATEX_EXTS | {".txt", ".md", ".bst", ".cfg", ".def", ".csv", ".dat"}
@@ -692,7 +692,7 @@ class PdfPreview(QScrollArea):
             data = f.read()  # не держим файл открытым — иначе компилятор не сможет его перезаписать
         if self.doc is not None:
             self.doc.close()
-        self.doc = fitz.open("pdf", data)
+        self.doc = pdfengine.open_document(data=data)
         self.placeholder.hide()
         for lb in self.labels:
             lb.deleteLater()
@@ -731,8 +731,8 @@ class PdfPreview(QScrollArea):
             y = lb.y()
             if y + lb.height() < top - 400 or y > bottom + 400 or self._rendered.get(i) == self.scale:
                 continue
-            pix = self.doc[i].get_pixmap(matrix=fitz.Matrix(self.scale * dpr, self.scale * dpr), alpha=False)
-            img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888).copy()
+            samples, w, h, stride = pdfengine.render_rgb(self.doc[i], self.scale, dpr)
+            img = QImage(samples, w, h, stride, QImage.Format_RGB888).copy()
             pm = QPixmap.fromImage(img)
             pm.setDevicePixelRatio(dpr)
             lb.setPixmap(pm)

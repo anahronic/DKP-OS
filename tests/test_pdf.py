@@ -1,7 +1,7 @@
 """PDF: открытие, поиск, операции со страницами, аннотации, отмена, сохранение, пароль,
 цифровая подпись, экспорт в DOCX.
 """
-import fitz
+import pymupdf as fitz
 import pytest
 
 import samples as S

@@ -7,11 +7,11 @@
 **Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
 Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
 
-**Следующее действие:** DKP-DEV-001.07 — split MainWindow: move PDF operations into studios/pdf (then .08, .14, .16-.18, .15)
+**Следующее действие:** DKP-DEV-001.07 — split MainWindow: PDF operations into studios/pdf; then .08 contextual toolbars, .15 regression/docs/rc/QA package
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `38be3fa9821621608ae7bcb6527f0f1458b6d422`
 
-Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP GPT.md](MASTER_ROADMAP%20GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.1. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
+Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP GPT.md](MASTER_ROADMAP%20GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.2. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
 
 ## Последний прогон тестов
 
@@ -72,7 +72,7 @@
 | `DKP-DEV-001.11` | RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI | IMPLEMENTED |
 | `DKP-DEV-001.12` | Universal workspace prototype (docks, file tree, log, session restore) | IMPLEMENTED |
 | `DKP-DEV-001.13` | AI readiness: command JSON schemas, permission model, agent filter | IMPLEMENTED |
-| `DKP-DEV-001.14` | PDF backend facade, import pymupdf (KL-011) | APPROVED |
+| `DKP-DEV-001.14` | PDF backend facade, import pymupdf (KL-011) | IMPLEMENTED |
 | `DKP-DEV-001.15` | Full regression, docs, release tag, DKP-QA-001 package | APPROVED |
 | `DKP-DEV-001.16` | Versioned resource model and project manifest (minimal, schema-versioned) | IMPLEMENTED |
 | `DKP-DEV-001.17` | Handler isolation: a failing studio/handler cannot crash the shell | IMPLEMENTED |

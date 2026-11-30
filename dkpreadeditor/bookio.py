@@ -382,7 +382,7 @@ def _clean_chapter(body, base, z, images, cover_path):
 
 # ====================================================================== прочие книги через MuPDF (MOBI и т.п.)
 def read_with_mupdf(path):
-    import pymupdf as fitz
+    from .pdfengine import fitz
     from lxml import etree, html as lhtml
     d = fitz.open(path)
     if d.is_reflowable:

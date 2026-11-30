@@ -231,7 +231,7 @@ def make_epub(path):
 
 # --- PDF (PyMuPDF; шрифт с кириллицей из системы) ----------------------------------------------
 def make_pdf(path, pages=3):
-    import fitz
+    import pymupdf as fitz
     from dkpreadeditor.utils import FONT_FILE
 
     doc = fitz.open()

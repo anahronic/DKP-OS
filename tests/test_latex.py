@@ -1,7 +1,7 @@
 """LaTeX: открытие проекта, подсветка, компиляция встроенным Tectonic, SyncTeX."""
 import os
 
-import fitz
+import pymupdf as fitz
 import pytest
 
 import samples as S

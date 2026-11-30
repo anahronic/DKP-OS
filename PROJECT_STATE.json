@@ -62,7 +62,7 @@
       "decides": "founder"
     }
   ],
-  "next_action": "DKP-DEV-001.07 — split MainWindow: move PDF operations into studios/pdf (then .08, .14, .16-.18, .15)",
+  "next_action": "DKP-DEV-001.07 — split MainWindow: PDF operations into studios/pdf; then .08 contextual toolbars, .15 regression/docs/rc/QA package",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -75,7 +75,7 @@
     "baseline": "MASTER_ROADMAP GPT.md",
     "baseline_version": "1.0",
     "working_edition": "MASTER_ROADMAP.md",
-    "working_version": "1.1"
+    "working_version": "1.2"
   },
   "contours": [
     {
@@ -315,7 +315,7 @@
         {
           "id": "DKP-DEV-001.14",
           "title": "PDF backend facade, import pymupdf (KL-011)",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.15",

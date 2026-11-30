@@ -2,7 +2,7 @@
 и не оставляет временных файлов. Сбой моделируется исключением внутри писателя."""
 import os
 
-import fitz
+import pymupdf as fitz
 import pytest
 from PySide6.QtGui import QTextDocument
 

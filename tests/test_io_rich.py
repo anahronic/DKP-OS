@@ -101,7 +101,7 @@ def test_plain_export_from_rich(app, tmp_path):
 
 
 def test_export_pdf_contains_text(app, tmp_path):
-    import fitz
+    import pymupdf as fitz
     doc, _ = load(S.make(tmp_path, ".docx"))
     out = tmp_path / "o.pdf"
     officeio.export_pdf(doc, str(out))

@@ -1,7 +1,6 @@
 """Вкладка одного документа: боковая панель + холст."""
 import os
 
-import pymupdf as fitz
 from PySide6.QtCore import Qt, QSize, QTimer, Signal, QPoint
 from PySide6.QtGui import QImage, QPixmap, QIcon, QColor
 from PySide6.QtWidgets import (
@@ -14,6 +13,7 @@ from .utils import APP_NAME, settings
 from . import theme
 from .i18n import _t
 from . import officeio
+from .pdfengine import fitz  # единственная точка импорта PyMuPDF (ADR-0007)
 
 THUMB_W = 110
 MAX_UNDO = 25

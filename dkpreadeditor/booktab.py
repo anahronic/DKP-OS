@@ -2,7 +2,6 @@
 размер и вид шрифта, темы, оглавление, закладки, поиск, запоминание позиции."""
 import os
 
-import pymupdf as fitz
 from PySide6.QtCore import Qt, Signal, QTimer, QRectF, QPointF
 from PySide6.QtGui import QImage, QPixmap, QPainter, QColor, QKeySequence, QAction, QTransform
 from PySide6.QtWidgets import (
@@ -16,6 +15,7 @@ from . import theme
 from .toolbars import REGISTRY
 from .i18n import _t
 from . import officeio
+from .pdfengine import fitz  # единственная точка импорта PyMuPDF (ADR-0007)
 
 PX = 96 / 72
 THEMES = {  # название: (цвет бумаги, тонирование (чёрный, белый) или None)

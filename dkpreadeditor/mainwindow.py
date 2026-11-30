@@ -2,7 +2,6 @@
 import os
 import time
 
-import pymupdf as fitz
 from PySide6.QtCore import Qt, QSize, QTimer, QLocale, QRectF
 from PySide6.QtGui import (QAction, QActionGroup, QKeySequence, QIcon, QImage, QPixmap,
                            QPainter, QColor, QTransform, QIntValidator, QPalette)
@@ -35,6 +34,7 @@ from .core.commands import REGISTRY as COMMANDS
 from .shell.commands_ui import bind, ensure_command, register_contexts
 from .shell.workspace import Workspace
 from .studios import register_builtin
+from .pdfengine import fitz  # единственная точка импорта PyMuPDF (ADR-0007)
 
 OPEN_FILTER = (_t("Все поддерживаемые (*.pdf *.docx *.doc *.odt *.rtf *.txt *.md *.htm *.html *.csv *.log *.ini "
                "*.json *.xml *.xps *.epub *.fb2 *.fbz *.zip *.mobi *.azw *.azw3 *.cbz *.tex *.bib "
