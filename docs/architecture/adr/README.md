@@ -14,6 +14,7 @@
 | [0005](0005-stable-development-testing.md) | Контуры Stable / Development / Testing | Claude Code | ACCEPTED |
 | [0006](0006-project-license.md) | Лицензия проекта (рекомендуется AGPL-3.0-or-later) | Claude Code | **PROPOSED — ждёт основателя** |
 | [0007](0007-pdf-backend.md) | PyMuPDF остаётся; фасад PDF-движка | Claude Code | ACCEPTED |
-| [0008](0008-git-workflow.md) | Ветки, теги, версии | Claude Code | ACCEPTED |
+| [0008](0008-git-workflow.md) | Ветки, теги, версии | Claude Code | ACCEPTED; правило стабильных тегов заменено ADR-0011 |
 | [0009](0009-mission-constraints.md) | Ограничения миссии | основатель / Claude Code | ACCEPTED |
 | [0010](0010-testing-strategy.md) | Стратегия тестирования | Claude Code | ACCEPTED |
+| [0011](0011-release-acceptance.md) | Стабильные теги и переходы фаз — только после приёмки | ChatGPT (основа §6) | ACCEPTED; частично заменяет 0008 |

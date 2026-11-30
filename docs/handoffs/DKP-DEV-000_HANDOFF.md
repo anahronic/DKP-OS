@@ -112,7 +112,7 @@ git diff baseline-1.4..985f44c -- dkpreadeditor     # все изменения 
 * KL-002 — OMML-формулы.
 * KL-003 — UTF-16 без BOM с кириллицей.
 
-Полный список — `docs/KNOWN_LIMITATIONS.md`.
+Полный список — `KNOWN_LIMITATIONS.md`.
 
 ## 10. Нереализованные требования
 * Лицензия проекта (ждёт основателя).

@@ -59,8 +59,8 @@ python -m venv .venv
 | Миссия | [MANIFESTO.md](MANIFESTO.md) |
 | Разработчикам и ИИ-агентам | [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md) |
 | Управление проектом | [TEAM](docs/governance/TEAM.md) · [DEVELOPMENT_RULES](docs/governance/DEVELOPMENT_RULES.md) · [TASK_REGISTRY](docs/governance/TASK_REGISTRY.md) · [DECISION_LOG](docs/governance/DECISION_LOG.md) · [RISK_REGISTER](docs/governance/RISK_REGISTER.md) · `PROJECT_STATE.json` |
-| Архитектура и планы | [ARCHITECTURE](docs/ARCHITECTURE.md) · [MASTER_ROADMAP](MASTER_ROADMAP.md) · [PROJECT_STATE](PROJECT_STATE.md) · [ADR](docs/architecture/adr/README.md) |
-| Возможности | [FORMAT_REGISTRY](docs/FORMAT_REGISTRY.md) · [FEATURE_MATRIX](docs/FEATURE_MATRIX.md) · [COMPATIBILITY_MATRIX](docs/COMPATIBILITY_MATRIX.md) · [KNOWN_LIMITATIONS](docs/KNOWN_LIMITATIONS.md) |
+| Архитектура и планы | [ARCHITECTURE](ARCHITECTURE.md) · [MASTER_ROADMAP](MASTER_ROADMAP.md) · [PROJECT_STATE](PROJECT_STATE.md) · [ADR](docs/architecture/adr/README.md) |
+| Возможности | [FORMAT_REGISTRY](docs/FORMAT_REGISTRY.md) · [FEATURE_MATRIX](docs/FEATURE_MATRIX.md) · [COMPATIBILITY_MATRIX](docs/COMPATIBILITY_MATRIX.md) · [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) |
 | Качество и безопасность | [TEST_PLAN](docs/TEST_PLAN.md) · [SECURITY_MODEL](docs/SECURITY_MODEL.md) · [AI_INTEGRATION](docs/AI_INTEGRATION.md) |
 | Зависимости и лицензии | [DEPENDENCIES](docs/DEPENDENCIES.md) · [LICENSE_MATRIX](docs/LICENSE_MATRIX.md) |
 | История и передача | [CHANGELOG.md](CHANGELOG.md) · [отчёты](docs/reports/) · [HANDOFF](docs/handoffs/) · [исследования](docs/research/) · [аудиты](docs/reviews/) |

@@ -2,16 +2,21 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-11-30 · **Версия:** 1.4.1 · **Стабильный релиз:** `v1.4.1` (b4a6314, 2026-11-30; ручной чек-лист: not performed)
+**Обновлено:** 2026-11-30 · **Версия:** 1.4.1 · **Стабильный тег:** `v1.4.1` (b4a6314, 2026-11-30) — Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)
 
-**Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`. Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
+**Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
+Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
 
-Миссия — [MANIFESTO.md](MANIFESTO.md). План — [MASTER_ROADMAP.md](MASTER_ROADMAP.md). Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Источник данных — `PROJECT_STATE.json`.
+**Следующее действие:** DKP-INFRA-005 (verification/publication integrity), then DKP-INFRA-004 (backup/DR), then DKP-DEV-001.07
+
+**Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `3f964284e649ce53a1f0999356f07c7f7ea1b707`
+
+Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP GPT.md](MASTER_ROADMAP%20GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.1. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
 
 ## Последний прогон тестов
 
-* Локально (2026-11-30, коммит `985f44c`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)): всего **136**, прошло **133**, упало **0**, xfail **3**, пропущено **0**.
-* CI: `success` на `985f44c` (windows-latest, not network).
+* Локально (2026-11-30, коммит `3f96428`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)): всего **281**, прошло **279**, упало **0**, xfail **2**, пропущено **0**.
+* CI: `success` на `e641a8b` (windows-latest + ubuntu-latest, not network).
 
 ## Активные задачи
 
@@ -20,6 +25,14 @@
 | `DKP-DEV-000` | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-DEV-001` | Phase 1 — Universal Foundation | Claude Code | HIGH | **IN_PROGRESS** |
 | `DKP-DEV-002` | Phase 2 — Development environment and AI agents | Claude Code | HIGH | **BLOCKED** |
+| `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
+| `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
+| `DKP-DEV-005` | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** |
+| `DKP-DEV-006` | Phase 6 — 3D, Engineering, Science, Data/Office, Web/System (6A-6E) | Claude Code | MEDIUM | **PROPOSED** |
+| `DKP-DEV-007` | Phase 7 — Unified Automation and Extensibility | Claude Code | MEDIUM | **PROPOSED** |
+| `DKP-DEV-008` | Phase 8 — Universal Runtime and Compatibility | Claude Code | MEDIUM | **PROPOSED** |
+| `DKP-DEV-009` | Phase 9 — DKP OS distribution (Linux-based) | Claude Code | MEDIUM | **PROPOSED** |
+| `DKP-DEV-010` | Phase 10 — Professional Feature Parity (continuous) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-RD-001` | Feasibility of integrating professional open-source engines | Z.ai | HIGH | **ASSIGNED** |
 | `DKP-ARCH-001` | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **ASSIGNED** |
 | `DKP-QA-001` | Independent audit of Phase 1 | Z.ai | HIGH | **ASSIGNED** |
@@ -38,6 +51,9 @@
 | `DKP-DOC-001` | Multi-agent governance infrastructure | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-REL-001` | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-BUG-008` | KL-020: LaTeX preview rendered a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** |
+| `DKP-DOC-002` | Integrate the architect's master roadmap v1.0 | Claude Code | HIGH | **IMPLEMENTED** |
+| `DKP-INFRA-004` | Backup and disaster recovery (master roadmap §8) | Claude Code | HIGH | **IN_PROGRESS** |
+| `DKP-INFRA-005` | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **IN_PROGRESS** |
 
 ### Подзадачи `DKP-DEV-001`
 
@@ -58,17 +74,24 @@
 | `DKP-DEV-001.13` | AI readiness: command JSON schemas, permission model, agent filter | IMPLEMENTED |
 | `DKP-DEV-001.14` | PDF backend facade, import pymupdf (KL-011) | APPROVED |
 | `DKP-DEV-001.15` | Full regression, docs, release tag, DKP-QA-001 package | APPROVED |
+| `DKP-DEV-001.16` | Versioned resource model and project manifest (minimal, schema-versioned) | APPROVED |
+| `DKP-DEV-001.17` | Handler isolation: a failing studio/handler cannot crash the shell | APPROVED |
+| `DKP-DEV-001.18` | Safe (atomic) saving audit for every writer; crash/state recovery checks | APPROVED |
 
 ## Блокирующие проблемы
 
 * **BLK-001** — Project license not chosen: without LICENSE the public code is not legally free software (KL-015) (ждёт: founder; задача `DKP-LIC-001`)
 * **BLK-002** — Phase 2 requires founder approval after DKP-QA-001 and DKP-ARCH-001 (ждёт: founder; задача `DKP-DEV-002`)
 
-## Непринятые решения и открытые вопросы
+## Непринятые ADR и открытые вопросы
 
-* **ADR-0006** — Project license (recommended AGPL-3.0-or-later) → решает: founder ([docs/architecture/adr/0006-project-license.md](docs/architecture/adr/0006-project-license.md))
-* **Q-001** — Status vocabulary: governance §2 uses PLANNED and BLOCKED_PENDING_APPROVAL, absent from the §5 list; mapped to ASSIGNED/APPROVED and BLOCKED → решает: architect ([docs/governance/DEVELOPMENT_RULES.md](docs/governance/DEVELOPMENT_RULES.md))
+* **ADR-0006** — ожидает решения
 * **Q-002** — What are 'Dikenocracy protocols' (spec §3)? No dedicated handling exists in code → решает: founder ([docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md))
+* **Q-003** — Backup schedule, retention and storage location (cloud / offline media) — roadmap §8.2 → решает: founder ([RECOVERY.md](RECOVERY.md))
+
+## Передачи результатов (handoff)
+
+* `DKP-DEV-000` — [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md), проверенный коммит `985f44cd0e`; пакет: dist/DKP-DEV-000.zip (local, not in git)
 
 ## Ожидаемые результаты исследований
 
@@ -92,6 +115,6 @@
 | Development | working copy, profile .dkp-profile/dev | DKPReadEditor-dev.bat / tools/contours.py dev-run |
 | Testing | pytest, temporary profile | tools/contours.py test |
 
-## Phase 2
+## Phase 2 и далее
 
-Не начинать без отдельного разрешения основателя, после DKP-QA-001 и DKP-ARCH-001.
+Не начинать без отдельного разрешения основателя, после DKP-QA-001 и DKP-ARCH-001 (ADR-0011).

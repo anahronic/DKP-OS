@@ -36,15 +36,20 @@ DKP OS.
 ## 2. С чего начать (порядок чтения)
 1. [PROJECT_STATE.md](PROJECT_STATE.md) — текущий этап, активные задачи, блокеры, решения.
    Генерируется из `PROJECT_STATE.json` — единого машиночитаемого источника.
-2. [MASTER_ROADMAP.md](MASTER_ROADMAP.md) — этапы, задачи текущего этапа, критерии приёмки.
+2. [MASTER_ROADMAP GPT.md](MASTER_ROADMAP%20GPT.md) — генеральная дорожная карта архитектора, основной
+   долгосрочный план. [MASTER_ROADMAP.md](MASTER_ROADMAP.md) — рабочая редакция: сверка с фактом, задачи
+   текущего этапа, критерии приёмки, история изменений плана.
 3. [docs/governance/](docs/governance/DEVELOPMENT_RULES.md) — команда, правила, реестр задач,
    журнал решений, риски.
-4. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — фактическая и целевая архитектура.
+4. [ARCHITECTURE.md](ARCHITECTURE.md) — фактическая и целевая архитектура.
 5. [docs/architecture/adr/](docs/architecture/adr/README.md) — решения. Статус PROPOSED не действует.
-6. [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) — известные ошибки KL-NNN.
+6. [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) — известные ошибки KL-NNN.
 7. Последний документ передачи в [docs/handoffs/](docs/handoffs/).
-8. `DKP OS.md` — исходное ТЗ основателя с дополнениями. **При противоречии действуют более поздние
-   дополнения (конец файла) и ADR.**
+8. `DKP OS.md` — исходное ТЗ основателя с дополнениями (каталог требований).
+9. [RECOVERY.md](RECOVERY.md) — восстановление после сбоев и **восстановление контекста новым агентом**.
+
+**Приоритет источников:** решения основателя > принятые ADR и манифест > дорожная карта и требования
+задачи > локальные решения разработчика ([DEVELOPMENT_RULES.md](docs/governance/DEVELOPMENT_RULES.md)).
 
 ## 3. Команды
 ```powershell
@@ -111,7 +116,7 @@ python -m venv .venv
 * Только синтетические данные (`tests/samples.py`). Никогда не используй документы пользователя.
 * Обнаруженная ошибка, существовавшая до реорганизации, если её не исправляешь сразу:
   `@pytest.mark.preexisting` + `@pytest.mark.xfail(strict=True, reason="PRE-EXISTING (KL-NNN): …")`
-  + запись в `docs/KNOWN_LIMITATIONS.md`. Новые регрессии исправляются, а не помечаются xfail.
+  + запись в `KNOWN_LIMITATIONS.md`. Новые регрессии исправляются, а не помечаются xfail.
 * Не ослабляй и не удаляй тесты ради зелёного результата.
 * Модальные окна в тестах подменены (`tests/conftest.py`). Неожиданное окно ошибки — провал.
 

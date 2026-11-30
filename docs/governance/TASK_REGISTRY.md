@@ -9,6 +9,14 @@
 | [`DKP-DEV-000`](#dkp-dev-000) | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** | — |
 | [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **IN_PROGRESS** | `DKP-DEV-000` |
 | [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Development environment and AI agents | Claude Code | HIGH | **BLOCKED** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
+| [`DKP-DEV-003`](#dkp-dev-003) | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-001`, `DKP-DEV-002` |
+| [`DKP-DEV-004`](#dkp-dev-004) | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-003`, `DKP-RD-001` |
+| [`DKP-DEV-005`](#dkp-dev-005) | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-003` |
+| [`DKP-DEV-006`](#dkp-dev-006) | Phase 6 — 3D, Engineering, Science, Data/Office, Web/System (6A-6E) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-001` |
+| [`DKP-DEV-007`](#dkp-dev-007) | Phase 7 — Unified Automation and Extensibility | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-002` |
+| [`DKP-DEV-008`](#dkp-dev-008) | Phase 8 — Universal Runtime and Compatibility | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-001`, `DKP-DEV-002` |
+| [`DKP-DEV-009`](#dkp-dev-009) | Phase 9 — DKP OS distribution (Linux-based) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-008` |
+| [`DKP-DEV-010`](#dkp-dev-010) | Phase 10 — Professional Feature Parity (continuous) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-001` |
 | [`DKP-RD-001`](#dkp-rd-001) | Feasibility of integrating professional open-source engines | Z.ai | HIGH | **ASSIGNED** | — |
 | [`DKP-ARCH-001`](#dkp-arch-001) | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **ASSIGNED** | `DKP-DEV-000`, `DKP-DEV-001`, `DKP-RD-001` |
 | [`DKP-QA-001`](#dkp-qa-001) | Independent audit of Phase 1 | Z.ai | HIGH | **ASSIGNED** | `DKP-DEV-001` |
@@ -27,6 +35,9 @@
 | [`DKP-DOC-001`](#dkp-doc-001) | Multi-agent governance infrastructure | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-REL-001`](#dkp-rel-001) | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-000` |
 | [`DKP-BUG-008`](#dkp-bug-008) | KL-020: LaTeX preview rendered a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** | — |
+| [`DKP-DOC-002`](#dkp-doc-002) | Integrate the architect's master roadmap v1.0 | Claude Code | HIGH | **IMPLEMENTED** | — |
+| [`DKP-INFRA-004`](#dkp-infra-004) | Backup and disaster recovery (master roadmap §8) | Claude Code | HIGH | **IN_PROGRESS** | — |
+| [`DKP-INFRA-005`](#dkp-infra-005) | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **IN_PROGRESS** | `DKP-INFRA-001` |
 
 ## DKP-DEV-000
 
@@ -47,9 +58,9 @@
 **Phase 1 — Universal Foundation**
 
 * **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
-* **Описание:** Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression.
+* **Описание:** Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression. Extended by the master roadmap v1.0: versioned resource model and project manifest, handler isolation, safe saving and state recovery (subtasks .16-.18).
 * **Зависимости:** `DKP-DEV-000`
-* **Критерии приёмки:** MASTER_ROADMAP.md Phase 1 task criteria; All 1.4.1 functions preserved (regression suite green); Release tag and DKP-QA-001 audit package prepared
+* **Критерии приёмки:** Gate 1 (MASTER_ROADMAP GPT §4): existing handlers connect through the registry; a new test command/format is added without touching central dispatch; GUI uses commands; state saving and original tests verified; All 1.4.1 functions preserved (regression suite green); Release candidate and DKP-QA-001 audit package prepared; stable tag only after acceptance (ADR-0011)
 * **Компоненты:** `dkpreadeditor/core/`, `dkpreadeditor/mainwindow.py`, `dkpreadeditor/studios/`
 * **Коммиты:** —
 * **Тесты:** —
@@ -73,6 +84,9 @@
 | `DKP-DEV-001.13` | AI readiness: command JSON schemas, permission model, agent filter | IMPLEMENTED |
 | `DKP-DEV-001.14` | PDF backend facade, import pymupdf (KL-011) | APPROVED |
 | `DKP-DEV-001.15` | Full regression, docs, release tag, DKP-QA-001 package | APPROVED |
+| `DKP-DEV-001.16` | Versioned resource model and project manifest (minimal, schema-versioned) | APPROVED |
+| `DKP-DEV-001.17` | Handler isolation: a failing studio/handler cannot crash the shell | APPROVED |
+| `DKP-DEV-001.18` | Safe (atomic) saving audit for every writer; crash/state recovery checks | APPROVED |
 
 ## DKP-DEV-002
 
@@ -87,6 +101,118 @@
 * **Тесты:** —
 * **Результаты проверки:** —
 * **Известные ограничения:** Blocked: explicit founder approval required (BLK-002)
+
+## DKP-DEV-003
+
+**Phase 3 — Universal Media Reader**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
+* **Описание:** Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).
+* **Зависимости:** `DKP-DEV-001`, `DKP-DEV-002`
+* **Критерии приёмки:** Gate defined in MASTER_ROADMAP GPT.md §4
+* **Компоненты:** —
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Not started; do not implement prematurely
+
+## DKP-DEV-004
+
+**Phase 4 — Professional Audio and Video (4A-4D)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
+* **Описание:** Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).
+* **Зависимости:** `DKP-DEV-003`, `DKP-RD-001`
+* **Критерии приёмки:** Gate defined in MASTER_ROADMAP GPT.md §4
+* **Компоненты:** —
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Not started; do not implement prematurely
+
+## DKP-DEV-005
+
+**Phase 5 — Graphics and Animation (5A-5C)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
+* **Описание:** Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).
+* **Зависимости:** `DKP-DEV-003`
+* **Критерии приёмки:** Gate defined in MASTER_ROADMAP GPT.md §4
+* **Компоненты:** —
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Not started; do not implement prematurely
+
+## DKP-DEV-006
+
+**Phase 6 — 3D, Engineering, Science, Data/Office, Web/System (6A-6E)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
+* **Описание:** Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).
+* **Зависимости:** `DKP-DEV-001`
+* **Критерии приёмки:** Gate defined in MASTER_ROADMAP GPT.md §4
+* **Компоненты:** —
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Not started; do not implement prematurely
+
+## DKP-DEV-007
+
+**Phase 7 — Unified Automation and Extensibility**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
+* **Описание:** Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).
+* **Зависимости:** `DKP-DEV-002`
+* **Критерии приёмки:** Gate defined in MASTER_ROADMAP GPT.md §4
+* **Компоненты:** —
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Not started; do not implement prematurely
+
+## DKP-DEV-008
+
+**Phase 8 — Universal Runtime and Compatibility**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
+* **Описание:** Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).
+* **Зависимости:** `DKP-DEV-001`, `DKP-DEV-002`
+* **Критерии приёмки:** Gate defined in MASTER_ROADMAP GPT.md §4
+* **Компоненты:** —
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Not started; do not implement prematurely
+
+## DKP-DEV-009
+
+**Phase 9 — DKP OS distribution (Linux-based)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
+* **Описание:** Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).
+* **Зависимости:** `DKP-DEV-008`
+* **Критерии приёмки:** Gate defined in MASTER_ROADMAP GPT.md §4
+* **Компоненты:** —
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Not started; do not implement prematurely
+
+## DKP-DEV-010
+
+**Phase 10 — Professional Feature Parity (continuous)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
+* **Описание:** Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).
+* **Зависимости:** `DKP-DEV-001`
+* **Критерии приёмки:** Gate defined in MASTER_ROADMAP GPT.md §4
+* **Компоненты:** —
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Not started; do not implement prematurely
 
 ## DKP-RD-001
 
@@ -275,7 +401,7 @@
 **Pull-request workflow via gh**
 
 * **Исполнитель:** Founder · **Приоритет:** LOW · **Статус:** BLOCKED
-* **Описание:** gh CLI is not authenticated; PRs cannot be created. Founder may run 'gh auth login' once.
+* **Описание:** gh CLI is not authenticated; PRs cannot be created. Founder may run 'gh auth login' once. Protected main branch with required CI (roadmap §6) also needs this.
 * **Зависимости:** —
 * **Критерии приёмки:** gh auth status OK
 * **Компоненты:** —
@@ -324,7 +450,7 @@
 * **Коммиты:** `b4a6314`
 * **Тесты:** `tests/`
 * **Результаты проверки:** CI success; manual checklist not performed
-* **Известные ограничения:** No GitHub Release object (gh not authenticated)
+* **Известные ограничения:** No GitHub Release object (gh not authenticated); Tagged before the master roadmap rule 'stable tags only after acceptance' (ADR-0011): Level 1 only, acceptance pending
 
 ## DKP-BUG-008
 
@@ -339,3 +465,45 @@
 * **Тесты:** `tests/test_latex.py::test_closing_tab_with_preview_does_not_touch_closed_pdf`
 * **Результаты проверки:** Level 1: test failed before the fix, passes after; LaTeX tests repeated 3x
 * **Известные ограничения:** —
+
+## DKP-DOC-002
+
+**Integrate the architect's master roadmap v1.0**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Описание:** MASTER_ROADMAP GPT.md committed verbatim; MASTER_ROADMAP.md becomes the working edition with reconciliation, Phase 1 detail and roadmap change history; PROJECT_STATE schema v2; root docs.
+* **Зависимости:** —
+* **Критерии приёмки:** No previously approved requirement lost; History and rationale recorded
+* **Компоненты:** `MASTER_ROADMAP.md`, `MASTER_ROADMAP GPT.md`, `PROJECT_STATE.json`
+* **Коммиты:** `c3de3b6`
+* **Тесты:** `tests/test_project_state.py`
+* **Результаты проверки:** —
+* **Известные ограничения:** —
+
+## DKP-INFRA-004
+
+**Backup and disaster recovery (master roadmap §8)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
+* **Описание:** tools/backup.py (git bundle --all, SHA-256, manifest, uncommitted patch, verify, restore test), RECOVERY.md (disaster recovery, AI context recovery, contours). Schedule and storage location await founder decision (Q-003).
+* **Зависимости:** —
+* **Критерии приёмки:** Backup created and verified; Restore from bundle tested: fsck, refs match, tests pass
+* **Компоненты:** `tools/backup.py`, `RECOVERY.md`
+* **Коммиты:** —
+* **Тесты:** `tests/test_backup.py`
+* **Результаты проверки:** —
+* **Известные ограничения:** Cloud/offline copies are the founder's responsibility; no automatic upload
+
+## DKP-INFRA-005
+
+**Test execution and publication integrity (coordinator ref: DKP-INFRA-001)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** IN_PROGRESS
+* **Описание:** Exit codes of critical commands are preserved (pipefail / tools); a test run counts as passed only if pytest exit code is 0 and the report has no failures, errors or unexpected passes; publication to main only for verified commits (pre-push hook + tools/verify.py); push verified via exit code and remote ref; handoff packages built from a commit with content secret scanning. ID differs from the coordinator's DKP-INFRA-001 because that ID is already used (D-024).
+* **Зависимости:** `DKP-INFRA-001`
+* **Критерии приёмки:** An artificially failing test blocks the publication procedure (automated test); Push result verified by exit code and ls-remote; Rules in AGENTS.md and DEVELOPMENT_RULES.md
+* **Компоненты:** `tools/verify.py`, `.githooks/pre-push`, `tools/secret_scan.py`, `tools/make_handoff_package.py`
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** —
+* **Известные ограничения:** Server-side branch protection needs gh auth (DKP-INFRA-003)

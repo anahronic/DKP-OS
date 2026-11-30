@@ -1,30 +1,81 @@
 {
-  "schema_version": 1,
-  "updated": "2026-11-30",
+  "schema_version": 2,
+  "updated_at": "2026-11-30",
   "project": {
     "name": "DKP OS",
     "application": "DKPReadEditor",
-    "version": "1.4.1",
     "repository": "https://github.com/anahronic/DKP-OS",
     "mission": "MANIFESTO.md"
   },
-  "current_phase": {
+  "project_version": "1.4.1",
+  "active_phase": {
     "id": "phase-1",
     "title": "Phase 1 — Universal Foundation",
     "task": "DKP-DEV-001",
-    "branch": "phase-1-foundation",
-    "previous": {
-      "id": "phase-0",
-      "task": "DKP-DEV-000",
-      "status": "UNDER_REVIEW",
-      "handoff": "docs/handoffs/DKP-DEV-000_HANDOFF.md"
+    "branch": "phase-1-foundation"
+  },
+  "previous_phase": {
+    "id": "phase-0",
+    "task": "DKP-DEV-000",
+    "status": "UNDER_REVIEW",
+    "handoff": "docs/handoffs/DKP-DEV-000_HANDOFF.md"
+  },
+  "stable_tag": {
+    "tag": "v1.4.1",
+    "commit": "b4a631498d11c67c74f38d9d9f5221e5c7e20246",
+    "date": "2026-11-30",
+    "manual_checklist": "not performed",
+    "acceptance": "Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)"
+  },
+  "baseline_sha": "919c38a924e8522b1c3af16be878c2cddff850f1",
+  "last_verified_sha": "3f964284e649ce53a1f0999356f07c7f7ea1b707",
+  "last_test_summary": {
+    "date": "2026-11-30",
+    "commit": "3f96428",
+    "environment": "Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)",
+    "total": 281,
+    "passed": 279,
+    "failed": 0,
+    "xfailed": 2,
+    "skipped": 0,
+    "ci": {
+      "commit": "e641a8b",
+      "conclusion": "success",
+      "platform": "windows-latest + ubuntu-latest",
+      "scope": "not network"
     }
   },
-  "stable_release": {
-    "tag": "v1.4.1",
-    "commit": "b4a6314",
-    "date": "2026-11-30",
-    "manual_checklist": "not performed"
+  "pending_adr": [
+    "ADR-0006"
+  ],
+  "open_questions": [
+    {
+      "id": "Q-002",
+      "title": "What are 'Dikenocracy protocols' (spec §3)? No dedicated handling exists in code",
+      "file": "docs/handoffs/DKP-DEV-000_HANDOFF.md",
+      "decides": "founder"
+    },
+    {
+      "id": "Q-003",
+      "title": "Backup schedule, retention and storage location (cloud / offline media) — roadmap §8.2",
+      "file": "RECOVERY.md",
+      "decides": "founder"
+    }
+  ],
+  "next_action": "DKP-INFRA-005 (verification/publication integrity), then DKP-INFRA-004 (backup/DR), then DKP-DEV-001.07",
+  "handoffs": [
+    {
+      "task": "DKP-DEV-000",
+      "file": "docs/handoffs/DKP-DEV-000_HANDOFF.md",
+      "sha": "985f44cd0e2140bb302f6a31bed2ad10d5543a89",
+      "package": "dist/DKP-DEV-000.zip (local, not in git)"
+    }
+  ],
+  "roadmap": {
+    "baseline": "MASTER_ROADMAP GPT.md",
+    "baseline_version": "1.0",
+    "working_edition": "MASTER_ROADMAP.md",
+    "working_version": "1.1"
   },
   "contours": [
     {
@@ -65,22 +116,6 @@
       "responsibility": "research, isolated prototypes, independent audit (Level 2)"
     }
   ],
-  "last_test_run": {
-    "date": "2026-11-30",
-    "commit": "985f44c",
-    "environment": "Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)",
-    "total": 136,
-    "passed": 133,
-    "failed": 0,
-    "xfailed": 3,
-    "skipped": 0,
-    "ci": {
-      "commit": "985f44c",
-      "conclusion": "success",
-      "platform": "windows-latest",
-      "scope": "not network"
-    }
-  },
   "blockers": [
     {
       "id": "BLK-001",
@@ -93,26 +128,6 @@
       "description": "Phase 2 requires founder approval after DKP-QA-001 and DKP-ARCH-001",
       "waiting_for": "founder",
       "task": "DKP-DEV-002"
-    }
-  ],
-  "pending_decisions": [
-    {
-      "id": "ADR-0006",
-      "title": "Project license (recommended AGPL-3.0-or-later)",
-      "file": "docs/architecture/adr/0006-project-license.md",
-      "decides": "founder"
-    },
-    {
-      "id": "Q-001",
-      "title": "Status vocabulary: governance §2 uses PLANNED and BLOCKED_PENDING_APPROVAL, absent from the §5 list; mapped to ASSIGNED/APPROVED and BLOCKED",
-      "file": "docs/governance/DEVELOPMENT_RULES.md",
-      "decides": "architect"
-    },
-    {
-      "id": "Q-002",
-      "title": "What are 'Dikenocracy protocols' (spec §3)? No dedicated handling exists in code",
-      "file": "docs/handoffs/DKP-DEV-000_HANDOFF.md",
-      "decides": "founder"
     }
   ],
   "expected_research": [
@@ -211,14 +226,14 @@
       "assignee": "Claude Code",
       "priority": "HIGH",
       "status": "IN_PROGRESS",
-      "description": "Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression.",
+      "description": "Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression. Extended by the master roadmap v1.0: versioned resource model and project manifest, handler isolation, safe saving and state recovery (subtasks .16-.18).",
       "depends_on": [
         "DKP-DEV-000"
       ],
       "acceptance": [
-        "MASTER_ROADMAP.md Phase 1 task criteria",
+        "Gate 1 (MASTER_ROADMAP GPT §4): existing handlers connect through the registry; a new test command/format is added without touching central dispatch; GUI uses commands; state saving and original tests verified",
         "All 1.4.1 functions preserved (regression suite green)",
-        "Release tag and DKP-QA-001 audit package prepared"
+        "Release candidate and DKP-QA-001 audit package prepared; stable tag only after acceptance (ADR-0011)"
       ],
       "components": [
         "dkpreadeditor/core/",
@@ -306,6 +321,21 @@
           "id": "DKP-DEV-001.15",
           "title": "Full regression, docs, release tag, DKP-QA-001 package",
           "status": "APPROVED"
+        },
+        {
+          "id": "DKP-DEV-001.16",
+          "title": "Versioned resource model and project manifest (minimal, schema-versioned)",
+          "status": "APPROVED"
+        },
+        {
+          "id": "DKP-DEV-001.17",
+          "title": "Handler isolation: a failing studio/handler cannot crash the shell",
+          "status": "APPROVED"
+        },
+        {
+          "id": "DKP-DEV-001.18",
+          "title": "Safe (atomic) saving audit for every writer; crash/state recovery checks",
+          "status": "APPROVED"
         }
       ]
     },
@@ -330,6 +360,177 @@
       "verification": "",
       "limitations": [
         "Blocked: explicit founder approval required (BLK-002)"
+      ]
+    },
+    {
+      "id": "DKP-DEV-003",
+      "title": "Phase 3 — Universal Media Reader",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "PROPOSED",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "depends_on": [
+        "DKP-DEV-001",
+        "DKP-DEV-002"
+      ],
+      "acceptance": [
+        "Gate defined in MASTER_ROADMAP GPT.md §4"
+      ],
+      "components": [],
+      "commits": [],
+      "tests": [],
+      "verification": "",
+      "limitations": [
+        "Not started; do not implement prematurely"
+      ]
+    },
+    {
+      "id": "DKP-DEV-004",
+      "title": "Phase 4 — Professional Audio and Video (4A-4D)",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "PROPOSED",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "depends_on": [
+        "DKP-DEV-003",
+        "DKP-RD-001"
+      ],
+      "acceptance": [
+        "Gate defined in MASTER_ROADMAP GPT.md §4"
+      ],
+      "components": [],
+      "commits": [],
+      "tests": [],
+      "verification": "",
+      "limitations": [
+        "Not started; do not implement prematurely"
+      ]
+    },
+    {
+      "id": "DKP-DEV-005",
+      "title": "Phase 5 — Graphics and Animation (5A-5C)",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "PROPOSED",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "depends_on": [
+        "DKP-DEV-003"
+      ],
+      "acceptance": [
+        "Gate defined in MASTER_ROADMAP GPT.md §4"
+      ],
+      "components": [],
+      "commits": [],
+      "tests": [],
+      "verification": "",
+      "limitations": [
+        "Not started; do not implement prematurely"
+      ]
+    },
+    {
+      "id": "DKP-DEV-006",
+      "title": "Phase 6 — 3D, Engineering, Science, Data/Office, Web/System (6A-6E)",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "PROPOSED",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "depends_on": [
+        "DKP-DEV-001"
+      ],
+      "acceptance": [
+        "Gate defined in MASTER_ROADMAP GPT.md §4"
+      ],
+      "components": [],
+      "commits": [],
+      "tests": [],
+      "verification": "",
+      "limitations": [
+        "Not started; do not implement prematurely"
+      ]
+    },
+    {
+      "id": "DKP-DEV-007",
+      "title": "Phase 7 — Unified Automation and Extensibility",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "PROPOSED",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "depends_on": [
+        "DKP-DEV-002"
+      ],
+      "acceptance": [
+        "Gate defined in MASTER_ROADMAP GPT.md §4"
+      ],
+      "components": [],
+      "commits": [],
+      "tests": [],
+      "verification": "",
+      "limitations": [
+        "Not started; do not implement prematurely"
+      ]
+    },
+    {
+      "id": "DKP-DEV-008",
+      "title": "Phase 8 — Universal Runtime and Compatibility",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "PROPOSED",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "depends_on": [
+        "DKP-DEV-001",
+        "DKP-DEV-002"
+      ],
+      "acceptance": [
+        "Gate defined in MASTER_ROADMAP GPT.md §4"
+      ],
+      "components": [],
+      "commits": [],
+      "tests": [],
+      "verification": "",
+      "limitations": [
+        "Not started; do not implement prematurely"
+      ]
+    },
+    {
+      "id": "DKP-DEV-009",
+      "title": "Phase 9 — DKP OS distribution (Linux-based)",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "PROPOSED",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "depends_on": [
+        "DKP-DEV-008"
+      ],
+      "acceptance": [
+        "Gate defined in MASTER_ROADMAP GPT.md §4"
+      ],
+      "components": [],
+      "commits": [],
+      "tests": [],
+      "verification": "",
+      "limitations": [
+        "Not started; do not implement prematurely"
+      ]
+    },
+    {
+      "id": "DKP-DEV-010",
+      "title": "Phase 10 — Professional Feature Parity (continuous)",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "PROPOSED",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "depends_on": [
+        "DKP-DEV-001"
+      ],
+      "acceptance": [
+        "Gate defined in MASTER_ROADMAP GPT.md §4"
+      ],
+      "components": [],
+      "commits": [],
+      "tests": [],
+      "verification": "",
+      "limitations": [
+        "Not started; do not implement prematurely"
       ]
     },
     {
@@ -648,7 +849,7 @@
       "assignee": "Founder",
       "priority": "LOW",
       "status": "BLOCKED",
-      "description": "gh CLI is not authenticated; PRs cannot be created. Founder may run 'gh auth login' once.",
+      "description": "gh CLI is not authenticated; PRs cannot be created. Founder may run 'gh auth login' once. Protected main branch with required CI (roadmap §6) also needs this.",
       "depends_on": [],
       "acceptance": [
         "gh auth status OK"
@@ -733,7 +934,8 @@
       ],
       "verification": "CI success; manual checklist not performed",
       "limitations": [
-        "No GitHub Release object (gh not authenticated)"
+        "No GitHub Release object (gh not authenticated)",
+        "Tagged before the master roadmap rule 'stable tags only after acceptance' (ADR-0011): Level 1 only, acceptance pending"
       ]
     },
     {
@@ -756,6 +958,85 @@
       ],
       "verification": "Level 1: test failed before the fix, passes after; LaTeX tests repeated 3x",
       "limitations": []
+    },
+    {
+      "id": "DKP-DOC-002",
+      "title": "Integrate the architect's master roadmap v1.0",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "IMPLEMENTED",
+      "description": "MASTER_ROADMAP GPT.md committed verbatim; MASTER_ROADMAP.md becomes the working edition with reconciliation, Phase 1 detail and roadmap change history; PROJECT_STATE schema v2; root docs.",
+      "depends_on": [],
+      "acceptance": [
+        "No previously approved requirement lost",
+        "History and rationale recorded"
+      ],
+      "components": [
+        "MASTER_ROADMAP.md",
+        "MASTER_ROADMAP GPT.md",
+        "PROJECT_STATE.json"
+      ],
+      "commits": [
+        "c3de3b6"
+      ],
+      "tests": [
+        "tests/test_project_state.py"
+      ],
+      "verification": "",
+      "limitations": []
+    },
+    {
+      "id": "DKP-INFRA-004",
+      "title": "Backup and disaster recovery (master roadmap §8)",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "IN_PROGRESS",
+      "description": "tools/backup.py (git bundle --all, SHA-256, manifest, uncommitted patch, verify, restore test), RECOVERY.md (disaster recovery, AI context recovery, contours). Schedule and storage location await founder decision (Q-003).",
+      "depends_on": [],
+      "acceptance": [
+        "Backup created and verified",
+        "Restore from bundle tested: fsck, refs match, tests pass"
+      ],
+      "components": [
+        "tools/backup.py",
+        "RECOVERY.md"
+      ],
+      "commits": [],
+      "tests": [
+        "tests/test_backup.py"
+      ],
+      "verification": "",
+      "limitations": [
+        "Cloud/offline copies are the founder's responsibility; no automatic upload"
+      ]
+    },
+    {
+      "id": "DKP-INFRA-005",
+      "title": "Test execution and publication integrity (coordinator ref: DKP-INFRA-001)",
+      "assignee": "Claude Code",
+      "priority": "CRITICAL",
+      "status": "IN_PROGRESS",
+      "description": "Exit codes of critical commands are preserved (pipefail / tools); a test run counts as passed only if pytest exit code is 0 and the report has no failures, errors or unexpected passes; publication to main only for verified commits (pre-push hook + tools/verify.py); push verified via exit code and remote ref; handoff packages built from a commit with content secret scanning. ID differs from the coordinator's DKP-INFRA-001 because that ID is already used (D-024).",
+      "depends_on": [
+        "DKP-INFRA-001"
+      ],
+      "acceptance": [
+        "An artificially failing test blocks the publication procedure (automated test)",
+        "Push result verified by exit code and ls-remote",
+        "Rules in AGENTS.md and DEVELOPMENT_RULES.md"
+      ],
+      "components": [
+        "tools/verify.py",
+        ".githooks/pre-push",
+        "tools/secret_scan.py",
+        "tools/make_handoff_package.py"
+      ],
+      "commits": [],
+      "tests": [],
+      "verification": "",
+      "limitations": [
+        "Server-side branch protection needs gh auth (DKP-INFRA-003)"
+      ]
     }
   ]
 }

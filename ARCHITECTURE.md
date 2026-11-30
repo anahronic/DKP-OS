@@ -2,14 +2,14 @@
 
 > **Миссия.** DKP OS — бесплатная свободная универсальная вычислительная среда, в которой
 > инструменты, данные, ИИ и вычислительные ресурсы работают как части одной системы. Это первый
-> практический шаг к Дикенократии (см. [MANIFESTO.md](../MANIFESTO.md)). Принципы манифеста —
-> обязательные ограничения каждого решения ([ADR 0009](architecture/adr/0009-mission-constraints.md)).
+> практический шаг к Дикенократии (см. [MANIFESTO.md](MANIFESTO.md)). Принципы манифеста —
+> обязательные ограничения каждого решения ([ADR 0009](docs/architecture/adr/0009-mission-constraints.md)).
 
 Документ состоит из двух частей:
 * **Часть A** — фактическая архитектура (DKPReadEditor 1.4.1).
 * **Часть B** — целевая архитектура, утверждённая в ТЗ и ADR.
 
-Статус реализации частей B: [PROJECT_STATE.md](../PROJECT_STATE.md), [MASTER_ROADMAP.md](../MASTER_ROADMAP.md).
+Статус реализации частей B: [PROJECT_STATE.md](PROJECT_STATE.md), [MASTER_ROADMAP.md](MASTER_ROADMAP.md).
 
 ---
 
@@ -103,7 +103,7 @@ MainWindow.open_path(path)
 ```
 
 ### Ключевые механизмы
-* **Реестр команд** ([ADR 0003](architecture/adr/0003-command-registry.md)) — единственный путь выполнения
+* **Реестр команд** ([ADR 0003](docs/architecture/adr/0003-command-registry.md)) — единственный путь выполнения
   действий для интерфейса, клавиш, скриптов, ИИ и плагинов. У команды есть схемы параметров и
   результата, требования к контексту и разрешениям, признаки отмены, журнал.
 * **Шина событий** — слабая связь модулей: `document.opened`, `document.saved`, `tab.activated`,
@@ -117,9 +117,9 @@ MainWindow.open_path(path)
 * **Единая модель вкладки** — общий протокол: путь, заголовок, признак изменения, сохранение,
   закрытие, вид панели инструментов, строка состояния, контекст для команд.
 * **Контексты и профили** — контуры Stable / Development / Testing и изолированные профили
-  ([ADR 0005](architecture/adr/0005-stable-development-testing.md)).
+  ([ADR 0005](docs/architecture/adr/0005-stable-development-testing.md)).
 * **Движки** — тяжёлая работа в нативных библиотеках или отдельных процессах с узким API
-  ([ADR 0001](architecture/adr/0001-python-qt-core.md), [ADR 0002](architecture/adr/0002-integrate-existing-engines.md)).
+  ([ADR 0001](docs/architecture/adr/0001-python-qt-core.md), [ADR 0002](docs/architecture/adr/0002-integrate-existing-engines.md)).
 
 ### Целевая структура пакета (вводится в Phase 1 постепенно, с сохранением поведения)
 ```
@@ -133,7 +133,7 @@ dkpreadeditor/
 отдельным решением.
 
 ### Безопасность и ИИ
-См. [SECURITY_MODEL.md](SECURITY_MODEL.md) и [AI_INTEGRATION.md](AI_INTEGRATION.md). Кратко:
+См. [SECURITY_MODEL.md](docs/SECURITY_MODEL.md) и [AI_INTEGRATION.md](docs/AI_INTEGRATION.md). Кратко:
 * содержимое документов никогда не трактуется как инструкции;
 * агенты не получают административных прав и доступа ко всей файловой системе;
 * опасные команды требуют подтверждения;

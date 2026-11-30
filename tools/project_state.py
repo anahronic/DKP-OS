@@ -1,10 +1,11 @@
-"""Единый машиночитаемый реестр состояния проекта (PROJECT_STATE.json) и сводки из него.
+"""Единый машиночитаемый реестр состояния проекта (PROJECT_STATE.json, схема 2) и сводки из него.
 
-Governance §14: человекочитаемое состояние не должно противоречить машиночитаемому. Поэтому
+Governance §14 и MASTER_ROADMAP GPT §7: человекочитаемое состояние не противоречит машиночитаемому.
 PROJECT_STATE.md и docs/governance/TASK_REGISTRY.md генерируются из PROJECT_STATE.json и вручную не
-редактируются. Только стандартная библиотека.
+редактируются. ``last_verified_sha`` — уже существующий проверенный коммит, а не тот, в котором
+записывается сам файл. Только стандартная библиотека.
 
-    python tools/project_state.py check                 проверить JSON и актуальность сгенерированных файлов
+    python tools/project_state.py check                 проверить JSON и актуальность сводок
     python tools/project_state.py render                пересоздать PROJECT_STATE.md и TASK_REGISTRY.md
     python tools/project_state.py set-status ID STATUS  изменить статус задачи (и пересоздать сводки)
     python tools/project_state.py record-tests JUNIT.xml [--commit SHA] [--env TEXT]
@@ -23,6 +24,10 @@ STATE = ROOT / "PROJECT_STATE.json"
 OUT_STATE = ROOT / "PROJECT_STATE.md"
 OUT_TASKS = ROOT / "docs" / "governance" / "TASK_REGISTRY.md"
 
+SCHEMA_VERSION = 2
+TOP_LEVEL = ["schema_version", "updated_at", "project", "project_version", "active_phase", "stable_tag",
+             "baseline_sha", "last_verified_sha", "last_test_summary", "pending_adr", "next_action", "handoffs",
+             "team", "blockers", "tasks"]
 STATUSES = ["PROPOSED", "APPROVED", "ASSIGNED", "IN_PROGRESS", "BLOCKED", "IMPLEMENTED", "UNDER_REVIEW",
             "CHANGES_REQUIRED", "ACCEPTED", "CLOSED", "REJECTED", "SUPERSEDED"]
 ACTIVE = {"PROPOSED", "APPROVED", "ASSIGNED", "IN_PROGRESS", "BLOCKED", "IMPLEMENTED", "UNDER_REVIEW",
@@ -30,6 +35,7 @@ ACTIVE = {"PROPOSED", "APPROVED", "ASSIGNED", "IN_PROGRESS", "BLOCKED", "IMPLEME
 PRIORITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 TASK_ID = re.compile(r"^DKP-(DEV|RD|ARCH|QA|SEC|LIC|INFRA|DOC|BUG|REL)-\d{3}$")
 SUBTASK_ID = re.compile(r"^DKP-(DEV|RD|ARCH|QA|SEC|LIC|INFRA|DOC|BUG|REL)-\d{3}\.\d{2}$")
+FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 REQUIRED = ["id", "title", "assignee", "description", "priority", "depends_on", "acceptance", "components",
             "status", "commits", "tests", "verification", "limitations"]
 HEADER = ("<!-- Сгенерировано из PROJECT_STATE.json командой `python tools/project_state.py render`. "
@@ -46,8 +52,14 @@ def save(data):
 
 def validate(data):
     errors = []
-    if data.get("schema_version") != 1:
-        errors.append("schema_version должен быть 1")
+    if data.get("schema_version") != SCHEMA_VERSION:
+        errors.append(f"schema_version должен быть {SCHEMA_VERSION}")
+    for key in TOP_LEVEL:
+        if key not in data:
+            errors.append(f"нет поля верхнего уровня {key}")
+    for key in ("baseline_sha", "last_verified_sha"):
+        if key in data and not FULL_SHA.match(str(data[key])):
+            errors.append(f"{key} должен быть полным SHA (40 hex)")
     assignees = {m["name"] for m in data.get("team", [])} | {"Founder"}
     ids = set()
     for t in data.get("tasks", []):
@@ -78,6 +90,8 @@ def validate(data):
     for b in data.get("blockers", []):
         if b.get("task") and b["task"] not in ids:
             errors.append(f"{b['id']}: задача {b['task']} не существует")
+    if data.get("active_phase", {}).get("task") not in ids:
+        errors.append("active_phase.task не существует")
     return errors
 
 
@@ -89,18 +103,31 @@ def _list(items):
     return ", ".join(f"`{x}`" for x in items) if items else "—"
 
 
+def _rel(path):
+    try:
+        return path.relative_to(ROOT)
+    except ValueError:
+        return path
+
+
 def render_state(d):
-    p, ph, st, tr = d["project"], d["current_phase"], d["stable_release"], d["last_test_run"]
+    p, ph, st, tr = d["project"], d["active_phase"], d["stable_tag"], d["last_test_summary"]
+    prev = d.get("previous_phase", {})
     tasks = d["tasks"]
+    rm = d.get("roadmap", {})
     out = [HEADER, "# Состояние проекта DKP OS\n",
-           f"**Обновлено:** {d['updated']} · **Версия:** {p['version']} · "
-           f"**Стабильный релиз:** `{st['tag']}` ({st['commit']}, {st['date']}; ручной чек-лист: {st['manual_checklist']})\n",
-           f"**Текущий этап:** {ph['title']} — задача `{ph['task']}`, ветка `{ph['branch']}`. "
-           f"Предыдущий: `{ph['previous']['task']}` — **{ph['previous']['status']}** "
-           f"(передача: [{ph['previous']['handoff']}]({ph['previous']['handoff']})).\n",
-           "Миссия — [MANIFESTO.md](MANIFESTO.md). План — [MASTER_ROADMAP.md](MASTER_ROADMAP.md). "
-           "Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). "
-           "Источник данных — `PROJECT_STATE.json`.\n",
+           f"**Обновлено:** {d['updated_at']} · **Версия:** {d['project_version']} · "
+           f"**Стабильный тег:** `{st['tag']}` ({st['commit'][:7]}, {st['date']}) — {st['acceptance']}\n",
+           f"**Текущий этап:** {ph['title']} — задача `{ph['task']}`, ветка `{ph['branch']}`.",
+           (f"Предыдущий: `{prev.get('task')}` — **{prev.get('status')}** "
+            f"(передача: [{prev.get('handoff')}]({prev.get('handoff')})).\n") if prev else "",
+           f"**Следующее действие:** {d['next_action']}\n",
+           f"**Baseline:** `{d['baseline_sha']}` · **Последний проверенный коммит:** `{d['last_verified_sha']}`\n",
+           f"Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [{rm.get('baseline', 'MASTER_ROADMAP GPT.md')}]"
+           f"(MASTER_ROADMAP%20GPT.md) v{rm.get('baseline_version', '?')}; рабочая редакция — "
+           f"[MASTER_ROADMAP.md](MASTER_ROADMAP.md) v{rm.get('working_version', '?')}. Все задачи — "
+           "[docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — "
+           "[RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.\n",
            "## Последний прогон тестов\n",
            f"* Локально ({tr['date']}, коммит `{tr['commit']}`, {tr['environment']}): всего **{tr['total']}**, "
            f"прошло **{tr['passed']}**, упало **{tr['failed']}**, xfail **{tr['xfailed']}**, пропущено **{tr['skipped']}**.",
@@ -116,17 +143,26 @@ def render_state(d):
         out += ["", f"### Подзадачи `{cur['id']}`\n", "| ID | Подзадача | Статус |", "|----|-----------|--------|"]
         out += [f"| `{s['id']}` | {_cell(s['title'])} | {s['status']} |" for s in cur["subtasks"]]
     out += ["", "## Блокирующие проблемы\n"]
-    out += [f"* **{b['id']}** — {b['description']} (ждёт: {b['waiting_for']}; задача `{b['task']}`)" for b in d["blockers"]] or ["* нет"]
-    out += ["", "## Непринятые решения и открытые вопросы\n"]
-    out += [f"* **{q['id']}** — {q['title']} → решает: {q['decides']} ([{q['file']}]({q['file']}))" for q in d["pending_decisions"]] or ["* нет"]
+    out += [f"* **{b['id']}** — {b['description']} (ждёт: {b['waiting_for']}; задача `{b['task']}`)"
+            for b in d["blockers"]] or ["* нет"]
+    out += ["", "## Непринятые ADR и открытые вопросы\n"]
+    out += [f"* **{a}** — ожидает решения" for a in d["pending_adr"]]
+    out += [f"* **{q['id']}** — {q['title']} → решает: {q['decides']} ([{q['file']}]({q['file']}))"
+            for q in d.get("open_questions", [])]
+    out += ["", "## Передачи результатов (handoff)\n"]
+    out += [f"* `{h['task']}` — [{h['file']}]({h['file']}), проверенный коммит `{h['sha'][:10]}`; пакет: {h.get('package', '—')}"
+            for h in d["handoffs"]] or ["* нет"]
     out += ["", "## Ожидаемые результаты исследований\n"]
-    out += [f"* `{r['task']}` ({r['assignee']}): {r['deliverable']}. Приём: [{r['intake']}]({r['intake']})" for r in d["expected_research"]] or ["* нет"]
-    out += ["", "## Контрольные точки\n", "| ID | Контрольная точка | Критерий | Статус |", "|----|-------------------|----------|--------|"]
-    out += [f"| {m['id']} | {_cell(m['title'])} | {_cell(m['criteria'])} | {m['status']} |" for m in d["milestones"]]
+    out += [f"* `{r['task']}` ({r['assignee']}): {r['deliverable']}. Приём: [{r['intake']}]({r['intake']})"
+            for r in d.get("expected_research", [])] or ["* нет"]
+    out += ["", "## Контрольные точки\n", "| ID | Контрольная точка | Критерий | Статус |",
+            "|----|-------------------|----------|--------|"]
+    out += [f"| {m['id']} | {_cell(m['title'])} | {_cell(m['criteria'])} | {m['status']} |" for m in d.get("milestones", [])]
     out += ["", "## Контуры\n", "| Контур | Где | Запуск |", "|--------|-----|--------|"]
-    out += [f"| {c['name']} | {c['location']} | {c['launch']} |" for c in d["contours"]]
-    out += ["", "## Phase 2\n", "Не начинать без отдельного разрешения основателя, после DKP-QA-001 и DKP-ARCH-001.", ""]
-    return "\n".join(out)
+    out += [f"| {c['name']} | {c['location']} | {c['launch']} |" for c in d.get("contours", [])]
+    out += ["", "## Phase 2 и далее\n",
+            "Не начинать без отдельного разрешения основателя, после DKP-QA-001 и DKP-ARCH-001 (ADR-0011).", ""]
+    return "\n".join(x for x in out if x is not None)
 
 
 def render_tasks(d):
@@ -154,13 +190,6 @@ def render_tasks(d):
             out += [f"| `{s['id']}` | {_cell(s['title'])} | {s['status']} |" for s in t["subtasks"]]
     out.append("")
     return "\n".join(out)
-
-
-def _rel(path):
-    try:
-        return path.relative_to(ROOT)
-    except ValueError:
-        return path
 
 
 def outputs(d):
@@ -206,7 +235,7 @@ def cmd_set_status(a):
         raise SystemExit(f"статус должен быть одним из: {', '.join(STATUSES)}")
     d = load()
     _find(d, a.id)["status"] = a.status
-    d["updated"] = datetime.date.today().isoformat()
+    d["updated_at"] = datetime.date.today().isoformat()
     save(d)
     cmd_render(a)
 
@@ -221,14 +250,14 @@ def cmd_record_tests(a):
                   for sk in c.findall("skipped") if (sk.get("type") or "").endswith("xfail"))
     skipped = skipped_all - xfailed
     d = load()
-    tr = d["last_test_run"]
+    tr = d["last_test_summary"]
     tr.update(date=datetime.date.today().isoformat(), total=total, failed=failed, xfailed=xfailed, skipped=skipped,
               passed=total - failed - skipped_all)
     if a.commit:
         tr["commit"] = a.commit
     if a.env:
         tr["environment"] = a.env
-    d["updated"] = tr["date"]
+    d["updated_at"] = tr["date"]
     save(d)
     cmd_render(a)
 
