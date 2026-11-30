@@ -13,6 +13,7 @@ from .canvas import PageCanvas, MARGIN, GAP, ANNOT_NAMES, SKIP_ANNOTS
 from .utils import APP_NAME, settings
 from . import theme
 from .i18n import _t
+from . import officeio
 
 THUMB_W = 110
 MAX_UNDO = 25
@@ -532,8 +533,7 @@ class DocumentTab(QWidget):
         name = it.text()
         path, _ = QFileDialog.getSaveFileName(self, _t("Сохранить вложение"), name)
         if path:
-            with open(path, "wb") as f:
-                f.write(self.doc.embfile_get(name))
+            officeio._atomic_bytes(path, self.doc.embfile_get(name))
 
     def _add_attachment(self):
         path, _ = QFileDialog.getOpenFileName(self, _t("Вложить файл"))
@@ -730,7 +730,12 @@ class DocumentTab(QWidget):
             self.doc.save(target, incremental=True, encryption=fitz.PDF_ENCRYPT_KEEP)
         else:
             tmp = target + ".~tmp"
-            self.doc.save(tmp, garbage=3, deflate=True, encryption=fitz.PDF_ENCRYPT_KEEP)
+            try:
+                self.doc.save(tmp, garbage=3, deflate=True, encryption=fitz.PDF_ENCRYPT_KEEP)
+            except Exception:
+                if os.path.exists(tmp):  # сбой записи: оригинал не тронут, временный файл не остаётся
+                    os.remove(tmp)
+                raise
             self.doc.close()
             os.replace(tmp, target)
             self.reopen(target)

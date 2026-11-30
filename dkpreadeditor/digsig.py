@@ -17,6 +17,19 @@ DOCUMENT_SIGNING_OID = ObjectIdentifier("1.3.6.1.4.1.311.10.3.12")
 
 
 # ---------------------------------------------------------------- сертификат
+def _write_atomic(path, data: bytes):
+    """Запись через временный файл и замену (DKP-DEV-001.18): подписанный PDF может заменять исходный."""
+    import os
+    tmp = str(path) + ".~tmp"
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
 def create_self_signed_pfx(path, common_name, email="", org="", country="",
                            password="", years=5):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -54,11 +67,9 @@ def create_self_signed_pfx(path, common_name, email="", org="", country="",
            if password else serialization.NoEncryption())
     data = pkcs12.serialize_key_and_certificates(
         common_name.encode(), key, cert, None, enc)
-    with open(path, "wb") as f:
-        f.write(data)
+    _write_atomic(path, data)
     # открытая часть — чтобы отправлять получателям для проверки
-    with open(str(path).rsplit(".", 1)[0] + ".cer", "wb") as f:
-        f.write(cert.public_bytes(serialization.Encoding.DER))
+    _write_atomic(str(path).rsplit(".", 1)[0] + ".cer", cert.public_bytes(serialization.Encoding.DER))
     return path
 
 
@@ -171,8 +182,7 @@ def sign_pdf(data: bytes, out_path, pfx_path, password, *, page_index=0, box=Non
                 os.remove(tmp_path)
             except OSError:
                 pass
-    with open(out_path, "wb") as f:
-        f.write(out.getvalue())
+    _write_atomic(out_path, out.getvalue())  # подписанный PDF может заменять исходный файл
     return field_name
 
 

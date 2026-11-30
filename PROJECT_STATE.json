@@ -335,7 +335,7 @@
         {
           "id": "DKP-DEV-001.18",
           "title": "Safe (atomic) saving audit for every writer; crash/state recovery checks",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED"
         }
       ]
     },

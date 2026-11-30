@@ -125,13 +125,27 @@ def _atomic_bytes(path, data):
 
 
 def _atomic(path, write_fn):
-    tmp = path + ".~tmp"
+    tmp = str(path) + ".~tmp"
     try:
         write_fn(tmp)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
+
+
+def save_pdf_atomic(doc, path, **kw):
+    """Сохранить документ PyMuPDF через временный файл и замену (DKP-DEV-001.18):
+    сбой посреди записи не портит существующий файл и не оставляет временных файлов."""
+    _atomic(path, lambda tmp: doc.save(tmp, **kw))
+
+
+def write_text_native(path, text):
+    """Текст с переводами строк платформы (как open(path, "w")), но атомарно."""
+    def w(tmp):
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+    _atomic(path, w)
 
 
 # ====================================================================== построение QTextDocument

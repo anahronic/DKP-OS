@@ -1052,7 +1052,7 @@ class MainWindow(QMainWindow):
             # шифрованием меняло его состояние, и следующее «Сохранить» шифровало оригинал (KL-007)
             copy = t.open_snapshot(t.snapshot())
             try:
-                copy.save(path, garbage=3, deflate=True, encryption=fitz.PDF_ENCRYPT_AES_256,
+                officeio.save_pdf_atomic(copy, path, garbage=3, deflate=True, encryption=fitz.PDF_ENCRYPT_AES_256,
                           user_pw=d.user.text(), owner_pw=d.owner.text() or d.user.text() + "_owner",
                           permissions=d.permissions())
             finally:
@@ -1078,7 +1078,8 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
             d.subset_fonts()
-            d.save(path, garbage=4, deflate=True, deflate_images=True, deflate_fonts=True, clean=True,
+            officeio.save_pdf_atomic(d, path, garbage=4, deflate=True, deflate_images=True, deflate_fonts=True,
+                                     clean=True,
                    encryption=fitz.PDF_ENCRYPT_KEEP)  # уменьшенная копия защищённого PDF остаётся защищённой
             d.close()
         except Exception as e:
@@ -1581,7 +1582,7 @@ class MainWindow(QMainWindow):
         new = fitz.open()
         for i in pages:
             new.insert_pdf(t.doc, from_page=i, to_page=i)
-        new.save(path, garbage=3, deflate=True)
+        officeio.save_pdf_atomic(new, path, garbage=3, deflate=True)
         new.close()
         if QMessageBox.question(self, APP_NAME, _t(f"Сохранено: {path}\nОткрыть?")) == QMessageBox.Yes:
             self.open_path(path)
@@ -1687,10 +1688,8 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(self, _t("Экспорт текста"), base + ".txt", _t("Текст (*.txt)"))
         if not path:
             return
-        with open(path, "w", encoding="utf-8") as f:
-            for i in range(len(t.doc)):
-                f.write(t.doc.load_page(i).get_text())
-                f.write(f"\n\f")
+        # как в 1.4: текст каждой страницы, затем перевод строки и разрыв страницы (\f); запись атомарная
+        officeio.write_text_native(path, "".join(t.doc.load_page(i).get_text() + "\n\f" for i in range(len(t.doc))))
         QMessageBox.information(self, APP_NAME, _t(f"Текст сохранён:\n{path}"))
 
     def export_rasterized(self):
@@ -1710,7 +1709,7 @@ class MainWindow(QMainWindow):
             pix = page.get_pixmap(dpi=dpi, alpha=False)
             np_ = new.new_page(width=page.rect.width, height=page.rect.height)
             np_.insert_image(np_.rect, pixmap=pix)
-        new.save(path, garbage=3, deflate=True)
+        officeio.save_pdf_atomic(new, path, garbage=3, deflate=True)
         new.close()
         QMessageBox.information(self, APP_NAME, _t(f"Сохранено:\n{path}"))
 

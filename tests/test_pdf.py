@@ -217,3 +217,14 @@ def test_pdf_to_docx_export(app, tmp_path):
     officeio.load_rich(out, back)
     assert "французских" in back.toPlainText()
     assert "Страница 2" in back.toPlainText()
+
+
+def test_export_text_format_as_in_1_4(main_window, tmp_path, dialogs):
+    """Экспорт текста PDF: текст каждой страницы + перевод строки + разрыв страницы (\f); запись атомарная."""
+    _, tab = open_pdf(main_window, tmp_path, pages=3)
+    out = tmp_path / "text.txt"
+    dialogs.save_path = str(out)
+    main_window.export_text()
+    data = out.read_text(encoding="utf-8")
+    assert data.count("\f") == 3
+    assert "Страница 3" in data.replace("\xa0", " ")

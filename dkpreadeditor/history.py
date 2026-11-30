@@ -257,8 +257,8 @@ class HistoryDialog(QDialog):
         base, ext = os.path.splitext(self.file_path)
         path, _ = QFileDialog.getSaveFileName(self, _t("Сохранить версию как"), base + _t("_версия") + ext)
         if path:
-            with open(path, "wb") as f:
-                f.write(self.hist.data(vid))
+            from .officeio import _atomic_bytes  # атомарно (DKP-DEV-001.18)
+            _atomic_bytes(path, self.hist.data(vid))
 
     def _delete(self):
         vid = self._current_id()

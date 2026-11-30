@@ -15,6 +15,7 @@ from .utils import APP_NAME, settings
 from . import theme
 from .toolbars import REGISTRY
 from .i18n import _t
+from . import officeio
 
 PX = 96 / 72
 THEMES = {  # название: (цвет бумаги, тонирование (чёрный, белый) или None)
@@ -616,7 +617,7 @@ class BookTab(QWidget):
                 pdf.set_toc([t[:3] for t in toc])
             except Exception:
                 pass
-        pdf.save(path, garbage=3, deflate=True)
+        officeio.save_pdf_atomic(pdf, path, garbage=3, deflate=True)
         pdf.close()
         d.close()
 
