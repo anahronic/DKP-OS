@@ -1,0 +1,123 @@
+"""Общая инфраструктура тестов DKPReadEditor / DKP OS (контур Testing).
+
+* Изолированный профиль: DKP_PROFILE_DIR указывает на временную папку ДО импорта пакета,
+  поэтому тесты не трогают реестр Windows и %APPDATA% пользователя (см. dkpreadeditor/profile.py).
+* Qt без окна: QT_QPA_PLATFORM=offscreen (можно переопределить переменной окружения).
+* Модальные окна QMessageBox подменяются записывающими заглушками; неожиданный QInputDialog,
+  а также любое QMessageBox.critical (если тест не помечен allow_errors) — провал теста.
+"""
+import atexit
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+_PROFILE = tempfile.mkdtemp(prefix="dkp-test-profile-")
+os.environ["DKP_PROFILE_DIR"] = _PROFILE
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if (sys.platform == "win32" and os.environ["QT_QPA_PLATFORM"] == "offscreen"
+        and "QT_QPA_FONTDIR" not in os.environ):
+    # offscreen-платформа Qt не видит системные шрифты Windows без явного каталога
+    os.environ["QT_QPA_FONTDIR"] = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+atexit.register(shutil.rmtree, _PROFILE, True)
+
+import pytest  # noqa: E402
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox  # noqa: E402
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "allow_errors: тест ожидает окно ошибки (QMessageBox.critical)")
+
+
+class DialogRecorder:
+    """Записывает вызовы модальных окон; ответы можно настроить в тесте."""
+
+    def __init__(self):
+        self.calls = []
+        self.answer = QMessageBox.Yes      # ответ на question / warning(Yes|No)
+        self.save_path = None              # ответ QFileDialog.getSaveFileName
+        self.inputs = {}                   # подстрока заголовка QInputDialog -> (значение, ok)
+
+    def errors(self):
+        return [c for c in self.calls if c[0] == "critical"]
+
+    def kinds(self, kind):
+        return [c[1] for c in self.calls if c[0] == kind]
+
+
+@pytest.fixture(autouse=True)
+def dialogs(monkeypatch, request):
+    rec = DialogRecorder()
+
+    def box(kind, ret):
+        def f(*a, **k):
+            text = a[2] if len(a) > 2 else k.get("text", "")
+            rec.calls.append((kind, str(text)))
+            return ret()
+        return f
+
+    monkeypatch.setattr(QMessageBox, "question", box("question", lambda: rec.answer))
+    monkeypatch.setattr(QMessageBox, "warning", box("warning", lambda: rec.answer))
+    monkeypatch.setattr(QMessageBox, "information", box("information", lambda: QMessageBox.Ok))
+    monkeypatch.setattr(QMessageBox, "critical", box("critical", lambda: QMessageBox.Ok))
+
+    def get_save(*a, **k):
+        rec.calls.append(("save_dialog", str(a[1:3])))
+        if rec.save_path is None:
+            raise AssertionError(f"Unexpected QFileDialog.getSaveFileName: {a[1:3]}")
+        return rec.save_path, ""
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", get_save)
+
+    def make_input(name):
+        def f(*a, **k):
+            title = str(a[1]) if len(a) > 1 else ""
+            rec.calls.append(("input", title))
+            for key, value in rec.inputs.items():
+                if key in title:
+                    return value
+            raise AssertionError(f"Unexpected QInputDialog.{name}: {title!r}")
+        return f
+
+    for name in ("getText", "getInt", "getItem", "getMultiLineText", "getDouble"):
+        monkeypatch.setattr(QInputDialog, name, make_input(name))
+
+    yield rec
+    errs = rec.errors()
+    if errs and request.node.get_closest_marker("allow_errors") is None:
+        pytest.fail(f"Показано окно ошибки: {errs}")
+
+
+@pytest.fixture(scope="session")
+def app(qapp):
+    """QApplication, настроенный как в main.py (имя, стиль, тема, шрифт)."""
+    from dkpreadeditor import theme
+    from dkpreadeditor.utils import APP_NAME
+
+    qapp.setApplicationName(APP_NAME)
+    qapp.setStyle("Fusion")
+    theme.apply_theme(qapp)
+    theme.apply_font(qapp)
+    return qapp
+
+
+@pytest.fixture
+def main_window(app, qtbot, dialogs):
+    from dkpreadeditor.mainwindow import MainWindow
+
+    w = MainWindow()
+    qtbot.addWidget(w)
+    yield w
+    dialogs.answer = QMessageBox.Discard  # закрыть вкладки без сохранения
+    for i in reversed(range(w.tabs.count())):
+        w.close_tab(i)
+
+
+@pytest.fixture
+def profile_dir():
+    return Path(os.environ["DKP_PROFILE_DIR"])
