@@ -50,3 +50,14 @@ def test_palette_arrow_navigation(main_window, qtbot):
     qtbot.keyClick(pal, Qt.Key_Up)
     assert pal.list.currentRow() == 0
     pal.close()
+
+
+def test_palette_items_show_title_and_id_without_elision(main_window):
+    """Пункт — две строки (название и идентификатор команды); высота строки вмещает обе (найдено на
+    снимке интерфейса в 1.15: вторая строка обрезалась, к названию добавлялось «…»)."""
+    pal = main_window.show_command_palette()
+    it = pal.list.item(0)
+    title, cmd_id = it.text().split("\n")
+    assert title and cmd_id == it.data(Qt.UserRole)
+    assert it.sizeHint().height() >= 2 * pal.list.fontMetrics().lineSpacing()
+    pal.close()

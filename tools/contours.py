@@ -18,6 +18,7 @@
 """
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -46,9 +47,16 @@ def _git(*args, cwd=ROOT, check=True):
     return r.stdout.strip()
 
 
+STABLE_TAG = re.compile(r"^v\d+\.\d+\.\d+$")  # кандидаты vX.Y.Z-rc.N в Stable не попадают (ADR-0011)
+
+
+def pick_stable(tags):
+    """Последний стабильный тег из списка, отсортированного по убыванию версии."""
+    return next((t for t in tags if STABLE_TAG.match(t)), BASELINE_TAG)
+
+
 def latest_stable_tag():
-    tags = _git("tag", "--list", "v*", "--sort=-v:refname").splitlines()
-    return tags[0] if tags else BASELINE_TAG
+    return pick_stable(_git("tag", "--list", "v*", "--sort=-v:refname").splitlines())
 
 
 def stable_ref():

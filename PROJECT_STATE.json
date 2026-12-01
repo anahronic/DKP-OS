@@ -9,7 +9,7 @@
     "license": "AGPL-3.0-or-later",
     "specifications": "docs/specifications/INDEX.md"
   },
-  "project_version": "1.4.1",
+  "project_version": "1.5.0rc1",
   "active_phase": {
     "id": "phase-1",
     "title": "Phase 1 — Universal Foundation",

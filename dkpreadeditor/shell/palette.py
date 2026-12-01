@@ -6,7 +6,7 @@
 выполняет выбранную команду через ``REGISTRY.execute(id, caller=Caller("palette"))``. Это тот же
 путь, что и меню: отдельной реализации действий у палитры нет.
 """
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout
 
 from ..core.commands import REGISTRY, Caller, CommandError
@@ -64,9 +64,11 @@ class CommandPalette(QDialog):
 
     def refresh(self, text=None):
         self.list.clear()
+        two_lines = self.list.fontMetrics().lineSpacing() * 2 + 8
         for c in matching_commands(self.search.text() if text is None else text):
             label = c.title + (f"    {c.shortcut}" if c.shortcut else "")
             it = QListWidgetItem(f"{label}\n{c.id}")
+            it.setSizeHint(QSize(0, two_lines))  # название и идентификатор — без обрезки «…»
             it.setData(Qt.UserRole, c.id)
             it.setToolTip(c.description or c.id)
             self.list.addItem(it)
