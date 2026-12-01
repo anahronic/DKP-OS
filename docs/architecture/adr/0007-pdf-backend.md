@@ -53,7 +53,8 @@ PyMuPDF используется в 9 модулях, примерно в 140 м
 * `dkpreadeditor/pdfengine.py` — единственная точка импорта PyMuPDF; `info()` (версия, лицензия),
   `open_document()`, `render_rgb()`.
 * Объекты MuPDF используются только в студиях из `pdfengine.MUPDF_STUDIOS`:
-  - PDF: `doctab`, `canvas`, `dialogs`, `digsig`, PDF-часть `mainwindow` (до 1.7);
+  - PDF: `doctab`, `canvas`, `dialogs`, `digsig` и студия PDF `studios/pdf/{files,pages,signing,export}`
+    (с 1.7; главное окно MuPDF не использует — проверяет тест);
   - читалка книг: `booktab`, `bookio` (MOBI и подобные);
   - предпросмотр LaTeX работает только через функции фасада.
 * Граница проверяется тестом `tests/core/test_pdfengine.py`.

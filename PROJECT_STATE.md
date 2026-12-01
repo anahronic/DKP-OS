@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
 Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
 
-**Следующее действие:** DKP-DEV-001.07 — split MainWindow: PDF operations into studios/pdf (local checkpoint backup first, D-029); then .08 contextual toolbars, .15 regression/docs/rc/QA package; Phase 1 -> UNDER_REVIEW
+**Следующее действие:** DKP-DEV-001.08 — contextual toolbars declared by studios (switch on tab change); then .15 regression/docs/rc/QA package; Phase 1 -> UNDER_REVIEW
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `38be3fa9821621608ae7bcb6527f0f1458b6d422`
 
@@ -67,7 +67,7 @@
 | `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | IMPLEMENTED |
 | `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | IMPLEMENTED |
 | `DKP-DEV-001.06` | Commands for existing File/Edit/View/PDF actions | IMPLEMENTED |
-| `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | APPROVED |
+| `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | IMPLEMENTED |
 | `DKP-DEV-001.08` | Contextual toolbars declared by studios | APPROVED |
 | `DKP-DEV-001.09` | Command palette | IMPLEMENTED |
 | `DKP-DEV-001.10` | Platform layer (core/platform.py), Linux CI | IMPLEMENTED |

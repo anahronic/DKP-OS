@@ -56,7 +56,7 @@
       "decides": "founder"
     }
   ],
-  "next_action": "DKP-DEV-001.07 — split MainWindow: PDF operations into studios/pdf (local checkpoint backup first, D-029); then .08 contextual toolbars, .15 regression/docs/rc/QA package; Phase 1 -> UNDER_REVIEW",
+  "next_action": "DKP-DEV-001.08 — contextual toolbars declared by studios (switch on tab change); then .15 regression/docs/rc/QA package; Phase 1 -> UNDER_REVIEW",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -269,7 +269,7 @@
         {
           "id": "DKP-DEV-001.07",
           "title": "Split MainWindow; PDF operations into studios/pdf",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.08",
@@ -1113,6 +1113,16 @@
       "answer": "Local working copy + GitHub; local checkpoint backups before major reorganisation / irreversible ops, after each phase and after stable acceptance"
     }
   ],
-  "backups": [],
+  "backups": [
+    {
+      "date": "2026-12-01",
+      "commit": "254e95ffb51e896df6493ce229b856b1e3e34aa7",
+      "reason": "before major architectural reorganisation (DKP-DEV-001.07, D-029)",
+      "location": "local, outside the repository (E:/DKP-OS-backups)",
+      "file": "DKP-OS-20261201T143805Z-254e95ffb5.bundle",
+      "sha256": "ba83dd62b17b548f9b6bb2308f3d5491d438e03509cd4922e4aef58a08046ea4",
+      "verified": "tools/backup.py verify: OK"
+    }
+  ],
   "backup_policy": "RECOVERY.md §2 (D-029): local checkpoints before major reorganisation or irreversible operations, after each phase, after stable acceptance; storage = local working copy + GitHub"
 }

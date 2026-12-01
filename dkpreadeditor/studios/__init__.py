@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Студии DKP OS — обработчики объектов (документы, PDF, LaTeX, книги, …).
 
-``register_builtin(handlers)`` регистрирует встроенные обработчики DKPReadEditor. На этапе
-DKP-DEV-001.04 это тонкие адаптеры к существующим методам главного окна: поведение 1.4 сохраняется.
-В DKP-DEV-001.07 логика переносится в пакеты студий.
+``register_builtin(handlers)`` регистрирует встроенные обработчики DKPReadEditor. Обработчик PDF
+вызывает студию PDF (``studios/pdf``, DKP-DEV-001.07, ``host.pdf``); остальные пока — тонкие адаптеры
+к методам главного окна, их перенос в пакеты студий запланирован вместе со студиями Phase 2.
 
 Соответствие форматов и вкладок (как в 1.4):
     latex                                   → LatexTab (редактор LaTeX)
@@ -27,5 +27,5 @@ def register_builtin(handlers: HandlerRegistry):
     handlers.register(Handler("book.read", "Читалка книг", BOOK_FORMATS, lambda host, p, d: host.open_book(p)))
     handlers.register(Handler("document.edit", "Редактор документов", TEXT_FORMATS,
                               lambda host, p, d: host.open_text(p)))
-    handlers.register(Handler("pdf.view", "PDF (MuPDF)", MUPDF_FORMATS, lambda host, p, d: host.open_pdf_view(p),
+    handlers.register(Handler("pdf.view", "PDF (MuPDF)", MUPDF_FORMATS, lambda host, p, d: host.pdf.open_view(p),
                               fallback=True))

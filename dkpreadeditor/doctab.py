@@ -107,7 +107,7 @@ class DocumentTab(QWidget):
         self.sig_list.itemClicked.connect(self._sig_clicked)
         sl.addWidget(self.sig_list)
         vb = QPushButton(_t("Проверить подписи"))
-        vb.clicked.connect(lambda: self.main.verify_signatures())
+        vb.clicked.connect(lambda: self.main.pdf.verify_signatures())
         sl.addWidget(vb)
         self.sidebar.addTab(sig, _t("Подписи"))
 
@@ -373,8 +373,8 @@ class DocumentTab(QWidget):
         m.addAction(_t("Переместить вниз"), lambda: self.move_page(pages[0], 1)).setEnabled(n == 1)
         m.addSeparator()
         m.addAction(_t("Вставить пустую страницу после"), lambda: self.insert_blank(pages[-1]))
-        m.addAction(_t("Вставить страницы из файла…"), lambda: self.main.insert_from_file(pages[-1]))
-        m.addAction(_t(f"Извлечь страницы ({n})…"), lambda: self.main.extract_pages(pages))
+        m.addAction(_t("Вставить страницы из файла…"), lambda: self.main.pdf.insert_from_file(pages[-1]))
+        m.addAction(_t(f"Извлечь страницы ({n})…"), lambda: self.main.pdf.extract_pages(pages))
         m.addSeparator()
         m.addAction(_t(f"Удалить страницы ({n})"), lambda: self.delete_pages(pages))
         m.exec(self.thumbs.mapToGlobal(pos))
@@ -480,10 +480,10 @@ class DocumentTab(QWidget):
         self._annot_timer.start(300)
 
     def save(self):
-        return self.main.save_pdf_tab(self)
+        return self.main.pdf.save_tab(self)
 
     def save_as(self):
-        return self.main.save_pdf_tab_as(self)
+        return self.main.pdf.save_tab_as(self)
 
     def close_document(self):
         """Остановить отложенные задачи и закрыть PDF.
@@ -501,7 +501,7 @@ class DocumentTab(QWidget):
 
     def _banner_link(self, link):
         if link == "verify":
-            self.main.verify_signatures()
+            self.main.pdf.verify_signatures()
         elif link == "fields":
             self.main.act_fields.toggle()
 
@@ -522,7 +522,7 @@ class DocumentTab(QWidget):
     def _annot_double(self, it):
         data = it.data(0, Qt.UserRole)
         if data:
-            self.main.annotation_properties(self, data[0], data[1])
+            self.main.pdf.annotation_properties(self, data[0], data[1])
 
     def _sig_clicked(self, it):
         data = it.data(Qt.UserRole)

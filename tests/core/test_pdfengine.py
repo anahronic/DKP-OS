@@ -29,6 +29,10 @@ def test_only_pdfengine_imports_pymupdf():
     assert offenders == [], offenders
 
 
+def module_name(py):
+    return ".".join(py.relative_to(PKG).with_suffix("").parts)
+
+
 def test_mupdf_objects_used_only_by_declared_studios():
     users = set()
     for py, tree in modules():
@@ -36,9 +40,18 @@ def test_mupdf_objects_used_only_by_declared_studios():
             continue
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "fitz":
-                users.add(py.stem)
+                users.add(module_name(py))
     assert users <= set(pdfengine.MUPDF_STUDIOS), users - set(pdfengine.MUPDF_STUDIOS)
     assert "latextab" not in users                     # предпросмотр LaTeX — через функции фасада
+
+
+def test_main_window_has_no_mupdf_code():
+    """DKP-DEV-001.07: PDF-операции вынесены в студию PDF; главное окно не обращается к MuPDF."""
+    src = (PKG / "mainwindow.py").read_text(encoding="utf-8")
+    assert "fitz" not in src and "pymupdf" not in src
+    assert "mainwindow" not in pdfengine.MUPDF_STUDIOS
+    for name in pdfengine.MUPDF_STUDIOS:              # список не содержит несуществующих модулей
+        assert (PKG / (name.replace(".", "/") + ".py")).is_file(), name
 
 
 def test_engine_info_and_helpers(tmp_path):

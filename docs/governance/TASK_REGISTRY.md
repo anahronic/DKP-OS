@@ -77,7 +77,7 @@
 | `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | IMPLEMENTED |
 | `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | IMPLEMENTED |
 | `DKP-DEV-001.06` | Commands for existing File/Edit/View/PDF actions | IMPLEMENTED |
-| `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | APPROVED |
+| `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | IMPLEMENTED |
 | `DKP-DEV-001.08` | Contextual toolbars declared by studios | APPROVED |
 | `DKP-DEV-001.09` | Command palette | IMPLEMENTED |
 | `DKP-DEV-001.10` | Platform layer (core/platform.py), Linux CI | IMPLEMENTED |

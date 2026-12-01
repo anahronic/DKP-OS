@@ -4,27 +4,23 @@
 import os
 import time
 
-from PySide6.QtCore import Qt, QSize, QTimer, QLocale, QRectF
-from PySide6.QtGui import (QAction, QActionGroup, QKeySequence, QIcon, QImage, QPixmap,
-                           QPainter, QColor, QTransform, QIntValidator, QPalette)
+from PySide6.QtCore import Qt, QSize, QTimer, QLocale
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QIcon, QImage, QPixmap, QIntValidator
 from PySide6.QtWidgets import (
     QMainWindow, QTabWidget, QStackedWidget, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QListWidget, QFileDialog, QMessageBox, QInputDialog, QToolBar, QComboBox,
-    QLineEdit, QToolButton, QMenu, QSpinBox, QDoubleSpinBox, QCheckBox, QProgressDialog,
+    QLineEdit, QToolButton, QMenu, QSpinBox, QDoubleSpinBox, QCheckBox,
     QApplication, QStyle, QSizePolicy, QDialog)
-from PySide6.QtPrintSupport import QPrinter, QPrintDialog, QAbstractPrintDialog
 
-from . import digsig, officeio, bookio
-from .canvas import Tool, STAMPS
+from . import officeio, bookio
+from .canvas import Tool
 from .doctab import DocumentTab
 from .texttab import TextDocTab
 from .booktab import BookTab
 from .latextab import LatexTab
-from .dialogs import (SignatureDialog, ManageSignaturesDialog, CreateCertificateDialog,
-                      DigitalSignDialog, VerifyDialog, PropertiesDialog, AnnotPropertiesDialog,
-                      ProtectDialog, SettingsDialog, ExportImagesDialog, ShortcutsDialog,
-                      ColorButton, saved_signatures, trusted_certs)
-from .utils import APP_NAME, APP_VERSION, settings, parse_page_ranges, license_notice_html
+from .dialogs import (SignatureDialog, ManageSignaturesDialog, CreateCertificateDialog, ShortcutsDialog,
+                      ColorButton, saved_signatures)
+from .utils import APP_NAME, APP_VERSION, settings, license_notice_html
 from . import theme, history
 from .toolbars import REGISTRY
 from .prefs import PreferencesDialog
@@ -36,8 +32,8 @@ from .core.commands import REGISTRY as COMMANDS
 from .shell.commands_ui import bind, ensure_command, register_contexts
 from .shell.workspace import Workspace
 from .studios import register_builtin
+from .studios.pdf import PdfStudio
 from . import pdfengine
-from .pdfengine import fitz  # единственная точка импорта PyMuPDF (ADR-0007)
 
 OPEN_FILTER = (_t("Все поддерживаемые (*.pdf *.docx *.doc *.odt *.rtf *.txt *.md *.htm *.html *.csv *.log *.ini "
                "*.json *.xml *.xps *.epub *.fb2 *.fbz *.zip *.mobi *.azw *.azw3 *.cbz *.tex *.bib "
@@ -67,6 +63,7 @@ class MainWindow(QMainWindow):
         self.resize(1300, 860)
         self.setAcceptDrops(True)
         self.tts = None
+        self.pdf = PdfStudio(self)  # студия PDF: операции над PDF (DKP-DEV-001.07)
         self._fullscreen_state = None
 
         self.stack = QStackedWidget()
@@ -117,10 +114,10 @@ class MainWindow(QMainWindow):
         b.clicked.connect(self.open_dialog)
         b2 = QPushButton(_t("  Объединить файлы…  "))
         b2.setMinimumHeight(40)
-        b2.clicked.connect(self.merge_files)
+        b2.clicked.connect(self.pdf.merge_files)
         b3 = QPushButton(_t("  PDF из изображений…  "))
         b3.setMinimumHeight(40)
-        b3.clicked.connect(self.pdf_from_images)
+        b3.clicked.connect(self.pdf.pdf_from_images)
         b4 = QPushButton(_t("  Новый документ  "))
         b4.setMinimumHeight(40)
         b4.clicked.connect(lambda: self.new_text_doc(True))
@@ -179,10 +176,10 @@ class MainWindow(QMainWindow):
                           cmd="file.save", context=AN, perms={"write"})
         self.act_save_as = A(_t("Сохранить как…"), self.save_as, "Ctrl+Shift+S",
                              cmd="file.save_as", context=AN, perms={"ui", "write"})
-        self.act_protect = A(_t("Защитить паролем (сохранить копию)…"), self.save_protected,
+        self.act_protect = A(_t("Защитить паролем (сохранить копию)…"), self.pdf.save_protected,
                              cmd="pdf.save_protected_copy", context=P, perms={"ui", "write"})
         self.act_print = A(_t("Печать…"), self.print_doc, "Ctrl+P", cmd="file.print", context=AN, perms={"ui"})
-        self.act_props = A(_t("Свойства документа…"), self.properties, "Ctrl+D",
+        self.act_props = A(_t("Свойства документа…"), self.pdf.properties, "Ctrl+D",
                            cmd="pdf.properties", context=P, perms={"ui"})
         self.act_close = A(_t("Закрыть вкладку"), None, "Ctrl+W", cmd="file.close_tab", context=AN,
                            run=lambda mw, p: mw.close_tab(mw.tabs.currentIndex()))
@@ -284,7 +281,7 @@ class MainWindow(QMainWindow):
         m.addAction(self.act_new_latex)
         m.addAction(self.act_open)
         m.addAction(self.act_edit_book)
-        self.act_edit_pdf = self._act(_t("Редактировать текст PDF…"), self.pdf_to_editor, cmd="pdf.to_editor",
+        self.act_edit_pdf = self._act(_t("Редактировать текст PDF…"), self.pdf.pdf_to_editor, cmd="pdf.to_editor",
                                       context=("tab.pdf",))
         m.addAction(self.act_edit_pdf)
         self.act_edit_pdf.setToolTip(_t("Перенести текст, шрифты и рисунки PDF в редактор документов"))
@@ -297,25 +294,25 @@ class MainWindow(QMainWindow):
         m.addAction(self.act_history)
         self.recent_menu = m.addMenu(_t("Недавние файлы"))
         self._fill_recent_menu()
-        m.addAction(self._act(_t("Объединить файлы в один PDF…"), self.merge_files, cmd="pdf.merge_files",
+        m.addAction(self._act(_t("Объединить файлы в один PDF…"), self.pdf.merge_files, cmd="pdf.merge_files",
                               perms={"ui", "read"}))
-        m.addAction(self._act(_t("Создать PDF из изображений…"), self.pdf_from_images, cmd="pdf.from_images",
+        m.addAction(self._act(_t("Создать PDF из изображений…"), self.pdf.pdf_from_images, cmd="pdf.from_images",
                               perms={"ui", "read"}))
         m.addSeparator()
         m.addAction(self.act_save)
         m.addAction(self.act_save_as)
         m.addAction(self.act_protect)
-        self.act_optimize = self._act(_t("Сохранить уменьшенный размер…"), self.save_optimized,
+        self.act_optimize = self._act(_t("Сохранить уменьшенный размер…"), self.pdf.save_optimized,
                                       cmd="pdf.save_optimized_copy", context=("tab.pdf",), perms={"ui", "write"})
         m.addAction(self.act_optimize)
         ex = m.addMenu(_t("Экспорт PDF"))
         self.export_menu = ex
-        for text, slot, cid in ((_t("Страницы в изображения (PNG/JPG)…"), self.export_images, "pdf.export_images"),
-                                (_t("Текст (TXT)…"), self.export_text, "pdf.export_text"),
-                                (_t("Документ Word (DOCX)…"), self.export_docx, "pdf.export_docx")):
+        for text, slot, cid in ((_t("Страницы в изображения (PNG/JPG)…"), self.pdf.export_images, "pdf.export_images"),
+                                (_t("Текст (TXT)…"), self.pdf.export_text, "pdf.export_text"),
+                                (_t("Документ Word (DOCX)…"), self.pdf.export_docx, "pdf.export_docx")):
             ex.addAction(self._act(text, slot, cmd=cid, context=("tab.pdf",), perms={"ui", "write"}))
         m.addAction(self.act_export_pdf)
-        ex.addAction(self._act(_t("Документ как изображения в PDF (растровая копия)…"), self.export_rasterized,
+        ex.addAction(self._act(_t("Документ как изображения в PDF (растровая копия)…"), self.pdf.export_rasterized,
                                cmd="pdf.export_rasterized", context=("tab.pdf",), perms={"ui", "write"}))
         m.addSeparator()
         m.addAction(self.act_page_setup)
@@ -381,9 +378,9 @@ class MainWindow(QMainWindow):
         for k, name in enumerate(STAMP_NAMES_RU):
             sm.addAction(name, lambda k=k: self.use_stamp(k))
         m.addSeparator()
-        m.addAction(self._act(_t("Сделать комментарии постоянными (сгладить)…"), self.flatten,
+        m.addAction(self._act(_t("Сделать комментарии постоянными (сгладить)…"), self.pdf.flatten,
                               cmd="pdf.annotations.flatten", context=("tab.pdf",), perms={"write"}))
-        m.addAction(self._act(_t("Удалить все комментарии…"), self.delete_all_annots,
+        m.addAction(self._act(_t("Удалить все комментарии…"), self.pdf.delete_all_annots,
                               cmd="pdf.annotations.delete_all", context=("tab.pdf",), perms={"write"}))
 
         m = mb.addMenu(_t("&Заполнить и подписать"))
@@ -397,9 +394,9 @@ class MainWindow(QMainWindow):
                               cmd="sign.manage_signatures", perms={"ui"}))
         m.addSeparator()
         m.addAction(self.tool_actions[Tool.DIGSIG])
-        m.addAction(self._act(_t("🔏 Невидимая цифровая подпись…"), self.sign_invisible,
+        m.addAction(self._act(_t("🔏 Невидимая цифровая подпись…"), self.pdf.sign_invisible,
                               cmd="sign.invisible_signature", context=("tab.pdf",), perms={"ui", "write"}))
-        m.addAction(self._act(_t("🛡 Проверить подписи…"), self.verify_signatures,
+        m.addAction(self._act(_t("🛡 Проверить подписи…"), self.pdf.verify_signatures,
                               cmd="sign.verify", context=("tab.pdf",), perms={"ui", "read"}))
         m.addSeparator()
         m.addAction(self._act(_t("Создать цифровое удостоверение (сертификат)…"), self.create_certificate,
@@ -411,19 +408,19 @@ class MainWindow(QMainWindow):
         self.pdf_menus.append(m)
         A, W = self._act, {"write"}
         m.addAction(A(_t("Повернуть по часовой"), None, "Ctrl+Shift+=", cmd="pdf.pages.rotate_cw", context=("tab.pdf",),
-                      perms=W, run=lambda mw, p: mw._pages_op("rot", 90)))
+                      perms=W, run=lambda mw, p: mw.pdf.pages_op("rot", 90)))
         m.addAction(A(_t("Повернуть против часовой"), None, "Ctrl+Shift+-", cmd="pdf.pages.rotate_ccw", context=("tab.pdf",),
-                      perms=W, run=lambda mw, p: mw._pages_op("rot", -90)))
-        m.addAction(A(_t("Повернуть все страницы…"), self.rotate_all, cmd="pdf.pages.rotate_all", context=("tab.pdf",),
+                      perms=W, run=lambda mw, p: mw.pdf.pages_op("rot", -90)))
+        m.addAction(A(_t("Повернуть все страницы…"), self.pdf.rotate_all, cmd="pdf.pages.rotate_all", context=("tab.pdf",),
                       perms={"ui", "write"}))
         m.addSeparator()
         m.addAction(A(_t("Вставить пустую страницу"), None, cmd="pdf.pages.insert_blank", context=("tab.pdf",), perms=W,
                       run=lambda mw, p: mw.cur.insert_blank(mw.cur.current_page)))
         m.addAction(A(_t("Вставить страницы из файла…"), None, cmd="pdf.pages.insert_from_file", context=("tab.pdf",),
-                      perms={"ui", "read", "write"}, run=lambda mw, p: mw.insert_from_file(mw.cur.current_page)))
+                      perms={"ui", "read", "write"}, run=lambda mw, p: mw.pdf.insert_from_file(mw.cur.current_page)))
         m.addAction(A(_t("Извлечь страницы…"), None, cmd="pdf.pages.extract", context=("tab.pdf",), perms={"ui", "write"},
-                      run=lambda mw, p: mw.extract_pages(None)))
-        m.addAction(A(_t("Разделить документ…"), self.split_document, cmd="pdf.pages.split", context=("tab.pdf",),
+                      run=lambda mw, p: mw.pdf.extract_pages(None)))
+        m.addAction(A(_t("Разделить документ…"), self.pdf.split_document, cmd="pdf.pages.split", context=("tab.pdf",),
                       perms={"ui", "write"}))
         m.addSeparator()
         m.addAction(A(_t("Переместить страницу вверх"), None, cmd="pdf.pages.move_up", context=("tab.pdf",), perms=W,
@@ -431,7 +428,7 @@ class MainWindow(QMainWindow):
         m.addAction(A(_t("Переместить страницу вниз"), None, cmd="pdf.pages.move_down", context=("tab.pdf",), perms=W,
                       run=lambda mw, p: mw.cur.move_page(mw.cur.current_page, 1)))
         m.addSeparator()
-        m.addAction(A(_t("Удалить страницы…"), self.delete_pages_dialog, cmd="pdf.pages.delete", context=("tab.pdf",),
+        m.addAction(A(_t("Удалить страницы…"), self.pdf.delete_pages_dialog, cmd="pdf.pages.delete", context=("tab.pdf",),
                       perms={"ui", "write"}))
 
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
@@ -502,8 +499,8 @@ class MainWindow(QMainWindow):
         dig.setText(_t("🔏 Цифровая подпись"))
         dmenu = QMenu(dig)
         dmenu.addAction(_t("Выделить область и подписать"), lambda: self.set_tool(Tool.DIGSIG))
-        dmenu.addAction(_t("Невидимая подпись…"), self.sign_invisible)
-        dmenu.addAction(_t("Проверить подписи…"), self.verify_signatures)
+        dmenu.addAction(_t("Невидимая подпись…"), self.pdf.sign_invisible)
+        dmenu.addAction(_t("Проверить подписи…"), self.pdf.verify_signatures)
         dmenu.addAction(_t("Создать цифровое удостоверение…"), self.create_certificate)
         dig.setMenu(dmenu)
         dig.setPopupMode(QToolButton.InstantPopup)
@@ -795,76 +792,6 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, APP_NAME, _t(f"Не удалось открыть файл:\n{path}\n\n{e}"))
             return None
 
-    def open_pdf_view(self, path):
-        """PDF и всё, что открывает MuPDF (XPS, изображения, SVG…); нераспознанный текст — в редактор."""
-        try:
-            doc = fitz.open(path)
-        except Exception as e:
-            if officeio.looks_like_text(path):
-                return self.open_text(path)
-            QMessageBox.critical(self, APP_NAME, _t(f"Не удалось открыть файл:\n{e}"))
-            return None
-        if not doc.is_pdf:
-            # изображения, XPS, EPUB и т.п. — конвертируем в PDF
-            try:
-                data = doc.convert_to_pdf()
-                doc.close()
-                doc = fitz.open("pdf", data)
-                path_for_tab = None
-            except Exception as e:
-                QMessageBox.critical(self, APP_NAME, _t(f"Формат не поддерживается:\n{e}"))
-                return None
-        else:
-            path_for_tab = path
-        password = None
-        # needs_pass в PyMuPDF ≥ 1.2x остаётся истинным и после успешного authenticate(),
-        # поэтому цикл завершается явно (KL-004, исправлено в Phase 0)
-        while doc.needs_pass:
-            pw, ok = QInputDialog.getText(self, _t("Защищённый документ"),
-                                          _t(f"«{os.path.basename(path)}» защищён паролем.\nВведите пароль:"),
-                                          QLineEdit.Password)
-            if not ok:
-                doc.close()
-                return None
-            if doc.authenticate(pw):
-                password = pw
-                break
-            QMessageBox.warning(self, APP_NAME, _t("Неверный пароль."))
-        return self.add_tab(doc, path_for_tab, password)
-
-    def add_tab(self, doc, path, password=None):
-        tab = DocumentTab(self, doc, path, password)
-        self._init_project(tab)
-        tab.pageChanged.connect(lambda _: self.update_page_info())
-        tab.zoomChanged.connect(self._zoom_changed)
-        tab.modifiedChanged.connect(lambda _, t=tab: self._tab_title(t))
-        tab.canvas.statusMessage.connect(lambda m: self.status.showMessage(m, 5000))
-        tab.canvas.toolFinished.connect(lambda: self.set_tool(Tool.HAND))
-        idx = self.tabs.addTab(tab, tab.title)
-        self.tabs.setTabToolTip(idx, path or "")
-        self.tabs.setCurrentIndex(idx)
-        self.stack.setCurrentIndex(1)
-        tab.canvas.show_fields = self.act_fields.isChecked()
-        QApplication.processEvents()
-        s = settings()
-        mode = s.value("default_zoom", "width")
-        if mode in ("page", _t("Страница целиком")):
-            tab.fit_page()
-        elif mode in ("100", "100%"):
-            tab.set_zoom(1.0)
-        else:
-            tab.fit_width()
-        if path:
-            self._add_recent(path)
-            s.setValue("last_dir", os.path.dirname(path))
-            if s.value("restore_page", True, type=bool):
-                last = s.value("last_page/" + path.lower(), 0, type=int)
-                if 0 < last < len(doc):
-                    QTimer.singleShot(50, lambda: tab.go_to_page(last))
-        self.update_page_info()
-        self.update_actions()
-        return tab
-
     def open_text(self, path):
         try:
             tab = TextDocTab.open_file(self, path)
@@ -924,22 +851,22 @@ class MainWindow(QMainWindow):
             w.setFocus()
 
     def add_text_tab(self, tab):
-        self._init_project(tab)
-        tab.modifiedChanged.connect(lambda _, t=tab: self._tab_title(t))
+        self.init_project(tab)
+        tab.modifiedChanged.connect(lambda _, t=tab: self.refresh_tab_title(t))
         tab.statusChanged.connect(lambda t=tab: t is self.ctab and self.update_page_info())
         idx = self.tabs.addTab(tab, tab.title)
         self.tabs.setTabToolTip(idx, tab.path or "")
         self.tabs.setCurrentIndex(idx)
         self.stack.setCurrentIndex(1)
         if tab.path:
-            self._add_recent(tab.path)
+            self.add_recent(tab.path)
             settings().setValue("last_dir", os.path.dirname(tab.path))
         self._focus_tab(tab)
         self.update_page_info()
         self.update_actions()
         return tab
 
-    def _tab_title(self, tab):
+    def refresh_tab_title(self, tab):
         k = self.tabs.indexOf(tab)
         if k >= 0:
             self.tabs.setTabText(k, tab.title)
@@ -984,125 +911,29 @@ class MainWindow(QMainWindow):
     def save(self):
         if self.ctab:
             return self._text_saved(self.ctab, self.ctab.save())
-        return self.save_pdf_tab(self.cur)
-
-    def save_pdf_tab(self, t):
-        if not t:
-            return False
-        if not t.path:
-            return self.save_pdf_tab_as(t)
-        return self._save_to(t, t.path)
+        return self.pdf.save_tab(self.cur)
 
     def save_as(self):
         if self.ctab:
             return self._text_saved(self.ctab, self.ctab.save_as())
-        return self.save_pdf_tab_as(self.cur)
-
-    def save_pdf_tab_as(self, t):
-        if not t:
-            return False
-        path, _ = QFileDialog.getSaveFileName(self, _t("Сохранить как"), t.path or _t("Документ.pdf"), "PDF (*.pdf)")
-        if not path:
-            return False
-        return self._save_to(t, path)
+        return self.pdf.save_tab_as(self.cur)
 
     def _text_saved(self, tab, ok):
         if ok:
             if not getattr(tab, "history_dir", None):
-                self._init_project(tab)
+                self.init_project(tab)
             self.record_history(tab, "save")
-            self._tab_title(tab)
-            self._add_recent(tab.path)
+            self.refresh_tab_title(tab)
+            self.add_recent(tab.path)
             self.status.showMessage(_t(f"Сохранено: {tab.path}"), 5000)
             self.update_page_info()
         return ok
-
-    def _save_to(self, t, path):
-        incremental = (t.doc.name and os.path.normcase(os.path.abspath(t.doc.name)) ==
-                       os.path.normcase(os.path.abspath(path)) and t.doc.can_save_incrementally())
-        if t.has_signatures() and not incremental:
-            if QMessageBox.warning(
-                    self, APP_NAME, _t("Документ содержит цифровые подписи. Полная перезапись файла "
-                    "сделает их недействительными.\nПродолжить?"),
-                    QMessageBox.Yes | QMessageBox.No) != QMessageBox.Yes:
-                return False
-        try:
-            QApplication.setOverrideCursor(Qt.WaitCursor)
-            t.save_to(path)
-        except Exception as e:
-            QMessageBox.critical(self, APP_NAME, _t(f"Ошибка сохранения:\n{e}"))
-            return False
-        finally:
-            QApplication.restoreOverrideCursor()
-        self._tab_title(t)
-        self._add_recent(path)
-        self.status.showMessage(_t(f"Сохранено: {path}"), 5000)
-        if not getattr(t, "history_dir", None):
-            self._init_project(t)
-        self.record_history(t, "save")
-        return True
-
-    def save_protected(self):
-        t = self.cur
-        if not t:
-            return
-        d = ProtectDialog(self)
-        if not d.exec():
-            return
-        base = os.path.splitext(t.path or _t("Документ.pdf"))[0]
-        path, _ = QFileDialog.getSaveFileName(self, _t("Сохранить защищённую копию"),
-                                              base + _t("_защищён.pdf"), "PDF (*.pdf)")
-        if not path:
-            return
-        try:
-            # копия пишется из отдельного экземпляра: сохранение открытого документа с новым
-            # шифрованием меняло его состояние, и следующее «Сохранить» шифровало оригинал (KL-007)
-            copy = t.open_snapshot(t.snapshot())
-            try:
-                officeio.save_pdf_atomic(copy, path, garbage=3, deflate=True, encryption=fitz.PDF_ENCRYPT_AES_256,
-                          user_pw=d.user.text(), owner_pw=d.owner.text() or d.user.text() + "_owner",
-                          permissions=d.permissions())
-            finally:
-                copy.close()
-            QMessageBox.information(self, APP_NAME, _t(f"Защищённая копия сохранена:\n{path}"))
-        except Exception as e:
-            QMessageBox.critical(self, APP_NAME, _t(f"Ошибка:\n{e}"))
-
-    def save_optimized(self):
-        t = self.cur
-        if not t:
-            return
-        base = os.path.splitext(t.path or _t("Документ.pdf"))[0]
-        path, _ = QFileDialog.getSaveFileName(self, _t("Сохранить уменьшенный PDF"), base + _t("_сжат.pdf"), "PDF (*.pdf)")
-        if not path:
-            return
-        try:
-            QApplication.setOverrideCursor(Qt.WaitCursor)
-            data = t.snapshot()  # не снимает шифрование с открытого документа (KL-006)
-            d = t.open_snapshot(data)
-            try:
-                d.rewrite_images(dpi_threshold=160, dpi_target=150, quality=75)
-            except Exception:
-                pass
-            d.subset_fonts()
-            officeio.save_pdf_atomic(d, path, garbage=4, deflate=True, deflate_images=True, deflate_fonts=True,
-                                     clean=True,
-                   encryption=fitz.PDF_ENCRYPT_KEEP)  # уменьшенная копия защищённого PDF остаётся защищённой
-            d.close()
-        except Exception as e:
-            QMessageBox.critical(self, APP_NAME, _t(f"Ошибка:\n{e}"))
-            return
-        finally:
-            QApplication.restoreOverrideCursor()
-        before = os.path.getsize(t.path) if t.path and os.path.exists(t.path) else len(data)
-        after = os.path.getsize(path)
-        QMessageBox.information(self, APP_NAME, _t(f"Готово.\nБыло: {before / 1024:.0f} КБ\nСтало: {after / 1024:.0f} КБ"))
 
     # ---------------------------------------------------------------- недавние
     def _recent(self):
         return [p for p in settings().value("recent", [], type=list) if p]
 
-    def _add_recent(self, path):
+    def add_recent(self, path):
         r = [p for p in self._recent() if os.path.normcase(p) != os.path.normcase(path)]
         r.insert(0, path)
         settings().setValue("recent", r[:15])
@@ -1383,408 +1214,14 @@ class MainWindow(QMainWindow):
         from .dialogs import TrustedCertsDialog
         TrustedCertsDialog(self).exec()
 
-    def _ensure_saved(self, tab):
-        if tab.modified or not tab.path:
-            r = QMessageBox.question(self, APP_NAME, _t("Перед подписанием документ нужно сохранить. Сохранить сейчас?"))
-            if r != QMessageBox.Yes:
-                return False
-            if not self.save():
-                return False
-        return True
-
-    def sign_field(self, tab, i, name, rect):
-        signed = False
-        for fname, _, is_signed, _ in tab._signature_fields():
-            if fname == name:
-                signed = is_signed
-        if signed:
-            self.verify_signatures()
-        else:
-            self.digital_sign(tab, i, rect, field_name=name)
-
-    def sign_invisible(self):
-        if self.cur:
-            self.digital_sign(self.cur, 0, None)
-
-    def digital_sign(self, tab, i, rect, field_name=None):
-        self.set_tool(Tool.HAND)
-        if not self._ensure_saved(tab):
-            return
-        d = DigitalSignDialog(self, visible=rect is not None, field_name=field_name)
-        if not d.exec():
-            return
-        vals = d.values()
-        base = os.path.splitext(tab.path)[0]
-        out, _ = QFileDialog.getSaveFileName(self, _t("Сохранить подписанный документ"),
-                                             base + _t("_подписан.pdf"), "PDF (*.pdf)")
-        if not out:
-            return
-        box = None
-        if rect is not None:
-            page = tab.doc.load_page(i)
-            pr = fitz.Rect(rect) * ~page.transformation_matrix
-            pr.normalize()
-            box = (pr.x0, pr.y0, pr.x1, pr.y1)
-        tmp = out + ".~sig"
-        try:
-            QApplication.setOverrideCursor(Qt.WaitCursor)
-            with open(tab.path, "rb") as f:
-                data = f.read()
-            digsig.sign_pdf(data, tmp, page_index=i, box=box, field_name=field_name, **vals)
-            tab.doc.close()
-            os.replace(tmp, out)
-            tab.path = os.path.abspath(out)
-            tab.reopen(tab.path)
-            tab.undo_stack.clear()
-            tab.redo_stack.clear()
-            tab.set_modified(False)
-            self._tab_title(tab)
-            self._add_recent(tab.path)
-        except Exception as e:
-            if os.path.exists(tmp):
-                os.remove(tmp)
-            if tab.doc.is_closed:
-                tab.reopen(tab.path)
-            QApplication.restoreOverrideCursor()
-            QMessageBox.critical(self, APP_NAME, _t(f"Не удалось подписать документ:\n{e}"))
-            return
-        QApplication.restoreOverrideCursor()
-        self.update_actions()
-        QMessageBox.information(self, APP_NAME, _t(f"Документ подписан и сохранён:\n{out}"))
-
-    def verify_signatures(self):
-        t = self.cur
-        if not t:
-            return
-        if t.modified:
-            QMessageBox.information(self, APP_NAME, _t("Проверяется последняя сохранённая версия файла "
-                                                    "(несохранённые изменения не учитываются)."))
-        if not t.path:
-            QMessageBox.information(self, APP_NAME, _t("Документ не сохранён — подписей нет."))
-            return
-        while True:
-            try:
-                QApplication.setOverrideCursor(Qt.WaitCursor)
-                with open(t.path, "rb") as f:
-                    results = digsig.verify_pdf(f.read(), trusted_certs())
-            except Exception as e:
-                QMessageBox.critical(self, APP_NAME, _t(f"Ошибка проверки:\n{e}"))
-                return
-            finally:
-                QApplication.restoreOverrideCursor()
-            d = VerifyDialog(results, self)
-            if d.exec() != 2:  # 2 — изменился список доверенных, перепроверяем
-                break
-
-    # ================================================================ комментарии
-    def annotation_properties(self, tab, i, xref):
-        page = tab.doc.load_page(i)
-        a = page.load_annot(xref)
-        if not a:
-            return
-        d = AnnotPropertiesDialog(a, self)
-        if not d.exec():
-            return
-        tab.begin_edit()
-        page = tab.doc.load_page(i)
-        a = page.load_annot(xref)
-        try:
-            d.apply(a)
-        except Exception as e:
-            QMessageBox.warning(self, APP_NAME, _t(f"Не все свойства применены:\n{e}"))
-        tab.end_edit([i])
-
-    def flatten(self):
-        t = self.cur
-        if not t:
-            return
-        if QMessageBox.question(self, APP_NAME,
-                                _t("Все комментарии, подписи-изображения и поля форм станут частью страниц "
-                                "и больше не смогут редактироваться. Продолжить?")) != QMessageBox.Yes:
-            return
-        t.begin_edit()
-        t.doc.bake(annots=True, widgets=True)
-        t.structure_changed()
-
-    def delete_all_annots(self):
-        t = self.cur
-        if not t or QMessageBox.question(self, APP_NAME, _t("Удалить все комментарии документа?")) != QMessageBox.Yes:
-            return
-        t.begin_edit()
-        from .canvas import SKIP_ANNOTS
-        for i in range(len(t.doc)):
-            page = t.doc.load_page(i)
-            xrefs = [a.xref for a in page.annots() if a.type[0] not in SKIP_ANNOTS]
-            for x in xrefs:
-                page.delete_annot(page.load_annot(x))
-        t.structure_changed()
-
-    # ================================================================ страницы
-    def _pages_op(self, op, arg):
-        t = self.cur
-        if t and op == "rot":
-            t.rotate_pages(t.selected_pages() if t.thumbs.hasFocus() else [t.current_page], arg)
-
-    def rotate_all(self):
-        t = self.cur
-        if not t:
-            return
-        items = [_t("На 90° по часовой"), _t("На 90° против часовой"), _t("На 180°")]
-        s, ok = QInputDialog.getItem(self, _t("Повернуть все страницы"), _t("Поворот:"), items, 0, False)
-        if ok:
-            t.rotate_pages(range(len(t.doc)), {0: 90, 1: -90, 2: 180}[items.index(s)])
-
-    def delete_pages_dialog(self):
-        t = self.cur
-        if not t:
-            return
-        s, ok = QInputDialog.getText(self, _t("Удалить страницы"), _t(f"Страницы (напр. 2, 5-7), всего {len(t.doc)}:"),
-                                     text=str(t.current_page + 1))
-        if ok:
-            try:
-                t.delete_pages(parse_page_ranges(s, len(t.doc)))
-            except ValueError as e:
-                QMessageBox.warning(self, APP_NAME, str(e))
-
-    def insert_from_file(self, after):
-        t = self.cur
-        if not t:
-            return
-        path, _ = QFileDialog.getOpenFileName(self, _t("Вставить страницы из файла"), "",
-                                              _t("PDF и изображения (*.pdf *.png *.jpg *.jpeg *.tif *.tiff *.bmp)"))
-        if not path:
-            return
-        try:
-            src = fitz.open(path)
-            if not src.is_pdf:
-                src = fitz.open("pdf", src.convert_to_pdf())
-            if src.needs_pass:
-                pw, ok = QInputDialog.getText(self, _t("Пароль"), _t("Пароль вставляемого файла:"), QLineEdit.Password)
-                if not ok or not src.authenticate(pw):
-                    return
-            t.insert_pdf(after, src)
-        except Exception as e:
-            QMessageBox.critical(self, APP_NAME, _t(f"Ошибка:\n{e}"))
-
-    def extract_pages(self, pages):
-        t = self.cur
-        if not t:
-            return
-        if pages is None:
-            s, ok = QInputDialog.getText(self, _t("Извлечь страницы"),
-                                         _t(f"Страницы (напр. 1-3, 5), всего {len(t.doc)}:"),
-                                         text=str(t.current_page + 1))
-            if not ok:
-                return
-            try:
-                pages = parse_page_ranges(s, len(t.doc))
-            except ValueError as e:
-                QMessageBox.warning(self, APP_NAME, str(e))
-                return
-        base = os.path.splitext(t.path or _t("Документ.pdf"))[0]
-        path, _ = QFileDialog.getSaveFileName(self, _t("Сохранить извлечённые страницы"),
-                                              base + _t("_страницы.pdf"), "PDF (*.pdf)")
-        if not path:
-            return
-        new = fitz.open()
-        for i in pages:
-            new.insert_pdf(t.doc, from_page=i, to_page=i)
-        officeio.save_pdf_atomic(new, path, garbage=3, deflate=True)
-        new.close()
-        if QMessageBox.question(self, APP_NAME, _t(f"Сохранено: {path}\nОткрыть?")) == QMessageBox.Yes:
-            self.open_path(path)
-
-    def split_document(self):
-        t = self.cur
-        if not t:
-            return
-        n, ok = QInputDialog.getInt(self, _t("Разделить документ"), _t("Страниц в каждой части:"), 1, 1, len(t.doc))
-        if not ok:
-            return
-        folder = QFileDialog.getExistingDirectory(self, _t("Папка для частей"),
-                                                  os.path.dirname(t.path) if t.path else "")
-        if not folder:
-            return
-        base = os.path.splitext(os.path.basename(t.path or _t("Документ.pdf")))[0]
-        count = 0
-        for start in range(0, len(t.doc), n):
-            new = fitz.open()
-            new.insert_pdf(t.doc, from_page=start, to_page=min(start + n, len(t.doc)) - 1)
-            count += 1
-            new.save(os.path.join(folder, _t(f"{base}_часть{count:03d}.pdf")), garbage=3, deflate=True)
-            new.close()
-        QMessageBox.information(self, APP_NAME, _t(f"Создано файлов: {count}\nПапка: {folder}"))
-
-    def merge_files(self):
-        paths, _ = QFileDialog.getOpenFileNames(self, _t("Выберите файлы для объединения (в нужном порядке)"), "",
-                                                _t("PDF и изображения (*.pdf *.png *.jpg *.jpeg *.tif *.tiff *.bmp)"))
-        if len(paths) < 1:
-            return
-        items = [os.path.basename(p) for p in paths]
-        msg = _t("Порядок объединения:\n") + "\n".join(f"{k + 1}. {n}" for k, n in enumerate(items))
-        if QMessageBox.question(self, APP_NAME, msg + _t("\n\nПродолжить?")) != QMessageBox.Yes:
-            return
-        new = fitz.open()
-        try:
-            for p in paths:
-                src = fitz.open(p)
-                if not src.is_pdf:
-                    src = fitz.open("pdf", src.convert_to_pdf())
-                if src.needs_pass:
-                    pw, ok = QInputDialog.getText(self, _t("Пароль"), _t(f"Пароль для {os.path.basename(p)}:"),
-                                                  QLineEdit.Password)
-                    if not ok or not src.authenticate(pw):
-                        continue
-                new.insert_pdf(src)
-                src.close()
-        except Exception as e:
-            QMessageBox.critical(self, APP_NAME, _t(f"Ошибка:\n{e}"))
-            return
-        tab = self.add_tab(new, None)
-        tab.set_modified(True)
-        self._tab_title(tab)
-
-    def pdf_from_images(self):
-        paths, _ = QFileDialog.getOpenFileNames(self, _t("Изображения"), "",
-                                                _t("Изображения (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif)"))
-        if not paths:
-            return
-        new = fitz.open()
-        for p in paths:
-            img = fitz.open(p)
-            new.insert_pdf(fitz.open("pdf", img.convert_to_pdf()))
-            img.close()
-        tab = self.add_tab(new, None)
-        tab.set_modified(True)
-        self._tab_title(tab)
-
-    # ================================================================ экспорт/печать
-    def export_images(self):
-        t = self.cur
-        if not t:
-            return
-        d = ExportImagesDialog(len(t.doc), t.current_page, self)
-        if not d.exec():
-            return
-        try:
-            pages = parse_page_ranges(d.range.text(), len(t.doc))
-        except ValueError as e:
-            QMessageBox.warning(self, APP_NAME, str(e))
-            return
-        folder = QFileDialog.getExistingDirectory(self, _t("Папка для изображений"),
-                                                  os.path.dirname(t.path) if t.path else "")
-        if not folder:
-            return
-        base = os.path.splitext(os.path.basename(t.path or _t("Документ.pdf")))[0]
-        prog = QProgressDialog(_t("Экспорт…"), _t("Отмена"), 0, len(pages), self)
-        prog.setWindowModality(Qt.WindowModal)
-        for k, i in enumerate(pages):
-            if prog.wasCanceled():
-                break
-            prog.setValue(k)
-            pix = t.doc.load_page(i).get_pixmap(dpi=d.dpi.value(), alpha=False)
-            pix.save(os.path.join(folder, _t(f"{base}_стр{i + 1:03d}.{d.fmt.currentText()}")))
-        prog.setValue(len(pages))
-        QMessageBox.information(self, APP_NAME, _t(f"Экспортировано в папку:\n{folder}"))
-
-    def export_text(self):
-        t = self.cur
-        if not t:
-            return
-        base = os.path.splitext(t.path or _t("Документ.pdf"))[0]
-        path, _ = QFileDialog.getSaveFileName(self, _t("Экспорт текста"), base + ".txt", _t("Текст (*.txt)"))
-        if not path:
-            return
-        # как в 1.4: текст каждой страницы, затем перевод строки и разрыв страницы (\f); запись атомарная
-        officeio.write_text_native(path, "".join(t.doc.load_page(i).get_text() + "\n\f" for i in range(len(t.doc))))
-        QMessageBox.information(self, APP_NAME, _t(f"Текст сохранён:\n{path}"))
-
-    def export_rasterized(self):
-        t = self.cur
-        if not t:
-            return
-        dpi, ok = QInputDialog.getInt(self, _t("Растровая копия"), _t("Разрешение (DPI):"), 150, 50, 600)
-        if not ok:
-            return
-        base = os.path.splitext(t.path or _t("Документ.pdf"))[0]
-        path, _ = QFileDialog.getSaveFileName(self, _t("Сохранить"), base + _t("_растр.pdf"), "PDF (*.pdf)")
-        if not path:
-            return
-        new = fitz.open()
-        for i in range(len(t.doc)):
-            page = t.doc.load_page(i)
-            pix = page.get_pixmap(dpi=dpi, alpha=False)
-            np_ = new.new_page(width=page.rect.width, height=page.rect.height)
-            np_.insert_image(np_.rect, pixmap=pix)
-        officeio.save_pdf_atomic(new, path, garbage=3, deflate=True)
-        new.close()
-        QMessageBox.information(self, APP_NAME, _t(f"Сохранено:\n{path}"))
-
+    # ================================================================ печать
+    # Операции над PDF (страницы, комментарии, подпись, экспорт, копии) — в студии PDF:
+    # dkpreadeditor/studios/pdf (self.pdf, DKP-DEV-001.07).
     def print_doc(self):
         if self.ctab:
             self.ctab.print_doc()
             return
-        t = self.cur
-        if not t:
-            return
-        n = len(t.doc)
-        printer = QPrinter(QPrinter.HighResolution)
-        printer.setDocName(os.path.basename(t.path or _t("Документ")))
-        dlg = QPrintDialog(printer, self)
-        dlg.setOption(QAbstractPrintDialog.PrintCurrentPage, True)
-        dlg.setOption(QAbstractPrintDialog.PrintPageRange, True)
-        dlg.setMinMax(1, n)
-        printer.setFromTo(1, n)
-        if dlg.exec() != QDialog.Accepted:
-            return
-        rng = printer.printRange()
-        if rng == QPrinter.PageRange:
-            pages = list(range(max(printer.fromPage(), 1) - 1, min(printer.toPage(), n)))
-        elif rng == QPrinter.CurrentPage:
-            pages = [t.current_page]
-        else:
-            pages = list(range(n))
-        painter = QPainter()
-        if not painter.begin(printer):
-            QMessageBox.critical(self, APP_NAME, _t("Не удалось начать печать."))
-            return
-        dpi = min(printer.resolution(), 300)
-        prog = QProgressDialog(_t("Печать…"), _t("Отмена"), 0, len(pages), self)
-        prog.setWindowModality(Qt.WindowModal)
-        try:
-            for k, i in enumerate(pages):
-                if prog.wasCanceled():
-                    printer.abort()
-                    break
-                prog.setValue(k)
-                QApplication.processEvents()
-                if k:
-                    printer.newPage()
-                page = t.doc.load_page(i)
-                pix = page.get_pixmap(dpi=dpi, annots=True, alpha=False)
-                img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888).copy()
-                area = painter.viewport()
-                if (img.width() > img.height()) != (area.width() > area.height()):
-                    img = img.transformed(QTransform().rotate(90))
-                s = min(area.width() / img.width(), area.height() / img.height())
-                w, h = img.width() * s, img.height() * s
-                painter.drawImage(QRectF((area.width() - w) / 2, (area.height() - h) / 2, w, h), img)
-        finally:
-            painter.end()
-            prog.setValue(len(pages))
-        self.status.showMessage(_t("Документ отправлен на печать"), 5000)
-
-    def properties(self):
-        t = self.cur
-        if not t:
-            return
-        d = PropertiesDialog(t.doc, t.path, self)
-        if d.exec():
-            md = d.changed_metadata()
-            if md:
-                t.begin_edit()
-                t.doc.set_metadata(md)
-                t.end_edit([])
+        return self.pdf.print_document()
 
     # ================================================================ текстовые документы
     def undo(self):
@@ -1837,51 +1274,8 @@ class MainWindow(QMainWindow):
         if QMessageBox.question(self, APP_NAME, _t(f"PDF сохранён:\n{path}\n\nОткрыть его?")) == QMessageBox.Yes:
             self.open_path(path)
 
-    def _pdf_as_document(self, t):
-        from PySide6.QtGui import QTextDocument
-        qd = QTextDocument()
-        officeio.build(qd, officeio.items_from_pdf(t.doc), {"font": ("Calibri", 11)})
-        return qd
-
-    def export_docx(self):
-        t = self.cur
-        if not t:
-            return
-        base = os.path.splitext(t.path or _t("Документ.pdf"))[0]
-        path, _ = QFileDialog.getSaveFileName(self, _t("Экспорт в Word"), base + ".docx", _t("Документ Word (*.docx)"))
-        if not path:
-            return
-        try:
-            QApplication.setOverrideCursor(Qt.WaitCursor)
-            officeio.write_docx(self._pdf_as_document(t), path)
-        except Exception as e:
-            QMessageBox.critical(self, APP_NAME, _t(f"Ошибка:\n{e}"))
-            return
-        finally:
-            QApplication.restoreOverrideCursor()
-        if QMessageBox.question(self, APP_NAME, _t(f"Документ сохранён:\n{path}\n\n"
-                                "Текст, шрифты и рисунки перенесены; сложная вёрстка может отличаться.\n"
-                                "Открыть документ в редакторе?")) == QMessageBox.Yes:
-            self.open_path(path)
-
-    def pdf_to_editor(self):
-        t = self.cur
-        if not t:
-            return
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            tab = TextDocTab.new_document(self, True)
-            officeio.build(tab.editor.document(), officeio.items_from_pdf(t.doc), {"font": ("Calibri", 11)})
-            r = t.doc[0].rect if len(t.doc) else None  # лист — по размеру страниц PDF
-            ok = r is not None and min(r.width, r.height) > 200
-            tab.editor.set_page(dict(officeio.DEFAULT_PAGE, w=r.width, h=r.height) if ok else officeio.DEFAULT_PAGE)
-        finally:
-            QApplication.restoreOverrideCursor()
-        self.add_text_tab(tab)
-        tab.editor.document().setModified(True)
-
     # ================================================================ проект, автосохранение, история
-    def _init_project(self, tab):
+    def init_project(self, tab):
         if isinstance(tab, BookTab):
             tab.history_dir = None
             return
@@ -1993,13 +1387,13 @@ class MainWindow(QMainWindow):
                 ok = tab._write(path)
                 if ok and not tab.path:
                     tab.path = os.path.abspath(path)
-                    self._add_recent(tab.path)
+                    self.add_recent(tab.path)
         except Exception as e:
             self.status.showMessage(_t(f"Автосохранение не удалось: {e}"), 6000)
             return False
         if ok:
             self.record_history(tab, kind)
-            self._tab_title(tab)
+            self.refresh_tab_title(tab)
             self.autosave_label.setText(_t("Автосохранено ") + time.strftime("%H:%M:%S"))
         return ok
 

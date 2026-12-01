@@ -145,12 +145,12 @@ class _FakeProtectDialog:
 
 def test_protected_copy_does_not_encrypt_original(main_window, tmp_path, dialogs, monkeypatch):
     """KL-007: после «Сохранить защищённую копию» обычное сохранение шифровало оригинал."""
-    from dkpreadeditor import mainwindow
-    monkeypatch.setattr(mainwindow, "ProtectDialog", _FakeProtectDialog)
+    from dkpreadeditor.studios.pdf import files as pdf_files  # студия PDF (DKP-DEV-001.07)
+    monkeypatch.setattr(pdf_files, "ProtectDialog", _FakeProtectDialog)
     path, tab = open_pdf(main_window, tmp_path)
     copy = str(tmp_path / "copy.pdf")
     dialogs.save_path = copy
-    main_window.save_protected()
+    main_window.pdf.save_protected()
     tab.insert_blank(0)
     assert main_window.save()
     with fitz.open(copy) as c:
@@ -166,7 +166,7 @@ def test_optimized_copy_keeps_encryption(main_window, tmp_path, dialogs):
     tab = main_window.open_path(enc)
     out = str(tmp_path / "small.pdf")
     dialogs.save_path = out
-    main_window.save_optimized()
+    main_window.pdf.save_optimized()
     with fitz.open(out) as c:
         assert c.needs_pass and c.authenticate("пароль1")
     tab.insert_blank(0)
@@ -226,7 +226,7 @@ def test_export_text_format_as_in_1_4(main_window, tmp_path, dialogs):
     _, tab = open_pdf(main_window, tmp_path, pages=3)
     out = tmp_path / "text.txt"
     dialogs.save_path = str(out)
-    main_window.export_text()
+    main_window.pdf.export_text()
     data = out.read_text(encoding="utf-8")
     assert data.count("\f") == 3
     assert "Страница 3" in data.replace("\xa0", " ")
