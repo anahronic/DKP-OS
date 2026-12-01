@@ -86,6 +86,39 @@ def looks_like_text(path):
 
 
 # ====================================================================== простой текст
+_C0 = frozenset(range(0x20)) - {0x09, 0x0A, 0x0D}
+
+
+def _plausible_text(text: str) -> bool:
+    if not text:
+        return False
+    ok = sum(1 for c in text if c.isprintable() or c in "\t\n\r")
+    return ok / len(text) >= 0.97
+
+
+def guess_utf16(data: bytes):
+    """UTF-16 без BOM (KL-003). Старшие байты символов одного алфавита — управляющие коды C0
+    (латиница 0x00, греческий 0x03, кириллица 0x04, иврит 0x05…), которых почти нет в 8-битном
+    тексте. Решение принимается только при строгом декодировании без ошибок и правдоподобном тексте;
+    иначе None — тогда пользователь выбирает кодировку вручную («Перечитать в кодировке…»)."""
+    sample = data[:4096]
+    if len(sample) < 8:
+        return None
+    sample = sample[:len(sample) - len(sample) % 2]
+    for enc, hi, lo in (("utf-16-le", sample[1::2], sample[0::2]), ("utf-16-be", sample[0::2], sample[1::2])):
+        ctrl_hi = sum(b in _C0 for b in hi) / len(hi)
+        ctrl_lo = sum(b in _C0 for b in lo) / len(lo)
+        if ctrl_hi < 0.5 or ctrl_hi < 3 * ctrl_lo:
+            continue
+        try:
+            text = data[:len(data) - len(data) % 2].decode(enc)
+        except UnicodeDecodeError:
+            continue
+        if len(data) % 2 == 0 and _plausible_text(text):
+            return enc
+    return None
+
+
 def decode_text(data: bytes):
     """-> (текст, кодировка, перевод строки)."""
     if data.startswith(b"\xef\xbb\xbf"):
@@ -93,12 +126,8 @@ def decode_text(data: bytes):
     elif data.startswith((b"\xff\xfe", b"\xfe\xff")):
         enc = "utf-16"
     else:
-        sample = data[:4096]
-        if len(sample) > 8 and sample[1::2].count(0) > len(sample) // 4:
-            enc = "utf-16-le"
-        elif len(sample) > 8 and sample[0::2].count(0) > len(sample) // 4:
-            enc = "utf-16-be"
-        else:
+        enc = guess_utf16(data)
+        if enc is None:
             try:
                 data.decode("utf-8")
                 enc = "utf-8"
@@ -349,6 +378,59 @@ R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 WP_NS = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
 V_NS = "urn:schemas-microsoft-com:vml"
+M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+
+
+def _m(tag):
+    return f"{{{M_NS}}}{tag}"
+
+
+def _grp(s: str) -> str:
+    return s if len(s) <= 1 or (s.startswith("(") and s.endswith(")")) else f"({s})"
+
+
+def omml_to_text(el) -> str:
+    """Формула Word (OMML) → линейная запись (KL-002): дроби (a)/(b), степени x^2, индексы x_i, корни √,
+    скобки, суммы и интегралы. Структура формулы теряется, содержимое — нет."""
+    tag = el.tag
+
+    def part(name):
+        c = el.find(_m(name))
+        return omml_to_text(c) if c is not None else ""
+
+    def chr_of(pr_name, child, default):
+        pr = el.find(_m(pr_name))
+        c = pr.find(_m(child)) if pr is not None else None
+        v = c.get(_m("val")) if c is not None else None
+        return default if v is None else v
+
+    if tag == _m("t"):
+        return el.text or ""
+    if tag in (_m("rPr"), _m("ctrlPr"), _m("fPr"), _m("dPr"), _m("naryPr"), _m("radPr"), _m("sSupPr"),
+               _m("sSubPr"), _m("sSubSupPr"), _m("funcPr"), _m("oMathParaPr")):
+        return ""
+    if tag == _m("f"):
+        return f"{_grp(part('num'))}/{_grp(part('den'))}"
+    if tag == _m("sSup"):
+        return f"{part('e')}^{_grp(part('sup'))}"
+    if tag == _m("sSub"):
+        return f"{part('e')}_{_grp(part('sub'))}"
+    if tag == _m("sSubSup"):
+        return f"{part('e')}_{_grp(part('sub'))}^{_grp(part('sup'))}"
+    if tag == _m("rad"):
+        deg = part("deg")
+        return (f"root{_grp(deg)}" if deg else "√") + _grp(part("e"))
+    if tag == _m("d"):
+        beg, end = chr_of("dPr", "begChr", "("), chr_of("dPr", "endChr", ")")
+        sep = chr_of("dPr", "sepChr", ",")
+        return beg + sep.join(omml_to_text(e) for e in el.findall(_m("e"))) + end
+    if tag == _m("nary"):
+        op = chr_of("naryPr", "chr", "∫")
+        sub, sup = part("sub"), part("sup")
+        return op + (f"_{_grp(sub)}" if sub else "") + (f"^{_grp(sup)}" if sup else "") + " " + part("e")
+    if tag == _m("func"):
+        return f"{part('fName')}{_grp(part('e'))}"
+    return "".join(omml_to_text(c) for c in el)
 
 
 def _w(tag):
@@ -398,6 +480,7 @@ class _DocxReader:
         self.def_ppr = self._ppr(dd.find(f"{_w('pPrDefault')}/{_w('pPr')}")) if dd is not None else {}
         self._srpr, self._sppr = {}, {}
         self.nums, self.abstract = {}, {}
+        self.omml_count = 0  # формулы Word, переведённые в текст (KL-002)
         try:
             from docx.opc.constants import RELATIONSHIP_TYPE as RT
             np_ = self.part.part_related_by(RT.NUMBERING)
@@ -566,6 +649,8 @@ class _DocxReader:
         base = dict(self.def_rpr)
         base.update(self.style_rpr(self.default_pstyle))
         meta = {"font": (base.get("font") or self.theme["minor"], base.get("size") or 11)}
+        if self.omml_count:
+            meta["omml_formulas"] = self.omml_count
         sect = self.d.element.body.find(_w("sectPr"))
         if sect is not None:
             page = dict(DEFAULT_PAGE)
@@ -648,6 +733,14 @@ class _DocxReader:
                 c = ch.find(_w("sdtContent"))
                 if c is not None:
                     self.runs(c, base, out, href)
+            elif t in (_m("oMath"), _m("oMathPara")):
+                # KL-002: формула Word не пропадает молча — её содержимое показывается линейным текстом,
+                # а документ помечается, чтобы предупредить пользователя перед перезаписью DOCX
+                n = 1 if t == _m("oMath") else max(1, len(ch.findall(_m("oMath"))))
+                self.omml_count += n
+                text = omml_to_text(ch)
+                if text:
+                    out.append((text, dict({k: v for k, v in base.items() if v not in (None, False)}, italic=True)))
 
     def run(self, r, base, out, href):
         props = dict(base)

@@ -38,8 +38,7 @@ def test_utf16le_without_bom_ascii_detected(tmp_path):
 
 
 @pytest.mark.preexisting
-@pytest.mark.xfail(reason="PRE-EXISTING (KL-003): UTF-16 без BOM с преимущественно кириллическим текстом "
-                          "не распознаётся (эвристика ищет нулевые байты ASCII)")
+# KL-003 исправлена (DKP-QA-001): было strict xfail — UTF-16 без BOM с кириллицей не распознавался
 def test_utf16le_without_bom_cyrillic_detected(tmp_path):
     path = S.make_txt(str(tmp_path / "u16ru.txt"), encoding="utf-16-le", newline="\n", text=RU_ONLY)
     got, enc, _ = officeio.read_text(path)

@@ -127,7 +127,7 @@ def test_docx_rtl_paragraph_direction_preserved(app, tmp_path):
 
 
 @pytest.mark.preexisting
-@pytest.mark.xfail(reason="PRE-EXISTING (KL-002): формулы Word (OMML, m:oMath) теряются при импорте DOCX")
+# KL-002 частично исправлена (DKP-QA-001): было strict xfail — формулы OMML терялись при импорте
 def test_docx_omml_equation_text_kept(app, tmp_path):
     src = S.make_docx(str(tmp_path / "m.docx"), with_omml=True)
     doc, _ = load(src)

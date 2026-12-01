@@ -931,6 +931,11 @@ class TextDocTab(QWidget):
             tab.loaded_page = tab.editor.page()
             if officeio.ext_of(path) == ".docx":
                 tab.template = path
+            tab.omml_formulas = meta.get("omml_formulas", 0)
+            if tab.omml_formulas:
+                tab.show_banner(_t(f"В документе формулы Word: {tab.omml_formulas}. Они показаны линейным текстом; "
+                                   "при сохранении в DOCX формулы станут обычным текстом. Чтобы сохранить "
+                                   "исходные формулы, сохраните изменения в новый файл («Сохранить как»)."))
             if meta.get("readonly"):
                 tab.readonly_format = True
                 tab.show_banner(_t("Старый формат Word 97–2003 (DOC) открыт только как текст, без оформления. "
@@ -1709,7 +1714,22 @@ class TextDocTab(QWidget):
     def save(self):
         if not self.path or self.readonly_format or not officeio.can_write(self.path):
             return self.save_as()
-        return self._write(self.path)
+        if getattr(self, "omml_formulas", 0):
+            # KL-002: не перезаписывать исходный DOCX с формулами незаметно
+            r = QMessageBox.question(
+                self, APP_NAME,
+                _t(f"Документ содержит формулы Word ({self.omml_formulas}). При сохранении в этот файл "
+                   "формулы будут заменены обычным текстом.\n\nДа — перезаписать файл; "
+                   "Нет — сохранить в новый файл; Отмена — не сохранять."),
+                QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
+            if r == QMessageBox.Cancel:
+                return False
+            if r == QMessageBox.No:
+                return self.save_as()
+        ok = self._write(self.path)
+        if ok:
+            self.omml_formulas = 0  # файл сохранён программой: исходных формул в нём больше нет
+        return ok
 
     def save_as(self):
         if self.path:
