@@ -59,6 +59,19 @@ tests/_out/
 # artifacts: their content is taken into docs/ only through the intake procedure.
 /*.zip
 
+# --- Local-only material (founder decision 2026-12-01, D-035) -----------------
+# Outdated files and redundant local copies; never published.
+/Старое/
+# Founder's raw specification / roadmap drafts dropped into the root. The canonical, checked copy
+# of every specification lives in docs/specifications/ (INDEX.md).
+/DKP OS*
+/MASTER_ROADMAP GPT*
+# Original research archives and other artifacts kept locally with SHA-256 recorded in
+# docs/research/*/ARTIFACT_MANIFEST.json (master roadmap §6 of the 2026-12-01 specification).
+/artifacts/
+# Synthetic documents for the founder's manual acceptance checklist (regenerated on demand).
+/manual-test-docs/
+
 # --- OS / editors -----------------------------------------------------------
 Thumbs.db
 desktop.ini

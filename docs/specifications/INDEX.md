@@ -19,6 +19,10 @@
    указано в этой таблице.
 5. Имена файлов: ASCII, без пробелов; дата получения — в начале имени. Исходное имя файла, если оно
    было, указано в таблице.
+6. Черновики основателя в корне рабочей копии (файлы `DKP OS*`, исходные `.txt`) на GitHub не
+   публикуются. После сохранения проверенной копии здесь они переносятся в локальную папку «Старое»
+   (решение основателя 2026-12-01, D-035). Переводы строк копии приводятся к LF; SHA-256 исходного
+   файла записывается в разделе «Происхождение».
 
 ## Реестр
 
@@ -37,6 +41,8 @@
 | S-08 | Решение основателя о принятии генеральной дорожной карты | DKP-INFRA-004, DKP-DOC | основатель | 2026-11-30 | — | решение основателя | [2026-11-30_FOUNDER_MASTER_ROADMAP_ADOPTION.md](2026-11-30_FOUNDER_MASTER_ROADMAP_ADOPTION.md) | — | — |
 | S-09 | Корректирующее задание «DKP-INFRA-001 — Test Execution Integrity» | DKP-INFRA-005 (у координатора — DKP-INFRA-001, D-024) | координатор (ChatGPT) | 2026-11-30 | — | задание координатора | [2026-11-30_DKP-INFRA-001_TEST_EXECUTION_INTEGRITY.md](2026-11-30_DKP-INFRA-001_TEST_EXECUTION_INTEGRITY.md) | — | — |
 | S-10 | «Founder Decisions and Coordinator Instructions»: лицензия AGPL-3.0-or-later, резервное копирование, протоколы Дикенократии, этот каталог, решения координатора, завершение Phase 1 | DKP-LIC-001, DKP-DEV-001, DKP-INFRA-003, DKP-INFRA-004 | основатель и координатор | 2026-12-01 | — | решение основателя | [2026-12-01_FOUNDER_DECISIONS.md](2026-12-01_FOUNDER_DECISIONS.md) | — | закрывает Q-002, Q-003 и вопрос о лицензии (S-03) |
+| S-11 | «DKP OS — Phase 1 Acceptance, Research Closure and Phase 2 Specification»: приёмка Phase 1 (UNDER_REVIEW), закрытие исследования DKP-RD-001 и проверка R2, архитектурные направления Universal Engine Adapter, backlog Phase 3, ручной чек-лист, защита `main`, Q-004, спецификация Phase 2 (2A–2L, Gate 2) | DKP-DEV-001, DKP-RD-001, DKP-QA-002, DKP-DEV-002, DKP-DEV-003 | координатор (ChatGPT), передано основателем | 2026-12-01 | — | задание координатора; Phase 2 — BLOCKED до приёмки Phase 1 и разрешения основателя | [2026-12-01_PHASE-1-ACCEPTANCE_PHASE-2-SPEC.md](2026-12-01_PHASE-1-ACCEPTANCE_PHASE-2-SPEC.md) (исходное имя `DKP OS - Phase 1 Acceptance, Research Closure and Phase 2 Specification.txt`) | — | дополняет S-01…S-10; Phase 2 в S-07 детализирована |
+| S-12 | «DKP-QA-001 — Independent Audit, Iteration 1»: независимую проверку временно выполняет ChatGPT (Z.ai недоступна); замечания QA-001-001…005 (небезопасный временный файл, fail-open права вызывающего, проверка целостности манифеста, NaN/Infinity, общие изменяемые значения по умолчанию); KL-002, KL-003; порядок исправления и повторной проверки; кандидат `v1.5.0-rc.2`, пакет `DKP-QA-001-R1.zip` | DKP-QA-001, DKP-DEV-001 | координатор (ChatGPT) в роли независимого аудитора; передано основателем | 2026-12-01 | итерация 1 | замечания аудита; Phase 1 → CHANGES_REQUIRED | [2026-12-01_DKP-QA-001_ITERATION-1.md](2026-12-01_DKP-QA-001_ITERATION-1.md) | — | дополняет S-11 (все задачи S-11 сохраняются; исправления кандидата — приоритетнее) |
 
 ### SHA-256 оригиналов
 
@@ -45,9 +51,11 @@
 | 2026-11-30_ARCHITECT_TECH_NOTES.md | `d59aaa3b61664d9b1105ccfad6be3ee4c978f5f2f8ad113adc1b20ed35d50ea4` |
 | 2026-11-30_DKP-INFRA-001_TEST_EXECUTION_INTEGRITY.md | `f163a310e234ca949f93aa37f60caa86157fd174b8724fa6426c67b40a833943` |
 | 2026-11-30_FOUNDER_MASTER_ROADMAP_ADOPTION.md | `3d275caa854046769e0f11a6de4a7c553150d8fbedf72b454bbc9781a2f3e634` |
+| 2026-12-01_DKP-QA-001_ITERATION-1.md | `7134a504ccee2ddb03f79fb15f9cdeb8efc14cf776d7b312057d74e1e178df77` |
 | 2026-12-01_FOUNDER_DECISIONS.md | `07de2039b2371b4a3b53a28a17ba99bd0c92e5f68eeeb90797b4e3feaaf8985c` |
 | DKP-OS.md | `bc6c63a9a117054fdf186c30aca717af2c4356b662904c69c218e182f38372d5` |
 | DKP-RD-001_ZAI_TASK.md | `0d2afc909af1c81f2a06b75cd9ebb9f105254a1ceaaf1b9c2094ec3055d5a14b` |
+| 2026-12-01_PHASE-1-ACCEPTANCE_PHASE-2-SPEC.md | `382f155fb0727417ca5317de9f0fab8d114c66c1f646450ef14933b3339f41e8` |
 | MASTER_ROADMAP_GPT.md | `4dd24251db37404407ad201fa678ef846051c2a902801a2bf60e42988bdc59e1` |
 
 ## Происхождение и прежние пути
@@ -58,6 +66,7 @@
 | MASTER_ROADMAP_GPT.md | `MASTER_ROADMAP GPT.md` (корень) | файл основателя; перемещён `git mv` |
 | DKP-RD-001_ZAI_TASK.md | `docs/research/DKP-RD-001/TASK.md`; локальный файл основателя `DKP OS z.ai.md` | перемещён `git mv`; побайтно совпадает с файлом основателя |
 | 2026-11-30_*.md, 2026-12-01_*.md | — | сообщения в сессии Claude Code; извлечены из журнала сессии дословно (текст между метками вставки) |
+| 2026-12-01_PHASE-1-ACCEPTANCE_PHASE-2-SPEC.md | файл основателя `DKP OS - Phase 1 Acceptance, Research Closure and Phase 2 Specification.txt` в корне | текст без изменений; переводы строк CRLF приведены к LF по правилу `.gitattributes` (SHA-256 исходного файла `2f4a4d22c839b492c87017759b9e5803e61c85b0adcebd5d60cba22cdaefa8a6`, 68 308 байт). Исходный файл — локально в папке «Старое» (не публикуется, D-035) |
 
 Ссылки внутри репозитория обновлены на новые пути. В записях журнала решений и истории дорожной
 карты прежние имена оставлены как исторический факт.
