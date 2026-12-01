@@ -56,7 +56,7 @@
       "decides": "founder"
     }
   ],
-  "next_action": "DKP-DEV-001.08 — contextual toolbars declared by studios (switch on tab change); then .15 regression/docs/rc/QA package; Phase 1 -> UNDER_REVIEW",
+  "next_action": "DKP-DEV-001.15 — full regression, CI Windows+Linux, manual UI checks, docs by fact, rc tag, DKP-DEV-001_HANDOFF.md, DKP-DEV-001.zip and DKP-QA-001.zip; Phase 1 -> UNDER_REVIEW; no merge into main before audit, acceptance and founder approval",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -274,7 +274,7 @@
         {
           "id": "DKP-DEV-001.08",
           "title": "Contextual toolbars declared by studios",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED"
         },
         {
           "id": "DKP-DEV-001.09",

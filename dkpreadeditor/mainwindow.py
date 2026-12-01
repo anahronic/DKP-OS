@@ -31,8 +31,10 @@ from .core.tabs import capabilities as tab_capabilities, tab_info
 from .core.commands import REGISTRY as COMMANDS
 from .shell.commands_ui import bind, ensure_command, register_contexts
 from .shell.workspace import Workspace
+from .shell.contextual import ContextualToolbars
 from .studios import register_builtin
 from .studios.pdf import PdfStudio
+from .studios.pdf.toolbars import STAMP_NAMES as STAMP_NAMES_RU
 from . import pdfengine
 
 OPEN_FILTER = (_t("Все поддерживаемые (*.pdf *.docx *.doc *.odt *.rtf *.txt *.md *.htm *.html *.csv *.log *.ini "
@@ -47,10 +49,6 @@ OPEN_FILTER = (_t("Все поддерживаемые (*.pdf *.docx *.doc *.odt
                "Изображения, XPS, EPUB (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.xps *.epub);;"
                "Все файлы (*.*)"))
 ZOOM_PRESETS = [25, 50, 75, 100, 125, 150, 200, 300, 400, 800]
-STAMP_NAMES_RU = [_t("Утверждено (Approved)"), _t("Как есть (As Is)"), _t("Конфиденциально"),
-                  _t("Ведомственный"), _t("Экспериментальный"), _t("Истёк срок"), _t("Окончательный"),
-                  _t("Для комментариев"), _t("Для публикации"), _t("Не утверждено"),
-                  _t("Не для публикации"), _t("Продано"), _t("Совершенно секретно"), _t("Черновик")]
 
 
 class MainWindow(QMainWindow):
@@ -64,6 +62,7 @@ class MainWindow(QMainWindow):
         self.setAcceptDrops(True)
         self.tts = None
         self.pdf = PdfStudio(self)  # студия PDF: операции над PDF (DKP-DEV-001.07)
+        self.context_bars = ContextualToolbars()  # панели, объявленные студиями (DKP-DEV-001.08)
         self._fullscreen_state = None
 
         self.stack = QStackedWidget()
@@ -539,72 +538,11 @@ class MainWindow(QMainWindow):
             for a in acts_:
                 a.setProperty("tb_group", group)
 
-        # панель комментариев и свойств
-        self.addToolBarBreak()
-        tb2 = QToolBar(_t("Комментарии"))
-        tb2.setObjectName("annot_tb")
-        tb2.setMovable(False)
-        self.addToolBar(tb2)
-        for t in (Tool.HIGHLIGHT, Tool.UNDERLINE, Tool.STRIKE, Tool.NOTE, Tool.FREETEXT,
-                  Tool.INK, Tool.RECT, Tool.ELLIPSE, Tool.LINE, Tool.ARROW):
-            tb2.addAction(self.tool_actions[t])
-        st = QToolButton()
-        st.setText(_t("🔖 Штамп"))
-        st.setPopupMode(QToolButton.InstantPopup)
-        smenu = QMenu(st)
-        for k, name in enumerate(STAMP_NAMES_RU):
-            smenu.addAction(name, lambda k=k: self.use_stamp(k))
-        st.setMenu(smenu)
-        tb2.addWidget(st)
-        tb2.addAction(self.tool_actions[Tool.ERASER])
-        tb2.addSeparator()
-        for t in (Tool.TEXT, Tool.CHECK, Tool.CROSS, Tool.DOT, Tool.DATE):
-            tb2.addAction(self.tool_actions[t])
-        self.addToolBarBreak()
-        tb3 = QToolBar(_t("Свойства"))
-        tb3.setObjectName("props_tb")
-        tb3.setMovable(False)
-        self.addToolBar(tb3)
-        tb3.addWidget(QLabel(_t(" Цвет: ")))
-        self.color_btn = ColorButton("#e53935")
-        self.color_btn.clicked.connect(self.apply_props)
-        tb3.addWidget(self.color_btn)
-        tb3.addWidget(QLabel(_t("  Маркер: ")))
-        self.hl_btn = ColorButton("#ffeb3b")
-        self.hl_btn.clicked.connect(self.apply_props)
-        tb3.addWidget(self.hl_btn)
-        self.fill_cb = QCheckBox(_t(" Заливка:"))
-        self.fill_cb.toggled.connect(self.apply_props)
-        tb3.addWidget(QLabel("  "))
-        tb3.addWidget(self.fill_cb)
-        self.fill_btn = ColorButton("#bbdefb")
-        self.fill_btn.clicked.connect(self.apply_props)
-        tb3.addWidget(self.fill_btn)
-        tb3.addWidget(QLabel(_t("  Толщина: ")))
-        self.width_spin = QDoubleSpinBox()
-        self.width_spin.setRange(0.5, 20)
-        self.width_spin.setSingleStep(0.5)
-        self.width_spin.setValue(2)
-        self.width_spin.valueChanged.connect(self.apply_props)
-        tb3.addWidget(self.width_spin)
-        tb3.addWidget(QLabel(_t("  Размер шрифта: ")))
-        self.font_spin = QSpinBox()
-        self.font_spin.setRange(4, 96)
-        self.font_spin.setValue(12)
-        self.font_spin.valueChanged.connect(self.apply_props)
-        tb3.addWidget(self.font_spin)
-        tb3.addWidget(QLabel(_t("  Непрозрачность: ")))
-        self.opacity_spin = QSpinBox()
-        self.opacity_spin.setRange(10, 100)
-        self.opacity_spin.setSuffix("%")
-        self.opacity_spin.setValue(100)
-        self.opacity_spin.valueChanged.connect(self.apply_props)
-        tb3.addWidget(self.opacity_spin)
-        self.toolbars = [tb, tb2, tb3]
+        # контекстные панели студии PDF (DKP-DEV-001.08): студия строит и объявляет их сама
+        studio_bars = self.pdf.contribute_toolbars(self.context_bars, self.pdf_tb_actions)
+        self.toolbars = [tb, *studio_bars]
         REGISTRY.open_preferences = lambda: self.open_settings(2)
         REGISTRY.register("pdf.main", tb, self)
-        REGISTRY.register("pdf.annot", tb2, self)
-        REGISTRY.register("pdf.props", tb3, self)
 
     # ================================================================ состояние
     @property
@@ -674,12 +612,10 @@ class MainWindow(QMainWindow):
                                  f"{t.canvas.zoom * 100:.0f}%"))
 
     def _sync_toolbars(self):
+        # контекстные панели студий — по виду активной вкладки (DKP-DEV-001.08)
+        info = tab_info(self.tabs.currentWidget())
+        self.context_bars.sync(info["kind"] if info else None, bars_allowed=not self.act_fullscreen.isChecked())
         text_mode = self.ctab is not None
-        if not self.act_fullscreen.isChecked():
-            for tb, kind in zip(self.toolbars[1:], ("pdf.annot", "pdf.props")):
-                tb.setVisible(not text_mode and REGISTRY.is_bar_visible(kind))
-        for a in self.pdf_tb_actions:
-            a.setVisible(not text_mode)
         # Ctrl+L в редакторе занято выравниванием по левому краю
         self.act_fullscreen.setShortcuts([QKeySequence("F11")] if text_mode
                                          else [QKeySequence("F11"), QKeySequence("Ctrl+L")])
@@ -1041,7 +977,8 @@ class MainWindow(QMainWindow):
             self.status.showMessage(_t("Esc или F11 — выход из полноэкранного режима"))
         else:
             for tb in self.toolbars:
-                tb.show()
+                if tb not in self.context_bars.toolbars():  # контекстные — по виду вкладки (_sync_toolbars)
+                    tb.show()
             self.menuBar().show()
             self.status.show()
             self.tabs.tabBar().show()

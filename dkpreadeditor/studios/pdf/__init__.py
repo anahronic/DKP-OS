@@ -7,16 +7,17 @@
 история) и работает с объектами MuPDF через фасад ``pdfengine`` (ADR-0007).
 
 Модули: files (открытие, сохранение, копии, свойства, печать), pages (страницы), signing (цифровая
-подпись), annotations (комментарии), export (экспорт).
+подпись), annotations (комментарии), export (экспорт), toolbars (контекстные панели).
 """
 from .annotations import PdfAnnotations
 from .export import PdfExport
 from .files import PdfFiles
 from .pages import PdfPages
 from .signing import PdfSigning
+from .toolbars import PdfToolbars
 
 
-class PdfStudio(PdfFiles, PdfPages, PdfSigning, PdfAnnotations, PdfExport):
+class PdfStudio(PdfFiles, PdfPages, PdfSigning, PdfAnnotations, PdfExport, PdfToolbars):
     """Операции студии PDF для главного окна ``win``."""
 
     def __init__(self, win):
