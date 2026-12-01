@@ -16,7 +16,10 @@
     "task": "DKP-DEV-001",
     "branch": "phase-1-foundation",
     "status": "UNDER_REVIEW",
-    "release_candidate": "v1.5.0-rc.1"
+    "release_candidate": "v1.5.0-rc.2",
+    "previous_candidates": [
+      "v1.5.0-rc.1 (3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d) — CHANGES_REQUIRED by DKP-QA-001 iteration 1"
+    ]
   },
   "previous_phase": {
     "id": "phase-0",
@@ -32,27 +35,27 @@
     "acceptance": "Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)"
   },
   "baseline_sha": "919c38a924e8522b1c3af16be878c2cddff850f1",
-  "last_verified_sha": "3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d",
+  "last_verified_sha": "09df3f46eed63f52fcd9089484a565a720675f53",
   "last_test_summary": {
     "date": "2026-12-01",
-    "commit": "3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d",
+    "commit": "09df3f46eed63f52fcd9089484a565a720675f53",
     "environment": "Windows 10 22H2, Python 3.12.10, PySide6 6.11.2, PyMuPDF 1.28.2 (local, full scope incl. network)",
-    "total": 377,
-    "passed": 375,
+    "total": 455,
+    "passed": 450,
     "failed": 0,
-    "xfailed": 2,
-    "skipped": 0,
+    "errors": 0,
+    "xfailed": 0,
+    "xpassed": 0,
+    "skipped": 5,
+    "skipped_note": "all PLATFORM: symlink creation / POSIX permissions on Windows; they run on Linux CI (D-039)",
+    "warnings": 3,
+    "warnings_note": "third-party DeprecationWarnings (pyhanko-certvalidator KL-019, oscrypto utcnow)",
     "ci": {
-      "commit": "3e22995",
+      "commit": "09df3f4",
       "conclusion": "success",
       "platform": "windows-latest + ubuntu-latest",
       "scope": "not network"
-    },
-    "errors": 0,
-    "xpassed": 0,
-    "warnings": 2,
-    "warnings_note": "third-party DeprecationWarnings (pyhanko-certvalidator KL-019, oscrypto utcnow)",
-    "xfail_note": "strict xfail for pre-existing defects KL-002, KL-003"
+    }
   },
   "pending_adr": [],
   "open_questions": [
@@ -63,7 +66,7 @@
       "decides": "founder"
     }
   ],
-  "next_action": "Await DKP-QA-001 (Z.ai) and DKP-ARCH-001 (ChatGPT) on 3e22995b4f. Founder: import .github/rulesets (DKP-INFRA-003), paste PR #1 description (docs/handoffs/DKP-DEV-001_PR.md), manual checklist, Q-004. No merge into main and no Phase 2 without founder approval.",
+  "next_action": "Await DKP-QA-001 re-check of v1.5.0-rc.2 (09df3f4, package DKP-QA-001-R1.zip) and DKP-ARCH-001. Founder: import .github/rulesets (docs/acceptance/MAIN_BRANCH_PROTECTION.md), paste PR #1 description, manual checklist docs/acceptance/MANUAL_ACCEPTANCE_CHECKLIST.md, Q-004 proposal. No merge into main, no stable tag, no Phase 2/3 without founder approval.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -78,13 +81,27 @@
       "package": "dist/DKP-DEV-001.zip and dist/DKP-QA-001.zip (local, not in git; built from the handoff commit)",
       "report": "docs/reports/PHASE_1_REPORT.md",
       "audit_package": "docs/reviews/DKP-QA-001/"
+    },
+    {
+      "task": "DKP-QA-001 iteration 1 response (R1)",
+      "file": "docs/reviews/DKP-QA-001/HANDOFF.md",
+      "sha": "09df3f46eed63f52fcd9089484a565a720675f53",
+      "package": "dist/DKP-QA-001-R1.zip (local, not in git; built from the handoff commit)",
+      "findings": "docs/reviews/DKP-QA-001/FINDINGS.md",
+      "response": "docs/reviews/DKP-QA-001/RESPONSE.md"
+    },
+    {
+      "task": "DKP-PRE-PHASE-2",
+      "file": "docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md",
+      "sha": "09df3f46eed63f52fcd9089484a565a720675f53",
+      "package": "dist/DKP-PRE-PHASE-2.zip (local, not in git)"
     }
   ],
   "roadmap": {
     "baseline": "docs/specifications/MASTER_ROADMAP_GPT.md",
     "baseline_version": "1.0",
     "working_edition": "MASTER_ROADMAP.md",
-    "working_version": "1.3"
+    "working_version": "1.4"
   },
   "contours": [
     {
@@ -229,7 +246,7 @@
       "title": "Phase 1 — Universal Foundation",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "CHANGES_REQUIRED",
+      "status": "UNDER_REVIEW",
       "description": "Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression. Extended by the master roadmap v1.0: versioned resource model and project manifest, handler isolation, safe saving and state recovery (subtasks .16-.18).",
       "depends_on": [
         "DKP-DEV-000"
@@ -245,12 +262,13 @@
         "dkpreadeditor/studios/"
       ],
       "commits": [
-        "3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d"
+        "3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d",
+        "09df3f46eed63f52fcd9089484a565a720675f53"
       ],
       "tests": [
         "tests/ (377: 375 passed, 2 strict xfail)"
       ],
-      "verification": "Level 1: tools/verify.py tests --scope full on 3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d passed; CI success. Level 2 (DKP-QA-001) and Level 3 (DKP-ARCH-001) pending.",
+      "verification": "Level 1: verify.py full on 09df3f46eed63f52fcd9089484a565a720675f53 (v1.5.0-rc.2) passed; CI Windows+Linux success. Level 2 DKP-QA-001: iteration 1 on rc.1 -> CHANGES_REQUIRED; findings fixed in rc.2; re-check pending. Level 3 DKP-ARCH-001 pending.",
       "limitations": [
         "Annotation tools, shared toolbar, history/autosave remain in MainWindow (KL-016)",
         "Document, LaTeX and book studios are thin adapters to 1.4 tabs",
@@ -356,18 +374,18 @@
     },
     {
       "id": "DKP-DEV-002",
-      "title": "Phase 2 — Development environment and AI agents",
+      "title": "Phase 2 — Code Studio and AI Hub",
       "assignee": "Claude Code",
       "priority": "HIGH",
       "status": "BLOCKED",
-      "description": "Code Studio (editor, LSP, DAP, terminal, Git), Claude Code and Codex integration, local models, MCP, AI tool system.",
+      "description": "Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. BLOCKED until Phase 1 acceptance and founder approval.",
       "depends_on": [
         "DKP-DEV-001",
         "DKP-QA-001",
         "DKP-ARCH-001"
       ],
       "acceptance": [
-        "Defined at phase start"
+        "Gate 2 (S-11 §27, MASTER_ROADMAP v1.4 §4)"
       ],
       "components": [],
       "commits": [],
@@ -375,6 +393,68 @@
       "verification": "",
       "limitations": [
         "Blocked: explicit founder approval required (BLK-002)"
+      ],
+      "subtasks": [
+        {
+          "id": "DKP-DEV-002.01",
+          "title": "2A IDE architecture research and editor ADR",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "DKP-DEV-002.02",
+          "title": "2B Code Studio MVP",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "DKP-DEV-002.03",
+          "title": "2C Terminal (ConPTY/PTY) and Git",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "DKP-DEV-002.04",
+          "title": "2D Language Intelligence (LSP; DAP design; Python debugging)",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "DKP-DEV-002.05",
+          "title": "2E AI Provider Adapter (vendor-neutral)",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "DKP-DEV-002.06",
+          "title": "2F Claude Code integration (official CLI/Agent SDK)",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "DKP-DEV-002.07",
+          "title": "2G OpenAI Codex integration (App Server/CLI/SDK)",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "DKP-DEV-002.08",
+          "title": "2H MCP over the Command Registry",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "DKP-DEV-002.09",
+          "title": "2I Agent security",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "DKP-DEV-002.10",
+          "title": "2J Self-development: Stable edits Development",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "DKP-DEV-002.11",
+          "title": "2K Development coordination panel (PROJECT_STATE)",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "DKP-DEV-002.12",
+          "title": "2L Professional IDE extensions (DAP, build, Jupyter, SSH...)",
+          "status": "BLOCKED"
+        }
       ]
     },
     {
@@ -383,7 +463,7 @@
       "assignee": "Claude Code",
       "priority": "MEDIUM",
       "status": "PROPOSED",
-      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010). Control requirements: S-11 §28, MASTER_ROADMAP v1.4 §5; backlog P3-01..P3-21: docs/research/DKP-RD-001/PHASE_3_BACKLOG.md.",
       "depends_on": [
         "DKP-DEV-001",
         "DKP-DEV-002"
@@ -397,6 +477,103 @@
       "verification": "",
       "limitations": [
         "Not started; do not implement prematurely"
+      ],
+      "subtasks": [
+        {
+          "id": "DKP-DEV-003.01",
+          "title": "Safe atomic no-clobber publication of engine results (base: core/safefile)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.02",
+          "title": "Remove unsafe exists()+os.replace fallback (depends: DKP-DEV-003.01)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.03",
+          "title": "Windows process-tree management (depends: DKP-DEV-003.05)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.04",
+          "title": "Linux process-tree management (cgroup, pidfd)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.05",
+          "title": "Windows Job Objects",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.06",
+          "title": "Worker-pool for native engines; isolate_risky on by default (depends: DKP-DEV-003.03, DKP-DEV-003.04)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.07",
+          "title": "Deterministic cancellation tests",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.08",
+          "title": "Thread and process termination control (by tree) (depends: DKP-DEV-003.03, DKP-DEV-003.04)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.09",
+          "title": "Stall watchdog (depends: DKP-DEV-003.08)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.10",
+          "title": "Bounded logs and memory (per platform)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.11",
+          "title": "Multi-file operation semantics (staging dir / intent log) (depends: DKP-DEV-003.01)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.12",
+          "title": "Protection of source resources (depends: DKP-DEV-003.01)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.13",
+          "title": "Shared memory research (depends: DKP-DEV-003.05)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.14",
+          "title": "IPC / control transport (JSON-RPC candidate)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.15",
+          "title": "CPU/GPU resource management (depends: DKP-DEV-003.06)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.16",
+          "title": "Verification of actual FFmpeg builds (license flags, codecs)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.17",
+          "title": "License compatibility of used engines (R1 UNVERIFIED list)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.18",
+          "title": "Windows/Linux verification in CI; per-platform crash classification (depends: DKP-DEV-003.03, DKP-DEV-003.04)",
+          "status": "PROPOSED"
+        },
+        {
+          "id": "DKP-DEV-003.19",
+          "title": "Upstream policies on AI-generated contributions",
+          "status": "PROPOSED"
+        }
       ]
     },
     {
@@ -440,6 +617,13 @@
       "verification": "",
       "limitations": [
         "Not started; do not implement prematurely"
+      ],
+      "subtasks": [
+        {
+          "id": "DKP-DEV-005.01",
+          "title": "Natron research (P3-19)",
+          "status": "PROPOSED"
+        }
       ]
     },
     {
@@ -461,6 +645,13 @@
       "verification": "",
       "limitations": [
         "Not started; do not implement prematurely"
+      ],
+      "subtasks": [
+        {
+          "id": "DKP-DEV-006.01",
+          "title": "CalculiX license clarification before Engineering Studio; RESTRICTED until then (P3-20)",
+          "status": "PROPOSED"
+        }
       ]
     },
     {
@@ -768,7 +959,7 @@
       "title": "KL-002: Word OMML equations dropped on DOCX import (partially fixed)",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "Formulas shown as linear text, counted, user warned, overwrite of the source DOCX needs confirmation (D-040). Full OMML round-trip is a separate task.",
       "depends_on": [],
       "acceptance": [
@@ -792,7 +983,7 @@
       "title": "KL-003: BOM-less UTF-16 Cyrillic text not detected",
       "assignee": "Claude Code",
       "priority": "LOW",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "BOM-less UTF-16 detected via C0 high bytes + strict decode + plausibility; manual encoding choice kept (D-040).",
       "depends_on": [],
       "acceptance": [
@@ -1132,7 +1323,7 @@
       "title": "QA-001-001: unsafe predictable temporary files (core/safefile.py)",
       "assignee": "Claude Code",
       "priority": "CRITICAL",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "Independent audit finding (CRITICAL), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
       "depends_on": [
         "DKP-QA-001"
@@ -1163,7 +1354,7 @@
       "title": "QA-001-002: fail-open caller permissions",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "Independent audit finding (HIGH), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
       "depends_on": [
         "DKP-QA-001"
@@ -1191,7 +1382,7 @@
       "title": "QA-001-003: project manifest integrity not mandatory",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
       "depends_on": [
         "DKP-QA-001"
@@ -1217,7 +1408,7 @@
       "title": "QA-001-004: NaN/Infinity accepted by the schema validator",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
       "depends_on": [
         "DKP-QA-001"
@@ -1243,7 +1434,7 @@
       "title": "QA-001-005: shared mutable defaults and mutable command contracts",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
       "depends_on": [
         "DKP-QA-001"
@@ -1271,7 +1462,7 @@
       "title": "Claude Code verification of research archive DKP-RD-001-R2 (Windows)",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "IN_PROGRESS",
+      "status": "IMPLEMENTED",
       "description": "S-11 §5: static archive checks, code review before execution, isolated Windows run of the Prototype E v3 suite, RD-R2-001..006; result docs/research/DKP-RD-001/CLAUDE_R2_VERIFICATION.md. Lower priority than candidate fixes (S-12 §10).",
       "depends_on": [
         "DKP-RD-001"
@@ -1284,7 +1475,7 @@
       ],
       "commits": [],
       "tests": [],
-      "verification": "",
+      "verification": "CLAUDE_R2_VERIFICATION.md: Windows 53/72 (native), 65/72 (PYTHONUTF8=1 experiment); RD-R2-001/002/003/005/006 confirmed, RD-R2-004 no leftovers; CR2-001..008",
       "limitations": [
         "Main DKP OS code is not changed by this task"
       ]

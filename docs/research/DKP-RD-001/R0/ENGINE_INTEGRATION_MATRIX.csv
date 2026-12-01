@@ -1,0 +1,65 @@
+Engine,Studio,Latest stable,Release date,License,"OS (L=Linux,M=macOS,W=Win)",Integration surface,Python bindings,CLI,Headless,Level now (0-5),Level max (0-5),Verified source
+Ardour,Audio,9.10,2026-11-10,GPL-2.0-or-later,L/M/W,"C++ app, OSC, Lua scripting",no,partial,unverified,1,3,https://ardour.org/whatsnew.html
+JUCE,Audio,9.0.6,2026-11-19,AGPL-3.0 OR commercial,L/M/W/i/A,C++ framework,no,no,yes,4,4,https://github.com/juce-framework/JUCE
+Tracktion Engine,Audio,3.2.0,2025-05-15,GPL-3.0-or-later OR commercial,L/M/W/Pi/i/A,C++ DAW engine lib,no,no,yes,4,4,https://github.com/Tracktion/tracktion_engine
+PortAudio,Audio,19.7.0,2021-04-01,MIT,L/M/W,C API (WASAPI/CoreAudio/ALSA/JACK),unofficial (PyAudio),no,yes,3,3,https://github.com/PortAudio/portaudio
+FluidSynth,Audio,2.6.3,2026-11-22,LGPL-2.1,L/M/W/BSD/iOS,C API + CLI synth,unofficial,yes,yes,2,4,https://github.com/FluidSynth/fluidsynth
+Rubber Band,Audio,4.0.0,2024-10-25,GPL-2.0+ OR commercial,L/M/W,C++ API + CLI,no,yes,yes,2,4,https://breakfastquay.com/rubberband/
+SoundTouch,Audio,2.4.1,2026-03-29,LGPL-2.1,L/M/W,C++ API,no,exe builds,yes,3,4,https://codeberg.org/soundtouch/soundtouch
+PipeWire,Audio,1.6.12,2026-11-26,MIT,Linux/BSD,C API + daemon + IPC,no,yes,yes,3,3,https://pipewire.org
+JACK2,Audio,1.9.22,2023-02-02,LGPL (libjack),L/M/W,C API + daemon,unofficial,yes,yes,3,3,https://jackaudio.org
+VST3 SDK,Audio,3.8.1,2026-08-11,MIT,L/M/W,C++ SDK (host+plugin),no,no,yes,4,4,https://github.com/steinbergmedia/vst3sdk
+CLAP,Audio,1.2.10,2026-07-13,MIT,L/M/W,C ABI plugin standard,no,no,yes,4,4,https://github.com/free-audio/clap
+FFmpeg,Video,7.1.5 (Deb) / 9.1 up,2026-11-20,LGPL-2.1+ / GPL-2+ build dep.,L/M/W,C libs + CLI,community wrappers,yes,yes,2,4,https://ffmpeg.org/legal.html
+GStreamer,Video,1.28.9,2026-11-06,LGPL-2.0+,L/M/W,C framework + PyGObject (official),yes,yes,yes,4,4,https://gstreamer.freedesktop.org
+MLT Framework,Video,7.42.0,2026-10-03,LGPL-2.1,L/M/W,C++ framework + melt CLI + SWIG,partial (SWIG),yes,yes,2,4,https://github.com/mltframework/mlt
+Kdenlive,Video,26.08.3,2026-11-07,GPL-3.0-or-later,L/M/W,Qt app; project=MLT XML,no,render via melt,no,0,1,https://kdenlive.org
+OpenTimelineIO,Video,0.18.1,2025-11-09,Apache-2.0,L/M/W,Python-first + C++ core,yes (PyPI),yes,yes,4,4,https://github.com/AcademySoftwareFoundation/OpenTimelineIO
+OpenColorIO,Video/Color,2.6.0,2026-10-01,BSD-3-Clause,L/M/W,C++ + official PyPI bindings,yes,yes,yes,4,4,https://github.com/AcademySoftwareFoundation/OpenColorIO
+OpenFX,Video,1.5.1,2025-11-20,BSD-3-Clause,L/M/W,C plugin API (host = own code),no,no,yes,3,3,https://github.com/AcademySoftwareFoundation/openfx
+libmpv,Video,0.42.0,2026-11-05,GPL-2.0+ / LGPL build,L/M/W,"C client API, Qt-embeddable render",community (python-mpv),no,yes,4,4,https://github.com/mpv-player/mpv/releases
+GIMP,Raster,3.2.8,2026-11-02,GPL-3.0-or-later,L/M/W,"Script-Fu batch, GObject API",PyGObject (GIMP3),yes,yes,2,3,https://gimp.org
+Krita,Raster,5.3.5,2026-11-25,GPL-3.0-or-later,L/M/W,CLI export + embedded Python plugins,embedded only,yes,yes,1,2,https://krita.org
+GEGL,Raster,0.4.72,2026-09-07,LGPL-3.0+,L/M/W,C lib + CLI + GI,via GI,yes,yes,4,4,https://download.gimp.org/pub/gegl/0.4/
+OpenImageIO,Raster,3.2.2.0,2026-10-28,Apache-2.0,L/M/W,C++ + official PyPI + oiiotool,yes,yes,yes,4,4,https://github.com/AcademySoftwareFoundation/OpenImageIO
+LibRaw,Raster,0.22.3,2026-10-26,LGPL-2.1 OR CDDL-1.0,L/M/W,C++ lib + sample CLIs,community (rawpy),yes,yes,4,4,https://libraw.org
+darktable,Raster,5.6.2,2026-10-04,GPL-3.0-or-later,L/M/W,darktable-cli + Lua,no (Lua),yes,yes,1,2,https://github.com/darktable-org/darktable
+Little CMS,Raster,2.20,2026-10-31,MIT,L/M/W,C library (lcms2),ctypes-friendly,no,yes,4,4,https://www.littlecms.com
+ImageMagick,Raster,7.1.2-36,2026-11-16,ImageMagick License (GPLv3-compatible),L/M/W,MagickCore/Wand C + CLI,community (Wand),yes,yes,2,4,https://imagemagick.org/license
+OpenCV,Raster/Vision,4.13,2026,Apache-2.0,L/M/W,C++ + official cv2,yes,no,yes,4,4,https://pypi.org/project/opencv-python-headless/
+Pillow,Raster,11.3.0,2026,HPND (MIT-CMU),L/M/W,Python library,yes,no,yes,4,4,https://pypi.org/project/pillow/
+Inkscape,Vector,1.4.4,2026-05-06,GPL-3.0-or-later,L/M/W,"CLI shell + export, in-app Python",extensions only,yes,yes,1,2,https://inkscape.org/release/inkscape-1.4.4
+Skia,Vector,M159 (rolling),2026,BSD-3-Clause,L/M/W/i/A/Cr,C++ lib (rolling milestones),community (skia-python),no,yes,4,4,https://skia.org/docs/user/release
+Cairo,Vector,1.18.6,2026-09-20,LGPL-2.1 OR MPL-1.1,L/M/W,C lib + pycairo,yes (pycairo),no,yes,4,4,https://cairographics.org
+lib2geom,Vector,no releases,-,LGPL-2.1 (unverified),as Inkscape,"C++ headers, GitLab-vendored",no,no,yes,4,5,https://gitlab.com/inkscape/lib2geom
+Potrace,Vector,1.16,2019-09-17,GPL-2.0+ OR commercial,L/M/W,CLI + libpotrace,community,yes,yes,1,4,https://potrace.sourceforge.net
+Blender / bpy,3D/Anim,5.3 (bpy 5.3.0),2026-11-10,GPL-3.0 (bpy),L/M/W,"bpy Python module (PyPI, needs Py 3.13)",yes,blender -b -P,yes,4,4,https://pypi.org/project/bpy/
+OpenUSD,3D,26.11.1,2026-10-21,Modified Apache-2.0,L/M/W,C++ + official Python bindings,yes,usdcat etc.,yes,4,4,https://github.com/PixarAnimationStudios/OpenUSD
+OpenSubdiv,3D,3.8.0,~Oct (year unverified),Modified Apache-2.0,L/M/W,C++ lib (CPU/GPU),no,no,yes,4,4,https://github.com/PixarAnimationStudios/OpenSubdiv
+MaterialX,3D,1.39.5,2026-05-22,Apache-2.0,L/M/W,C++ + official Python,yes,no,yes,4,4,https://github.com/AcademySoftwareFoundation/MaterialX
+Assimp,3D,6.0.6,2026-11-09,BSD-3-Clause,L/M/W,C/C++ API + CLI + pyassimp,yes,yes,yes,4,4,https://github.com/assimp/assimp
+OpenVDB,3D,14.0.0,2026-10-29,MPL-2.0,L/M/W,C++ headers + pyopenvdb,yes,no,yes,4,4,https://github.com/AcademySoftwareFoundation/openvdb
+Godot (LibGodot),3D/Runtime,4.7.2,2026-08-18,MIT,L/M/W/A/i/web,engine-as-library since 4.6 (C/C++),no,no,yes,4,4,https://godotengine.org/releases/4.6
+OpenToonz,Animation,1.8,~2026-06,"OpenToonz License (BSD-style, unverified)",L/M/W,app; batch render undocumented,no,partial,partial,1,2,https://github.com/opentoonz/opentoonz
+Synfig,Animation,1.4.5 / dev 1.5.5,2024-05-19,GPL-3.0-or-later,L/M/W,"synfig CLI renderer, XML .sif",no,yes,yes,2,2,https://synfig.org
+Natron,Animation,2.5.0,2022-11-26,GPL-2.0-or-later,L/M/W,in-app Python (QtPy),embedded only,no,partial,3,3,https://github.com/NatronGitHub/Natron
+Glaxnimate,Animation,0.6.0,2026-03-03,"GPL (KDE, unverified)",L/M/W,Python scripting + plugins,yes,referenced (unverified),partial,3,3,https://glaxnimate.org
+Grease Pencil (bpy),Animation,Blender 5.x,2026,GPL-3.0,L/M/W,via bpy headless,yes,no,yes,4,4,https://docs.blender.org
+FreeCAD,Engineering,1.1 (26.3 RC),2026-03-24,LGPL-2.1+,L/M/W,"Python-first API, FreeCADCmd, pip/conda",yes,yes,yes,4,4,https://github.com/FreeCAD/FreeCAD/releases
+Open CASCADE,Engineering,8.0.1,2026,LGPL-2.1 + exception,L/M/W,C++ kernel,via OCP/pyocc,no,yes,4,4,https://github.com/Open-Cascade-SAS/OCCT
+KiCad,Engineering,10.0.8,2026-10-30,GPL-3.0,L/M/W,kicad-cli (Gerber/STEP/DRC in CI),no,yes,yes,2,2,https://www.kicad.org/blog/2026/03/Version-10.0.0-Released
+LibreCAD,Engineering,2.2.1.6,2026-10-17,GPL-2.0+,L/M/W,"Qt app only, no API",no,no,no,0,0,https://github.com/LibreCAD/LibreCAD/releases
+OpenSCAD,Engineering,2021.01 (2026.11 RC0),2021-02 / RC 2026-11-07,GPL-3.0,L/M/W,scripted CSG + CLI render,no,yes,yes,2,2,https://openscad.org/downloads.html
+CalculiX,Engineering,2.24,2026,GPL-2.0-or-later,L/W,ccx solver CLI (Abaqus-like .inp),no,yes,yes,2,2,https://www.dhondt.de
+Gmsh,Engineering,4.15.2,2026-03-24,GPL-2.0+ + exception,L/M/W,C++ + official PyPI + CLI + OCC,yes,yes,yes,4,4,https://gmsh.info
+NumPy,Science,2.5.5,2026,BSD-3-Clause,all,Python + C ABI,yes,no,yes,5,5,https://pypi.org/project/numpy/
+SciPy,Science,1.18.1,2026-08-21,BSD-3-Clause,all,Python,yes,no,yes,5,5,https://scipy.org
+SymPy,Science,1.14.0,2026,MIT,all,pure Python,yes,no,yes,5,5,https://pypi.org/project/sympy/
+SageMath,Science,10.10,2026-09-28,GPL-3.0+ (unverified),L/M/W,pip sagemath-standard,yes,yes,yes,4,4,https://github.com/sagemath/sage/releases
+GNU Octave,Science,11.3.0,~2026-02,GPL-3.0,L/M/W,octave-cli + oct2py bridge,via oct2py,yes,yes,3,3,https://octave.org
+pandas,Data,3.1.2,2026-11-30,BSD-3-Clause,all,Python,yes,no,yes,5,5,https://pypi.org/project/pandas/
+Polars,Data,2.2.0,2026-11-24,MIT,all,Python (Rust core),yes,no,yes,5,5,https://pypi.org/project/polars/
+DuckDB,Data,2.0.1,2026-11-20,MIT,all,Python (embedded OLAP SQL),yes,CLI exists,yes,5,5,https://pypi.org/project/duckdb/
+Apache Arrow,Data,pyarrow 26.0.1,2026-11-03,Apache-2.0,all,C++ + Python IPC columnar,yes,no,yes,5,5,https://pypi.org/project/pyarrow/
+Jupyter (jupyter-server),Science,2.21.1,2026-09-15,BSD-3-Clause,all,"REST+WS server, headless by design",yes,yes,yes,4,4,https://pypi.org/project/jupyter-server/
+LibreOffice,Documents,26.8.3,2026-11-12,LGPL-3.0+ OR MPL-2.0,L/M/W,UNO API + LibreOfficeKit + headless CLI,yes (UNO),yes,yes,3,4,https://en.wikipedia.org/wiki/LibreOffice (site timed out)

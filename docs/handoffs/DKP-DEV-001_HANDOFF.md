@@ -1,5 +1,18 @@
 # HANDOFF — DKP-DEV-001 (Phase 1 — Universal Foundation)
 
+> **Обновление 2026-12-01 — независимый аудит, итерация 1.** Аудитор (ChatGPT, временно вместо Z.ai,
+> D-036) проверил `v1.5.0-rc.1`, нашёл QA-001-001…005 (1 CRITICAL, 1 HIGH, 3 MEDIUM) и отметил KL-002 и
+> KL-003 → CHANGES_REQUIRED. Всё исправлено в **`v1.5.0-rc.2` = `09df3f46eed63f52fcd9089484a565a720675f53`**:
+> * 455 тестов: 450 passed, 5 `PLATFORM:` skipped, 0 failed, 0 xfailed;
+> * CI на Windows и Linux — success.
+>
+> Phase 1 снова **UNDER_REVIEW**. Подробности:
+> * [FINDINGS](../reviews/DKP-QA-001/FINDINGS.md), [RESPONSE](../reviews/DKP-QA-001/RESPONSE.md);
+> * пакет `DKP-QA-001-R1.zip`;
+> * [DKP-PRE-PHASE-2_HANDOFF.md](DKP-PRE-PHASE-2_HANDOFF.md).
+>
+> Ниже — исходная передача кандидата rc.1 без изменений (история сохраняется).
+
 | Поле | Значение |
 |------|----------|
 | Задача | `DKP-DEV-001` — Phase 1 Universal Foundation (подзадачи 1.1–1.19) |

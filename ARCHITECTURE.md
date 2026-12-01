@@ -120,7 +120,11 @@ MainWindow.open_path(path)
   закрытие, вид панели инструментов, строка состояния, контекст для команд.
 * **Контексты и профили** — контуры Stable / Development / Testing и изолированные профили
   ([ADR 0005](docs/architecture/adr/0005-stable-development-testing.md)).
-* **Движки** — тяжёлая работа в нативных библиотеках или отдельных процессах с узким API
+* **Движки** — Universal Engine Adapter ([ADR 0012](docs/architecture/adr/0012-universal-engine-adapter.md), концептуально):
+  реестры движков и проверенных возможностей, Engine Supervisor (время, ресурсы, отмена, зависания,
+  аварии, ограниченный вывод, журнал), неизменяемые JobSpec, безопасная публикация (`core/safefile.py`),
+  изоляция нативных движков процессами; все операции — через реестр команд. Тяжёлая работа — в
+  нативных библиотеках или отдельных процессах с узким API
   ([ADR 0001](docs/architecture/adr/0001-python-qt-core.md), [ADR 0002](docs/architecture/adr/0002-integrate-existing-engines.md)).
 
 ### Целевая структура пакета (вводится в Phase 1 постепенно, с сохранением поведения)

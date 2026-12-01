@@ -7,8 +7,8 @@
 | ID | Задача | Исполнитель | Приоритет | Статус | Зависит от |
 |----|--------|-------------|-----------|--------|------------|
 | [`DKP-DEV-000`](#dkp-dev-000) | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** | — |
-| [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **CHANGES_REQUIRED** | `DKP-DEV-000` |
-| [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Development environment and AI agents | Claude Code | HIGH | **BLOCKED** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
+| [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-DEV-000` |
+| [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **BLOCKED** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
 | [`DKP-DEV-003`](#dkp-dev-003) | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-001`, `DKP-DEV-002` |
 | [`DKP-DEV-004`](#dkp-dev-004) | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-003`, `DKP-RD-001` |
 | [`DKP-DEV-005`](#dkp-dev-005) | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-003` |
@@ -26,8 +26,8 @@
 | [`DKP-BUG-003`](#dkp-bug-003) | KL-006 (security): editing a protected PDF and saving removed its password | Claude Code | CRITICAL | **IMPLEMENTED** | — |
 | [`DKP-BUG-004`](#dkp-bug-004) | KL-007 (security): 'Save protected copy' later encrypted the original | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-BUG-005`](#dkp-bug-005) | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **UNDER_REVIEW** | `DKP-DEV-001` |
-| [`DKP-BUG-006`](#dkp-bug-006) | KL-002: Word OMML equations dropped on DOCX import (partially fixed) | Claude Code | MEDIUM | **IMPLEMENTED** | — |
-| [`DKP-BUG-007`](#dkp-bug-007) | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **IMPLEMENTED** | — |
+| [`DKP-BUG-006`](#dkp-bug-006) | KL-002: Word OMML equations dropped on DOCX import (partially fixed) | Claude Code | MEDIUM | **UNDER_REVIEW** | — |
+| [`DKP-BUG-007`](#dkp-bug-007) | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **UNDER_REVIEW** | — |
 | [`DKP-INFRA-001`](#dkp-infra-001) | Test infrastructure and CI | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-INFRA-002`](#dkp-infra-002) | Stable / Development / Testing contours | Claude Code | HIGH | **IMPLEMENTED** | `DKP-INFRA-001` |
 | [`DKP-INFRA-003`](#dkp-infra-003) | Server-side protection of main on GitHub; optional gh authentication | Founder | LOW | **BLOCKED** | — |
@@ -40,12 +40,12 @@
 | [`DKP-INFRA-005`](#dkp-infra-005) | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **UNDER_REVIEW** | `DKP-INFRA-001` |
 | [`DKP-DOC-003`](#dkp-doc-003) | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **UNDER_REVIEW** | — |
 | [`DKP-INFRA-006`](#dkp-infra-006) | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-INFRA-005` |
-| [`DKP-BUG-009`](#dkp-bug-009) | QA-001-001: unsafe predictable temporary files (core/safefile.py) | Claude Code | CRITICAL | **IMPLEMENTED** | `DKP-QA-001` |
-| [`DKP-BUG-010`](#dkp-bug-010) | QA-001-002: fail-open caller permissions | Claude Code | HIGH | **IMPLEMENTED** | `DKP-QA-001` |
-| [`DKP-BUG-011`](#dkp-bug-011) | QA-001-003: project manifest integrity not mandatory | Claude Code | MEDIUM | **IMPLEMENTED** | `DKP-QA-001` |
-| [`DKP-BUG-012`](#dkp-bug-012) | QA-001-004: NaN/Infinity accepted by the schema validator | Claude Code | MEDIUM | **IMPLEMENTED** | `DKP-QA-001` |
-| [`DKP-BUG-013`](#dkp-bug-013) | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **IMPLEMENTED** | `DKP-QA-001` |
-| [`DKP-QA-002`](#dkp-qa-002) | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IN_PROGRESS** | `DKP-RD-001` |
+| [`DKP-BUG-009`](#dkp-bug-009) | QA-001-001: unsafe predictable temporary files (core/safefile.py) | Claude Code | CRITICAL | **UNDER_REVIEW** | `DKP-QA-001` |
+| [`DKP-BUG-010`](#dkp-bug-010) | QA-001-002: fail-open caller permissions | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-QA-001` |
+| [`DKP-BUG-011`](#dkp-bug-011) | QA-001-003: project manifest integrity not mandatory | Claude Code | MEDIUM | **UNDER_REVIEW** | `DKP-QA-001` |
+| [`DKP-BUG-012`](#dkp-bug-012) | QA-001-004: NaN/Infinity accepted by the schema validator | Claude Code | MEDIUM | **UNDER_REVIEW** | `DKP-QA-001` |
+| [`DKP-BUG-013`](#dkp-bug-013) | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **UNDER_REVIEW** | `DKP-QA-001` |
+| [`DKP-QA-002`](#dkp-qa-002) | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** | `DKP-RD-001` |
 
 ## DKP-DEV-000
 
@@ -65,14 +65,14 @@
 
 **Phase 1 — Universal Foundation**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** CHANGES_REQUIRED
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
 * **Описание:** Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression. Extended by the master roadmap v1.0: versioned resource model and project manifest, handler isolation, safe saving and state recovery (subtasks .16-.18).
 * **Зависимости:** `DKP-DEV-000`
 * **Критерии приёмки:** Gate 1 (MASTER_ROADMAP_GPT §4): existing handlers connect through the registry; a new test command/format is added without touching central dispatch; GUI uses commands; state saving and original tests verified; All 1.4.1 functions preserved (regression suite green); Release candidate and DKP-QA-001 audit package prepared; stable tag only after acceptance (ADR-0011)
 * **Компоненты:** `dkpreadeditor/core/`, `dkpreadeditor/mainwindow.py`, `dkpreadeditor/studios/`
-* **Коммиты:** `3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d`
+* **Коммиты:** `3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d`, `09df3f46eed63f52fcd9089484a565a720675f53`
 * **Тесты:** `tests/ (377: 375 passed, 2 strict xfail)`
-* **Результаты проверки:** Level 1: tools/verify.py tests --scope full on 3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d passed; CI success. Level 2 (DKP-QA-001) and Level 3 (DKP-ARCH-001) pending.
+* **Результаты проверки:** Level 1: verify.py full on 09df3f46eed63f52fcd9089484a565a720675f53 (v1.5.0-rc.2) passed; CI Windows+Linux success. Level 2 DKP-QA-001: iteration 1 on rc.1 -> CHANGES_REQUIRED; findings fixed in rc.2; re-check pending. Level 3 DKP-ARCH-001 pending.
 * **Известные ограничения:** Annotation tools, shared toolbar, history/autosave remain in MainWindow (KL-016); Document, LaTeX and book studios are thin adapters to 1.4 tabs; Manual checklist items needing a real screen not performed (PHASE_1_REPORT §4)
 
 | Подзадача | Название | Статус |
@@ -99,24 +99,39 @@
 
 ## DKP-DEV-002
 
-**Phase 2 — Development environment and AI agents**
+**Phase 2 — Code Studio and AI Hub**
 
 * **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** BLOCKED
-* **Описание:** Code Studio (editor, LSP, DAP, terminal, Git), Claude Code and Codex integration, local models, MCP, AI tool system.
+* **Описание:** Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. BLOCKED until Phase 1 acceptance and founder approval.
 * **Зависимости:** `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001`
-* **Критерии приёмки:** Defined at phase start
+* **Критерии приёмки:** Gate 2 (S-11 §27, MASTER_ROADMAP v1.4 §4)
 * **Компоненты:** —
 * **Коммиты:** —
 * **Тесты:** —
 * **Результаты проверки:** —
 * **Известные ограничения:** Blocked: explicit founder approval required (BLK-002)
 
+| Подзадача | Название | Статус |
+|-----------|----------|--------|
+| `DKP-DEV-002.01` | 2A IDE architecture research and editor ADR | BLOCKED |
+| `DKP-DEV-002.02` | 2B Code Studio MVP | BLOCKED |
+| `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | BLOCKED |
+| `DKP-DEV-002.04` | 2D Language Intelligence (LSP; DAP design; Python debugging) | BLOCKED |
+| `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | BLOCKED |
+| `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | BLOCKED |
+| `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | BLOCKED |
+| `DKP-DEV-002.08` | 2H MCP over the Command Registry | BLOCKED |
+| `DKP-DEV-002.09` | 2I Agent security | BLOCKED |
+| `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | BLOCKED |
+| `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | BLOCKED |
+| `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | BLOCKED |
+
 ## DKP-DEV-003
 
 **Phase 3 — Universal Media Reader**
 
 * **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
-* **Описание:** Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).
+* **Описание:** Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010). Control requirements: S-11 §28, MASTER_ROADMAP v1.4 §5; backlog P3-01..P3-21: docs/research/DKP-RD-001/PHASE_3_BACKLOG.md.
 * **Зависимости:** `DKP-DEV-001`, `DKP-DEV-002`
 * **Критерии приёмки:** Gate defined in MASTER_ROADMAP_GPT.md §4
 * **Компоненты:** —
@@ -124,6 +139,28 @@
 * **Тесты:** —
 * **Результаты проверки:** —
 * **Известные ограничения:** Not started; do not implement prematurely
+
+| Подзадача | Название | Статус |
+|-----------|----------|--------|
+| `DKP-DEV-003.01` | Safe atomic no-clobber publication of engine results (base: core/safefile) | PROPOSED |
+| `DKP-DEV-003.02` | Remove unsafe exists()+os.replace fallback (depends: DKP-DEV-003.01) | PROPOSED |
+| `DKP-DEV-003.03` | Windows process-tree management (depends: DKP-DEV-003.05) | PROPOSED |
+| `DKP-DEV-003.04` | Linux process-tree management (cgroup, pidfd) | PROPOSED |
+| `DKP-DEV-003.05` | Windows Job Objects | PROPOSED |
+| `DKP-DEV-003.06` | Worker-pool for native engines; isolate_risky on by default (depends: DKP-DEV-003.03, DKP-DEV-003.04) | PROPOSED |
+| `DKP-DEV-003.07` | Deterministic cancellation tests | PROPOSED |
+| `DKP-DEV-003.08` | Thread and process termination control (by tree) (depends: DKP-DEV-003.03, DKP-DEV-003.04) | PROPOSED |
+| `DKP-DEV-003.09` | Stall watchdog (depends: DKP-DEV-003.08) | PROPOSED |
+| `DKP-DEV-003.10` | Bounded logs and memory (per platform) | PROPOSED |
+| `DKP-DEV-003.11` | Multi-file operation semantics (staging dir / intent log) (depends: DKP-DEV-003.01) | PROPOSED |
+| `DKP-DEV-003.12` | Protection of source resources (depends: DKP-DEV-003.01) | PROPOSED |
+| `DKP-DEV-003.13` | Shared memory research (depends: DKP-DEV-003.05) | PROPOSED |
+| `DKP-DEV-003.14` | IPC / control transport (JSON-RPC candidate) | PROPOSED |
+| `DKP-DEV-003.15` | CPU/GPU resource management (depends: DKP-DEV-003.06) | PROPOSED |
+| `DKP-DEV-003.16` | Verification of actual FFmpeg builds (license flags, codecs) | PROPOSED |
+| `DKP-DEV-003.17` | License compatibility of used engines (R1 UNVERIFIED list) | PROPOSED |
+| `DKP-DEV-003.18` | Windows/Linux verification in CI; per-platform crash classification (depends: DKP-DEV-003.03, DKP-DEV-003.04) | PROPOSED |
+| `DKP-DEV-003.19` | Upstream policies on AI-generated contributions | PROPOSED |
 
 ## DKP-DEV-004
 
@@ -153,6 +190,10 @@
 * **Результаты проверки:** —
 * **Известные ограничения:** Not started; do not implement prematurely
 
+| Подзадача | Название | Статус |
+|-----------|----------|--------|
+| `DKP-DEV-005.01` | Natron research (P3-19) | PROPOSED |
+
 ## DKP-DEV-006
 
 **Phase 6 — 3D, Engineering, Science, Data/Office, Web/System (6A-6E)**
@@ -166,6 +207,10 @@
 * **Тесты:** —
 * **Результаты проверки:** —
 * **Известные ограничения:** Not started; do not implement prematurely
+
+| Подзадача | Название | Статус |
+|-----------|----------|--------|
+| `DKP-DEV-006.01` | CalculiX license clarification before Engineering Studio; RESTRICTED until then (P3-20) | PROPOSED |
 
 ## DKP-DEV-007
 
@@ -353,7 +398,7 @@
 
 **KL-002: Word OMML equations dropped on DOCX import (partially fixed)**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** UNDER_REVIEW
 * **Описание:** Formulas shown as linear text, counted, user warned, overwrite of the source DOCX needs confirmation (D-040). Full OMML round-trip is a separate task.
 * **Зависимости:** —
 * **Критерии приёмки:** strict xfail test passes
@@ -367,7 +412,7 @@
 
 **KL-003: BOM-less UTF-16 Cyrillic text not detected**
 
-* **Исполнитель:** Claude Code · **Приоритет:** LOW · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** LOW · **Статус:** UNDER_REVIEW
 * **Описание:** BOM-less UTF-16 detected via C0 high bytes + strict decode + plausibility; manual encoding choice kept (D-040).
 * **Зависимости:** —
 * **Критерии приёмки:** strict xfail test passes
@@ -549,7 +594,7 @@
 
 **QA-001-001: unsafe predictable temporary files (core/safefile.py)**
 
-* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** UNDER_REVIEW
 * **Описание:** Independent audit finding (CRITICAL), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.
 * **Зависимости:** `DKP-QA-001`
 * **Критерии приёмки:** Reproduced before the fix, fixed, regression test; Re-check by the auditor (DKP-QA-001 iteration 2)
@@ -563,7 +608,7 @@
 
 **QA-001-002: fail-open caller permissions**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
 * **Описание:** Independent audit finding (HIGH), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.
 * **Зависимости:** `DKP-QA-001`
 * **Критерии приёмки:** Reproduced before the fix, fixed, regression test; Re-check by the auditor (DKP-QA-001 iteration 2)
@@ -577,7 +622,7 @@
 
 **QA-001-003: project manifest integrity not mandatory**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** UNDER_REVIEW
 * **Описание:** Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.
 * **Зависимости:** `DKP-QA-001`
 * **Критерии приёмки:** Reproduced before the fix, fixed, regression test; Re-check by the auditor (DKP-QA-001 iteration 2)
@@ -591,7 +636,7 @@
 
 **QA-001-004: NaN/Infinity accepted by the schema validator**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** UNDER_REVIEW
 * **Описание:** Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.
 * **Зависимости:** `DKP-QA-001`
 * **Критерии приёмки:** Reproduced before the fix, fixed, regression test; Re-check by the auditor (DKP-QA-001 iteration 2)
@@ -605,7 +650,7 @@
 
 **QA-001-005: shared mutable defaults and mutable command contracts**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** UNDER_REVIEW
 * **Описание:** Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.
 * **Зависимости:** `DKP-QA-001`
 * **Критерии приёмки:** Reproduced before the fix, fixed, regression test; Re-check by the auditor (DKP-QA-001 iteration 2)
@@ -619,12 +664,12 @@
 
 **Claude Code verification of research archive DKP-RD-001-R2 (Windows)**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IN_PROGRESS
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IMPLEMENTED
 * **Описание:** S-11 §5: static archive checks, code review before execution, isolated Windows run of the Prototype E v3 suite, RD-R2-001..006; result docs/research/DKP-RD-001/CLAUDE_R2_VERIFICATION.md. Lower priority than candidate fixes (S-12 §10).
 * **Зависимости:** `DKP-RD-001`
 * **Критерии приёмки:** CLAUDE_R2_VERIFICATION.md with hashes, runs, RD-R2 checks, recommendations
 * **Компоненты:** `docs/research/DKP-RD-001/`
 * **Коммиты:** —
 * **Тесты:** —
-* **Результаты проверки:** —
+* **Результаты проверки:** CLAUDE_R2_VERIFICATION.md: Windows 53/72 (native), 65/72 (PYTHONUTF8=1 experiment); RD-R2-001/002/003/005/006 confirmed, RD-R2-004 no leftovers; CR2-001..008
 * **Известные ограничения:** Main DKP OS code is not changed by this task

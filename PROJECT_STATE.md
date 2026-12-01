@@ -7,24 +7,24 @@
 **Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
 Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
 
-**Следующее действие:** Await DKP-QA-001 (Z.ai) and DKP-ARCH-001 (ChatGPT) on 3e22995b4f. Founder: import .github/rulesets (DKP-INFRA-003), paste PR #1 description (docs/handoffs/DKP-DEV-001_PR.md), manual checklist, Q-004. No merge into main and no Phase 2 without founder approval.
+**Следующее действие:** Await DKP-QA-001 re-check of v1.5.0-rc.2 (09df3f4, package DKP-QA-001-R1.zip) and DKP-ARCH-001. Founder: import .github/rulesets (docs/acceptance/MAIN_BRANCH_PROTECTION.md), paste PR #1 description, manual checklist docs/acceptance/MANUAL_ACCEPTANCE_CHECKLIST.md, Q-004 proposal. No merge into main, no stable tag, no Phase 2/3 without founder approval.
 
-**Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d`
+**Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `09df3f46eed63f52fcd9089484a565a720675f53`
 
-Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP_GPT.md](docs/specifications/MASTER_ROADMAP_GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.3. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
+Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP_GPT.md](docs/specifications/MASTER_ROADMAP_GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.4. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
 
 ## Последний прогон тестов
 
-* Локально (2026-12-01, коммит `3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2, PyMuPDF 1.28.2 (local, full scope incl. network)): всего **377**, прошло **375**, упало **0**, xfail **2**, пропущено **0**.
-* CI: `success` на `3e22995` (windows-latest + ubuntu-latest, not network).
+* Локально (2026-12-01, коммит `09df3f46eed63f52fcd9089484a565a720675f53`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2, PyMuPDF 1.28.2 (local, full scope incl. network)): всего **455**, прошло **450**, упало **0**, xfail **0**, пропущено **5**.
+* CI: `success` на `09df3f4` (windows-latest + ubuntu-latest, not network).
 
 ## Активные задачи
 
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
 | `DKP-DEV-000` | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** |
-| `DKP-DEV-001` | Phase 1 — Universal Foundation | Claude Code | HIGH | **CHANGES_REQUIRED** |
-| `DKP-DEV-002` | Phase 2 — Development environment and AI agents | Claude Code | HIGH | **BLOCKED** |
+| `DKP-DEV-001` | Phase 1 — Universal Foundation | Claude Code | HIGH | **UNDER_REVIEW** |
+| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **BLOCKED** |
 | `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-005` | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** |
@@ -41,8 +41,8 @@
 | `DKP-BUG-003` | KL-006 (security): editing a protected PDF and saving removed its password | Claude Code | CRITICAL | **IMPLEMENTED** |
 | `DKP-BUG-004` | KL-007 (security): 'Save protected copy' later encrypted the original | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-BUG-005` | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **UNDER_REVIEW** |
-| `DKP-BUG-006` | KL-002: Word OMML equations dropped on DOCX import (partially fixed) | Claude Code | MEDIUM | **IMPLEMENTED** |
-| `DKP-BUG-007` | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **IMPLEMENTED** |
+| `DKP-BUG-006` | KL-002: Word OMML equations dropped on DOCX import (partially fixed) | Claude Code | MEDIUM | **UNDER_REVIEW** |
+| `DKP-BUG-007` | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **UNDER_REVIEW** |
 | `DKP-INFRA-001` | Test infrastructure and CI | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-INFRA-002` | Stable / Development / Testing contours | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-INFRA-003` | Server-side protection of main on GitHub; optional gh authentication | Founder | LOW | **BLOCKED** |
@@ -55,12 +55,12 @@
 | `DKP-INFRA-005` | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **UNDER_REVIEW** |
 | `DKP-DOC-003` | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-INFRA-006` | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** |
-| `DKP-BUG-009` | QA-001-001: unsafe predictable temporary files (core/safefile.py) | Claude Code | CRITICAL | **IMPLEMENTED** |
-| `DKP-BUG-010` | QA-001-002: fail-open caller permissions | Claude Code | HIGH | **IMPLEMENTED** |
-| `DKP-BUG-011` | QA-001-003: project manifest integrity not mandatory | Claude Code | MEDIUM | **IMPLEMENTED** |
-| `DKP-BUG-012` | QA-001-004: NaN/Infinity accepted by the schema validator | Claude Code | MEDIUM | **IMPLEMENTED** |
-| `DKP-BUG-013` | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **IMPLEMENTED** |
-| `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IN_PROGRESS** |
+| `DKP-BUG-009` | QA-001-001: unsafe predictable temporary files (core/safefile.py) | Claude Code | CRITICAL | **UNDER_REVIEW** |
+| `DKP-BUG-010` | QA-001-002: fail-open caller permissions | Claude Code | HIGH | **UNDER_REVIEW** |
+| `DKP-BUG-011` | QA-001-003: project manifest integrity not mandatory | Claude Code | MEDIUM | **UNDER_REVIEW** |
+| `DKP-BUG-012` | QA-001-004: NaN/Infinity accepted by the schema validator | Claude Code | MEDIUM | **UNDER_REVIEW** |
+| `DKP-BUG-013` | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **UNDER_REVIEW** |
+| `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** |
 
 ### Подзадачи `DKP-DEV-001`
 
@@ -98,6 +98,8 @@
 
 * `DKP-DEV-000` — [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md), проверенный коммит `985f44cd0e`; пакет: dist/DKP-DEV-000.zip (local, not in git)
 * `DKP-DEV-001` — [docs/handoffs/DKP-DEV-001_HANDOFF.md](docs/handoffs/DKP-DEV-001_HANDOFF.md), проверенный коммит `3e22995b4f`; пакет: dist/DKP-DEV-001.zip and dist/DKP-QA-001.zip (local, not in git; built from the handoff commit)
+* `DKP-QA-001 iteration 1 response (R1)` — [docs/reviews/DKP-QA-001/HANDOFF.md](docs/reviews/DKP-QA-001/HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-QA-001-R1.zip (local, not in git; built from the handoff commit)
+* `DKP-PRE-PHASE-2` — [docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md](docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-PRE-PHASE-2.zip (local, not in git)
 
 ## Ожидаемые результаты исследований
 
