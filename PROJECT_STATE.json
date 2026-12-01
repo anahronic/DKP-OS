@@ -9,7 +9,7 @@
     "license": "AGPL-3.0-or-later",
     "specifications": "docs/specifications/INDEX.md"
   },
-  "project_version": "1.5.0rc1",
+  "project_version": "1.5.0rc2",
   "active_phase": {
     "id": "phase-1",
     "title": "Phase 1 — Universal Foundation",
@@ -112,7 +112,7 @@
     {
       "role": "architect",
       "name": "ChatGPT",
-      "responsibility": "system architecture, technical specifications, coordination, Level 3 acceptance"
+      "responsibility": "system architecture, technical specifications, coordination, Level 3 acceptance; temporarily Level 2 independent audit DKP-QA-001 (D-036)"
     },
     {
       "role": "lead_developer",
@@ -122,7 +122,7 @@
     {
       "role": "researcher_auditor",
       "name": "Z.ai",
-      "responsibility": "research, isolated prototypes, independent audit (Level 2)"
+      "responsibility": "research, isolated prototypes; small isolated research tasks while unavailable (D-036); Level 2 audit temporarily performed by ChatGPT"
     }
   ],
   "blockers": [
@@ -229,7 +229,7 @@
       "title": "Phase 1 — Universal Foundation",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "UNDER_REVIEW",
+      "status": "CHANGES_REQUIRED",
       "description": "Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression. Extended by the master roadmap v1.0: versioned resource model and project manifest, handler isolation, safe saving and state recovery (subtasks .16-.18).",
       "depends_on": [
         "DKP-DEV-000"
@@ -553,7 +553,7 @@
       "title": "Feasibility of integrating professional open-source engines",
       "assignee": "Z.ai",
       "priority": "HIGH",
-      "status": "ASSIGNED",
+      "status": "ACCEPTED",
       "description": "Research of audio, video, raster/vector, animation, 3D, engineering and science engines, licensing and a universal engine adapter architecture. Task text: docs/research/DKP-RD-001/TASK.md.",
       "depends_on": [],
       "acceptance": [
@@ -564,7 +564,7 @@
       ],
       "commits": [],
       "tests": [],
-      "verification": "",
+      "verification": "Accepted by the coordinator as completed research (S-11 §4, D-041); not acceptance of prototype code for production. Claude verification of R2 on Windows: DKP-QA-002.",
       "limitations": []
     },
     {
@@ -591,10 +591,10 @@
     {
       "id": "DKP-QA-001",
       "title": "Independent audit of Phase 1",
-      "assignee": "Z.ai",
+      "assignee": "ChatGPT",
       "priority": "HIGH",
-      "status": "ASSIGNED",
-      "description": "Level 2 verification of the Phase 1 implementation using the audit package in docs/reviews/DKP-QA-001/.",
+      "status": "IN_PROGRESS",
+      "description": "Independent Level 2 verification of Phase 0 and Phase 1. Temporarily performed by ChatGPT (Z.ai unavailable, D-036). Iteration 1 (2026-12-01) on v1.5.0-rc.1: findings QA-001-001..005 (1 CRITICAL, 1 HIGH, 3 MEDIUM) plus KL-002/KL-003 — docs/reviews/DKP-QA-001/FINDINGS.md; developer response RESPONSE.md; candidate v1.5.0-rc.2 and package DKP-QA-001-R1.zip for re-check.",
       "depends_on": [
         "DKP-DEV-001"
       ],
@@ -607,7 +607,9 @@
       "commits": [],
       "tests": [],
       "verification": "",
-      "limitations": []
+      "limitations": [
+        "Auditor environment lacked PySide6/pyHanko: full 377-test run not reproduced independently in iteration 1"
+      ]
     },
     {
       "id": "DKP-LIC-001",
@@ -763,11 +765,11 @@
     },
     {
       "id": "DKP-BUG-006",
-      "title": "KL-002: Word OMML equations dropped on DOCX import",
+      "title": "KL-002: Word OMML equations dropped on DOCX import (partially fixed)",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "PROPOSED",
-      "description": "Needs a design decision (render to image, convert to LaTeX/MathML, or keep as opaque object).",
+      "status": "IMPLEMENTED",
+      "description": "Formulas shown as linear text, counted, user warned, overwrite of the source DOCX needs confirmation (D-040). Full OMML round-trip is a separate task.",
       "depends_on": [],
       "acceptance": [
         "strict xfail test passes"
@@ -775,8 +777,11 @@
       "components": [
         "dkpreadeditor/officeio.py"
       ],
-      "commits": [],
+      "commits": [
+        "0e4c67c2560fc9aa51d875ea26c124c4da205c11"
+      ],
       "tests": [
+        "tests/test_kl002_kl003.py",
         "tests/test_io_rich.py::test_docx_omml_equation_text_kept"
       ],
       "verification": "",
@@ -787,8 +792,8 @@
       "title": "KL-003: BOM-less UTF-16 Cyrillic text not detected",
       "assignee": "Claude Code",
       "priority": "LOW",
-      "status": "PROPOSED",
-      "description": "Encoding heuristic relies on ASCII zero bytes.",
+      "status": "IMPLEMENTED",
+      "description": "BOM-less UTF-16 detected via C0 high bytes + strict decode + plausibility; manual encoding choice kept (D-040).",
       "depends_on": [],
       "acceptance": [
         "strict xfail test passes"
@@ -796,8 +801,11 @@
       "components": [
         "dkpreadeditor/officeio.py"
       ],
-      "commits": [],
+      "commits": [
+        "0e4c67c2560fc9aa51d875ea26c124c4da205c11"
+      ],
       "tests": [
+        "tests/test_kl002_kl003.py",
         "tests/test_io_text.py::test_utf16le_without_bom_cyrillic_detected"
       ],
       "verification": "",
@@ -1117,6 +1125,168 @@
       "verification": "",
       "limitations": [
         "Server rules are inactive until the owner imports them (DKP-INFRA-003)"
+      ]
+    },
+    {
+      "id": "DKP-BUG-009",
+      "title": "QA-001-001: unsafe predictable temporary files (core/safefile.py)",
+      "assignee": "Claude Code",
+      "priority": "CRITICAL",
+      "status": "IMPLEMENTED",
+      "description": "Independent audit finding (CRITICAL), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
+      "depends_on": [
+        "DKP-QA-001"
+      ],
+      "acceptance": [
+        "Reproduced before the fix, fixed, regression test",
+        "Re-check by the auditor (DKP-QA-001 iteration 2)"
+      ],
+      "components": [
+        "dkpreadeditor/core/safefile.py",
+        "dkpreadeditor/core/project.py",
+        "dkpreadeditor/officeio.py",
+        "dkpreadeditor/digsig.py",
+        "dkpreadeditor/doctab.py",
+        "dkpreadeditor/studios/pdf/signing.py"
+      ],
+      "commits": [
+        "ebafce7eb60a27eee5d51add5b9910bf4d04f2c1"
+      ],
+      "tests": [
+        "tests/core/test_qa001.py"
+      ],
+      "verification": "",
+      "limitations": []
+    },
+    {
+      "id": "DKP-BUG-010",
+      "title": "QA-001-002: fail-open caller permissions",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "IMPLEMENTED",
+      "description": "Independent audit finding (HIGH), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
+      "depends_on": [
+        "DKP-QA-001"
+      ],
+      "acceptance": [
+        "Reproduced before the fix, fixed, regression test",
+        "Re-check by the auditor (DKP-QA-001 iteration 2)"
+      ],
+      "components": [
+        "dkpreadeditor/core/commands.py",
+        "dkpreadeditor/shell/commands_ui.py",
+        "dkpreadeditor/shell/palette.py"
+      ],
+      "commits": [
+        "ebafce7eb60a27eee5d51add5b9910bf4d04f2c1"
+      ],
+      "tests": [
+        "tests/core/test_qa001.py"
+      ],
+      "verification": "",
+      "limitations": []
+    },
+    {
+      "id": "DKP-BUG-011",
+      "title": "QA-001-003: project manifest integrity not mandatory",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "IMPLEMENTED",
+      "description": "Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
+      "depends_on": [
+        "DKP-QA-001"
+      ],
+      "acceptance": [
+        "Reproduced before the fix, fixed, regression test",
+        "Re-check by the auditor (DKP-QA-001 iteration 2)"
+      ],
+      "components": [
+        "dkpreadeditor/core/project.py"
+      ],
+      "commits": [
+        "7662639994e67657c9f48afc81c5ae56e0b20180"
+      ],
+      "tests": [
+        "tests/core/test_qa001.py"
+      ],
+      "verification": "",
+      "limitations": []
+    },
+    {
+      "id": "DKP-BUG-012",
+      "title": "QA-001-004: NaN/Infinity accepted by the schema validator",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "IMPLEMENTED",
+      "description": "Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
+      "depends_on": [
+        "DKP-QA-001"
+      ],
+      "acceptance": [
+        "Reproduced before the fix, fixed, regression test",
+        "Re-check by the auditor (DKP-QA-001 iteration 2)"
+      ],
+      "components": [
+        "dkpreadeditor/core/schema.py"
+      ],
+      "commits": [
+        "7662639994e67657c9f48afc81c5ae56e0b20180"
+      ],
+      "tests": [
+        "tests/core/test_qa001.py"
+      ],
+      "verification": "",
+      "limitations": []
+    },
+    {
+      "id": "DKP-BUG-013",
+      "title": "QA-001-005: shared mutable defaults and mutable command contracts",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "IMPLEMENTED",
+      "description": "Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
+      "depends_on": [
+        "DKP-QA-001"
+      ],
+      "acceptance": [
+        "Reproduced before the fix, fixed, regression test",
+        "Re-check by the auditor (DKP-QA-001 iteration 2)"
+      ],
+      "components": [
+        "dkpreadeditor/core/schema.py",
+        "dkpreadeditor/core/commands.py",
+        "dkpreadeditor/core/permissions.py"
+      ],
+      "commits": [
+        "7662639994e67657c9f48afc81c5ae56e0b20180"
+      ],
+      "tests": [
+        "tests/core/test_qa001.py"
+      ],
+      "verification": "",
+      "limitations": []
+    },
+    {
+      "id": "DKP-QA-002",
+      "title": "Claude Code verification of research archive DKP-RD-001-R2 (Windows)",
+      "assignee": "Claude Code",
+      "priority": "MEDIUM",
+      "status": "IN_PROGRESS",
+      "description": "S-11 §5: static archive checks, code review before execution, isolated Windows run of the Prototype E v3 suite, RD-R2-001..006; result docs/research/DKP-RD-001/CLAUDE_R2_VERIFICATION.md. Lower priority than candidate fixes (S-12 §10).",
+      "depends_on": [
+        "DKP-RD-001"
+      ],
+      "acceptance": [
+        "CLAUDE_R2_VERIFICATION.md with hashes, runs, RD-R2 checks, recommendations"
+      ],
+      "components": [
+        "docs/research/DKP-RD-001/"
+      ],
+      "commits": [],
+      "tests": [],
+      "verification": "",
+      "limitations": [
+        "Main DKP OS code is not changed by this task"
       ]
     }
   ],

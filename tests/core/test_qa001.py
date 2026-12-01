@@ -330,3 +330,31 @@ def test_qa001_005_registered_contract_cannot_be_changed():
     assert r.execute("x.c") == []
     assert set(r.describe()[0]["params"]["properties"]) == {"x"}
     _json.dumps(r.describe())                                           # описание — обычный JSON
+
+
+@pytest.mark.parametrize("writer", ["project", "officeio_text", "officeio_bytes", "digsig_bytes", "pdf"])
+def test_qa001_001_planted_hard_link_at_old_temp_name(tmp_path, writer):
+    """Вариант атаки без прав администратора (работает и на Windows): жёсткая ссылка на прежнем
+    предсказуемом имени временного файла. Прежний код перезаписывал посторонний файл."""
+    import os
+    from dkpreadeditor import digsig, officeio
+    victim = tmp_path / "foreign-document.txt"
+    victim.write_bytes(b"FOREIGN DOCUMENT")
+    target = tmp_path / {"project": MANIFEST_NAME, "pdf": "doc.pdf"}.get(writer, "doc.txt")
+    os.link(victim, str(target) + ".~tmp")
+    if writer == "project":
+        Project(tmp_path, "P").save()
+    elif writer == "officeio_text":
+        officeio.write_text(str(target), "новый текст")
+    elif writer == "officeio_bytes":
+        officeio._atomic_bytes(str(target), b"new bytes")
+    elif writer == "digsig_bytes":
+        digsig._write_atomic(str(target), b"%PDF-signed")
+    else:
+        import pymupdf
+        d = pymupdf.open()
+        d.new_page()
+        officeio.save_pdf_atomic(d, str(target))
+        d.close()
+    assert victim.read_bytes() == b"FOREIGN DOCUMENT"
+    assert not os.path.samefile(target, victim)

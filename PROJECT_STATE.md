@@ -2,7 +2,7 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-12-01 · **Версия:** 1.5.0rc1 · **Стабильный тег:** `v1.4.1` (b4a6314, 2026-11-30) — Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)
+**Обновлено:** 2026-12-01 · **Версия:** 1.5.0rc2 · **Стабильный тег:** `v1.4.1` (b4a6314, 2026-11-30) — Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)
 
 **Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
 Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
@@ -23,7 +23,7 @@
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
 | `DKP-DEV-000` | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** |
-| `DKP-DEV-001` | Phase 1 — Universal Foundation | Claude Code | HIGH | **UNDER_REVIEW** |
+| `DKP-DEV-001` | Phase 1 — Universal Foundation | Claude Code | HIGH | **CHANGES_REQUIRED** |
 | `DKP-DEV-002` | Phase 2 — Development environment and AI agents | Claude Code | HIGH | **BLOCKED** |
 | `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
@@ -33,17 +33,16 @@
 | `DKP-DEV-008` | Phase 8 — Universal Runtime and Compatibility | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-009` | Phase 9 — DKP OS distribution (Linux-based) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-010` | Phase 10 — Professional Feature Parity (continuous) | Claude Code | MEDIUM | **PROPOSED** |
-| `DKP-RD-001` | Feasibility of integrating professional open-source engines | Z.ai | HIGH | **ASSIGNED** |
 | `DKP-ARCH-001` | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **ASSIGNED** |
-| `DKP-QA-001` | Independent audit of Phase 1 | Z.ai | HIGH | **ASSIGNED** |
+| `DKP-QA-001` | Independent audit of Phase 1 | ChatGPT | HIGH | **IN_PROGRESS** |
 | `DKP-LIC-001` | Project license: AGPL-3.0-or-later | Claude Code | CRITICAL | **UNDER_REVIEW** |
 | `DKP-BUG-001` | KL-004: password-protected PDF could not be opened (infinite prompt) | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-BUG-002` | KL-005: timers accessed a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-BUG-003` | KL-006 (security): editing a protected PDF and saving removed its password | Claude Code | CRITICAL | **IMPLEMENTED** |
 | `DKP-BUG-004` | KL-007 (security): 'Save protected copy' later encrypted the original | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-BUG-005` | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **UNDER_REVIEW** |
-| `DKP-BUG-006` | KL-002: Word OMML equations dropped on DOCX import | Claude Code | MEDIUM | **PROPOSED** |
-| `DKP-BUG-007` | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **PROPOSED** |
+| `DKP-BUG-006` | KL-002: Word OMML equations dropped on DOCX import (partially fixed) | Claude Code | MEDIUM | **IMPLEMENTED** |
+| `DKP-BUG-007` | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **IMPLEMENTED** |
 | `DKP-INFRA-001` | Test infrastructure and CI | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-INFRA-002` | Stable / Development / Testing contours | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-INFRA-003` | Server-side protection of main on GitHub; optional gh authentication | Founder | LOW | **BLOCKED** |
@@ -56,6 +55,12 @@
 | `DKP-INFRA-005` | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **UNDER_REVIEW** |
 | `DKP-DOC-003` | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-INFRA-006` | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** |
+| `DKP-BUG-009` | QA-001-001: unsafe predictable temporary files (core/safefile.py) | Claude Code | CRITICAL | **IMPLEMENTED** |
+| `DKP-BUG-010` | QA-001-002: fail-open caller permissions | Claude Code | HIGH | **IMPLEMENTED** |
+| `DKP-BUG-011` | QA-001-003: project manifest integrity not mandatory | Claude Code | MEDIUM | **IMPLEMENTED** |
+| `DKP-BUG-012` | QA-001-004: NaN/Infinity accepted by the schema validator | Claude Code | MEDIUM | **IMPLEMENTED** |
+| `DKP-BUG-013` | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **IMPLEMENTED** |
+| `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IN_PROGRESS** |
 
 ### Подзадачи `DKP-DEV-001`
 
