@@ -56,7 +56,7 @@
       "decides": "founder"
     }
   ],
-  "next_action": "DKP-DEV-001.07 — split MainWindow: PDF operations into studios/pdf; then .08 contextual toolbars, .15 regression/docs/rc/QA package",
+  "next_action": "DKP-DEV-001.07 — split MainWindow: PDF operations into studios/pdf (local checkpoint backup first, D-029); then .08 contextual toolbars, .15 regression/docs/rc/QA package; Phase 1 -> UNDER_REVIEW",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -329,7 +329,7 @@
         {
           "id": "DKP-DEV-001.19",
           "title": "Dikenocracy protocol documents: compatibility check and regression tests (Q-002)",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED"
         }
       ]
     },

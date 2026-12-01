@@ -89,7 +89,7 @@
 | `DKP-DEV-001.16` | Versioned resource model and project manifest (minimal, schema-versioned) | IMPLEMENTED |
 | `DKP-DEV-001.17` | Handler isolation: a failing studio/handler cannot crash the shell | IMPLEMENTED |
 | `DKP-DEV-001.18` | Safe (atomic) saving audit for every writer; crash/state recovery checks | IMPLEMENTED |
-| `DKP-DEV-001.19` | Dikenocracy protocol documents: compatibility check and regression tests (Q-002) | APPROVED |
+| `DKP-DEV-001.19` | Dikenocracy protocol documents: compatibility check and regression tests (Q-002) | IMPLEMENTED |
 
 ## DKP-DEV-002
 

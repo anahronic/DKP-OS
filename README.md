@@ -60,7 +60,7 @@ python -m venv .venv
 | Разработчикам и ИИ-агентам | [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md) |
 | Управление проектом | [TEAM](docs/governance/TEAM.md) · [DEVELOPMENT_RULES](docs/governance/DEVELOPMENT_RULES.md) · [TASK_REGISTRY](docs/governance/TASK_REGISTRY.md) · [DECISION_LOG](docs/governance/DECISION_LOG.md) · [RISK_REGISTER](docs/governance/RISK_REGISTER.md) · `PROJECT_STATE.json` |
 | Архитектура и планы | [ARCHITECTURE](ARCHITECTURE.md) · [MASTER_ROADMAP](MASTER_ROADMAP.md) · [PROJECT_STATE](PROJECT_STATE.md) · [ADR](docs/architecture/adr/README.md) |
-| Возможности | [FORMAT_REGISTRY](docs/FORMAT_REGISTRY.md) · [FEATURE_MATRIX](docs/FEATURE_MATRIX.md) · [COMPATIBILITY_MATRIX](docs/COMPATIBILITY_MATRIX.md) · [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) |
+| Возможности | [FORMAT_REGISTRY](docs/FORMAT_REGISTRY.md) · [FEATURE_MATRIX](docs/FEATURE_MATRIX.md) · [COMPATIBILITY_MATRIX](docs/COMPATIBILITY_MATRIX.md) · [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) · [документы протоколов Дикенократии](docs/PROTOCOL_DOCUMENTS.md) |
 | Качество и безопасность | [TEST_PLAN](docs/TEST_PLAN.md) · [SECURITY_MODEL](docs/SECURITY_MODEL.md) · [AI_INTEGRATION](docs/AI_INTEGRATION.md) |
 | Зависимости и лицензии | [DEPENDENCIES](docs/DEPENDENCIES.md) · [LICENSE_MATRIX](docs/LICENSE_MATRIX.md) |
 | Восстановление | [RECOVERY.md](RECOVERY.md) — резервные копии, аварийное восстановление, передача контекста новому агенту |

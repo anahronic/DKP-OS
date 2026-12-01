@@ -1890,7 +1890,12 @@ class MainWindow(QMainWindow):
         else:
             tab.history_dir = history.default_project_dir(tab.path)
         tab.history_explicit = False
-        self.record_history(tab, "open")  # исходное состояние — чтобы к нему можно было вернуться
+        # исходное состояние — чтобы к нему можно было вернуться. Если истории в папке ещё нет, файл истории
+        # не создаётся при открытии: состояние ждёт в памяти первого сохранения (D-034)
+        if history.exists_in(tab.history_dir):
+            self.record_history(tab, "open")
+        else:
+            tab.pending_open_snapshot = history.snapshot(self._tab_files(tab))
 
     @staticmethod
     def _tab_files(tab):
@@ -1900,12 +1905,26 @@ class MainWindow(QMainWindow):
             return []
         return [tab.path] if getattr(tab, "path", None) else []
 
+    @staticmethod
+    def _flush_open_snapshot(tab, h):
+        """Записать отложенное исходное состояние документа (D-034) перед первой версией."""
+        pending = getattr(tab, "pending_open_snapshot", None)
+        if not pending:
+            return
+        tab.pending_open_snapshot = None
+        for p, data in pending.items():
+            try:
+                h.record(p, "open", data=data)
+            except Exception:
+                pass
+
     def record_history(self, tab, kind="save", paths=None):
         if not settings().value("history/enabled", True, type=bool):
             return
         h = history.for_dir(getattr(tab, "history_dir", None))
         if h is None:
             return
+        self._flush_open_snapshot(tab, h)
         for p in paths or self._tab_files(tab):
             try:
                 h.record(p, kind)
@@ -2023,6 +2042,7 @@ class MainWindow(QMainWindow):
         if h is None:
             QMessageBox.warning(self, APP_NAME, _t("Папка проекта недоступна."))
             return
+        self._flush_open_snapshot(t, h)
         history.HistoryDialog(h, f, self, lambda data, t=t, f=f: self._restore_version(t, f, data)).exec()
 
     def _restore_version(self, tab, file_path, data):
