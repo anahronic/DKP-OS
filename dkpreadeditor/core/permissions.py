@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from .commands import PERMISSIONS, Caller, Command, CommandError, CommandRegistry
+from .schema import thaw
 
 DEFAULT_CONFIRM = frozenset({"write", "exec", "net", "dangerous"})
 TOOL_NAME = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
@@ -92,7 +93,7 @@ def tool_descriptors(registry: CommandRegistry, policy: AgentPolicy) -> list[dic
         if c.context:
             notes.append(f"Доступна в контексте: {', '.join(c.context)}.")
         desc = " ".join([c.title + ".", c.description, *notes]).strip()
-        out.append({"name": tool_name(c.id), "title": c.title, "description": desc, "inputSchema": c.params,
+        out.append({"name": tool_name(c.id), "title": c.title, "description": desc, "inputSchema": thaw(c.params),
                     "annotations": {"readOnlyHint": "write" not in c.permissions and "dangerous" not in c.permissions,
                                     "destructiveHint": "dangerous" in c.permissions,
                                     "openWorldHint": "net" in c.permissions}})

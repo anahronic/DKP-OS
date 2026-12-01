@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from .events import BUS, EventBus
-from .schema import SchemaError, object_schema, validate
+from .schema import SchemaError, check_schema, freeze, object_schema, thaw, validate
 
 COMMAND_ID = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 
@@ -155,11 +155,19 @@ class Command:
             raise ValueError(f"{self.id}: неизвестные разрешения {sorted(unknown)}")
         if self.params.get("type", "object") != "object":
             raise ValueError(f"{self.id}: схема параметров должна описывать объект")
+        # контракт команды не меняется после регистрации: глубоко неизменяемые копии схем (QA-001-005)
+        for name in ("params", "result"):
+            schema = getattr(self, name) or {}
+            try:
+                check_schema(schema)
+            except SchemaError as e:
+                raise ValueError(f"{self.id}: схема {name}: {e}") from None
+            object.__setattr__(self, name, freeze(schema))
 
     def describe(self) -> dict:
         """Описание без обработчика — JSON-сериализуемо (палитра, документация, MCP)."""
-        return {"id": self.id, "title": self.title, "description": self.description, "params": self.params,
-                "result": self.result, "context": list(self.context), "permissions": sorted(self.permissions),
+        return {"id": self.id, "title": self.title, "description": self.description, "params": thaw(self.params),
+                "result": thaw(self.result), "context": list(self.context), "permissions": sorted(self.permissions),
                 "side_effects": self.side_effects, "undoable": self.undoable, "cancellable": self.cancellable,
                 "category": self.category, "shortcut": self.shortcut}
 

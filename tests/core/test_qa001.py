@@ -171,3 +171,162 @@ def test_qa001_001_studio_signing_overwrites_open_document_safely(main_window, t
     results = digsig.verify_pdf(open(path, "rb").read(), [])
     assert len(results) == 1
     assert not [p for p in tmp_path.iterdir() if p.name.endswith(".~tmp")]
+
+
+# ------------------------------------------------------------------ QA-001-003 (MEDIUM)
+import json as _json  # noqa: E402
+
+from dkpreadeditor.core.project import ProjectError, SCHEMA_VERSION  # noqa: E402
+
+
+def _saved_manifest(tmp_path):
+    (tmp_path / "a.txt").write_text("a", encoding="utf-8")
+    prj = Project(tmp_path, "Исходное имя")
+    prj.add_file(tmp_path / "a.txt")
+    path = prj.save()
+    return path, _json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_qa001_003_removed_integrity_is_rejected(tmp_path):
+    """Сценарий координатора: удалить integrity, изменить имя, загрузить с проверкой."""
+    path, d = _saved_manifest(tmp_path)
+    del d["integrity"]
+    d["name"] = "Подменённое имя"
+    with pytest.raises(ProjectError, match="integrity"):
+        Project.from_dict(d, tmp_path, verify_integrity=True)
+    assert Project.from_dict(d, tmp_path, verify_integrity=False).name == "Подменённое имя"  # явный отказ
+
+
+@pytest.mark.parametrize("bad", ["abc", {"digest": "0" * 64}, {"algorithm": "md5", "digest": "0" * 64},
+                                 {"algorithm": "sha256", "digest": "XYZ"},
+                                 {"algorithm": "sha256", "digest": "0" * 64, "extra": 1}, None])
+def test_qa001_003_malformed_integrity_is_rejected(tmp_path, bad):
+    _, d = _saved_manifest(tmp_path)
+    d["integrity"] = bad
+    with pytest.raises(ProjectError):
+        Project.from_dict(d, tmp_path)
+
+
+@pytest.mark.parametrize("version", [SCHEMA_VERSION + 1, -1, "1", 1.0, True, None])
+def test_qa001_003_unsupported_schema_versions(tmp_path, version):
+    _, d = _saved_manifest(tmp_path)
+    d["schema_version"] = version
+    with pytest.raises(ProjectError):
+        Project.from_dict(d, tmp_path)
+
+
+def test_qa001_003_legacy_schema_0_still_migrates_and_gains_integrity(tmp_path):
+    legacy = {"schema_version": 0, "name": "Старый", "files": ["a.txt"]}
+    prj = Project.from_dict(legacy, tmp_path)
+    path = prj.save()
+    d = _json.loads(path.read_text(encoding="utf-8"))
+    assert d["schema_version"] == SCHEMA_VERSION and d["integrity"]["algorithm"] == "sha256"
+    assert Project.load(path).name == "Старый"
+    with pytest.raises(ProjectError):                       # integrity в манифесте старой схемы — подделка
+        Project.from_dict(dict(legacy, integrity={"algorithm": "sha256", "digest": "0" * 64}), tmp_path)
+
+
+def _resign(d):
+    from dkpreadeditor.core.project import _content_digest
+    d["integrity"] = {"algorithm": "sha256", "digest": _content_digest(d)}
+    return d
+
+
+def test_qa001_003_links_must_reference_existing_resources(tmp_path):
+    _, d = _saved_manifest(tmp_path)
+    d["links"] = [{"source": d["resources"][0]["id"], "target": "no-such-id", "kind": "uses"}]
+    with pytest.raises(ProjectError, match="несуществующий"):
+        Project.from_dict(_resign(d), tmp_path)
+
+
+def test_qa001_003_structure_errors_are_project_errors(tmp_path):
+    _, d = _saved_manifest(tmp_path)
+    for mutate in (lambda x: x.update(resources="not a list"),
+                   lambda x: x["resources"].append(dict(x["resources"][0])),          # повтор id
+                   lambda x: x["resources"][0].update(path="../../outside.txt"),      # выход из корня
+                   lambda x: x["resources"][0].update(id=123),
+                   lambda x: x.update(links=[{"source": "a"}])):
+        bad = _json.loads(_json.dumps(d))
+        mutate(bad)
+        with pytest.raises(ProjectError):
+            Project.from_dict(_resign(bad), tmp_path)
+
+
+def test_qa001_003_absolute_external_paths_still_allowed(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "x.txt").write_text("x", encoding="utf-8")
+    root = tmp_path / "prj"
+    root.mkdir()
+    prj = Project(root, "P")
+    prj.add_file(outside / "x.txt")
+    assert Project.load(prj.save()).resources
+
+
+# ------------------------------------------------------------------ QA-001-004 (MEDIUM)
+from dkpreadeditor.core.schema import SchemaError, check_schema, validate  # noqa: E402
+
+UNIT = {"type": "object", "properties": {"v": {"type": "number", "minimum": 0, "maximum": 1}}}
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_qa001_004_non_finite_numbers_rejected(bad):
+    with pytest.raises(SchemaError):
+        validate({"v": bad}, UNIT)
+    nested = {"type": "object", "properties": {"a": {"type": "array", "items": {"type": "object"}}},
+              "additionalProperties": True}
+    with pytest.raises(SchemaError):
+        validate({"a": [{"deep": [1.0, bad]}]}, nested)               # вложенные и без подсхемы
+    with pytest.raises(SchemaError):
+        validate({"other": bad}, {"type": "object", "additionalProperties": True})
+
+
+def test_qa001_004_json_nan_rejected_through_registry():
+    r = CommandRegistry(EventBus())
+    r.register(Command("x.unit", "unit", lambda ctx, p: p["v"], params=UNIT))
+    params = _json.loads('{"v": NaN}')                                # Python json принимает NaN
+    with pytest.raises(CommandError) as e:
+        r.execute("x.unit", params)
+    assert e.value.code == "invalid_params"
+    assert r.execute("x.unit", {"v": 0.5}) == 0.5
+
+
+def test_qa001_004_schema_bounds_must_be_finite():
+    with pytest.raises(SchemaError):
+        check_schema({"type": "number", "minimum": float("nan")})
+
+
+# ------------------------------------------------------------------ QA-001-005 (MEDIUM)
+def test_qa001_005_defaults_are_independent_per_call():
+    """Сценарий координатора: изменение результата первого вызова не влияет на второй."""
+    schema = {"type": "object", "properties": {"x": {"type": "array", "default": []},
+                                               "o": {"type": "object", "default": {"k": [1]}}}}
+    first = validate({}, schema)
+    first["x"].append("changed")
+    first["o"]["k"].append(2)
+    second = validate({}, schema)
+    assert second == {"x": [], "o": {"k": [1]}}
+    assert schema["properties"]["x"]["default"] == []                # схема не изменилась
+
+
+def test_qa001_005_invalid_defaults_rejected_at_registration():
+    bad = {"type": "object", "properties": {"n": {"type": "integer", "minimum": 0, "default": -1}}}
+    with pytest.raises(SchemaError):
+        check_schema(bad)
+    with pytest.raises(ValueError):
+        Command("x.bad", "bad", lambda ctx, p: None, params=bad)
+
+
+def test_qa001_005_registered_contract_cannot_be_changed():
+    params = {"type": "object", "properties": {"x": {"type": "array", "default": []}}}
+    r = CommandRegistry(EventBus())
+    cmd = r.register(Command("x.c", "c", lambda ctx, p: p["x"], params=params))
+    params["properties"]["x"]["default"].append("через исходный dict")   # исходная схема
+    params["properties"]["y"] = {"type": "string"}
+    desc = r.describe()[0]
+    desc["params"]["properties"]["x"]["default"].append("через describe")  # публичное описание
+    with pytest.raises(TypeError):
+        cmd.params["properties"]["z"] = {}                              # сам контракт неизменяем
+    assert r.execute("x.c") == []
+    assert set(r.describe()[0]["params"]["properties"]) == {"x"}
+    _json.dumps(r.describe())                                           # описание — обычный JSON

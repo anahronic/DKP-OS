@@ -13,7 +13,12 @@
 * **Версия схемы** — ``schema_version``; более старые манифесты обновляются цепочкой ``MIGRATIONS``;
   манифест более новой версии не открывается (без потери данных).
 * **Целостность** — ``integrity`` = SHA-256 канонического JSON содержимого; повреждение или ручная
-  правка обнаруживаются при загрузке. ``changed_resources()`` сообщает об изменённых и пропавших файлах.
+  правка обнаруживаются при загрузке. Для актуальной схемы поле обязательно (QA-001-003); манифесты
+  старых схем загружаются через миграцию и при сохранении получают ``integrity``. SHA-256 — контроль
+  **целостности**, а не подлинности: кто может изменить манифест, может и пересчитать хеш.
+  ``changed_resources()`` сообщает об изменённых и пропавших файлах.
+* **Проверка структуры** — версия схемы, поля ресурсов и связей, уникальность ``id``, ссылки связей на
+  существующие ресурсы, относительные пути без выхода из корня. Ошибка — ``ProjectError``.
 * **Атомарная запись** — временный файл и замена.
 
 Модуль не импортирует Qt.
@@ -91,8 +96,17 @@ def _migrate_0_to_1(d: dict) -> dict:
 MIGRATIONS = {0: _migrate_0_to_1}
 
 
-def migrate(d: dict) -> dict:
+def schema_version_of(d) -> int:
+    if not isinstance(d, dict):
+        raise ProjectError("манифест должен быть объектом JSON")
     v = d.get("schema_version", 0)
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        raise ProjectError(f"недопустимая версия схемы: {v!r}")
+    return v
+
+
+def migrate(d: dict) -> dict:
+    v = schema_version_of(d)
     if v > SCHEMA_VERSION:
         raise ProjectError(f"манифест создан более новой версией DKP OS (схема {v} > {SCHEMA_VERSION})")
     d = copy.deepcopy(d)
@@ -107,6 +121,53 @@ def migrate(d: dict) -> dict:
 def _content_digest(d: dict) -> str:
     body = {k: v for k, v in d.items() if k != "integrity"}
     return hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+_HEX64 = set("0123456789abcdef")
+
+
+def verify_integrity_of(d: dict) -> None:
+    """Обязательная проверка целостности манифеста актуальной схемы (QA-001-003)."""
+    integ = d.get("integrity")
+    if integ is None:
+        raise ProjectError("в манифесте нет поля integrity (контрольная сумма обязательна для актуальной схемы)")
+    if not isinstance(integ, dict) or set(integ) != {"algorithm", "digest"}:
+        raise ProjectError("поле integrity имеет неверную структуру (нужно {algorithm, digest})")
+    if integ["algorithm"] != "sha256":
+        raise ProjectError(f"неподдерживаемый алгоритм контроля целостности: {integ['algorithm']!r}")
+    digest = integ["digest"]
+    if not isinstance(digest, str) or len(digest) != 64 or not set(digest) <= _HEX64:
+        raise ProjectError("контрольная сумма integrity.digest имеет неверный формат")
+    if digest != _content_digest(d):
+        raise ProjectError("контроль целостности манифеста не пройден (файл повреждён или изменён вручную)")
+
+
+def _check_structure(d: dict) -> None:
+    """Типы полей, уникальность id, связи на существующие ресурсы, пути без выхода из корня."""
+    if not isinstance(d.get("name", ""), str) or not isinstance(d.get("settings", {}), dict):
+        raise ProjectError("поля name/settings имеют неверный тип")
+    resources, links = d.get("resources", []), d.get("links", [])
+    if not isinstance(resources, list) or not isinstance(links, list):
+        raise ProjectError("resources и links должны быть списками")
+    ids = set()
+    for r in resources:
+        if not isinstance(r, dict) or not isinstance(r.get("id"), str) or not isinstance(r.get("path"), str):
+            raise ProjectError("ресурс должен содержать строковые id и path")
+        if r["id"] in ids:
+            raise ProjectError(f"повторяющийся id ресурса: {r['id']}")
+        ids.add(r["id"])
+        p = Path(r["path"])
+        if not p.is_absolute() and (".." in p.parts or r["path"].startswith(("/", "\\"))):
+            raise ProjectError(f"относительный путь ресурса выходит из корня проекта: {r['path']}")
+        if not isinstance(r.get("meta", {}), dict):
+            raise ProjectError(f"meta ресурса {r['id']} должно быть объектом")
+    for l in links:
+        if not isinstance(l, dict) or not all(isinstance(l.get(k), str) for k in ("source", "target", "kind")):
+            raise ProjectError("связь должна содержать строковые source, target, kind")
+        if l["kind"] not in LINK_KINDS:
+            raise ProjectError(f"неизвестный вид связи {l['kind']!r}")
+        if l["source"] not in ids or l["target"] not in ids:
+            raise ProjectError(f"связь ссылается на несуществующий ресурс: {l['source']} → {l['target']}")
 
 
 class Project:
@@ -192,10 +253,13 @@ class Project:
 
     @classmethod
     def from_dict(cls, d: dict, root, verify_integrity: bool = True) -> "Project":
-        if verify_integrity and "integrity" in d:
-            if d["integrity"].get("digest") != _content_digest(d):
-                raise ProjectError("контроль целостности манифеста не пройден (файл повреждён или изменён вручную)")
+        v = schema_version_of(d)
+        if verify_integrity and v == SCHEMA_VERSION:
+            verify_integrity_of(d)   # актуальная схема: контрольная сумма обязательна (QA-001-003)
+        elif verify_integrity and v < SCHEMA_VERSION and "integrity" in d:
+            raise ProjectError("манифест старой схемы не может содержать integrity — файл подделан или повреждён")
         d = migrate(d)
+        _check_structure(d)
         prj = cls(root, d.get("name", ""))
         prj.created = d.get("created", prj.created)
         prj.settings = d.get("settings", {})

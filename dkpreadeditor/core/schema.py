@@ -7,7 +7,16 @@
 ``maximum``, ``minLength``, ``maxLength``, ``items``, ``minItems``, ``maxItems``, ``default``.
 Подмножества достаточно для описания команд. Схема остаётся валидной JSON Schema, поэтому её можно
 без изменений отдавать ИИ-агентам и MCP (DKP-DEV-001.13).
+
+Правила (независимый аудит DKP-QA-001):
+* NaN, +Infinity и -Infinity отклоняются в любом месте проверяемых данных — их нет в корректном JSON
+  и они не должны попадать в вычислительные движки (QA-001-004);
+* значение ``default`` подставляется **независимой копией** для каждого вызова и само проверяется по
+  своей схеме (QA-001-005); ``check_schema`` проверяет схему при регистрации команды;
+* ``freeze``/``thaw`` — глубоко неизменяемая копия схемы и обратное преобразование в обычный JSON.
 """
+import math
+from types import MappingProxyType
 from typing import Any
 
 _TYPES = {
@@ -29,8 +38,62 @@ def _is_type(value, t: str) -> bool:
     return isinstance(value, _TYPES[t])
 
 
+def freeze(obj):
+    """Глубоко неизменяемая копия: dict → MappingProxyType, list/tuple → tuple."""
+    if isinstance(obj, (dict, MappingProxyType)):
+        return MappingProxyType({k: freeze(v) for k, v in obj.items()})
+    if isinstance(obj, (list, tuple)):
+        return tuple(freeze(v) for v in obj)
+    return obj
+
+
+def thaw(obj):
+    """Обычная изменяемая JSON-структура — всегда новая копия (dict/list)."""
+    if isinstance(obj, (dict, MappingProxyType)):
+        return {k: thaw(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [thaw(v) for v in obj]
+    return obj
+
+
+def check_finite(value: Any, path: str = "") -> None:
+    """Отклонить NaN и бесконечности на любом уровне вложенности (QA-001-004)."""
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise SchemaError(path, f"недопустимое число {value!r} (NaN и бесконечность не входят в JSON)")
+    elif isinstance(value, (dict, MappingProxyType)):
+        for k, v in value.items():
+            check_finite(v, f"{path}.{k}" if path else str(k))
+    elif isinstance(value, (list, tuple)):
+        for k, v in enumerate(value):
+            check_finite(v, f"{path}[{k}]")
+
+
+def check_schema(schema, path: str = "") -> None:
+    """Проверить схему при регистрации: числовые границы конечны, значения default соответствуют своим
+    подсхемам (QA-001-005). SchemaError — при ошибке."""
+    if not schema:
+        return
+    for key in ("minimum", "maximum"):
+        if key in schema:
+            b = schema[key]
+            if isinstance(b, bool) or not isinstance(b, (int, float)) or not math.isfinite(b):
+                raise SchemaError(path, f"граница {key} должна быть конечным числом")
+    if "default" in schema:
+        try:
+            validate(thaw(schema["default"]), {k: v for k, v in schema.items() if k != "default"}, path)
+        except SchemaError as e:
+            raise SchemaError(e.path, f"значение default не соответствует схеме: {e.message}") from None
+    for name, sub in (schema.get("properties") or {}).items():
+        check_schema(sub, f"{path}.{name}" if path else name)
+    if "items" in schema:
+        check_schema(schema["items"], f"{path}[]")
+
+
 def validate(value: Any, schema: dict, path: str = "") -> Any:
     """Проверяет value; возвращает значение с подставленными default (для объектов). SchemaError — при ошибке."""
+    if not path:
+        check_finite(value)  # один раз для всей структуры, включая параметры без подсхем
     if not schema:
         return value
     t = schema.get("type")
@@ -72,7 +135,8 @@ def validate(value: Any, schema: dict, path: str = "") -> Any:
             if name in out:
                 out[name] = validate(out[name], sub, p)
             elif "default" in sub:
-                out[name] = sub["default"]
+                # независимая копия для каждого вызова и проверка по своей схеме (QA-001-005)
+                out[name] = validate(thaw(sub["default"]), sub, p)
         return out
     return value
 
