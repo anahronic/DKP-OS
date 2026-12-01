@@ -237,3 +237,22 @@ def test_secret_in_outgoing_commit_blocks_publication(sandbox):
     p = run_verify(repo, "publish", "--branch", "phase-x", "--no-ci-check")
     assert p.returncode != 0 and "секреты" in p.stderr
     assert remote_ref(remote, "refs/heads/phase-x") is None
+
+
+def test_platform_capability_skips_are_reported_but_do_not_block(tmp_path):
+    """Пропуск «нет возможности ОС» (причина PLATFORM:) виден отдельно и не блокирует; любой другой
+    пропуск блокирует как раньше."""
+    junit = tmp_path / "j.xml"
+    junit.write_text(
+        '<testsuites><testsuite tests="3" failures="0" errors="0" skipped="2">'
+        '<testcase classname="t" name="ok"/>'
+        '<testcase classname="t" name="link"><skipped type="pytest.skip" message="PLATFORM: no symlinks"/></testcase>'
+        '<testcase classname="t" name="other"><skipped type="pytest.skip" message="no tool"/></testcase>'
+        '</testsuite></testsuites>', encoding="utf-8")
+    jr = V.parse_junit(junit)
+    assert jr["platform_skips"] == ["t::link: PLATFORM: no symlinks"]
+    assert jr["skip_reasons"] == ["t::other: no tool"]
+    ok = V.parse_summary("1 passed, 2 skipped in 0.1s")
+    assert any("пропуск" in p for p in V.verdict(0, ok, jr, False))           # обычный пропуск блокирует
+    jr["skip_reasons"] = []
+    assert V.verdict(0, ok, jr, False) == []                                    # платформенный — нет

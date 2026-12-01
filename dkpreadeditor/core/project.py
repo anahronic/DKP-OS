@@ -29,6 +29,8 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import safefile
+
 SCHEMA_VERSION = 1
 MANIFEST_NAME = "dkp-project.json"
 LINK_KINDS = {"uses", "derived_from", "embeds", "references", "exports_to"}
@@ -207,14 +209,7 @@ class Project:
     def save(self, path=None) -> Path:
         path = Path(path) if path else self.root / MANIFEST_NAME
         data = json.dumps(self.to_dict(), ensure_ascii=False, indent=2) + "\n"
-        tmp = str(path) + ".~tmp"
-        try:
-            with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-                f.write(data)
-            os.replace(tmp, path)
-        finally:
-            if os.path.exists(tmp):
-                os.remove(tmp)
+        safefile.write_text(path, data, encoding="utf-8", newline="\n")  # QA-001-001
         return path
 
     @classmethod

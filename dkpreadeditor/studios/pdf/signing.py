@@ -60,14 +60,14 @@ class PdfSigning:
             pr = fitz.Rect(rect) * ~page.transformation_matrix
             pr.normalize()
             box = (pr.x0, pr.y0, pr.x1, pr.y1)
-        tmp = out + ".~sig"
         try:
             QApplication.setOverrideCursor(Qt.WaitCursor)
             with open(tab.path, "rb") as f:
                 data = f.read()
-            digsig.sign_pdf(data, tmp, page_index=i, box=box, field_name=field_name, **vals)
-            tab.doc.close()
-            os.replace(tmp, out)
+            # подпись пишется безопасно и атомарно (core.safefile, QA-001-001); открытый документ
+            # закрывается только перед заменой файла
+            digsig.sign_pdf(data, out, page_index=i, box=box, field_name=field_name,
+                            before_replace=tab.doc.close, **vals)
             tab.path = os.path.abspath(out)
             tab.reopen(tab.path)
             tab.undo_stack.clear()
@@ -76,8 +76,6 @@ class PdfSigning:
             self.win.refresh_tab_title(tab)
             self.win.add_recent(tab.path)
         except Exception as e:
-            if os.path.exists(tmp):
-                os.remove(tmp)
             if tab.doc.is_closed:
                 tab.reopen(tab.path)
             QApplication.restoreOverrideCursor()

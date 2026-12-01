@@ -50,6 +50,7 @@ SCOPES = {"full": [], "ci": ["-m", "not network"], "fast": ["-m", "not slow and 
 SUMMARY_RX = re.compile(r"(\d+) (passed|failed|errors?|skipped|xfailed|xpassed|deselected)")
 STABLE_TAG = re.compile(r"^v\d+\.\d+\.\d+$")
 RC_TAG = re.compile(r"^v\d+\.\d+\.\d+-rc\.\d+$")
+PLATFORM_SKIP = "PLATFORM:"  # причина пропуска «нет возможности ОС»; не блокирует, но видна в отчёте
 
 
 class Fail(Exception):
@@ -103,14 +104,18 @@ def parse_summary(output: str) -> dict:
 def parse_junit(path: Path) -> dict:
     root = ET.parse(path).getroot()
     suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
-    out = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0, "skip_reasons": []}
+    out = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0, "skip_reasons": [], "platform_skips": []}
     for s in suites:
         for k in ("tests", "failures", "errors", "skipped"):
             out[k] += int(s.get(k, 0))
     for case in root.iter("testcase"):
         for sk in case.findall("skipped"):
             if not (sk.get("type") or "").endswith("xfail"):
-                out["skip_reasons"].append(f"{case.get('classname')}::{case.get('name')}: {sk.get('message')}")
+                reason = f"{case.get('classname')}::{case.get('name')}: {sk.get('message')}"
+                # пропуск из-за возможностей ОС (например, символические ссылки в Windows без прав
+                # разработчика) записывается отдельно: тест выполняется на другой платформе CI
+                key = "platform_skips" if PLATFORM_SKIP in (sk.get("message") or "") else "skip_reasons"
+                out[key].append(reason)
     return out
 
 
@@ -148,8 +153,9 @@ def run_tests(root, scope, junit_out=None, allow_skips=False, extra=()):
         problems.append("нет отчёта JUnit")
     clean = clean_before and tracked_clean(root) and head_sha(root) == sha
     rec = {"sha": sha, "scope": scope, "ok": not problems, "problems": problems, "clean": clean,
-           "returncode": r.returncode, "summary": summary, "junit": {k: v for k, v in jr.items() if k != "skip_reasons"},
-           "skips": jr["skip_reasons"], "python": platform.python_version(), "platform": platform.platform(),
+           "returncode": r.returncode, "summary": summary,
+           "junit": {k: v for k, v in jr.items() if k not in ("skip_reasons", "platform_skips")},
+           "skips": jr["skip_reasons"], "platform_skips": jr.get("platform_skips", []), "python": platform.python_version(), "platform": platform.platform(),
            "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}
     if clean:
         p = record_path(root, sha)
@@ -240,6 +246,8 @@ def cmd_tests(a):
     print(f"коммит {rec['sha'][:10]} · область {rec['scope']} · рабочая копия {'чистая' if rec['clean'] else 'ИЗМЕНЕНА — запись не сохранена'}")
     for s in rec["skips"]:
         print("  пропуск:", s)
+    for s in rec.get("platform_skips", []):
+        print("  пропуск (возможности ОС, проверяется на другой платформе CI):", s)
     if rec["ok"]:
         print("ИТОГ: ПРОВЕРКА ПРОЙДЕНА")
         return 0

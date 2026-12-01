@@ -44,6 +44,7 @@ PERMISSIONS = {
 }
 
 CALLER_KINDS = {"ui", "shortcut", "palette", "script", "agent", "plugin", "test", "system"}
+ALL_PERMISSIONS = frozenset(PERMISSIONS)
 
 
 class CommandError(Exception):
@@ -78,24 +79,41 @@ class CancelToken:
 
 @dataclass(frozen=True)
 class Caller:
+    """Кто вызывает команду. **Fail-closed** (QA-001-002): права есть только те, что переданы явно;
+    тип вызывающего (``kind``) сам по себе прав не даёт. ``permissions=None`` означает «нет прав».
+
+    Доверенные контексты создаёт только код самого приложения внутри процесса: ``USER`` (интерфейс,
+    клавиши), ``SYSTEM`` (служебные действия приложения); оболочка — ``UI`` и ``PALETTE``
+    (``shell/``). Агенты и плагины получают ``Caller`` только от адаптера с политикой
+    (``core.permissions.AgentPolicy.caller``) — никогда из данных внешнего клиента. Python-объекты
+    не являются песочницей для недоверенного кода в том же процессе (SECURITY_MODEL.md).
+    """
     kind: str = "ui"
     name: str = ""
-    permissions: frozenset | None = None  # None — пользователь интерфейса (все разрешения)
+    permissions: frozenset = frozenset()
 
     def __post_init__(self):
         if self.kind not in CALLER_KINDS:
             raise ValueError(f"Неизвестный тип вызывающего: {self.kind}")
-        if self.permissions is not None:
-            object.__setattr__(self, "permissions", frozenset(self.permissions))
-            unknown = self.permissions - set(PERMISSIONS)
-            if unknown:
-                raise ValueError(f"Неизвестные разрешения: {sorted(unknown)}")
+        perms = frozenset() if self.permissions is None else frozenset(self.permissions)
+        unknown = perms - ALL_PERMISSIONS
+        if unknown:
+            raise ValueError(f"Неизвестные разрешения: {sorted(unknown)}")
+        object.__setattr__(self, "permissions", perms)
 
     def allows(self, needed) -> bool:
-        return self.permissions is None or set(needed) <= self.permissions
+        return frozenset(needed) <= self.permissions
+
+    @classmethod
+    def trusted(cls, kind: str, name: str = "") -> "Caller":
+        """Доверенный контекст приложения со всеми разрешениями (только для кода оболочки и ядра)."""
+        if kind not in ("ui", "shortcut", "palette", "system", "test"):
+            raise ValueError(f"тип {kind!r} не может быть доверенным контекстом")
+        return cls(kind, name, permissions=ALL_PERMISSIONS)
 
 
-USER = Caller("ui")
+USER = Caller.trusted("ui", "user")        # пользователь интерфейса (вызов из кода приложения)
+SYSTEM = Caller.trusted("system", "dkp")   # служебные действия приложения
 
 
 @dataclass
@@ -229,9 +247,20 @@ class CommandRegistry:
         t0 = time.perf_counter()
         params = dict(params or {})
         cmd = self._commands.get(id)
+        if not isinstance(caller, Caller):  # некорректный вызывающий — отказ, а не права по умолчанию
+            caller = Caller("system", "invalid-caller")
+            err = CommandError("permission_denied", "некорректный вызывающий", id)
+            self._record(id, caller, {}, False, err.code, t0)
+            self.bus.publish("command.failed", {"id": id, "caller": caller.kind, "code": err.code,
+                                                "message": err.message}, source="commands")
+            raise err
         try:
             if cmd is None:
                 raise CommandError("unknown_command", "команда не зарегистрирована", id)
+            # права проверяются первыми: без разрешения параметры и контекст не обрабатываются (QA-001-002)
+            if not caller.allows(cmd.permissions):
+                need = sorted(cmd.permissions - caller.permissions)
+                raise CommandError("permission_denied", f"нет разрешений: {', '.join(need)}", id)
             try:
                 params = validate(params, cmd.params)
             except SchemaError as e:
@@ -239,9 +268,6 @@ class CommandRegistry:
             ok, missing = self.context_ok(cmd)
             if not ok:
                 raise CommandError("context_unavailable", f"контекст {missing!r} не выполнен", id)
-            if not caller.allows(cmd.permissions):
-                need = sorted(cmd.permissions - (caller.permissions or frozenset()))
-                raise CommandError("permission_denied", f"нет разрешений: {', '.join(need)}", id)
             ctx = CommandContext(self, caller, token or CancelToken(), self.services)
             try:
                 result = cmd.handler(ctx, params)

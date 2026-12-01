@@ -19,17 +19,10 @@ DOCUMENT_SIGNING_OID = ObjectIdentifier("1.3.6.1.4.1.311.10.3.12")
 
 
 # ---------------------------------------------------------------- сертификат
-def _write_atomic(path, data: bytes):
-    """Запись через временный файл и замену (DKP-DEV-001.18): подписанный PDF может заменять исходный."""
-    import os
-    tmp = str(path) + ".~tmp"
-    try:
-        with open(tmp, "wb") as f:
-            f.write(data)
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+def _write_atomic(path, data: bytes, before_replace=None):
+    """Безопасная атомарная запись (core.safefile, QA-001-001): подписанный PDF может заменять исходный."""
+    from .core import safefile
+    safefile.write_bytes(path, data, before_replace=before_replace)
 
 
 def create_self_signed_pfx(path, common_name, email="", org="", country="",
@@ -101,7 +94,7 @@ def existing_signature_names(data: bytes):
 
 def sign_pdf(data: bytes, out_path, pfx_path, password, *, page_index=0, box=None,
              field_name=None, reason="", location="", contact="", image_png=None,
-             show_text=True, tsa_url=""):
+             show_text=True, tsa_url="", before_replace=None):
     """Подписывает PDF (bytes) и записывает результат в out_path.
 
     box — (x0, y0, x1, y1) в координатах PDF (начало внизу слева) или None
@@ -184,7 +177,8 @@ def sign_pdf(data: bytes, out_path, pfx_path, password, *, page_index=0, box=Non
                 os.remove(tmp_path)
             except OSError:
                 pass
-    _write_atomic(out_path, out.getvalue())  # подписанный PDF может заменять исходный файл
+    # подписанный PDF может заменять исходный файл; before_replace — например, закрыть открытый документ
+    _write_atomic(out_path, out.getvalue(), before_replace=before_replace)
     return field_name
 
 

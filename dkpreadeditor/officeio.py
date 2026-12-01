@@ -28,6 +28,7 @@ from PySide6.QtGui import (QTextDocument, QTextCursor, QTextCharFormat, QTextBlo
                            QTextFormat, QTextDocumentWriter, QTextTable, QColor, QFont, QImage,
                            QBrush)
 from .i18n import _t
+from .core import safefile
 
 PX = 96 / 72  # пункты -> пиксели
 MM = 72 / 25.4  # миллиметры -> пункты
@@ -120,20 +121,13 @@ def write_text(path, text, encoding="utf-8", newline="\r\n"):
 
 
 def _atomic_bytes(path, data):
-    tmp = path + ".~tmp"
-    with open(tmp, "wb") as f:
-        f.write(data)
-    os.replace(tmp, path)
+    """Атомарная безопасная запись байтов (core.safefile, QA-001-001)."""
+    safefile.write_bytes(path, data)
 
 
 def _atomic(path, write_fn):
-    tmp = str(path) + ".~tmp"
-    try:
-        write_fn(tmp)
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+    """Атомарная безопасная запись через писателя ``write_fn(tmp_path)`` (core.safefile, QA-001-001)."""
+    safefile.write_atomic(path, write_fn)
 
 
 def save_pdf_atomic(doc, path, **kw):
@@ -144,10 +138,7 @@ def save_pdf_atomic(doc, path, **kw):
 
 def write_text_native(path, text):
     """Текст с переводами строк платформы (как open(path, "w")), но атомарно."""
-    def w(tmp):
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(text)
-    _atomic(path, w)
+    safefile.write_text(path, text, encoding="utf-8", newline=None)
 
 
 # ====================================================================== построение QTextDocument

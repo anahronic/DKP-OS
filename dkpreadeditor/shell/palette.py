@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, 
 from ..core.commands import REGISTRY, Caller, CommandError
 from ..i18n import _t
 
-PALETTE = Caller("palette", "command-palette")
+PALETTE = Caller.trusted("palette", "command-palette")  # доверенный контекст оболочки
 SELF_ID = "app.command_palette"
 
 

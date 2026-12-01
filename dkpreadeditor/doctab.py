@@ -15,6 +15,7 @@ from .utils import APP_NAME, settings
 from . import theme
 from .i18n import _t
 from . import officeio
+from .core import safefile
 from .pdfengine import fitz  # единственная точка импорта PyMuPDF (ADR-0007)
 
 THUMB_W = 110
@@ -729,17 +730,22 @@ class DocumentTab(QWidget):
         same = bool(self.doc.name) and os.path.exists(target) and \
             os.path.normcase(os.path.abspath(self.doc.name)) == os.path.normcase(target)
         if same and self.doc.can_save_incrementally():
+            safefile.check_target(target)  # не писать по символической ссылке (QA-001-001)
             self.doc.save(target, incremental=True, encryption=fitz.PDF_ENCRYPT_KEEP)
         else:
-            tmp = target + ".~tmp"
+            # безопасная атомарная запись (core.safefile, QA-001-001): сбой записи не трогает оригинал,
+            # временный файл — в собственном каталоге со случайным именем; документ закрывается только
+            # перед заменой (Windows не заменяет открытые файлы)
+            closed = []
             try:
-                self.doc.save(tmp, garbage=3, deflate=True, encryption=fitz.PDF_ENCRYPT_KEEP)
+                safefile.write_atomic(
+                    target, lambda tmp: self.doc.save(tmp, garbage=3, deflate=True,
+                                                      encryption=fitz.PDF_ENCRYPT_KEEP),
+                    before_replace=lambda: (self.doc.close(), closed.append(True)))
             except Exception:
-                if os.path.exists(tmp):  # сбой записи: оригинал не тронут, временный файл не остаётся
-                    os.remove(tmp)
+                if closed and self.path:
+                    self.reopen(self.path)  # замена не удалась после закрытия — вернуть прежний файл
                 raise
-            self.doc.close()
-            os.replace(tmp, target)
             self.reopen(target)
         self.path = target
         self.set_modified(False)

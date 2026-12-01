@@ -17,7 +17,7 @@ from ..core.commands import REGISTRY, Caller, Command, CommandError
 from ..core.schema import object_schema
 
 log = logging.getLogger("dkp.shell")
-UI = Caller("ui", "menu")
+UI = Caller.trusted("ui", "menu")  # доверенный контекст оболочки (QA-001-002)
 PROPERTY = "dkp_command"
 
 
