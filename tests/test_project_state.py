@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """PROJECT_STATE.json — единый источник состояния; сгенерированные сводки не должны расходиться с ним."""
 import json
 import sys
@@ -71,7 +73,7 @@ def test_schema_v2_fields_required():
 
 
 def test_future_phases_are_registered_but_not_started():
-    """MASTER_ROADMAP GPT §4: фазы 3–10 заведены как задачи и не начаты преждевременно."""
+    """MASTER_ROADMAP_GPT §4: фазы 3–10 заведены как задачи и не начаты преждевременно."""
     tasks = {t["id"]: t for t in ps.load()["tasks"]}
     for n in range(3, 11):
         t = tasks[f"DKP-DEV-{n:03d}"]

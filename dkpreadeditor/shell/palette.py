@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Палитра команд (Ctrl+Shift+P) — DKP-DEV-001.09.
 
 Показывает команды реестра, доступные в текущем контексте, ищет по названию и идентификатору и

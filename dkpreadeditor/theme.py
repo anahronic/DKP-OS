@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Оформление интерфейса: темы (системная, светлая, тёмная, Dikenocracy, киберпанк), шрифт интерфейса,
 цвет заголовка окна Windows."""
 import sys

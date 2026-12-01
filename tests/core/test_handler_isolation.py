@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """DKP-DEV-001.17 — изоляция обработчиков: сбой студии не роняет оболочку."""
 import pytest
 

@@ -1,4 +1,6 @@
-"""Резервное копирование и проверка восстановления (DKP-INFRA-004, MASTER_ROADMAP GPT §8, RECOVERY.md).
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Резервное копирование и проверка восстановления (DKP-INFRA-004, MASTER_ROADMAP_GPT §8, RECOVERY.md).
 
     python tools/backup.py create --dest D:/DKP-OS-backups          полный резерв (вне репозитория)
     python tools/backup.py verify D:/DKP-OS-backups/<name>.bundle  проверка хеша и bundle

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Форматированные документы (DOCX, ODT, RTF, HTML): чтение, запись, перекрёстная конвертация.
 
 Проверяется сохранность Unicode (русский, иврит, математические символы, эмодзи вне BMP, CJK),

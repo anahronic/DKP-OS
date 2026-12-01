@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Проверка данных по подмножеству JSON Schema (для параметров и результатов команд).
 
 Поддерживается: ``type`` (object, string, integer, number, boolean, array, null, а также список

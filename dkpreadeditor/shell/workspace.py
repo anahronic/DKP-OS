@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Прототип универсальной рабочей среды (DKP-DEV-001.12).
 
 * Док-панели: «Файлы» (дерево каталога активного документа) и «Журнал» (события шины: открытие и

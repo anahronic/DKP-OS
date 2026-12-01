@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """DKP-INFRA-005 — целостность проверки и публикации (у координатора — DKP-INFRA-001).
 
 Песочница: временный git-репозиторий с копией tools/verify.py, tools/secret_scan.py, хуком
@@ -146,15 +148,55 @@ def test_hook_blocks_direct_push_to_main(sandbox):
     assert remote_ref(remote, "refs/heads/main") is None
 
 
-def test_main_requires_full_scope_without_skips(sandbox):
+def test_main_requires_acceptance_and_full_scope_without_skips(sandbox):
+    """В main — только изменения, прошедшие приёмку (решение основателя 2026-12-01), с полной проверкой."""
     repo, remote = sandbox
-    assert run_verify(repo, "tests", "--scope", "fast").returncode == 0
-    p = run_verify(repo, "publish", "--branch", "main", "--no-ci-check")
-    assert p.returncode != 0 and "полная проверка" in p.stderr
     assert run_verify(repo, "tests", "--scope", "full").returncode == 0
     p = run_verify(repo, "publish", "--branch", "main", "--no-ci-check")
+    assert p.returncode != 0 and "приёмку" in p.stderr                    # без файла приёмки
+    (repo / "ACCEPTANCE.md").write_text("Phase X: UNDER_REVIEW\n", encoding="utf-8")
+    git(repo, "add", "ACCEPTANCE.md")
+    git(repo, "commit", "-qm", "review pending")
+    assert run_verify(repo, "tests", "--scope", "full").returncode == 0
+    p = run_verify(repo, "publish", "--branch", "main", "--no-ci-check", "--acceptance", "ACCEPTANCE.md")
+    assert p.returncode != 0 and "приёмку" in p.stderr                    # приёмки ещё нет
+    (repo / "ACCEPTANCE.md").write_text("Phase X: ACCEPTED (Level 2, Level 3, founder)\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "accepted")
+    assert run_verify(repo, "tests", "--scope", "fast").returncode == 0
+    p = run_verify(repo, "publish", "--branch", "main", "--no-ci-check", "--acceptance", "ACCEPTANCE.md")
+    assert p.returncode != 0 and "полная проверка" in p.stderr
+    assert run_verify(repo, "tests", "--scope", "full").returncode == 0
+    p = run_verify(repo, "publish", "--branch", "main", "--no-ci-check", "--acceptance", "ACCEPTANCE.md")
     assert p.returncode == 0, p.stderr
     assert remote_ref(remote, "refs/heads/main") == git(repo, "rev-parse", "HEAD").stdout.strip()
+
+
+def test_server_side_protection_report():
+    """Локальный хук — не единственная защита main: наличие правил на GitHub проверяется."""
+    def fake(state, rules):
+        return lambda url: state if "/branches/" in url and "/rules/" not in url else rules
+
+    bare = V.server_protection("o/r", fetch=fake({"protected": False}, []))
+    assert bare == {"protected": False, "rules": []}
+    assert V.protection_problems(bare) and "не настроена" in V.protection_problems(bare)[0]
+    partial = V.server_protection("o/r", fetch=fake({"protected": True}, [{"type": "deletion"}]))
+    assert "pull_request" in V.protection_problems(partial)[0]
+    full = [{"type": t} for t in ("deletion", "non_fast_forward", "pull_request", "required_status_checks")]
+    assert V.protection_problems(V.server_protection("o/r", fetch=fake({"protected": True}, full))) == []
+
+
+def test_rulesets_match_ci_jobs():
+    """Обязательные проверки в наборе правил совпадают с именами задач CI."""
+    import json
+    rs = json.loads((ROOT / ".github" / "rulesets" / "main-protection.json").read_text(encoding="utf-8"))
+    types = {r["type"] for r in rs["rules"]}
+    assert V.REQUIRED_SERVER_RULES <= types
+    checks = next(r for r in rs["rules"] if r["type"] == "required_status_checks")
+    contexts = {c["context"] for c in checks["parameters"]["required_status_checks"]}
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    assert "name: ${{ matrix.os }} / Python 3.12" in wf and "os: [windows-latest, ubuntu-latest]" in wf
+    assert contexts == {"windows-latest / Python 3.12", "ubuntu-latest / Python 3.12"}
+    assert rs["bypass_actors"] == []                                      # правила действуют и для агентов
 
 
 def test_hook_blocks_force_push_and_deletion(sandbox):

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Иконка DKPReadEditor: чёрный лист документа с золотым загнутым уголком (золото на чёрном —
 тема Dikenocracy в программе), на листе — знак Dikenocracy Δ, фиолетовый, как на dikenocracy.com;
 над знаком — строки текста.

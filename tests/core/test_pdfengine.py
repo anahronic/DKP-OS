@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """DKP-DEV-001.14 — граница PDF/MuPDF-движка (ADR-0007)."""
 import ast
 from pathlib import Path

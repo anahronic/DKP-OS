@@ -65,14 +65,19 @@ python -m venv .venv
 | Зависимости и лицензии | [DEPENDENCIES](docs/DEPENDENCIES.md) · [LICENSE_MATRIX](docs/LICENSE_MATRIX.md) |
 | Восстановление | [RECOVERY.md](RECOVERY.md) — резервные копии, аварийное восстановление, передача контекста новому агенту |
 | История и передача | [CHANGELOG.md](CHANGELOG.md) · [отчёты](docs/reports/) · [HANDOFF](docs/handoffs/) · [исследования](docs/research/) · [аудиты](docs/reviews/) |
-| Исходное ТЗ | [DKP OS.md](DKP%20OS.md) |
+| Исходные ТЗ и решения основателя | [docs/specifications/](docs/specifications/INDEX.md) |
 
 ## Технологии
 Python 3.12, PySide6 (Qt 6), PyMuPDF, pyHanko, python-docx, olefile, lxml, Pillow, cryptography,
 Tectonic (скачивается программой при первой компиляции LaTeX).
 
 ## Лицензия
-**Лицензия проекта ещё не выбрана** — решение за владельцем. Рекомендация — AGPL-3.0-or-later
-([ADR 0006](docs/architecture/adr/0006-project-license.md)). Пока файла LICENSE нет, действуют условия
-авторского права по умолчанию. Лицензии зависимостей — в
-[docs/LICENSE_MATRIX.md](docs/LICENSE_MATRIX.md).
+Собственный код DKP OS распространяется по лицензии **GNU Affero General Public License v3.0 or
+later** (SPDX: `AGPL-3.0-or-later`). Решение основателя от 2026-12-01
+([ADR 0006](docs/architecture/adr/0006-project-license.md)).
+* Полный текст лицензии — [LICENSE](LICENSE); краткое уведомление и перечень сторонних
+  компонентов — [NOTICE](NOTICE).
+* В каждом исходном файле есть заголовок `SPDX-License-Identifier: AGPL-3.0-or-later`.
+* Сторонние компоненты сохраняют свои лицензии: [docs/LICENSE_MATRIX.md](docs/LICENSE_MATRIX.md).
+* Официальные версии DKP OS распространяются бесплатно, без рекламы, обязательных подписок и
+  искусственных ограничений функциональности.

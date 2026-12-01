@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Студии DKP OS — обработчики объектов (документы, PDF, LaTeX, книги, …).
 
 ``register_builtin(handlers)`` регистрирует встроенные обработчики DKPReadEditor. На этапе

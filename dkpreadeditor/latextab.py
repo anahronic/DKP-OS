@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Редактор LaTeX в духе Overleaf: исходник слева, PDF справа, компиляция (Tectonic или
 установленный TeX), SyncTeX (двойной щелчок в PDF -> строка исходника и обратно),
 подсветка синтаксиса, автодополнение, список ошибок, проекты из нескольких файлов."""

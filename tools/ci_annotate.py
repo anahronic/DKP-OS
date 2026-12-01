@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Выводит упавшие тесты из JUnit XML как аннотации GitHub Actions.
 
 Аннотации видны в интерфейсе и через публичный API проверок, даже без доступа к журналам задания.

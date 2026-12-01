@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Контуры Stable / Development / Testing (docs/architecture/adr/0005-stable-development-testing.md).
 
 Независимый внешний механизм запуска и восстановления: только стандартная библиотека Python и git,

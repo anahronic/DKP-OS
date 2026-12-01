@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Вкладка чтения электронных книг (EPUB, FB2, MOBI, CBZ…): перекомпоновка текста под окно,
 размер и вид шрифта, темы, оглавление, закладки, поиск, запоминание позиции."""
 import os

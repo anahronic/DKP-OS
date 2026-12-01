@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Холст с непрерывной прокруткой страниц, выделением текста и инструментами."""
 import datetime as dt
 from collections import OrderedDict

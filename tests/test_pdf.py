@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """PDF: открытие, поиск, операции со страницами, аннотации, отмена, сохранение, пароль,
 цифровая подпись, экспорт в DOCX.
 """

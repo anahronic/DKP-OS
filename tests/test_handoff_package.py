@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Сборщик пакетов передачи и аудита: содержимое из коммита, проверка содержимого (DKP-INFRA-005)."""
 import json
 import subprocess

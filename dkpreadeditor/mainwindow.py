@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Главное окно DKPReadEditor."""
 import os
 import time
@@ -22,7 +24,7 @@ from .dialogs import (SignatureDialog, ManageSignaturesDialog, CreateCertificate
                       DigitalSignDialog, VerifyDialog, PropertiesDialog, AnnotPropertiesDialog,
                       ProtectDialog, SettingsDialog, ExportImagesDialog, ShortcutsDialog,
                       ColorButton, saved_signatures, trusted_certs)
-from .utils import APP_NAME, APP_VERSION, settings, parse_page_ranges
+from .utils import APP_NAME, APP_VERSION, settings, parse_page_ranges, license_notice_html
 from . import theme, history
 from .toolbars import REGISTRY
 from .prefs import PreferencesDialog
@@ -34,6 +36,7 @@ from .core.commands import REGISTRY as COMMANDS
 from .shell.commands_ui import bind, ensure_command, register_contexts
 from .shell.workspace import Workspace
 from .studios import register_builtin
+from . import pdfengine
 from .pdfengine import fitz  # единственная точка импорта PyMuPDF (ADR-0007)
 
 OPEN_FILTER = (_t("Все поддерживаемые (*.pdf *.docx *.doc *.odt *.rtf *.txt *.md *.htm *.html *.csv *.log *.ini "
@@ -2186,4 +2189,5 @@ class MainWindow(QMainWindow):
                           "собственноручная и цифровая подпись PDF, работа со страницами.<br>"
                           "Редактирование документов Word/ODT/RTF/HTML и текста, редактор LaTeX, "
                           "чтение и редактирование электронных книг.</p>"
-                          f"<p>MuPDF/PyMuPDF {fitz.VersionBind}, Qt (PySide6), pyHanko.</p>"))
+                          f"<p>MuPDF/PyMuPDF {pdfengine.info()['version']}, Qt (PySide6), pyHanko.</p>")
+                          + license_notice_html())

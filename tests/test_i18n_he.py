@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """DKP-DEV-001.11 — иврит и раскладка справа налево."""
 import os
 import subprocess

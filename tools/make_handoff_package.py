@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Сборка пакета передачи или независимого аудита (Governance §10–§11, DKP-INFRA-005).
 
     python tools/make_handoff_package.py DKP-DEV-000 [--commit SHA] --files docs/handoffs/X.md AGENTS.md …

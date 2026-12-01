@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Реестр команд — единственный путь выполнения действий (ADR-0003, DKP-DEV-001.02).
 
 Интерфейс (меню, кнопки, горячие клавиши, палитра), скрипты, ИИ-агенты и плагины выполняют

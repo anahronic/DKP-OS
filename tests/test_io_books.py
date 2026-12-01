@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Электронные книги (FB2, FBZ, EPUB, CBZ): чтение, метаданные, главы, запись и повторное чтение."""
 import io
 import zipfile

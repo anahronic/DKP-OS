@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Разрешения ИИ-агентов и фильтр доступных им команд (DKP-DEV-001.13, ADR-0003, SECURITY_MODEL.md).
 
 Подготовка к Phase 2 (MCP-сервер приложения). Сам сервер здесь не реализуется.

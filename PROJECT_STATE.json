@@ -1,11 +1,13 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-11-30",
+  "updated_at": "2026-12-01",
   "project": {
     "name": "DKP OS",
     "application": "DKPReadEditor",
     "repository": "https://github.com/anahronic/DKP-OS",
-    "mission": "MANIFESTO.md"
+    "mission": "MANIFESTO.md",
+    "license": "AGPL-3.0-or-later",
+    "specifications": "docs/specifications/INDEX.md"
   },
   "project_version": "1.4.1",
   "active_phase": {
@@ -45,20 +47,12 @@
       "scope": "not network"
     }
   },
-  "pending_adr": [
-    "ADR-0006"
-  ],
+  "pending_adr": [],
   "open_questions": [
     {
-      "id": "Q-002",
-      "title": "What are 'Dikenocracy protocols' (spec §3)? No dedicated handling exists in code",
-      "file": "docs/handoffs/DKP-DEV-000_HANDOFF.md",
-      "decides": "founder"
-    },
-    {
-      "id": "Q-003",
-      "title": "Backup schedule, retention and storage location (cloud / offline media) — roadmap §8.2",
-      "file": "RECOVERY.md",
+      "id": "Q-004",
+      "title": "ADR-0006 proposals not covered by the license decision: documentation license (CC BY-SA 4.0), contributions under DCO, trademark policy for 'DKP OS' / 'Dikenocracy'",
+      "file": "docs/architecture/adr/0006-project-license.md",
       "decides": "founder"
     }
   ],
@@ -72,10 +66,10 @@
     }
   ],
   "roadmap": {
-    "baseline": "MASTER_ROADMAP GPT.md",
+    "baseline": "docs/specifications/MASTER_ROADMAP_GPT.md",
     "baseline_version": "1.0",
     "working_edition": "MASTER_ROADMAP.md",
-    "working_version": "1.2"
+    "working_version": "1.3"
   },
   "contours": [
     {
@@ -118,12 +112,6 @@
   ],
   "blockers": [
     {
-      "id": "BLK-001",
-      "description": "Project license not chosen: without LICENSE the public code is not legally free software (KL-015)",
-      "waiting_for": "founder",
-      "task": "DKP-LIC-001"
-    },
-    {
       "id": "BLK-002",
       "description": "Phase 2 requires founder approval after DKP-QA-001 and DKP-ARCH-001",
       "waiting_for": "founder",
@@ -135,7 +123,8 @@
       "task": "DKP-RD-001",
       "assignee": "Z.ai",
       "deliverable": "DKP-RD-001.zip (REPORT, ENGINE_REGISTRY, ENGINE_INTEGRATION_MATRIX.csv, ENGINE_ADAPTER_PROPOSAL, LICENSE_COMPATIBILITY, ENGINE_PROTOTYPES/, RECOMMENDATIONS, HANDOFF)",
-      "intake": "docs/research/DKP-RD-001/README.md"
+      "intake": "docs/research/DKP-RD-001/README.md",
+      "received": "DKP-RD-001.zip (2026-11-30), DKP-RD-001-R1.zip and DKP-RD-001-R2.zip (2026-12-01) in the local working copy root, not in git; intake pending (separate instruction)"
     }
   ],
   "milestones": [
@@ -231,7 +220,7 @@
         "DKP-DEV-000"
       ],
       "acceptance": [
-        "Gate 1 (MASTER_ROADMAP GPT §4): existing handlers connect through the registry; a new test command/format is added without touching central dispatch; GUI uses commands; state saving and original tests verified",
+        "Gate 1 (MASTER_ROADMAP_GPT §4): existing handlers connect through the registry; a new test command/format is added without touching central dispatch; GUI uses commands; state saving and original tests verified",
         "All 1.4.1 functions preserved (regression suite green)",
         "Release candidate and DKP-QA-001 audit package prepared; stable tag only after acceptance (ADR-0011)"
       ],
@@ -336,6 +325,11 @@
           "id": "DKP-DEV-001.18",
           "title": "Safe (atomic) saving audit for every writer; crash/state recovery checks",
           "status": "IMPLEMENTED"
+        },
+        {
+          "id": "DKP-DEV-001.19",
+          "title": "Dikenocracy protocol documents: compatibility check and regression tests (Q-002)",
+          "status": "APPROVED"
         }
       ]
     },
@@ -368,13 +362,13 @@
       "assignee": "Claude Code",
       "priority": "MEDIUM",
       "status": "PROPOSED",
-      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
       "depends_on": [
         "DKP-DEV-001",
         "DKP-DEV-002"
       ],
       "acceptance": [
-        "Gate defined in MASTER_ROADMAP GPT.md §4"
+        "Gate defined in MASTER_ROADMAP_GPT.md §4"
       ],
       "components": [],
       "commits": [],
@@ -390,13 +384,13 @@
       "assignee": "Claude Code",
       "priority": "MEDIUM",
       "status": "PROPOSED",
-      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
       "depends_on": [
         "DKP-DEV-003",
         "DKP-RD-001"
       ],
       "acceptance": [
-        "Gate defined in MASTER_ROADMAP GPT.md §4"
+        "Gate defined in MASTER_ROADMAP_GPT.md §4"
       ],
       "components": [],
       "commits": [],
@@ -412,12 +406,12 @@
       "assignee": "Claude Code",
       "priority": "MEDIUM",
       "status": "PROPOSED",
-      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
       "depends_on": [
         "DKP-DEV-003"
       ],
       "acceptance": [
-        "Gate defined in MASTER_ROADMAP GPT.md §4"
+        "Gate defined in MASTER_ROADMAP_GPT.md §4"
       ],
       "components": [],
       "commits": [],
@@ -433,12 +427,12 @@
       "assignee": "Claude Code",
       "priority": "MEDIUM",
       "status": "PROPOSED",
-      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
       "depends_on": [
         "DKP-DEV-001"
       ],
       "acceptance": [
-        "Gate defined in MASTER_ROADMAP GPT.md §4"
+        "Gate defined in MASTER_ROADMAP_GPT.md §4"
       ],
       "components": [],
       "commits": [],
@@ -454,12 +448,12 @@
       "assignee": "Claude Code",
       "priority": "MEDIUM",
       "status": "PROPOSED",
-      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
       "depends_on": [
         "DKP-DEV-002"
       ],
       "acceptance": [
-        "Gate defined in MASTER_ROADMAP GPT.md §4"
+        "Gate defined in MASTER_ROADMAP_GPT.md §4"
       ],
       "components": [],
       "commits": [],
@@ -475,13 +469,13 @@
       "assignee": "Claude Code",
       "priority": "MEDIUM",
       "status": "PROPOSED",
-      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
       "depends_on": [
         "DKP-DEV-001",
         "DKP-DEV-002"
       ],
       "acceptance": [
-        "Gate defined in MASTER_ROADMAP GPT.md §4"
+        "Gate defined in MASTER_ROADMAP_GPT.md §4"
       ],
       "components": [],
       "commits": [],
@@ -497,12 +491,12 @@
       "assignee": "Claude Code",
       "priority": "MEDIUM",
       "status": "PROPOSED",
-      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
       "depends_on": [
         "DKP-DEV-008"
       ],
       "acceptance": [
-        "Gate defined in MASTER_ROADMAP GPT.md §4"
+        "Gate defined in MASTER_ROADMAP_GPT.md §4"
       ],
       "components": [],
       "commits": [],
@@ -518,12 +512,12 @@
       "assignee": "Claude Code",
       "priority": "MEDIUM",
       "status": "PROPOSED",
-      "description": "Planned by the master roadmap (MASTER_ROADMAP GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
       "depends_on": [
         "DKP-DEV-001"
       ],
       "acceptance": [
-        "Gate defined in MASTER_ROADMAP GPT.md §4"
+        "Gate defined in MASTER_ROADMAP_GPT.md §4"
       ],
       "components": [],
       "commits": [],
@@ -596,26 +590,34 @@
     },
     {
       "id": "DKP-LIC-001",
-      "title": "Choose the project license",
-      "assignee": "Founder",
+      "title": "Project license: AGPL-3.0-or-later",
+      "assignee": "Claude Code",
       "priority": "CRITICAL",
-      "status": "PROPOSED",
-      "description": "ADR 0006 recommends AGPL-3.0-or-later (docs CC BY-SA 4.0, contributions under DCO). Until decided the repository has no LICENSE.",
+      "status": "IMPLEMENTED",
+      "description": "Founder approved AGPL-3.0-or-later on 2026-12-01 (D-028). Implemented: official LICENSE text (gnu.org, SHA-256 checked), SPDX headers in all own source files, NOTICE, pyproject.toml metadata, legal notices in Help > About; README, MANIFESTO, ADR-0006, LICENSE_MATRIX updated.",
       "depends_on": [],
       "acceptance": [
-        "Founder decision recorded in DECISION_LOG and ADR 0006"
+        "Founder decision recorded in DECISION_LOG and ADR 0006",
+        "LICENSE is the unmodified official text; every own source file carries the SPDX identifier",
+        "Third-party licenses unchanged; dependency compatibility documented"
       ],
       "components": [
         "LICENSE",
-        "docs/architecture/adr/0006-project-license.md"
+        "NOTICE",
+        "pyproject.toml",
+        "docs/architecture/adr/0006-project-license.md",
+        "docs/LICENSE_MATRIX.md",
+        "dkpreadeditor/utils.py"
       ],
       "commits": [
         "bba78d0"
       ],
-      "tests": [],
+      "tests": [
+        "tests/test_license.py"
+      ],
       "verification": "",
       "limitations": [
-        "Agents must not add LICENSE without founder decision"
+        "Documentation license, DCO and trademark policy are still proposals (Q-004)"
       ]
     },
     {
@@ -845,16 +847,18 @@
     },
     {
       "id": "DKP-INFRA-003",
-      "title": "Pull-request workflow via gh",
+      "title": "Server-side protection of main on GitHub; optional gh authentication",
       "assignee": "Founder",
       "priority": "LOW",
       "status": "BLOCKED",
-      "description": "gh CLI is not authenticated; PRs cannot be created. Founder may run 'gh auth login' once. Protected main branch with required CI (roadmap §6) also needs this.",
+      "description": "main is not protected on GitHub (public API, 2026-12-01). Ready-to-import rulesets are in .github/rulesets/ (no bypass actors). Only the repository owner can import them (Settings > Rules > Rulesets > Import). Optional: 'gh auth login' for PR automation. Agents must not extract tokens.",
       "depends_on": [],
       "acceptance": [
-        "gh auth status OK"
+        "python tools/verify.py protection reports server protection configured"
       ],
-      "components": [],
+      "components": [
+        ".github/rulesets/"
+      ],
       "commits": [],
       "tests": [],
       "verification": "",
@@ -965,7 +969,7 @@
       "assignee": "Claude Code",
       "priority": "HIGH",
       "status": "IMPLEMENTED",
-      "description": "MASTER_ROADMAP GPT.md committed verbatim; MASTER_ROADMAP.md becomes the working edition with reconciliation, Phase 1 detail and roadmap change history; PROJECT_STATE schema v2; root docs.",
+      "description": "MASTER_ROADMAP_GPT.md committed verbatim; MASTER_ROADMAP.md becomes the working edition with reconciliation, Phase 1 detail and roadmap change history; PROJECT_STATE schema v2; root docs.",
       "depends_on": [],
       "acceptance": [
         "No previously approved requirement lost",
@@ -973,7 +977,7 @@
       ],
       "components": [
         "MASTER_ROADMAP.md",
-        "MASTER_ROADMAP GPT.md",
+        "MASTER_ROADMAP_GPT.md",
         "PROJECT_STATE.json"
       ],
       "commits": [
@@ -1041,6 +1045,74 @@
       "limitations": [
         "Server-side branch protection needs gh auth (DKP-INFRA-003)"
       ]
+    },
+    {
+      "id": "DKP-DOC-003",
+      "title": "Specifications archive: originals of founder and coordinator tasks",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "IMPLEMENTED",
+      "description": "docs/specifications/ is the canonical place for original specifications, additions, tasks and founder decisions (D-031). INDEX.md lists each document with ID, author, date, version, status, links and SHA-256. Root files moved with git mv; texts from dialogue saved verbatim.",
+      "depends_on": [],
+      "acceptance": [
+        "Every original indexed and unchanged (SHA-256)",
+        "No duplicate copies",
+        "Links to old paths updated"
+      ],
+      "components": [
+        "docs/specifications/"
+      ],
+      "commits": [],
+      "tests": [
+        "tests/test_specifications.py"
+      ],
+      "verification": "",
+      "limitations": [
+        "Founder's local untracked copy 'DKP OS z.ai.md' remains in the working copy root; identical to docs/specifications/DKP-RD-001_ZAI_TASK.md"
+      ]
+    },
+    {
+      "id": "DKP-INFRA-006",
+      "title": "Main branch protection beyond local hooks",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "IMPLEMENTED",
+      "description": "Coordinator requirement 2026-12-01 §5 (D-032): verify.py publish to main requires an acceptance file (ACCEPTED) besides full verification and CI; GitHub rulesets for main and release tags (.github/rulesets/); 'verify.py protection' checks server-side rules via the public API. Activation on GitHub requires the owner (DKP-INFRA-003).",
+      "depends_on": [
+        "DKP-INFRA-005"
+      ],
+      "acceptance": [
+        "Publishing to main without acceptance is rejected (test)",
+        "Rulesets require PR + CI on Windows and Linux, forbid deletion and force push, no bypass"
+      ],
+      "components": [
+        "tools/verify.py",
+        ".github/rulesets/"
+      ],
+      "commits": [],
+      "tests": [
+        "tests/test_verify.py"
+      ],
+      "verification": "",
+      "limitations": [
+        "Server rules are inactive until the owner imports them (DKP-INFRA-003)"
+      ]
     }
-  ]
+  ],
+  "closed_questions": [
+    {
+      "id": "Q-002",
+      "closed": "2026-12-01",
+      "decision": "D-030",
+      "answer": "Dikenocracy protocol documents must be read, displayed, edited and created correctly; canonical texts untouched; not built into system logic"
+    },
+    {
+      "id": "Q-003",
+      "closed": "2026-12-01",
+      "decision": "D-029",
+      "answer": "Local working copy + GitHub; local checkpoint backups before major reorganisation / irreversible ops, after each phase and after stable acceptance"
+    }
+  ],
+  "backups": [],
+  "backup_policy": "RECOVERY.md §2 (D-029): local checkpoints before major reorganisation or irreversible operations, after each phase, after stable acceptance; storage = local working copy + GitHub"
 }

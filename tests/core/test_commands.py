@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """DKP-DEV-001.02 — реестр команд и проверка параметров."""
 import json
 import threading

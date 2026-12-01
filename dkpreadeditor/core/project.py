@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Версионированная модель ресурсов и манифест проекта DKP (DKP-DEV-001.16, ТЗ §17–§18).
 
 Минимальная модель, на которую опираются будущие студии. Спецификация формата — docs/PROJECT_FORMAT.md.

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Целостность проверки и публикации (DKP-INFRA-005; у координатора — DKP-INFRA-001).
 
 Правила:
@@ -9,9 +11,12 @@
    отслеживаемые файлы не изменены — иначе проверялось не то, что будет опубликовано.
 3. Публикация (``publish``) отправляет только проверенный коммит. После ``git push`` проверяются код
    завершения и удалённая ссылка (``git ls-remote``) — она должна совпасть с отправленным SHA.
-4. Стабильная ветка ``main`` принимает только коммит с полной проверкой без пропусков и с успешным CI
-   на GitHub (ADR-0011). Ветки разработки (``phase-*``) принимают экспериментальные коммиты с
-   предупреждением.
+4. Стабильная ветка ``main`` принимает только коммит с полной проверкой без пропусков, с успешным CI
+   на GitHub и с файлом приёмки (``--acceptance``, отметка «ACCEPTED»): в ``main`` — только изменения,
+   прошедшие приёмку (ADR-0011, решение основателя 2026-12-01). Ветки разработки (``phase-*``)
+   принимают экспериментальные коммиты с предупреждением.
+7. Локальный хук — не единственная защита ``main``: правила для сервера лежат в ``.github/rulesets/``
+   (импортирует владелец репозитория), ``verify.py protection`` проверяет их наличие по публичному API.
 5. Стабильный тег ``vX.Y.Z`` — только при наличии файла приёмки в коммите (ADR-0011). Кандидаты
    ``vX.Y.Z-rc.N`` — после полной проверки.
 6. pre-push hook (``.githooks/pre-push``) не даёт обойти инструмент: прямой push в ``main``, стабильные
@@ -21,6 +26,7 @@
     python tools/verify.py publish --branch phase-1-foundation
     python tools/verify.py release-tag --tag v1.5.0-rc.1 [--acceptance docs/reviews/…/ACCEPTANCE.md]
     python tools/verify.py install-hooks
+    python tools/verify.py protection [--branch main]   серверная защита на GitHub (сеть)
 Глобальная опция ``--root DIR`` — корень репозитория (для тестов инструмента).
 Только стандартная библиотека.
 """
@@ -241,6 +247,54 @@ def cmd_tests(a):
     return 1
 
 
+def check_acceptance(root, path, required_word):
+    """Файл приёмки должен входить в публикуемый коммит и содержать нужную отметку."""
+    if not path:
+        return False
+    shown = git(root, "show", f"HEAD:{path}", check=False)
+    return shown.returncode == 0 and required_word in shown.stdout
+
+
+# ------------------------------------------------------------------ серверная защита (GitHub)
+def fetch_json(url):
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "dkp-verify"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.load(resp)
+
+
+def server_protection(slug, branch=STABLE_BRANCH, fetch=None):
+    """Состояние защиты ветки на GitHub по публичному API (без авторизации):
+    {"protected": bool, "rules": [типы правил наборов]}. Настройки защиты читает только администратор,
+    поэтому видно лишь факт защиты и действующие правила наборов (rulesets)."""
+    fetch = fetch or fetch_json
+    b = fetch(f"https://api.github.com/repos/{slug}/branches/{branch}")
+    rules = fetch(f"https://api.github.com/repos/{slug}/rules/branches/{branch}")
+    return {"protected": bool(b.get("protected")), "rules": sorted({r.get("type") for r in rules or []})}
+
+
+REQUIRED_SERVER_RULES = {"deletion", "non_fast_forward", "pull_request", "required_status_checks"}
+
+
+def protection_problems(state):
+    missing = REQUIRED_SERVER_RULES - set(state["rules"])
+    if not state["protected"] and not state["rules"]:
+        return ["защита ветки на GitHub не настроена (правила — .github/rulesets/, DKP-INFRA-003)"]
+    return [f"на GitHub нет правил: {', '.join(sorted(missing))}"] if missing else []
+
+
+def cmd_protection(a):
+    slug = github_slug(a.root)
+    if not slug:
+        raise Fail("удалённый репозиторий не на GitHub")
+    state = server_protection(slug, a.branch)
+    print(f"{slug}:{a.branch} protected={state['protected']} rules={state['rules'] or '—'}")
+    problems = protection_problems(state)
+    for p in problems:
+        print("ВНИМАНИЕ:", p)
+    print("ИТОГ:", "серверная защита настроена" if not problems else "только локальная защита (pre-push hook)")
+    return 1 if problems else 0
+
+
 def cmd_publish(a):
     root = Path(a.root)
     if not tracked_clean(root):
@@ -249,7 +303,16 @@ def cmd_publish(a):
     require_ci = a.branch == STABLE_BRANCH and not a.no_ci_check
     if a.no_ci_check and github_slug(root):
         raise Fail("--no-ci-check недопустим для репозитория на GitHub")
+    if a.branch == STABLE_BRANCH and not check_acceptance(root, a.acceptance, "ACCEPTED"):
+        raise Fail(f"в {STABLE_BRANCH} — только изменения, прошедшие приёмку (решение основателя 2026-12-01, "
+                   "ADR-0011): укажите --acceptance с файлом приёмки в коммите, содержащим «ACCEPTED»")
     rec = check_publishable(root, a.branch, sha, require_ci)
+    if a.branch == STABLE_BRANCH and github_slug(root):
+        try:
+            for p in protection_problems(server_protection(github_slug(root))):
+                print("предупреждение:", p)
+        except OSError as e:
+            print(f"предупреждение: не удалось проверить серверную защиту ({e})")
     if a.branch != STABLE_BRANCH and rec["skips"]:
         print("предупреждение: в проверке есть пропущенные тесты:", len(rec["skips"]))
     scan_outgoing(root, a.remote, a.branch)
@@ -337,7 +400,11 @@ def main(argv=None):
     p.add_argument("--branch", required=True)
     p.add_argument("--remote", default="origin")
     p.add_argument("--no-ci-check", action="store_true", help="только для репозиториев не на GitHub (тесты)")
+    p.add_argument("--acceptance", help="файл приёмки в коммите (обязателен для main)")
     p.set_defaults(fn=cmd_publish)
+    s = sub.add_parser("protection", help="проверить серверную защиту ветки на GitHub")
+    s.add_argument("--branch", default=STABLE_BRANCH)
+    s.set_defaults(fn=cmd_protection)
     r = sub.add_parser("release-tag")
     r.add_argument("--tag", required=True)
     r.add_argument("--acceptance")

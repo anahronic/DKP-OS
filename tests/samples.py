@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Генераторы синтетических тестовых документов.
 
 Все документы создаются программно во временной папке теста и не содержат реальных данных.

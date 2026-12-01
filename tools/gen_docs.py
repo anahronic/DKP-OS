@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Генерация документов из реестров кода.
 
 * docs/FORMAT_REGISTRY.md — реестр форматов (core/formats.py)

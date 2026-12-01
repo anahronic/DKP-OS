@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Единая модель вкладки (DKP-DEV-001.05).
 
 Каждая вкладка (студия) выполняет протокол ``TabProtocol``:

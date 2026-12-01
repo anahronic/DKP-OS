@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Сканер содержимого на секреты и личные данные (DKP-INFRA-005)."""
 import sys
 from pathlib import Path
@@ -56,3 +58,23 @@ def test_repository_content_is_clean():
     """Все отслеживаемые файлы проекта проходят сканирование содержимого."""
     found = ss.scan_paths(ss.tracked_files(ROOT), ROOT)
     assert found == [], found
+
+
+def _zip(files):
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+def test_scans_inside_archives():
+    """Архив публикуется вместе с содержимым: секрет внутри zip (и вложенного zip) — находка."""
+    inner = _zip({"notes.txt": "ok\n" + FAKES["github-token"] + "\n"})
+    outer = _zip({"README.md": "clean\n", "nested.zip": inner, "img.bin": b"\x00\x01binary"})
+    found = ss.scan_bytes(outer, "pkg.zip")
+    assert found == [("pkg.zip!nested.zip!notes.txt", 2, "github-token")]
+    assert ss.scan_bytes(_zip({"a.txt": "clean"}), "c.zip") == []
+    assert ss.scan_bytes(b"PK\x03\x04broken", "bad.zip") == [("bad.zip", 0, "unreadable-archive")]

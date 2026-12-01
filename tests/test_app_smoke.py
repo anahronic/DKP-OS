@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Smoke-тесты уровня приложения: главное окно, открытие всех поддерживаемых форматов,
 правка, сохранение через логику окна, повторное открытие, история версий.
 """

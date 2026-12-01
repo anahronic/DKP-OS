@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Перевод интерфейса. Исходный язык — русский; строки интерфейса в коде обёрнуты в _t(...).
 
 Словари — модули ``lang_<код>.py``: STRINGS — точные строки, TEMPLATES — шаблоны f-строк, где {0},

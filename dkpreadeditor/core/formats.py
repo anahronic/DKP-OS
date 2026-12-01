@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Реестр форматов и распознавание файлов (ТЗ §6, DKP-DEV-001.03).
 
 Формат описывается ``FormatInfo``: расширения, MIME, категория, сигнатура (функция-распознаватель)

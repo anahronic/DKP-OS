@@ -55,6 +55,9 @@ tests/_out/
 /*.mobi
 /*.azw3
 /*.tex
+# Archives delivered by other agents (DKP-RD-*.zip, DKP-QA-*.zip, handoff packages) are separate
+# artifacts: their content is taken into docs/ only through the intake procedure.
+/*.zip
 
 # --- OS / editors -----------------------------------------------------------
 Thumbs.db

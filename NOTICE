@@ -1,0 +1,31 @@
+DKP OS / DKPReadEditor
+Copyright (C) 2026 DKP OS contributors
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU Affero General Public License as published by the Free Software Foundation, either version 3
+of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+Affero General Public License for more details.
+
+The full license text is in the file LICENSE and at <https://www.gnu.org/licenses/agpl-3.0.html>.
+Source code: <https://github.com/anahronic/DKP-OS>.
+
+The license applies to the project's own code. Third-party components keep their own licenses and
+are NOT included in this repository; they are installed separately (pip) or downloaded by the
+application at the user's request:
+
+  * PyMuPDF / MuPDF (Artifex) ......... AGPL-3.0 or Artifex commercial license
+  * Qt 6 / PySide6, shiboken6 .......... LGPL-3.0 (dynamic linking)
+  * pyHanko, python-docx .............. MIT
+  * lxml ............................... BSD-3-Clause
+  * olefile ............................ BSD-2-Clause
+  * Pillow ............................. MIT-CMU (HPND)
+  * cryptography ....................... Apache-2.0 or BSD-3-Clause
+  * Tectonic (downloaded on demand) .... MIT
+
+The complete list, including transitive dependencies and compatibility notes, is in
+docs/LICENSE_MATRIX.md. Official DKP OS releases are distributed free of charge, without
+advertising, mandatory subscriptions or artificial feature restrictions (MANIFESTO.md).

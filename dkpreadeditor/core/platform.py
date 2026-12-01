@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Слой платформы: всё, что зависит от операционной системы (DKP-DEV-001.10, KL-009, ADR-0004).
 
 Код приложения не обращается к ``%APPDATA%``, ``%WINDIR%\\Fonts``, ``ctypes.windll`` и т.п. напрямую —

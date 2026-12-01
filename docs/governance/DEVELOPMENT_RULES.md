@@ -1,11 +1,11 @@
 # Правила совместной разработки
 
-Командный процесс (Governance amendment в `DKP OS.md`). Правила для отдельного агента — Git, тесты,
+Командный процесс (Governance amendment в [DKP-OS.md](../specifications/DKP-OS.md)). Правила для отдельного агента — Git, тесты,
 совместимость, полномочия — в [AGENTS.md](../../AGENTS.md). Этот документ их не повторяет.
 
-## Приоритет источников (MASTER_ROADMAP GPT §2)
+## Приоритет источников (MASTER_ROADMAP_GPT §2)
 Явные решения основателя > принятые ADR и манифест > утверждённая дорожная карта
-([MASTER_ROADMAP GPT.md](../../MASTER_ROADMAP%20GPT.md) и рабочая редакция
+([MASTER_ROADMAP_GPT.md](../specifications/MASTER_ROADMAP_GPT.md) и рабочая редакция
 [MASTER_ROADMAP.md](../../MASTER_ROADMAP.md)) и требования задачи > локальные решения разработчика.
 Конфликт фиксируется (DECISION_LOG) и передаётся на решение. Прошлое решение не переписывается без
 статуса SUPERSEDED.

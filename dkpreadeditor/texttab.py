@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Вкладка текстового документа: Word (DOCX/DOC), ODT, RTF, HTML и простой текст."""
 import math
 import os

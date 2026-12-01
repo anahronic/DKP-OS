@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Сканирование СОДЕРЖИМОГО публикуемых материалов на секреты и личные данные (DKP-INFRA-005).
 
 Наличие файла в Git не гарантирует отсутствия конфиденциальных данных, поэтому проверяется текст,
@@ -57,10 +59,28 @@ def scan_text(text: str, name: str = "") -> list[tuple[str, int, str]]:
     return found
 
 
-def scan_bytes(data: bytes, name: str = "") -> list[tuple[str, int, str]]:
+def scan_bytes(data: bytes, name: str = "", _depth: int = 0) -> list[tuple[str, int, str]]:
+    if data[:4] == b"PK\x03\x04" and _depth < 3:
+        return scan_zip(data, name, _depth)  # содержимое архивов тоже публикуется — проверяем его
     if b"\x00" in data[:8192] or len(data) > MAX_BYTES:
         return []  # двоичные и очень большие файлы — не текст
     return scan_text(data.decode("utf-8", "replace"), name)
+
+
+def scan_zip(data: bytes, name: str, depth: int = 0) -> list[tuple[str, int, str]]:
+    """Проверить текстовые файлы внутри zip (в том числе вложенных). Повреждённый архив — находка."""
+    import io
+    import zipfile
+    found = []
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for info in z.infolist():
+                if info.is_dir() or info.file_size > MAX_BYTES:
+                    continue
+                found += scan_bytes(z.read(info), f"{name}!{info.filename}", depth + 1)
+    except (zipfile.BadZipFile, RuntimeError, NotImplementedError):
+        found.append((name, 0, "unreadable-archive"))
+    return found
 
 
 def tracked_files(root: Path = ROOT) -> list[str]:

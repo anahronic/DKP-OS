@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Общая инфраструктура тестов DKPReadEditor / DKP OS (контур Testing).
 
 * Изолированный профиль: DKP_PROFILE_DIR указывает на временную папку ДО импорта пакета,

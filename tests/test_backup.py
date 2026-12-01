@@ -1,4 +1,6 @@
-"""DKP-INFRA-004 — резервное копирование и проверка восстановления (MASTER_ROADMAP GPT §8)."""
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""DKP-INFRA-004 — резервное копирование и проверка восстановления (MASTER_ROADMAP_GPT §8)."""
 import json
 import subprocess
 import sys

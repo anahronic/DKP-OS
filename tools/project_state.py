@@ -1,6 +1,8 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Единый машиночитаемый реестр состояния проекта (PROJECT_STATE.json, схема 2) и сводки из него.
 
-Governance §14 и MASTER_ROADMAP GPT §7: человекочитаемое состояние не противоречит машиночитаемому.
+Governance §14 и MASTER_ROADMAP_GPT §7: человекочитаемое состояние не противоречит машиночитаемому.
 PROJECT_STATE.md и docs/governance/TASK_REGISTRY.md генерируются из PROJECT_STATE.json и вручную не
 редактируются. ``last_verified_sha`` — уже существующий проверенный коммит, а не тот, в котором
 записывается сам файл. Только стандартная библиотека.
@@ -123,8 +125,8 @@ def render_state(d):
             f"(передача: [{prev.get('handoff')}]({prev.get('handoff')})).\n") if prev else "",
            f"**Следующее действие:** {d['next_action']}\n",
            f"**Baseline:** `{d['baseline_sha']}` · **Последний проверенный коммит:** `{d['last_verified_sha']}`\n",
-           f"Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [{rm.get('baseline', 'MASTER_ROADMAP GPT.md')}]"
-           f"(MASTER_ROADMAP%20GPT.md) v{rm.get('baseline_version', '?')}; рабочая редакция — "
+           f"Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [{Path(rm.get('baseline', 'docs/specifications/MASTER_ROADMAP_GPT.md')).name}]"
+           f"({rm.get('baseline', 'docs/specifications/MASTER_ROADMAP_GPT.md')}) v{rm.get('baseline_version', '?')}; рабочая редакция — "
            f"[MASTER_ROADMAP.md](MASTER_ROADMAP.md) v{rm.get('working_version', '?')}. Все задачи — "
            "[docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — "
            "[RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.\n",

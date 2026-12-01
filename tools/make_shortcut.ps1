@@ -1,4 +1,6 @@
-﻿# Ярлык DKPReadEditor.lnk с иконкой Dikenocracy (запуск без консоли через pythonw.exe).
+﻿# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Ярлык DKPReadEditor.lnk с иконкой Dikenocracy (запуск без консоли через pythonw.exe).
 # В ярлык записывается AppUserModelID "DKPReadEditor.App" — тот же, что задаёт main.py,
 # поэтому ярлык, закреплённый на панели задач, и запущенное окно объединяются в одну кнопку.
 # Ярлык запускает контур Stable через tools\contours.py (docs\adr\0005): если стабильная версия

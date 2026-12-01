@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Чтение и запись текстовых документов: DOCX, DOC (только текст), ODT, RTF, HTML и простой текст.
 
 Все «богатые» форматы читаются в промежуточную модель (список абзацев и таблиц), из которой

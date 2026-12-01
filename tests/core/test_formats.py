@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """DKP-DEV-001.03 — реестр форматов и распознавание по сигнатурам."""
 import io
 import shutil

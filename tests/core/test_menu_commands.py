@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """DKP-DEV-001.06 — действия меню выполняются через реестр команд."""
 import pytest
 from PySide6.QtGui import QAction

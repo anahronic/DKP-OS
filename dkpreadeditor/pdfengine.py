@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Фасад PDF/MuPDF-движка (ADR-0007, DKP-DEV-001.14).
 
 **Единственное место импорта PyMuPDF в приложении.** Остальные модули получают движок отсюда

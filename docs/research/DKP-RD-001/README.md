@@ -4,7 +4,7 @@
 |------|----------|
 | Исполнитель | Z.ai |
 | Статус | ASSIGNED (см. `PROJECT_STATE.json`) |
-| Задание | [TASK.md](TASK.md) — копия задания основателя, без изменений; сохранено в репозитории по Governance §3 и §7 |
+| Задание | [DKP-RD-001_ZAI_TASK.md](../../specifications/DKP-RD-001_ZAI_TASK.md) — оригинал задания (каноническое место — `docs/specifications/`) |
 | Ожидаемый результат | архив `DKP-RD-001.zip`: `DKP-RD-001_REPORT.md`, `ENGINE_REGISTRY.xlsx`, `ENGINE_INTEGRATION_MATRIX.csv`, `ENGINE_ADAPTER_PROPOSAL.md`, `LICENSE_COMPATIBILITY.md`, `ENGINE_PROTOTYPES/`, `RECOMMENDATIONS.md`, `HANDOFF.md` |
 | Связано | ADR-0002 (стратегия движков), ADR-0006 (лицензия), DKP-ARCH-001 |
 

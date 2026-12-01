@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Реестр обработчиков: какая студия открывает какой формат (DKP-DEV-001.04).
 
 Студия регистрирует ``Handler``. ``HandlerRegistry.open(host, path)`` распознаёт формат через реестр

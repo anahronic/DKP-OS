@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Электронные книги для редактора: чтение FB2/EPUB (и любых книг MuPDF — MOBI и т.п.) в
 QTextDocument и запись QTextDocument в EPUB 3 / FB2.
 

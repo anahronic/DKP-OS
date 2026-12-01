@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """DKP-DEV-001.18 — безопасное сохранение: сбой посреди записи не портит существующий файл
 и не оставляет временных файлов. Сбой моделируется исключением внутри писателя."""
 import os

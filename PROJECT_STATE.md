@@ -2,7 +2,7 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-11-30 · **Версия:** 1.4.1 · **Стабильный тег:** `v1.4.1` (b4a6314, 2026-11-30) — Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)
+**Обновлено:** 2026-12-01 · **Версия:** 1.4.1 · **Стабильный тег:** `v1.4.1` (b4a6314, 2026-11-30) — Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)
 
 **Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
 Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
@@ -11,7 +11,7 @@
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `38be3fa9821621608ae7bcb6527f0f1458b6d422`
 
-Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP GPT.md](MASTER_ROADMAP%20GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.2. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
+Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP_GPT.md](docs/specifications/MASTER_ROADMAP_GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.3. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
 
 ## Последний прогон тестов
 
@@ -36,7 +36,7 @@
 | `DKP-RD-001` | Feasibility of integrating professional open-source engines | Z.ai | HIGH | **ASSIGNED** |
 | `DKP-ARCH-001` | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **ASSIGNED** |
 | `DKP-QA-001` | Independent audit of Phase 1 | Z.ai | HIGH | **ASSIGNED** |
-| `DKP-LIC-001` | Choose the project license | Founder | CRITICAL | **PROPOSED** |
+| `DKP-LIC-001` | Project license: AGPL-3.0-or-later | Claude Code | CRITICAL | **IMPLEMENTED** |
 | `DKP-BUG-001` | KL-004: password-protected PDF could not be opened (infinite prompt) | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-BUG-002` | KL-005: timers accessed a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-BUG-003` | KL-006 (security): editing a protected PDF and saving removed its password | Claude Code | CRITICAL | **IMPLEMENTED** |
@@ -46,7 +46,7 @@
 | `DKP-BUG-007` | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **PROPOSED** |
 | `DKP-INFRA-001` | Test infrastructure and CI | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-INFRA-002` | Stable / Development / Testing contours | Claude Code | HIGH | **IMPLEMENTED** |
-| `DKP-INFRA-003` | Pull-request workflow via gh | Founder | LOW | **BLOCKED** |
+| `DKP-INFRA-003` | Server-side protection of main on GitHub; optional gh authentication | Founder | LOW | **BLOCKED** |
 | `DKP-SEC-001` | Network and telemetry audit of 1.4 | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-DOC-001` | Multi-agent governance infrastructure | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-REL-001` | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** |
@@ -54,6 +54,8 @@
 | `DKP-DOC-002` | Integrate the architect's master roadmap v1.0 | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-INFRA-004` | Backup and disaster recovery (master roadmap §8) | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-INFRA-005` | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **IMPLEMENTED** |
+| `DKP-DOC-003` | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **IMPLEMENTED** |
+| `DKP-INFRA-006` | Main branch protection beyond local hooks | Claude Code | HIGH | **IMPLEMENTED** |
 
 ### Подзадачи `DKP-DEV-001`
 
@@ -77,17 +79,15 @@
 | `DKP-DEV-001.16` | Versioned resource model and project manifest (minimal, schema-versioned) | IMPLEMENTED |
 | `DKP-DEV-001.17` | Handler isolation: a failing studio/handler cannot crash the shell | IMPLEMENTED |
 | `DKP-DEV-001.18` | Safe (atomic) saving audit for every writer; crash/state recovery checks | IMPLEMENTED |
+| `DKP-DEV-001.19` | Dikenocracy protocol documents: compatibility check and regression tests (Q-002) | APPROVED |
 
 ## Блокирующие проблемы
 
-* **BLK-001** — Project license not chosen: without LICENSE the public code is not legally free software (KL-015) (ждёт: founder; задача `DKP-LIC-001`)
 * **BLK-002** — Phase 2 requires founder approval after DKP-QA-001 and DKP-ARCH-001 (ждёт: founder; задача `DKP-DEV-002`)
 
 ## Непринятые ADR и открытые вопросы
 
-* **ADR-0006** — ожидает решения
-* **Q-002** — What are 'Dikenocracy protocols' (spec §3)? No dedicated handling exists in code → решает: founder ([docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md))
-* **Q-003** — Backup schedule, retention and storage location (cloud / offline media) — roadmap §8.2 → решает: founder ([RECOVERY.md](RECOVERY.md))
+* **Q-004** — ADR-0006 proposals not covered by the license decision: documentation license (CC BY-SA 4.0), contributions under DCO, trademark policy for 'DKP OS' / 'Dikenocracy' → решает: founder ([docs/architecture/adr/0006-project-license.md](docs/architecture/adr/0006-project-license.md))
 
 ## Передачи результатов (handoff)
 

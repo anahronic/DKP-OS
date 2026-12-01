@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """История изменений: версии файлов в отдельном файле .dkp-history.sqlite в папке проекта.
 
 Версия записывается при каждом сохранении (ручном и автосохранении). Автосохранения, сделанные

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Запуск DKPReadEditor: python main.py [файл ...]"""
 import os
 import sys

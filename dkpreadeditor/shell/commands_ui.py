@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Привязка действий интерфейса к реестру команд (DKP-DEV-001.06, ADR-0003).
 
 QAction не вызывает слот напрямую: ``bind(action, id)`` превращает его срабатывание в
