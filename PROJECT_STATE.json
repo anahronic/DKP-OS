@@ -14,7 +14,9 @@
     "id": "phase-1",
     "title": "Phase 1 — Universal Foundation",
     "task": "DKP-DEV-001",
-    "branch": "phase-1-foundation"
+    "branch": "phase-1-foundation",
+    "status": "UNDER_REVIEW",
+    "release_candidate": "v1.5.0-rc.1"
   },
   "previous_phase": {
     "id": "phase-0",
@@ -30,22 +32,27 @@
     "acceptance": "Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)"
   },
   "baseline_sha": "919c38a924e8522b1c3af16be878c2cddff850f1",
-  "last_verified_sha": "38be3fa9821621608ae7bcb6527f0f1458b6d422",
+  "last_verified_sha": "3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d",
   "last_test_summary": {
-    "date": "2026-11-30",
-    "commit": "38be3fa",
-    "environment": "Windows 10 22H2, Python 3.12.10, PySide6 6.11.2 (local, incl. network/slow)",
-    "total": 315,
-    "passed": 313,
+    "date": "2026-12-01",
+    "commit": "3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d",
+    "environment": "Windows 10 22H2, Python 3.12.10, PySide6 6.11.2, PyMuPDF 1.28.2 (local, full scope incl. network)",
+    "total": 377,
+    "passed": 375,
     "failed": 0,
     "xfailed": 2,
     "skipped": 0,
     "ci": {
-      "commit": "38be3fa",
+      "commit": "3e22995",
       "conclusion": "success",
       "platform": "windows-latest + ubuntu-latest",
       "scope": "not network"
-    }
+    },
+    "errors": 0,
+    "xpassed": 0,
+    "warnings": 2,
+    "warnings_note": "third-party DeprecationWarnings (pyhanko-certvalidator KL-019, oscrypto utcnow)",
+    "xfail_note": "strict xfail for pre-existing defects KL-002, KL-003"
   },
   "pending_adr": [],
   "open_questions": [
@@ -56,13 +63,21 @@
       "decides": "founder"
     }
   ],
-  "next_action": "DKP-DEV-001.15 — full regression, CI Windows+Linux, manual UI checks, docs by fact, rc tag, DKP-DEV-001_HANDOFF.md, DKP-DEV-001.zip and DKP-QA-001.zip; Phase 1 -> UNDER_REVIEW; no merge into main before audit, acceptance and founder approval",
+  "next_action": "Await DKP-QA-001 (Z.ai) and DKP-ARCH-001 (ChatGPT) on 3e22995b4f. Founder: import .github/rulesets (DKP-INFRA-003), paste PR #1 description (docs/handoffs/DKP-DEV-001_PR.md), manual checklist, Q-004. No merge into main and no Phase 2 without founder approval.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
       "file": "docs/handoffs/DKP-DEV-000_HANDOFF.md",
       "sha": "985f44cd0e2140bb302f6a31bed2ad10d5543a89",
       "package": "dist/DKP-DEV-000.zip (local, not in git)"
+    },
+    {
+      "task": "DKP-DEV-001",
+      "file": "docs/handoffs/DKP-DEV-001_HANDOFF.md",
+      "sha": "3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d",
+      "package": "dist/DKP-DEV-001.zip and dist/DKP-QA-001.zip (local, not in git; built from the handoff commit)",
+      "report": "docs/reports/PHASE_1_REPORT.md",
+      "audit_package": "docs/reviews/DKP-QA-001/"
     }
   ],
   "roadmap": {
@@ -137,13 +152,13 @@
     {
       "id": "M-1",
       "title": "Phase 1 core: events, commands, formats, handlers, tab protocol (DKP-DEV-001.01–.05)",
-      "status": "APPROVED",
+      "status": "UNDER_REVIEW",
       "criteria": "all tests green, open_path uses handler registry"
     },
     {
       "id": "M-2",
-      "title": "Phase 1 complete, release v1.5.0, DKP-QA-001 package",
-      "status": "APPROVED",
+      "title": "Phase 1 complete: release candidate v1.5.0-rc.1, DKP-QA-001 package (stable v1.5.0 after acceptance)",
+      "status": "UNDER_REVIEW",
       "criteria": "MASTER_ROADMAP Phase 1 criteria"
     },
     {
@@ -214,7 +229,7 @@
       "title": "Phase 1 — Universal Foundation",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "IN_PROGRESS",
+      "status": "UNDER_REVIEW",
       "description": "Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression. Extended by the master roadmap v1.0: versioned resource model and project manifest, handler isolation, safe saving and state recovery (subtasks .16-.18).",
       "depends_on": [
         "DKP-DEV-000"
@@ -229,107 +244,113 @@
         "dkpreadeditor/mainwindow.py",
         "dkpreadeditor/studios/"
       ],
-      "commits": [],
-      "tests": [],
-      "verification": "",
+      "commits": [
+        "3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d"
+      ],
+      "tests": [
+        "tests/ (377: 375 passed, 2 strict xfail)"
+      ],
+      "verification": "Level 1: tools/verify.py tests --scope full on 3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d passed; CI success. Level 2 (DKP-QA-001) and Level 3 (DKP-ARCH-001) pending.",
       "limitations": [
-        "DKP-DEV-001.06: annotation tool actions (QActionGroup), stamp/sign/recent/tools submenus and toolbar widgets are not yet commands"
+        "Annotation tools, shared toolbar, history/autosave remain in MainWindow (KL-016)",
+        "Document, LaTeX and book studios are thin adapters to 1.4 tabs",
+        "Manual checklist items needing a real screen not performed (PHASE_1_REPORT §4)"
       ],
       "subtasks": [
         {
           "id": "DKP-DEV-001.01",
           "title": "Event bus (core/events.py)",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.02",
           "title": "Command registry (core/commands.py)",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.03",
           "title": "Format registry with signature detection (core/formats.py)",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.04",
           "title": "Handler registry; open_path via registry (core/handlers.py)",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.05",
           "title": "Unified tab protocol (core/tabs.py)",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.06",
           "title": "Commands for existing File/Edit/View/PDF actions",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.07",
           "title": "Split MainWindow; PDF operations into studios/pdf",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.08",
           "title": "Contextual toolbars declared by studios",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.09",
           "title": "Command palette",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.10",
           "title": "Platform layer (core/platform.py), Linux CI",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.11",
           "title": "RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.12",
           "title": "Universal workspace prototype (docks, file tree, log, session restore)",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.13",
           "title": "AI readiness: command JSON schemas, permission model, agent filter",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.14",
           "title": "PDF backend facade, import pymupdf (KL-011)",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.15",
           "title": "Full regression, docs, release tag, DKP-QA-001 package",
-          "status": "APPROVED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.16",
           "title": "Versioned resource model and project manifest (minimal, schema-versioned)",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.17",
           "title": "Handler isolation: a failing studio/handler cannot crash the shell",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.18",
           "title": "Safe (atomic) saving audit for every writer; crash/state recovery checks",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         },
         {
           "id": "DKP-DEV-001.19",
           "title": "Dikenocracy protocol documents: compatibility check and regression tests (Q-002)",
-          "status": "IMPLEMENTED"
+          "status": "UNDER_REVIEW"
         }
       ]
     },
@@ -593,7 +614,7 @@
       "title": "Project license: AGPL-3.0-or-later",
       "assignee": "Claude Code",
       "priority": "CRITICAL",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "Founder approved AGPL-3.0-or-later on 2026-12-01 (D-028). Implemented: official LICENSE text (gnu.org, SHA-256 checked), SPDX headers in all own source files, NOTICE, pyproject.toml metadata, legal notices in Help > About; README, MANIFESTO, ADR-0006, LICENSE_MATRIX updated.",
       "depends_on": [],
       "acceptance": [
@@ -721,7 +742,7 @@
       "title": "KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "Scheduled in DKP-DEV-001.11.",
       "depends_on": [
         "DKP-DEV-001"
@@ -947,7 +968,7 @@
       "title": "KL-020: LaTeX preview rendered a closed PDF after tab close",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "Pre-existing in 1.4 (same class as KL-005). Found in Phase 1 as an intermittent teardown error of the slow LaTeX test; commit 0a9fb4a was pushed while that run showed '1 error' and its message omitted it.",
       "depends_on": [],
       "acceptance": [
@@ -968,7 +989,7 @@
       "title": "Integrate the architect's master roadmap v1.0",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "MASTER_ROADMAP_GPT.md committed verbatim; MASTER_ROADMAP.md becomes the working edition with reconciliation, Phase 1 detail and roadmap change history; PROJECT_STATE schema v2; root docs.",
       "depends_on": [],
       "acceptance": [
@@ -994,7 +1015,7 @@
       "title": "Backup and disaster recovery (master roadmap §8)",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "tools/backup.py (git bundle --all, SHA-256, manifest, uncommitted patch, verify, restore test), RECOVERY.md (disaster recovery, AI context recovery, contours). Schedule and storage location await founder decision (Q-003).",
       "depends_on": [],
       "acceptance": [
@@ -1019,7 +1040,7 @@
       "title": "Test execution and publication integrity (coordinator ref: DKP-INFRA-001)",
       "assignee": "Claude Code",
       "priority": "CRITICAL",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "Exit codes of critical commands are preserved (pipefail / tools); a test run counts as passed only if pytest exit code is 0 and the report has no failures, errors or unexpected passes; publication to main only for verified commits (pre-push hook + tools/verify.py); push verified via exit code and remote ref; handoff packages built from a commit with content secret scanning. ID differs from the coordinator's DKP-INFRA-001 because that ID is already used (D-024).",
       "depends_on": [
         "DKP-INFRA-001"
@@ -1051,7 +1072,7 @@
       "title": "Specifications archive: originals of founder and coordinator tasks",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "docs/specifications/ is the canonical place for original specifications, additions, tasks and founder decisions (D-031). INDEX.md lists each document with ID, author, date, version, status, links and SHA-256. Root files moved with git mv; texts from dialogue saved verbatim.",
       "depends_on": [],
       "acceptance": [
@@ -1076,7 +1097,7 @@
       "title": "Main branch protection beyond local hooks",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "IMPLEMENTED",
+      "status": "UNDER_REVIEW",
       "description": "Coordinator requirement 2026-12-01 §5 (D-032): verify.py publish to main requires an acceptance file (ACCEPTED) besides full verification and CI; GitHub rulesets for main and release tags (.github/rulesets/); 'verify.py protection' checks server-side rules via the public API. Activation on GitHub requires the owner (DKP-INFRA-003).",
       "depends_on": [
         "DKP-INFRA-005"
@@ -1121,6 +1142,15 @@
       "location": "local, outside the repository (E:/DKP-OS-backups)",
       "file": "DKP-OS-20261201T143805Z-254e95ffb5.bundle",
       "sha256": "ba83dd62b17b548f9b6bb2308f3d5491d438e03509cd4922e4aef58a08046ea4",
+      "verified": "tools/backup.py verify: OK"
+    },
+    {
+      "date": "2026-12-01",
+      "commit": "3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d",
+      "reason": "end of Phase 1 implementation (D-029), tag v1.5.0-rc.1; includes patch of the handoff documents",
+      "location": "local, outside the repository (E:/DKP-OS-backups)",
+      "file": "DKP-OS-20261201T151041Z-3e22995b4f.bundle",
+      "sha256": "d7f1eebb07171af4de1f6356bc277590874843f8574d6eff774b3fd705d360b2",
       "verified": "tools/backup.py verify: OK"
     }
   ],

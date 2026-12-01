@@ -7,7 +7,7 @@
 | ID | Задача | Исполнитель | Приоритет | Статус | Зависит от |
 |----|--------|-------------|-----------|--------|------------|
 | [`DKP-DEV-000`](#dkp-dev-000) | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** | — |
-| [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **IN_PROGRESS** | `DKP-DEV-000` |
+| [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-DEV-000` |
 | [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Development environment and AI agents | Claude Code | HIGH | **BLOCKED** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
 | [`DKP-DEV-003`](#dkp-dev-003) | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-001`, `DKP-DEV-002` |
 | [`DKP-DEV-004`](#dkp-dev-004) | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-003`, `DKP-RD-001` |
@@ -20,12 +20,12 @@
 | [`DKP-RD-001`](#dkp-rd-001) | Feasibility of integrating professional open-source engines | Z.ai | HIGH | **ASSIGNED** | — |
 | [`DKP-ARCH-001`](#dkp-arch-001) | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **ASSIGNED** | `DKP-DEV-000`, `DKP-DEV-001`, `DKP-RD-001` |
 | [`DKP-QA-001`](#dkp-qa-001) | Independent audit of Phase 1 | Z.ai | HIGH | **ASSIGNED** | `DKP-DEV-001` |
-| [`DKP-LIC-001`](#dkp-lic-001) | Project license: AGPL-3.0-or-later | Claude Code | CRITICAL | **IMPLEMENTED** | — |
+| [`DKP-LIC-001`](#dkp-lic-001) | Project license: AGPL-3.0-or-later | Claude Code | CRITICAL | **UNDER_REVIEW** | — |
 | [`DKP-BUG-001`](#dkp-bug-001) | KL-004: password-protected PDF could not be opened (infinite prompt) | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-BUG-002`](#dkp-bug-002) | KL-005: timers accessed a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** | — |
 | [`DKP-BUG-003`](#dkp-bug-003) | KL-006 (security): editing a protected PDF and saving removed its password | Claude Code | CRITICAL | **IMPLEMENTED** | — |
 | [`DKP-BUG-004`](#dkp-bug-004) | KL-007 (security): 'Save protected copy' later encrypted the original | Claude Code | HIGH | **IMPLEMENTED** | — |
-| [`DKP-BUG-005`](#dkp-bug-005) | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **IMPLEMENTED** | `DKP-DEV-001` |
+| [`DKP-BUG-005`](#dkp-bug-005) | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **UNDER_REVIEW** | `DKP-DEV-001` |
 | [`DKP-BUG-006`](#dkp-bug-006) | KL-002: Word OMML equations dropped on DOCX import | Claude Code | MEDIUM | **PROPOSED** | — |
 | [`DKP-BUG-007`](#dkp-bug-007) | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **PROPOSED** | — |
 | [`DKP-INFRA-001`](#dkp-infra-001) | Test infrastructure and CI | Claude Code | HIGH | **IMPLEMENTED** | — |
@@ -34,12 +34,12 @@
 | [`DKP-SEC-001`](#dkp-sec-001) | Network and telemetry audit of 1.4 | Claude Code | MEDIUM | **IMPLEMENTED** | — |
 | [`DKP-DOC-001`](#dkp-doc-001) | Multi-agent governance infrastructure | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-REL-001`](#dkp-rel-001) | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-000` |
-| [`DKP-BUG-008`](#dkp-bug-008) | KL-020: LaTeX preview rendered a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** | — |
-| [`DKP-DOC-002`](#dkp-doc-002) | Integrate the architect's master roadmap v1.0 | Claude Code | HIGH | **IMPLEMENTED** | — |
-| [`DKP-INFRA-004`](#dkp-infra-004) | Backup and disaster recovery (master roadmap §8) | Claude Code | HIGH | **IMPLEMENTED** | — |
-| [`DKP-INFRA-005`](#dkp-infra-005) | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **IMPLEMENTED** | `DKP-INFRA-001` |
-| [`DKP-DOC-003`](#dkp-doc-003) | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **IMPLEMENTED** | — |
-| [`DKP-INFRA-006`](#dkp-infra-006) | Main branch protection beyond local hooks | Claude Code | HIGH | **IMPLEMENTED** | `DKP-INFRA-005` |
+| [`DKP-BUG-008`](#dkp-bug-008) | KL-020: LaTeX preview rendered a closed PDF after tab close | Claude Code | MEDIUM | **UNDER_REVIEW** | — |
+| [`DKP-DOC-002`](#dkp-doc-002) | Integrate the architect's master roadmap v1.0 | Claude Code | HIGH | **UNDER_REVIEW** | — |
+| [`DKP-INFRA-004`](#dkp-infra-004) | Backup and disaster recovery (master roadmap §8) | Claude Code | HIGH | **UNDER_REVIEW** | — |
+| [`DKP-INFRA-005`](#dkp-infra-005) | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **UNDER_REVIEW** | `DKP-INFRA-001` |
+| [`DKP-DOC-003`](#dkp-doc-003) | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **UNDER_REVIEW** | — |
+| [`DKP-INFRA-006`](#dkp-infra-006) | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-INFRA-005` |
 
 ## DKP-DEV-000
 
@@ -59,37 +59,37 @@
 
 **Phase 1 — Universal Foundation**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
 * **Описание:** Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression. Extended by the master roadmap v1.0: versioned resource model and project manifest, handler isolation, safe saving and state recovery (subtasks .16-.18).
 * **Зависимости:** `DKP-DEV-000`
 * **Критерии приёмки:** Gate 1 (MASTER_ROADMAP_GPT §4): existing handlers connect through the registry; a new test command/format is added without touching central dispatch; GUI uses commands; state saving and original tests verified; All 1.4.1 functions preserved (regression suite green); Release candidate and DKP-QA-001 audit package prepared; stable tag only after acceptance (ADR-0011)
 * **Компоненты:** `dkpreadeditor/core/`, `dkpreadeditor/mainwindow.py`, `dkpreadeditor/studios/`
-* **Коммиты:** —
-* **Тесты:** —
-* **Результаты проверки:** —
-* **Известные ограничения:** DKP-DEV-001.06: annotation tool actions (QActionGroup), stamp/sign/recent/tools submenus and toolbar widgets are not yet commands
+* **Коммиты:** `3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d`
+* **Тесты:** `tests/ (377: 375 passed, 2 strict xfail)`
+* **Результаты проверки:** Level 1: tools/verify.py tests --scope full on 3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d passed; CI success. Level 2 (DKP-QA-001) and Level 3 (DKP-ARCH-001) pending.
+* **Известные ограничения:** Annotation tools, shared toolbar, history/autosave remain in MainWindow (KL-016); Document, LaTeX and book studios are thin adapters to 1.4 tabs; Manual checklist items needing a real screen not performed (PHASE_1_REPORT §4)
 
 | Подзадача | Название | Статус |
 |-----------|----------|--------|
-| `DKP-DEV-001.01` | Event bus (core/events.py) | IMPLEMENTED |
-| `DKP-DEV-001.02` | Command registry (core/commands.py) | IMPLEMENTED |
-| `DKP-DEV-001.03` | Format registry with signature detection (core/formats.py) | IMPLEMENTED |
-| `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | IMPLEMENTED |
-| `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | IMPLEMENTED |
-| `DKP-DEV-001.06` | Commands for existing File/Edit/View/PDF actions | IMPLEMENTED |
-| `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | IMPLEMENTED |
-| `DKP-DEV-001.08` | Contextual toolbars declared by studios | IMPLEMENTED |
-| `DKP-DEV-001.09` | Command palette | IMPLEMENTED |
-| `DKP-DEV-001.10` | Platform layer (core/platform.py), Linux CI | IMPLEMENTED |
-| `DKP-DEV-001.11` | RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI | IMPLEMENTED |
-| `DKP-DEV-001.12` | Universal workspace prototype (docks, file tree, log, session restore) | IMPLEMENTED |
-| `DKP-DEV-001.13` | AI readiness: command JSON schemas, permission model, agent filter | IMPLEMENTED |
-| `DKP-DEV-001.14` | PDF backend facade, import pymupdf (KL-011) | IMPLEMENTED |
-| `DKP-DEV-001.15` | Full regression, docs, release tag, DKP-QA-001 package | APPROVED |
-| `DKP-DEV-001.16` | Versioned resource model and project manifest (minimal, schema-versioned) | IMPLEMENTED |
-| `DKP-DEV-001.17` | Handler isolation: a failing studio/handler cannot crash the shell | IMPLEMENTED |
-| `DKP-DEV-001.18` | Safe (atomic) saving audit for every writer; crash/state recovery checks | IMPLEMENTED |
-| `DKP-DEV-001.19` | Dikenocracy protocol documents: compatibility check and regression tests (Q-002) | IMPLEMENTED |
+| `DKP-DEV-001.01` | Event bus (core/events.py) | UNDER_REVIEW |
+| `DKP-DEV-001.02` | Command registry (core/commands.py) | UNDER_REVIEW |
+| `DKP-DEV-001.03` | Format registry with signature detection (core/formats.py) | UNDER_REVIEW |
+| `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | UNDER_REVIEW |
+| `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | UNDER_REVIEW |
+| `DKP-DEV-001.06` | Commands for existing File/Edit/View/PDF actions | UNDER_REVIEW |
+| `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | UNDER_REVIEW |
+| `DKP-DEV-001.08` | Contextual toolbars declared by studios | UNDER_REVIEW |
+| `DKP-DEV-001.09` | Command palette | UNDER_REVIEW |
+| `DKP-DEV-001.10` | Platform layer (core/platform.py), Linux CI | UNDER_REVIEW |
+| `DKP-DEV-001.11` | RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI | UNDER_REVIEW |
+| `DKP-DEV-001.12` | Universal workspace prototype (docks, file tree, log, session restore) | UNDER_REVIEW |
+| `DKP-DEV-001.13` | AI readiness: command JSON schemas, permission model, agent filter | UNDER_REVIEW |
+| `DKP-DEV-001.14` | PDF backend facade, import pymupdf (KL-011) | UNDER_REVIEW |
+| `DKP-DEV-001.15` | Full regression, docs, release tag, DKP-QA-001 package | UNDER_REVIEW |
+| `DKP-DEV-001.16` | Versioned resource model and project manifest (minimal, schema-versioned) | UNDER_REVIEW |
+| `DKP-DEV-001.17` | Handler isolation: a failing studio/handler cannot crash the shell | UNDER_REVIEW |
+| `DKP-DEV-001.18` | Safe (atomic) saving audit for every writer; crash/state recovery checks | UNDER_REVIEW |
+| `DKP-DEV-001.19` | Dikenocracy protocol documents: compatibility check and regression tests (Q-002) | UNDER_REVIEW |
 
 ## DKP-DEV-002
 
@@ -263,7 +263,7 @@
 
 **Project license: AGPL-3.0-or-later**
 
-* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** UNDER_REVIEW
 * **Описание:** Founder approved AGPL-3.0-or-later on 2026-12-01 (D-028). Implemented: official LICENSE text (gnu.org, SHA-256 checked), SPDX headers in all own source files, NOTICE, pyproject.toml metadata, legal notices in Help > About; README, MANIFESTO, ADR-0006, LICENSE_MATRIX updated.
 * **Зависимости:** —
 * **Критерии приёмки:** Founder decision recorded in DECISION_LOG and ADR 0006; LICENSE is the unmodified official text; every own source file carries the SPDX identifier; Third-party licenses unchanged; dependency compatibility documented
@@ -333,7 +333,7 @@
 
 **KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** UNDER_REVIEW
 * **Описание:** Scheduled in DKP-DEV-001.11.
 * **Зависимости:** `DKP-DEV-001`
 * **Критерии приёмки:** strict xfail test passes and xfail removed
@@ -459,7 +459,7 @@
 
 **KL-020: LaTeX preview rendered a closed PDF after tab close**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** UNDER_REVIEW
 * **Описание:** Pre-existing in 1.4 (same class as KL-005). Found in Phase 1 as an intermittent teardown error of the slow LaTeX test; commit 0a9fb4a was pushed while that run showed '1 error' and its message omitted it.
 * **Зависимости:** —
 * **Критерии приёмки:** Deterministic regression test passes
@@ -473,7 +473,7 @@
 
 **Integrate the architect's master roadmap v1.0**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
 * **Описание:** MASTER_ROADMAP_GPT.md committed verbatim; MASTER_ROADMAP.md becomes the working edition with reconciliation, Phase 1 detail and roadmap change history; PROJECT_STATE schema v2; root docs.
 * **Зависимости:** —
 * **Критерии приёмки:** No previously approved requirement lost; History and rationale recorded
@@ -487,7 +487,7 @@
 
 **Backup and disaster recovery (master roadmap §8)**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
 * **Описание:** tools/backup.py (git bundle --all, SHA-256, manifest, uncommitted patch, verify, restore test), RECOVERY.md (disaster recovery, AI context recovery, contours). Schedule and storage location await founder decision (Q-003).
 * **Зависимости:** —
 * **Критерии приёмки:** Backup created and verified; Restore from bundle tested: fsck, refs match, tests pass
@@ -501,7 +501,7 @@
 
 **Test execution and publication integrity (coordinator ref: DKP-INFRA-001)**
 
-* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** UNDER_REVIEW
 * **Описание:** Exit codes of critical commands are preserved (pipefail / tools); a test run counts as passed only if pytest exit code is 0 and the report has no failures, errors or unexpected passes; publication to main only for verified commits (pre-push hook + tools/verify.py); push verified via exit code and remote ref; handoff packages built from a commit with content secret scanning. ID differs from the coordinator's DKP-INFRA-001 because that ID is already used (D-024).
 * **Зависимости:** `DKP-INFRA-001`
 * **Критерии приёмки:** An artificially failing test blocks the publication procedure (automated test); Push result verified by exit code and ls-remote; Rules in AGENTS.md and DEVELOPMENT_RULES.md
@@ -515,7 +515,7 @@
 
 **Specifications archive: originals of founder and coordinator tasks**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
 * **Описание:** docs/specifications/ is the canonical place for original specifications, additions, tasks and founder decisions (D-031). INDEX.md lists each document with ID, author, date, version, status, links and SHA-256. Root files moved with git mv; texts from dialogue saved verbatim.
 * **Зависимости:** —
 * **Критерии приёмки:** Every original indexed and unchanged (SHA-256); No duplicate copies; Links to old paths updated
@@ -529,7 +529,7 @@
 
 **Main branch protection beyond local hooks**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
 * **Описание:** Coordinator requirement 2026-12-01 §5 (D-032): verify.py publish to main requires an acceptance file (ACCEPTED) besides full verification and CI; GitHub rulesets for main and release tags (.github/rulesets/); 'verify.py protection' checks server-side rules via the public API. Activation on GitHub requires the owner (DKP-INFRA-003).
 * **Зависимости:** `DKP-INFRA-005`
 * **Критерии приёмки:** Publishing to main without acceptance is rejected (test); Rulesets require PR + CI on Windows and Linux, forbid deletion and force push, no bypass
