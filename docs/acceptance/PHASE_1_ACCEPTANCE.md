@@ -68,3 +68,8 @@ KL-002 принимается как документированное огра
 * платформенные пропуски приняты: сценарии выполнены на Linux;
 * KL-002 — документированное ограничение; редактирование и запись OMML — backlog Document Studio;
 * выпуск **v1.5.0** — AUTHORIZED; Phase 2 (DKP-DEV-002) — APPROVED.
+
+**Выпуск (2026-12-02):** PR #1 слит в `main` с обязательными проверками — коммит слияния `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
+(содержимое совпадает с проверенным `a040fb6`); полный прогон на нём — 452 passed, 5 `PLATFORM:`; CI
+`main` — success. Тег `v1.5.0` → `e2c9c29`; [GitHub Release](https://github.com/anahronic/DKP-OS/releases/tag/v1.5.0); Stable — `v1.5.0`; резервная копия
+`DKP-OS-20261202T074600Z-e2c9c29acc.bundle`. Прежние теги не перемещались.

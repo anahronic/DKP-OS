@@ -16,13 +16,13 @@
     "task": "DKP-DEV-001",
     "branch": "phase-1-foundation",
     "status": "ACCEPTED",
-    "release_candidate": "v1.5.0 (prepared on phase-1-foundation; tag after merge into main)",
+    "release_candidate": "v1.5.0 released (e2c9c29)",
     "previous_candidates": [
       "v1.5.0-rc.1 (3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d) — CHANGES_REQUIRED by DKP-QA-001 iteration 1",
       "v1.5.0-rc.2 (09df3f46eed63f52fcd9089484a565a720675f53) — findings fixed; coordinator: no full re-audit (S-13 §3)"
     ],
     "final_check": "docs/acceptance/PHASE_1_ACCEPTANCE.md",
-    "awaiting": "merge of PR #1 and tag v1.5.0 (authorized, S-14 §1)"
+    "merged": "PR #1 -> main, merge commit e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4"
   },
   "previous_phase": {
     "id": "phase-0",
@@ -31,17 +31,19 @@
     "handoff": "docs/handoffs/DKP-DEV-000_HANDOFF.md"
   },
   "stable_tag": {
-    "tag": "v1.4.1",
-    "commit": "b4a631498d11c67c74f38d9d9f5221e5c7e20246",
-    "date": "2026-11-30",
-    "manual_checklist": "not performed",
-    "acceptance": "Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)"
+    "tag": "v1.5.0",
+    "commit": "e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4",
+    "date": "2026-12-02",
+    "manual_checklist": "performed by the founder (S-13 §3)",
+    "acceptance": "Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md",
+    "release": "https://github.com/anahronic/DKP-OS/releases/tag/v1.5.0",
+    "previous": "v1.4.1 (b4a631498d11c67c74f38d9d9f5221e5c7e20246)"
   },
   "baseline_sha": "919c38a924e8522b1c3af16be878c2cddff850f1",
-  "last_verified_sha": "1b4209e93ad301487ac774c1c4594860a8ccedb4",
+  "last_verified_sha": "e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4",
   "last_test_summary": {
     "date": "2026-12-02",
-    "commit": "1b4209e93ad301487ac774c1c4594860a8ccedb4",
+    "commit": "e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4",
     "environment": "Windows 10 22H2, Python 3.12.10, PySide6 6.11.2, PyMuPDF 1.28.2 (local, full scope incl. network)",
     "total": 457,
     "passed": 452,
@@ -54,11 +56,11 @@
     "warnings": 3,
     "warnings_note": "third-party DeprecationWarnings (pyhanko-certvalidator KL-019, oscrypto utcnow)",
     "ci": {
-      "commit": "1b4209e",
+      "commit": "e2c9c29",
       "conclusion": "success",
       "platform": "windows-latest + ubuntu-latest",
       "scope": "not network",
-      "summary": "Linux 456/456 passed, 0 skipped; Windows 455 passed, 1 PLATFORM skip"
+      "summary": "main after merge of PR #1"
     }
   },
   "pending_adr": [],
@@ -71,7 +73,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Merge PR #1 into main (required checks), verify the merge commit, tag v1.5.0, GitHub Release, Stable contour, backup checkpoint; then Phase 2 (S-14 §2): Intelligent AutoSave (S-15), code editor, project tree, terminal, Claude Code, Codex, Git/LSP.",
+  "next_action": "Phase 2 (DKP-DEV-002, APPROVED, S-14 §2) on branch phase-2-code-studio: Intelligent AutoSave (S-15), code editor and project tree, terminal, Claude Code, Codex, Git/LSP/debugging, self-development.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -100,6 +102,12 @@
       "file": "docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md",
       "sha": "09df3f46eed63f52fcd9089484a565a720675f53",
       "package": "dist/DKP-PRE-PHASE-2.zip (local, not in git)"
+    },
+    {
+      "task": "Release v1.5.0",
+      "file": "docs/acceptance/PHASE_1_ACCEPTANCE.md",
+      "sha": "e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4",
+      "package": "https://github.com/anahronic/DKP-OS/releases/tag/v1.5.0"
     }
   ],
   "roadmap": {
@@ -111,7 +119,7 @@
   "contours": [
     {
       "name": "Stable",
-      "location": ".stable/ (git worktree, v1.4.1)",
+      "location": ".stable/ (git worktree, v1.5.0)",
       "launch": "DKPReadEditor.bat, DKPReadEditor.lnk"
     },
     {
@@ -1540,6 +1548,15 @@
       "location": "local, outside the repository (E:/DKP-OS-backups)",
       "file": "DKP-OS-20261201T151041Z-3e22995b4f.bundle",
       "sha256": "d7f1eebb07171af4de1f6356bc277590874843f8574d6eff774b3fd705d360b2",
+      "verified": "tools/backup.py verify: OK"
+    },
+    {
+      "date": "2026-12-02",
+      "commit": "e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4",
+      "reason": "after stable acceptance and release v1.5.0 (D-029)",
+      "location": "local, outside the repository (E:/DKP-OS-backups)",
+      "file": "DKP-OS-20261202T074600Z-e2c9c29acc.bundle",
+      "sha256": "8af0b1f3c057eaf80d7bffdd3f229eea4e30c0d763521c9a651950b005927ba0",
       "verified": "tools/backup.py verify: OK"
     }
   ],

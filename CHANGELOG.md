@@ -7,7 +7,8 @@
 ## [1.5.0] — 2026-12-02 — Phase 1 Universal Foundation
 Выпуск Phase 1: содержимое кандидатов [1.5.0-rc.1] и [1.5.0-rc.2] ниже. Заключительная проверка —
 [PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md). Утверждён основателем и координатором
-2026-12-02 ([S-14](docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md)); тег `v1.5.0` — на коммит слияния в `main`.
+2026-12-02 ([S-14](docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md)); тег `v1.5.0` → `e2c9c29` (слияние PR #1),
+[GitHub Release](https://github.com/anahronic/DKP-OS/releases/tag/v1.5.0).
 
 ### Исправлено
 - **Формулы Word и автосохранение (DKP-BUG-014, KL-002).** Автосохранение (по умолчанию каждые 5 секунд)
