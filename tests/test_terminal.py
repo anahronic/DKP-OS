@@ -136,10 +136,10 @@ def test_title_and_working_directory_from_osc():
     s, p = term()
     p.feed("\x1b]0;My title\x07")
     assert s.title == "My title" and s.title_changed
-    p.feed("\x1b]7;file://host/C:/Users/dkp\x1b\\")
-    assert s.cwd == "C:/Users/dkp"
-    p.feed("\x1b]7;file://host/home/dkp/My%20Project\x07")
-    assert s.cwd == "/home/dkp/My Project"
+    p.feed("\x1b]7;file://host/D:/Work/dkp\x1b\\")
+    assert s.cwd == "D:/Work/dkp"
+    p.feed("\x1b]7;file://host/srv/dkp/My%20Project\x07")
+    assert s.cwd == "/srv/dkp/My Project"
 
 
 def test_repeat_and_scroll_region_commands():
