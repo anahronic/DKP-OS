@@ -2,18 +2,20 @@
 
 > **Миссия.** DKP OS — бесплатная свободная универсальная вычислительная среда, в которой
 > инструменты, данные, ИИ и вычислительные ресурсы работают как части одной системы. Это первый
-> практический шаг к Дикенократии (см. [MANIFESTO.md](../MANIFESTO.md)). Принципы манифеста —
-> обязательные ограничения каждого решения ([ADR 0009](architecture/adr/0009-mission-constraints.md)).
+> практический шаг к Дикенократии (см. [MANIFESTO.md](MANIFESTO.md)). Принципы манифеста —
+> обязательные ограничения каждого решения ([ADR 0009](docs/architecture/adr/0009-mission-constraints.md)).
 
-Документ состоит из двух частей:
-* **Часть A** — фактическая архитектура (DKPReadEditor 1.4.1).
-* **Часть B** — целевая архитектура, утверждённая в ТЗ и ADR.
+Документ состоит из трёх частей:
+* **Часть A** — исходная архитектура DKPReadEditor 1.4.1 (аудит Phase 0, baseline); сохраняется как
+  историческая точка отсчёта;
+* **Часть B** — целевая архитектура, утверждённая в ТЗ и ADR;
+* **Часть C** — фактическая архитектура после Phase 1 (на проверке, DKP-QA-001 / DKP-ARCH-001).
 
-Статус реализации частей B: [PROJECT_STATE.md](../PROJECT_STATE.md), [MASTER_ROADMAP.md](../MASTER_ROADMAP.md).
+Статус реализации частей B: [PROJECT_STATE.md](PROJECT_STATE.md), [MASTER_ROADMAP.md](MASTER_ROADMAP.md).
 
 ---
 
-## Часть A. Текущая архитектура (факт)
+## Часть A. Исходная архитектура 1.4.1 (аудит Phase 0)
 
 ### Стек
 Python 3.12, PySide6 6.11 (Qt 6), PyMuPDF 1.28, pyHanko, python-docx, lxml, olefile, Pillow,
@@ -103,7 +105,7 @@ MainWindow.open_path(path)
 ```
 
 ### Ключевые механизмы
-* **Реестр команд** ([ADR 0003](architecture/adr/0003-command-registry.md)) — единственный путь выполнения
+* **Реестр команд** ([ADR 0003](docs/architecture/adr/0003-command-registry.md)) — единственный путь выполнения
   действий для интерфейса, клавиш, скриптов, ИИ и плагинов. У команды есть схемы параметров и
   результата, требования к контексту и разрешениям, признаки отмены, журнал.
 * **Шина событий** — слабая связь модулей: `document.opened`, `document.saved`, `tab.activated`,
@@ -117,9 +119,13 @@ MainWindow.open_path(path)
 * **Единая модель вкладки** — общий протокол: путь, заголовок, признак изменения, сохранение,
   закрытие, вид панели инструментов, строка состояния, контекст для команд.
 * **Контексты и профили** — контуры Stable / Development / Testing и изолированные профили
-  ([ADR 0005](architecture/adr/0005-stable-development-testing.md)).
-* **Движки** — тяжёлая работа в нативных библиотеках или отдельных процессах с узким API
-  ([ADR 0001](architecture/adr/0001-python-qt-core.md), [ADR 0002](architecture/adr/0002-integrate-existing-engines.md)).
+  ([ADR 0005](docs/architecture/adr/0005-stable-development-testing.md)).
+* **Движки** — Universal Engine Adapter ([ADR 0012](docs/architecture/adr/0012-universal-engine-adapter.md), концептуально):
+  реестры движков и проверенных возможностей, Engine Supervisor (время, ресурсы, отмена, зависания,
+  аварии, ограниченный вывод, журнал), неизменяемые JobSpec, безопасная публикация (`core/safefile.py`),
+  изоляция нативных движков процессами; все операции — через реестр команд. Тяжёлая работа — в
+  нативных библиотеках или отдельных процессах с узким API
+  ([ADR 0001](docs/architecture/adr/0001-python-qt-core.md), [ADR 0002](docs/architecture/adr/0002-integrate-existing-engines.md)).
 
 ### Целевая структура пакета (вводится в Phase 1 постепенно, с сохранением поведения)
 ```
@@ -133,8 +139,80 @@ dkpreadeditor/
 отдельным решением.
 
 ### Безопасность и ИИ
-См. [SECURITY_MODEL.md](SECURITY_MODEL.md) и [AI_INTEGRATION.md](AI_INTEGRATION.md). Кратко:
+См. [SECURITY_MODEL.md](docs/SECURITY_MODEL.md) и [AI_INTEGRATION.md](docs/AI_INTEGRATION.md). Кратко:
 * содержимое документов никогда не трактуется как инструкции;
 * агенты не получают административных прав и доступа ко всей файловой системе;
 * опасные команды требуют подтверждения;
 * все действия агентов журналируются и отменяемы, где это возможно.
+
+---
+
+## Часть C. Фактическая архитектура после Phase 1
+
+Состояние ветки `phase-1-foundation` (DKP-DEV-001, статус UNDER_REVIEW). Подробности подключения —
+[docs/PLUGIN_API.md](docs/PLUGIN_API.md).
+
+### Пакеты
+```
+dkpreadeditor/
+  core/         без Qt: events · commands (+schema) · formats · handlers · tabs · permissions ·
+                platform · project
+  shell/        commands_ui (меню ↔ команды) · palette · workspace (панели, журнал, сеанс) ·
+                contextual (контекстные панели студий)
+  studios/      __init__ (регистрация встроенных обработчиков) · pdf/ (files, pages, signing,
+                annotations, export, toolbars)
+  pdfengine.py  фасад PyMuPDF (ADR-0007)
+  mainwindow.py оболочка: окно, меню, общая панель, вкладки, история/автосохранение, справка (~1600 строк)
+  doctab, canvas, dialogs, digsig — вкладка и холст PDF; texttab, officeio — документы и текст;
+  latextab — LaTeX; booktab, bookio — книги; history, prefs, theme, i18n, lang_en, lang_he, utils, profile
+```
+
+### Поток «открыть → изменить → сохранить»
+```
+MainWindow.open_path(path)
+  → core.handlers.REGISTRY.open(window, path)
+      → core.formats.REGISTRY.detect(path)          сигнатура → расширение → текст → содержимое
+      → обработчики формата по приоритету, затем запасной; сбой → следующий (1.17)
+          latex.edit → LatexTab · book.read → BookTab · document.edit → TextDocTab ·
+          pdf.view → window.pdf.open_view → DocumentTab
+      → событие document.opened
+  вкладка соблюдает core.tabs.TabProtocol (tab_kind, path, modified, title, возможности)
+  смена вкладки → tab.activated, контекстные панели по tab_kind (1.8), действия по возможностям
+Сохранение: команда file.save → вкладка (атомарная запись, 1.18) → история версий
+Открытие не создаёт файлов рядом с документом: версия «при открытии» пишется при первом сохранении (D-034)
+```
+
+### Команды и интерфейс
+* 73+ действия меню — команды реестра (`docs/COMMANDS.md`). Меню, клавиши, палитра (Ctrl+Shift+P),
+  скрипты и агенты вызывают одну реализацию.
+* Права агентов: по умолчанию агенту ничего не видно; описания инструментов в форме MCP (1.13).
+* Контексты команд: `tab.any`, `tab.pdf`, `tab.document`, `tab.paged`, `tab.replace`.
+
+### Границы, которые проверяются тестами
+| Граница | Тест |
+|---------|------|
+| PyMuPDF импортируется только в `pdfengine.py`; объекты MuPDF — только в `MUPDF_STUDIOS`; в `mainwindow.py` MuPDF нет | `tests/core/test_pdfengine.py` |
+| Каждый пункт меню — команда | `tests/core/test_menu_commands.py` |
+| Новый формат и студия — без правки главного окна | `tests/core/test_handlers.py` |
+| Панель новой студии — без правки главного окна | `tests/core/test_contextual_toolbars.py` |
+| Вне `core/platform.py` нет `windll`, `APPDATA`, `WINDIR` | `tests/core/test_platform.py` |
+| Все писатели атомарны | `tests/test_safe_save.py` |
+| Документы протоколов не изменяются при открытии | `tests/test_protocol_documents.py` |
+
+### Хранение данных
+* Настройки и данные — как в 1.4.1 (`QSettings`, `%APPDATA%\DKPReadEditor`) или изолированный профиль
+  `DKP_PROFILE_DIR` (контуры Development и Testing).
+* Сеанс и раскладка панелей — в настройках (1.12); восстановление сеанса по умолчанию выключено.
+* Манифест проекта `dkp-project.json` (схема 1, миграции, хеш целостности) — `core/project.py`,
+  `docs/PROJECT_FORMAT.md`; в интерфейсе пока не используется.
+* История версий — `.dkp-history.sqlite` в папке проекта, создаётся при первом сохранении.
+
+### Что осталось от ограничений части A
+| Ограничение 1.4.1 | Состояние |
+|-------------------|-----------|
+| 1. `MainWindow` знает типы вкладок и логику PDF | открытие — через реестры; PDF — в студии; `cur`/`ctab` и инструменты аннотаций остаются в окне (KL-016) |
+| 2. Нет реестра форматов | есть (1.3) |
+| 3. Действия — слоты окна | команды реестра (1.6) |
+| 4. Нет шины событий | есть (1.1) |
+| 5. Зависимость от Windows | слой платформы (1.10), CI на Linux |
+| 6. PyMuPDF в 9 модулях | фасад и проверяемая граница (1.14, 1.7) |

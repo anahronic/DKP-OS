@@ -1,0 +1,2024 @@
+{
+ "task": "DKP-RD-001",
+ "author": "Z.ai",
+ "accepted": "2026-12-01 by the coordinator (S-11 §4, D-041)",
+ "publication_rule": "documents (.md, .csv) are published under docs/research/DKP-RD-001/<rev>/; archives, prototype code, media, xlsx and third-party license texts stay local (artifacts/research/DKP-RD-001/), identified by SHA-256 (S-11 §6, D-035)",
+ "archives": [
+  {
+   "revision": "R0",
+   "name": "DKP-RD-001.zip",
+   "sha256": "3fd49e0ced1adee74ac60da761ec28fac787557a46a78b8886babad99921e433",
+   "size": 1910367,
+   "received": "2026-11-30",
+   "origin": "Z.ai via the founder",
+   "local_path": "artifacts/research/DKP-RD-001/DKP-RD-001.zip",
+   "note": "R0 archive was also committed by mistake in 38be3fa (D-033)"
+  },
+  {
+   "revision": "R1",
+   "name": "DKP-RD-001-R1.zip",
+   "sha256": "c5cf8333ee9a5a35fa05ebfcb62920a8a8b1149a068bb6dfcb27d4e52cce72f7",
+   "size": 2287828,
+   "received": "2026-12-01",
+   "origin": "Z.ai via the founder",
+   "local_path": "artifacts/research/DKP-RD-001/DKP-RD-001-R1.zip",
+   "note": ""
+  },
+  {
+   "revision": "R2",
+   "name": "DKP-RD-001-R2.zip",
+   "sha256": "fff863ceb6d27bd5f88138048e346711441d75b2745de23691f33dc40f2f7c98",
+   "size": 2312833,
+   "received": "2026-12-01",
+   "origin": "Z.ai via the founder",
+   "local_path": "artifacts/research/DKP-RD-001/DKP-RD-001-R2.zip",
+   "note": ""
+  }
+ ],
+ "files": [
+  {
+   "revision": "R0",
+   "path": "ENGINE_ADAPTER_PROPOSAL.md",
+   "size": 7706,
+   "sha256": "162e0cf00b18c922d1f8490638ac1e6eba9ca7b3ec999a7b8e996a173d013e7c",
+   "published": "docs/research/DKP-RD-001/R0/ENGINE_ADAPTER_PROPOSAL.md",
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_ADAPTER_PROPOSAL.md"
+  },
+  {
+   "revision": "R0",
+   "path": "HANDOFF.md",
+   "size": 10151,
+   "sha256": "adbafa23dcf683c5c2c82db3f129e8fe1dd3e6683457ff9a00d4516a5b409cbe",
+   "published": "docs/research/DKP-RD-001/R0/HANDOFF.md",
+   "local": "DKP-RD-001.zip!DKP-RD-001/HANDOFF.md"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_INTEGRATION_MATRIX.csv",
+   "size": 9053,
+   "sha256": "034ddc72e748769f571cf39f1e7c911e63e5ef0004b2b54407cd8a07b66936e0",
+   "published": "docs/research/DKP-RD-001/R0/ENGINE_INTEGRATION_MATRIX.csv",
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_INTEGRATION_MATRIX.csv"
+  },
+  {
+   "revision": "R0",
+   "path": "RECOMMENDATIONS.md",
+   "size": 3536,
+   "sha256": "4a7249a77f39c06637c1b55f7c228029ae72e7ea9993b14e4e6d9147e01b99be",
+   "published": "docs/research/DKP-RD-001/R0/RECOMMENDATIONS.md",
+   "local": "DKP-RD-001.zip!DKP-RD-001/RECOMMENDATIONS.md"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_REGISTRY.xlsx",
+   "size": 12764,
+   "sha256": "d3eb43f5412a163ece3b688125b13984b23d0242c850b220d3be1f90e87429e9",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_REGISTRY.xlsx"
+  },
+  {
+   "revision": "R0",
+   "path": "LICENSE_COMPATIBILITY.md",
+   "size": 8754,
+   "sha256": "b1aa2ff0f3d598315c1fa3cd8409421a211ec8f222a2df306d8c726b14a43284",
+   "published": "docs/research/DKP-RD-001/R0/LICENSE_COMPATIBILITY.md",
+   "local": "DKP-RD-001.zip!DKP-RD-001/LICENSE_COMPATIBILITY.md"
+  },
+  {
+   "revision": "R0",
+   "path": "DKP-RD-001_REPORT.md",
+   "size": 12898,
+   "sha256": "c19fefb25f3c15ddf0b147e63b61f796fc54ac1c6cd7f7a3edaf24d01207f7ea",
+   "published": "docs/research/DKP-RD-001/R0/DKP-RD-001_REPORT.md",
+   "local": "DKP-RD-001.zip!DKP-RD-001/DKP-RD-001_REPORT.md"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/raster_pillow.png",
+   "size": 2545,
+   "sha256": "cbde58490228229d6855fc8ff66965d84a76dc4b42fc1435572bb686c18ecf54",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/D_raster/results/raster_pillow.png"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/prototype_d_report.json",
+   "size": 843,
+   "sha256": "0f02d81a9ddd984f5941daf7975ebc904fc1ed3037307489b06248e54acef9b3",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/D_raster/results/prototype_d_report.json"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/raster_opencv.png",
+   "size": 9438,
+   "sha256": "1161263ebf6a7da8456007616216c9da0e3394ce8022208670ad5e0b0f04e4f1",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/D_raster/results/raster_opencv.png"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/raster_ffmpeg.png",
+   "size": 2226,
+   "sha256": "4059f6e973bee2ed0af9ffac7bc28920ec20f59aa092fd68b197a7e7054f6afb",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/D_raster/results/raster_ffmpeg.png"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/D_raster/reproduce_scenario.md",
+   "size": 2992,
+   "sha256": "a8ad609a977938f1ac8525c349ee2ea0e04dcf1eb763f8e3a6eba14b3da64daf",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/D_raster/reproduce_scenario.md"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/D_raster/prototype_d_raster.py",
+   "size": 6914,
+   "sha256": "ca06c15ce139dd52f5fd62b3cd4af0bc849144c96f9020cd8cec42050da2d32c",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/D_raster/prototype_d_raster.py"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/E_adapter/results/out_opencv.png",
+   "size": 432,
+   "sha256": "9a3175d1d4d9431fdd53add3f937f6063be3d26f474c6a87987383643f5266cd",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/E_adapter/results/out_opencv.png"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/E_adapter/results/src.png",
+   "size": 360,
+   "sha256": "5884aa307e15d32709b2ec0bf3fe9cf901b5bc90959087eb0347d37b974f7163",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/E_adapter/results/src.png"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/E_adapter/results/prototype_e_report.json",
+   "size": 618,
+   "sha256": "21a6e62a2b88c4bab2a6698f7dc157d8fd4a0c9323b0f164096af31b9394ce25",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/E_adapter/results/prototype_e_report.json"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/E_adapter/results/out_pillow.png",
+   "size": 359,
+   "sha256": "c10b26f1b6af1e83f9b0d87b8f6b8e01d5338dd40f62a2b836f9197ab0d7714a",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/E_adapter/results/out_pillow.png"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/E_adapter/results/prototype_e_job_history.json",
+   "size": 839,
+   "sha256": "288cb490e6e71ff01ffd38d00234c31335bf620a2eda4ff2f9e5dc91d44d73ad",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/E_adapter/results/prototype_e_job_history.json"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/prototype_b_blender.py",
+   "size": 6135,
+   "sha256": "9a04c908ec3b3e4dc80ef72c1a2dcce50e891e4082624a59bec2c232f66f4cb9",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/prototype_b_blender.py"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/scene.gltf",
+   "size": 1556,
+   "sha256": "2030d19c2dcca8c89dc0cc151322846820920068ca89dfbc675b5c4a1342c3f7",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/B_blender/results/scene.gltf"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/scene.bin",
+   "size": 840,
+   "sha256": "e60b98069e47c47e89ce1919d0f9cbd22c9f19ee212ce39a42c8f819d3379b55",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/B_blender/results/scene.bin"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/render_red.png",
+   "size": 67365,
+   "sha256": "ecf1755e17117bb77f2555e28d8e539858b20dcfdb9326ff84540810d583ed96",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/B_blender/results/render_red.png"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/prototype_b_report.json",
+   "size": 761,
+   "sha256": "8ae2d550def75caa490666e73f9f65ad97c5df5ee027f06d24ac86d638509c84",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/B_blender/results/prototype_b_report.json"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/render_blue_subdiv4.png",
+   "size": 67561,
+   "sha256": "5915745b2671e21832786697b89cdd984b998c552cf8f86735f2444c5c249431",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/B_blender/results/render_blue_subdiv4.png"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/B_blender/prototype_b_blender.py",
+   "size": 6135,
+   "sha256": "9a04c908ec3b3e4dc80ef72c1a2dcce50e891e4082624a59bec2c232f66f4cb9",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/B_blender/prototype_b_blender.py"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/prototype_c_video.py",
+   "size": 8770,
+   "sha256": "a5c378a8854e594818eda49ae1141a483cd2cdf72abc7056a227c24c26aa47f8",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/prototype_c_video.py"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/prototype_d_raster.py",
+   "size": 6914,
+   "sha256": "ca06c15ce139dd52f5fd62b3cd4af0bc849144c96f9020cd8cec42050da2d32c",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/prototype_d_raster.py"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/README.md",
+   "size": 3288,
+   "sha256": "dfea8cc7a92e1445e52edfc35e028524a707aecc286bf09cf75386e760e071dd",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/README.md"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/A_ffmpeg/results/transcoded_cancelled.mp4",
+   "size": 1233620,
+   "sha256": "7f194fd2ae6641233ba4a239ad80db7860aeb45973f930b0f750042396ed3b11",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/A_ffmpeg/results/transcoded_cancelled.mp4"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/A_ffmpeg/results/prototype_a_report.json",
+   "size": 2105,
+   "sha256": "3d31d09e25f3dc503a28583b6c18956f88db1d53f4b88726732316f0a2c6ea44",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/A_ffmpeg/results/prototype_a_report.json"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/A_ffmpeg/prototype_a_ffmpeg.py",
+   "size": 13053,
+   "sha256": "619ad1fc999f58c0cf9bdaf1a525f9c0b60a4a8c5143fa4753797d5ac3955b7b",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/A_ffmpeg/prototype_a_ffmpeg.py"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/prototype_e_adapter.py",
+   "size": 14624,
+   "sha256": "a218afa67a0f9e06fa86f3f9de9af05741a7abb996cd227e9d116483ef39ef6e",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/prototype_e_adapter.py"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/C_video/results/prototype_c_report.json",
+   "size": 699,
+   "sha256": "15a7ae8e45d6e9e1d4c596ddb261a4c33c97e3f29210e39d89b38a8a82f4935b",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/C_video/results/prototype_c_report.json"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/C_video/results/composed_v1.mp4",
+   "size": 234830,
+   "sha256": "a4523e1e7536e933cb4eb62394bed11cd6e9e8cc90622c26d9a1588ff1993b26",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/C_video/results/composed_v1.mp4"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/C_video/results/composed_v2_fade1s.mp4",
+   "size": 228376,
+   "sha256": "63bd9de0dafa2831c7b0384cd3f75a23919bb7dbb2f87556673b597547debbca",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/C_video/results/composed_v2_fade1s.mp4"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/C_video/mlt_scenario.md",
+   "size": 4707,
+   "sha256": "95e1890c0ff41c8f236fc3942604f3bc034edadc5e6a40a82d864a07bf40b6d4",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/C_video/mlt_scenario.md"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/C_video/prototype_c_video.py",
+   "size": 8770,
+   "sha256": "a5c378a8854e594818eda49ae1141a483cd2cdf72abc7056a227c24c26aa47f8",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/C_video/prototype_c_video.py"
+  },
+  {
+   "revision": "R0",
+   "path": "ENGINE_PROTOTYPES/prototype_a_ffmpeg.py",
+   "size": 13053,
+   "sha256": "619ad1fc999f58c0cf9bdaf1a525f9c0b60a4a8c5143fa4753797d5ac3955b7b",
+   "published": null,
+   "local": "DKP-RD-001.zip!DKP-RD-001/ENGINE_PROTOTYPES/prototype_a_ffmpeg.py"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_ADAPTER_PROPOSAL.md",
+   "size": 9102,
+   "sha256": "d32ef14f8a4f1ce76458e65d71c7af01d757dbc0eb6e26993c63bf32e4b272cb",
+   "published": "docs/research/DKP-RD-001/R1/ENGINE_ADAPTER_PROPOSAL.md",
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_ADAPTER_PROPOSAL.md"
+  },
+  {
+   "revision": "R1",
+   "path": "TEST_RESULTS.md",
+   "size": 5639,
+   "sha256": "07ea3290ba5b0399219d4c3b2f314b9a736ac2fb8817ebea11cb13791a6943d7",
+   "published": "docs/research/DKP-RD-001/R1/TEST_RESULTS.md",
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/TEST_RESULTS.md"
+  },
+  {
+   "revision": "R1",
+   "path": "HANDOFF.md",
+   "size": 11596,
+   "sha256": "b73ca5f3dcce5c938ac8bc5f08819acbd3fee420f29f7eee702928372474dbc4",
+   "published": "docs/research/DKP-RD-001/R1/HANDOFF.md",
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/HANDOFF.md"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_INTEGRATION_MATRIX.csv",
+   "size": 17384,
+   "sha256": "5ac3a42dc0bfd6e8c4f7a70a05aee03914773cb2db633ef2a7f6f75f10f007a3",
+   "published": "docs/research/DKP-RD-001/R1/ENGINE_INTEGRATION_MATRIX.csv",
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_INTEGRATION_MATRIX.csv"
+  },
+  {
+   "revision": "R1",
+   "path": "CHANGE_REPORT.md",
+   "size": 7879,
+   "sha256": "f16fe759cdfb64fa72ceecd4567d37977c10869fe0f2daa7574a1cae58b7d3a4",
+   "published": "docs/research/DKP-RD-001/R1/CHANGE_REPORT.md",
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/CHANGE_REPORT.md"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_REGISTRY.xlsx",
+   "size": 18682,
+   "sha256": "62a05e581638ad9cc6c86607d14bd991b4d022f18ac1d08078e1fb7f599c3dbb",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_REGISTRY.xlsx"
+  },
+  {
+   "revision": "R1",
+   "path": "LICENSE_COMPATIBILITY.md",
+   "size": 15873,
+   "sha256": "6ebce023ee74c3971ea8d4f36b91855ab2c59f641bdeb158d8b9f2dfecaf1663",
+   "published": "docs/research/DKP-RD-001/R1/LICENSE_COMPATIBILITY.md",
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/LICENSE_COMPATIBILITY.md"
+  },
+  {
+   "revision": "R1",
+   "path": "DKP-RD-001_REPORT.md",
+   "size": 7650,
+   "sha256": "2cd23b41c9b37e50aa2858ef126fa2c1017b3e6682aba5d9eb7fba44e7741dcd",
+   "published": "docs/research/DKP-RD-001/R1/DKP-RD-001_REPORT.md",
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/DKP-RD-001_REPORT.md"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/raster_pillow.png",
+   "size": 2545,
+   "sha256": "cbde58490228229d6855fc8ff66965d84a76dc4b42fc1435572bb686c18ecf54",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/D_raster/results/raster_pillow.png"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/prototype_d_report.json",
+   "size": 843,
+   "sha256": "0f02d81a9ddd984f5941daf7975ebc904fc1ed3037307489b06248e54acef9b3",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/D_raster/results/prototype_d_report.json"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/raster_opencv.png",
+   "size": 9438,
+   "sha256": "1161263ebf6a7da8456007616216c9da0e3394ce8022208670ad5e0b0f04e4f1",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/D_raster/results/raster_opencv.png"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/raster_ffmpeg.png",
+   "size": 2226,
+   "sha256": "4059f6e973bee2ed0af9ffac7bc28920ec20f59aa092fd68b197a7e7054f6afb",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/D_raster/results/raster_ffmpeg.png"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/D_raster/reproduce_scenario.md",
+   "size": 2992,
+   "sha256": "a8ad609a977938f1ac8525c349ee2ea0e04dcf1eb763f8e3a6eba14b3da64daf",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/D_raster/reproduce_scenario.md"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/D_raster/prototype_d_raster.py",
+   "size": 6914,
+   "sha256": "ca06c15ce139dd52f5fd62b3cd4af0bc849144c96f9020cd8cec42050da2d32c",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/D_raster/prototype_d_raster.py"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/E_adapter_v0/results/out_opencv.png",
+   "size": 432,
+   "sha256": "9a3175d1d4d9431fdd53add3f937f6063be3d26f474c6a87987383643f5266cd",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/E_adapter_v0/results/out_opencv.png"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/E_adapter_v0/results/src.png",
+   "size": 360,
+   "sha256": "5884aa307e15d32709b2ec0bf3fe9cf901b5bc90959087eb0347d37b974f7163",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/E_adapter_v0/results/src.png"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/E_adapter_v0/results/prototype_e_report.json",
+   "size": 618,
+   "sha256": "21a6e62a2b88c4bab2a6698f7dc157d8fd4a0c9323b0f164096af31b9394ce25",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/E_adapter_v0/results/prototype_e_report.json"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/E_adapter_v0/results/out_pillow.png",
+   "size": 359,
+   "sha256": "c10b26f1b6af1e83f9b0d87b8f6b8e01d5338dd40f62a2b836f9197ab0d7714a",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/E_adapter_v0/results/out_pillow.png"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/E_adapter_v0/results/prototype_e_job_history.json",
+   "size": 839,
+   "sha256": "288cb490e6e71ff01ffd38d00234c31335bf620a2eda4ff2f9e5dc91d44d73ad",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/E_adapter_v0/results/prototype_e_job_history.json"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/prototype_b_blender.py",
+   "size": 6135,
+   "sha256": "9a04c908ec3b3e4dc80ef72c1a2dcce50e891e4082624a59bec2c232f66f4cb9",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/prototype_b_blender.py"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/test_prototype_e_v2.py",
+   "size": 16919,
+   "sha256": "9eb0e79a6870e487004c3ab2f8218e4b31505d68ffef5b2929a2e13eea4b18e2",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/test_prototype_e_v2.py"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/scene.gltf",
+   "size": 1556,
+   "sha256": "2030d19c2dcca8c89dc0cc151322846820920068ca89dfbc675b5c4a1342c3f7",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/B_blender/results/scene.gltf"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/scene.bin",
+   "size": 840,
+   "sha256": "e60b98069e47c47e89ce1919d0f9cbd22c9f19ee212ce39a42c8f819d3379b55",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/B_blender/results/scene.bin"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/render_red.png",
+   "size": 67365,
+   "sha256": "ecf1755e17117bb77f2555e28d8e539858b20dcfdb9326ff84540810d583ed96",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/B_blender/results/render_red.png"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/prototype_b_report.json",
+   "size": 761,
+   "sha256": "8ae2d550def75caa490666e73f9f65ad97c5df5ee027f06d24ac86d638509c84",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/B_blender/results/prototype_b_report.json"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/render_blue_subdiv4.png",
+   "size": 67561,
+   "sha256": "5915745b2671e21832786697b89cdd984b998c552cf8f86735f2444c5c249431",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/B_blender/results/render_blue_subdiv4.png"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/B_blender/prototype_b_blender.py",
+   "size": 6135,
+   "sha256": "9a04c908ec3b3e4dc80ef72c1a2dcce50e891e4082624a59bec2c232f66f4cb9",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/B_blender/prototype_b_blender.py"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/prototype_c_video.py",
+   "size": 8770,
+   "sha256": "a5c378a8854e594818eda49ae1141a483cd2cdf72abc7056a227c24c26aa47f8",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/prototype_c_video.py"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/prototype_d_raster.py",
+   "size": 6914,
+   "sha256": "ca06c15ce139dd52f5fd62b3cd4af0bc849144c96f9020cd8cec42050da2d32c",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/prototype_d_raster.py"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/prototype_e_v2.py",
+   "size": 26891,
+   "sha256": "0d60d82591001799bb53deec432bfc62f7d51d09b3927676110f247837726618",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/prototype_e_v2.py"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/A_ffmpeg/results/transcoded_cancelled.mp4",
+   "size": 1233620,
+   "sha256": "7f194fd2ae6641233ba4a239ad80db7860aeb45973f930b0f750042396ed3b11",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/A_ffmpeg/results/transcoded_cancelled.mp4"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/A_ffmpeg/results/prototype_a_report.json",
+   "size": 2105,
+   "sha256": "3d31d09e25f3dc503a28583b6c18956f88db1d53f4b88726732316f0a2c6ea44",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/A_ffmpeg/results/prototype_a_report.json"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/A_ffmpeg/prototype_a_ffmpeg.py",
+   "size": 13053,
+   "sha256": "619ad1fc999f58c0cf9bdaf1a525f9c0b60a4a8c5143fa4753797d5ac3955b7b",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/A_ffmpeg/prototype_a_ffmpeg.py"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/prototype_e_adapter.py",
+   "size": 14624,
+   "sha256": "a218afa67a0f9e06fa86f3f9de9af05741a7abb996cd227e9d116483ef39ef6e",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/prototype_e_adapter.py"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/C_video/results/prototype_c_report.json",
+   "size": 699,
+   "sha256": "15a7ae8e45d6e9e1d4c596ddb261a4c33c97e3f29210e39d89b38a8a82f4935b",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/C_video/results/prototype_c_report.json"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/C_video/results/composed_v1.mp4",
+   "size": 234830,
+   "sha256": "a4523e1e7536e933cb4eb62394bed11cd6e9e8cc90622c26d9a1588ff1993b26",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/C_video/results/composed_v1.mp4"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/C_video/results/composed_v2_fade1s.mp4",
+   "size": 228376,
+   "sha256": "63bd9de0dafa2831c7b0384cd3f75a23919bb7dbb2f87556673b597547debbca",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/C_video/results/composed_v2_fade1s.mp4"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/C_video/mlt_scenario.md",
+   "size": 4707,
+   "sha256": "95e1890c0ff41c8f236fc3942604f3bc034edadc5e6a40a82d864a07bf40b6d4",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/C_video/mlt_scenario.md"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/C_video/prototype_c_video.py",
+   "size": 8770,
+   "sha256": "a5c378a8854e594818eda49ae1141a483cd2cdf72abc7056a227c24c26aa47f8",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/C_video/prototype_c_video.py"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/README_R0.md",
+   "size": 3288,
+   "sha256": "dfea8cc7a92e1445e52edfc35e028524a707aecc286bf09cf75386e760e071dd",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/README_R0.md"
+  },
+  {
+   "revision": "R1",
+   "path": "ENGINE_PROTOTYPES/prototype_a_ffmpeg.py",
+   "size": 13053,
+   "sha256": "619ad1fc999f58c0cf9bdaf1a525f9c0b60a4a8c5143fa4753797d5ac3955b7b",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/ENGINE_PROTOTYPES/prototype_a_ffmpeg.py"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/ffmpeg-ai-policy.txt",
+   "size": 48710,
+   "sha256": "14e7dc8fa3c8b86d342116325ac128c6c52c78ecdc904927be3a247597b5f231",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/ffmpeg-ai-policy.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/AGPL-3.0.txt",
+   "size": 34020,
+   "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/AGPL-3.0.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/ffmpeg.txt",
+   "size": 10746,
+   "sha256": "0c0f84b347baa5edb55ad594cb9b8dc3a6ae47b652131ff4533a16b3773e89df",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/ffmpeg.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/assimp.txt",
+   "size": 3791,
+   "sha256": "21195d410708b82757d3e34c3a40c427f6e59339da862e9480d4fcdc79b7a1bd",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/assimp.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/ardour-plugin-note.txt",
+   "size": 16291,
+   "sha256": "ef1ec8140a63fbdb3e91a8e41b0d8e6773c97c9c636eabff121b2cdbd1145ff6",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/ardour-plugin-note.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/tracktion.txt",
+   "size": 748,
+   "sha256": "d86b440f57d2138af510a4d2ba8fdfcc6f7277f443923d5d651004ff7ad58f86",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/tracktion.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/opencolorio.txt",
+   "size": 1485,
+   "sha256": "82a40c52065ee968aa62015735e84378ac11425db7a233e6a2dcd2c83fc24276",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/opencolorio.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/krita.txt",
+   "size": 35147,
+   "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/krita.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/portaudio.txt",
+   "size": 3524,
+   "sha256": "ec52a1952d701f94e5135719a47376da4ee0b4a0201f1cafb49f61db6480ac3d",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/portaudio.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/occt.txt",
+   "size": 26434,
+   "sha256": "e237fa56668030e928551ddd60f05df5fe957f75eab874bbd017e085ed722e7c",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/occt.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/gegl.txt",
+   "size": 7639,
+   "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/gegl.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/clap.txt",
+   "size": 1072,
+   "sha256": "ced49f9ef950277afdb56199369ea6e8165ebfdbfbb37ebfe1827e0de892088d",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/clap.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/pipewire.txt",
+   "size": 2270,
+   "sha256": "2577f24a7b66950f5f7eaf50cc3985ad2ba286fa63fe9663a63351f7d21b92ac",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/pipewire.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/godot.txt",
+   "size": 1149,
+   "sha256": "b0435e3b3e4e55238f05f4b306f30524a1b2e20147810d436eaa554fa6855c80",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/godot.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/darktable.txt",
+   "size": 35147,
+   "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/darktable.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/ardour.txt",
+   "size": 16291,
+   "sha256": "ef1ec8140a63fbdb3e91a8e41b0d8e6773c97c9c636eabff121b2cdbd1145ff6",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/ardour.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/openimageio.txt",
+   "size": 11357,
+   "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/openimageio.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/LGPL-2.1.txt",
+   "size": 26001,
+   "sha256": "5749785c8bdefafcb5d798270ed0a967036fe2ca63dcedade1627565dfef81d2",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/LGPL-2.1.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/kicad-contrib.txt",
+   "size": 4636,
+   "sha256": "3a985e7929778ed421ddf7115a8dad28e3534a8147a375eff44e54b9a53ec056",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/kicad-contrib.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/gmsh.txt",
+   "size": 2090,
+   "sha256": "17812acf6a37f147e538ee9ffeefa52846ade70eb0a5f2197cc3b66883c73de3",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/gmsh.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/kicad-ai-policy.txt",
+   "size": 315,
+   "sha256": "1a895eb803871f010a24e86ed9ba764b2ec972111583698503e0853c88ed549c",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/kicad-ai-policy.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/librecad.txt",
+   "size": 4035,
+   "sha256": "211000d6635a62c76ae212baf868d6f0bce38bee11ac68100325f3dfae826197",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/librecad.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/LGPL-3.0.txt",
+   "size": 42098,
+   "sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/LGPL-3.0.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/GPL-3.0-or-later.txt",
+   "size": 34674,
+   "sha256": "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/GPL-3.0-or-later.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/synfig.txt",
+   "size": 35149,
+   "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/synfig.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/numpy.txt",
+   "size": 1543,
+   "sha256": "a71740d1db015fd7e9d03304554231e47d5bd4712d7e9d43c14164219828db20",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/numpy.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/mlt.txt",
+   "size": 26521,
+   "sha256": "592987e8510228d546540b84a22444bde98e48d03078d3b2eefcd889bec5ce8c",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/mlt.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/skia.txt",
+   "size": 1507,
+   "sha256": "5f787c1dee3c56547f09ccc2906ab5f5293c4d8dd6c8654e573216c38e908dbd",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/skia.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/freecad-ai-policy.txt",
+   "size": 2270,
+   "sha256": "2f20a4406153ef3b7f9273752c3b08f3032bfe777f5d64371955f593df8d69fe",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/freecad-ai-policy.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/bpy-pypi-json.txt",
+   "size": 158841,
+   "sha256": "04152c87b7b0c3edd3d69f545f98e07c20853a80ae4957f0d4e51ea03e2de892",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/bpy-pypi-json.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/opentimelineio.txt",
+   "size": 11357,
+   "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/opentimelineio.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/cairo.txt",
+   "size": 2270,
+   "sha256": "6c7a1dcc7cab9c30766dded36d633a73c29c3f5b7bba5dc03a262568f3c68e28",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/cairo.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/freecad.txt",
+   "size": 27030,
+   "sha256": "7ffe1954587c77dfba1cf8eb9b2ea743671fa6e63f9e7a2f258119d42e14eefe",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/freecad.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/openfx.txt",
+   "size": 1532,
+   "sha256": "63b0f0533a90223e7dbe5dd50b94821b069672f91797ac03dbbad496b4ca7d9b",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/openfx.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/jupyter-server.txt",
+   "size": 1588,
+   "sha256": "5ca74e4d2eeb9330b0d129c25f874d3544a13413bc62ae8d367819100d095072",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/jupyter-server.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/scipy.txt",
+   "size": 1531,
+   "sha256": "221e59f5e910fd7f94e44f0dac77436a11338c285c6346232e4a850a50da0e94",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/scipy.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/octave.txt",
+   "size": 35149,
+   "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/octave.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/opentoonz.txt",
+   "size": 2285,
+   "sha256": "0d25442ea242187a08fea3ef810fe702031d55f15bb81a4f4f97b148df988f59",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/opentoonz.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/gstreamer.txt",
+   "size": 2270,
+   "sha256": "dff0d1a6d8c8acb2f2fe7a250bdc4b02a1cfff7285ba42f42f57ada69a9fe8f5",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/gstreamer.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/kdenlive.txt",
+   "size": 34670,
+   "sha256": "b6a8bf63ae2c95b0aa256ee774680d7bd18f21f457da75466f7610b3b16acc4e",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/kdenlive.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/openusd.txt",
+   "size": 49827,
+   "sha256": "4d6e8e3a9bd0104e10c48e3bc6af2f0976448a70a377d20cef674740f96f4452",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/openusd.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/inkscape-ai-policy.txt",
+   "size": 29817,
+   "sha256": "88c96ad5ae03698de7306a80b6f89de2384407f1a0b243e05cea9fa5536bd303",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/inkscape-ai-policy.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/fetch_report.json",
+   "size": 18196,
+   "sha256": "0226141ea48ac52ce5d0ff66866515abefa4bd0d806a08013abbccfb851f1bde",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/fetch_report.json"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/calculix-header.txt",
+   "size": 2041,
+   "sha256": "fafad0eb653fbb0e77226f154676f06d477be79694da828af55a445aa85214c8",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/calculix-header.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/imagemagick.txt",
+   "size": 12557,
+   "sha256": "131447ad0099069beaa32acf1700716eea294a5bdf936d8211d7026b1849e5d4",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/imagemagick.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/pipewire-mit.txt",
+   "size": 1218,
+   "sha256": "8909c319a7e27dbb33a15b9035f89ab3b7b2f6a12f8bcddc755206a8db1ada44",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/pipewire-mit.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/natron.txt",
+   "size": 18092,
+   "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/natron.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/sympy.txt",
+   "size": 1504,
+   "sha256": "7dd70629ccb62e03d679f6be35822c37bd34840ee841554a87d54b5af51443b5",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/sympy.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/jack2.txt",
+   "size": 15220,
+   "sha256": "d8c320ffc0030d1b096ae4732b50d2b811cf95e9a9b7377c1127b2563e0a0388",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/jack2.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/GPL-2.0.txt",
+   "size": 17337,
+   "sha256": "aaf135472f81c5b4a0dca9367e5bb5e9750032b5bebe5442b36e4c0a47430df3",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/GPL-2.0.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/soundtouch.txt",
+   "size": 24389,
+   "sha256": "84c6d82dc7de80f5b73f231edfd3ddc5b53513908117452bfa37ea36bb4b7e0a",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/soundtouch.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/openscad.txt",
+   "size": 18382,
+   "sha256": "1805a29c3bccbc0428ce0048a1dfdeb9b1867677410e99c89c3c30932ae8c7d5",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/openscad.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/glaxnimate.txt",
+   "size": 29,
+   "sha256": "e68fb628b41c120aaedf75634250899b7a829b860eb44b7d92eb5ad4d7392bf3",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/glaxnimate.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/gegl-gpl-plugins.txt",
+   "size": 35149,
+   "sha256": "91426ca32752da845045a6b642613dea8172948023604f350c4b9997f05fb45c",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/gegl-gpl-plugins.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/gimp.txt",
+   "size": 35151,
+   "sha256": "e79e9c8a0c85d735ff98185918ec94ed7d175efc377012787aebcf3b80f0d90b",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/gimp.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/materialx.txt",
+   "size": 10173,
+   "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/materialx.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/godot-contrib.txt",
+   "size": 11261,
+   "sha256": "9517d9970455cb8a487516f8852353060e0b4b119d191191ffd31393b623724a",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/godot-contrib.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/libmpv.txt",
+   "size": 4096,
+   "sha256": "bfe9ee4cceabcb8ecbfadf208d04156f73d801e6a57369a5606bb8341e204a23",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/libmpv.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/GPL-3.0.txt",
+   "size": 34674,
+   "sha256": "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/GPL-3.0.txt"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/VERIFICATION_LOG.md",
+   "size": 10374,
+   "sha256": "2462c3d36e84b3ebd5ef484be8a488811a8864fbc52429addd0513c2532a17ab",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/VERIFICATION_LOG.md"
+  },
+  {
+   "revision": "R1",
+   "path": "license_data/libraw.txt",
+   "size": 1153,
+   "sha256": "c91cd5a149e87f1c88e2ca8c31e66bab4ada32024ae3902fd7dccaf0250a42b4",
+   "published": null,
+   "local": "DKP-RD-001-R1.zip!DKP-RD-001-R1/license_data/libraw.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "DKP-RD-001_REPORT.md",
+   "size": 5781,
+   "sha256": "619a1d47043f1c0358487c675e31b2db02e2ce5ba0ccdd689ebd4b527db71114",
+   "published": "docs/research/DKP-RD-001/R2/DKP-RD-001_REPORT.md",
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/DKP-RD-001_REPORT.md"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_ADAPTER_PROPOSAL.md",
+   "size": 6145,
+   "sha256": "b0c96f7f85b890c7a391d22b87893c2809c839bd6f10964d9674b721aa69cd5d",
+   "published": "docs/research/DKP-RD-001/R2/ENGINE_ADAPTER_PROPOSAL.md",
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_ADAPTER_PROPOSAL.md"
+  },
+  {
+   "revision": "R2",
+   "path": "REPRODUCE.md",
+   "size": 2824,
+   "sha256": "798c1b21095b2c1e0753fd57186df00d0dc161280585609d96cf8a0042a84521",
+   "published": "docs/research/DKP-RD-001/R2/REPRODUCE.md",
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/REPRODUCE.md"
+  },
+  {
+   "revision": "R2",
+   "path": "TEST_RESULTS.md",
+   "size": 6618,
+   "sha256": "1dc032167cbb40c09ce2c72eefcaba3986e2a98be544e811fe6796ae1e71761c",
+   "published": "docs/research/DKP-RD-001/R2/TEST_RESULTS.md",
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/TEST_RESULTS.md"
+  },
+  {
+   "revision": "R2",
+   "path": "CHANGE_REPORT.md",
+   "size": 13557,
+   "sha256": "474d6fc8486e66609697a7790d81229856c86d211c1cbd6d25a75002cdaec098",
+   "published": "docs/research/DKP-RD-001/R2/CHANGE_REPORT.md",
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/CHANGE_REPORT.md"
+  },
+  {
+   "revision": "R2",
+   "path": "LICENSE_COMPATIBILITY.md",
+   "size": 6707,
+   "sha256": "2ad320cf3a494a24a6495ce085dea9da3e7274ba392277e45eff62eac0496a1d",
+   "published": "docs/research/DKP-RD-001/R2/LICENSE_COMPATIBILITY.md",
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/LICENSE_COMPATIBILITY.md"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/clap.txt",
+   "size": 1072,
+   "sha256": "ced49f9ef950277afdb56199369ea6e8165ebfdbfbb37ebfe1827e0de892088d",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/clap.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/darktable.txt",
+   "size": 35147,
+   "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/darktable.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/openfx.txt",
+   "size": 1532,
+   "sha256": "63b0f0533a90223e7dbe5dd50b94821b069672f91797ac03dbbad496b4ca7d9b",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/openfx.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/numpy.txt",
+   "size": 1543,
+   "sha256": "a71740d1db015fd7e9d03304554231e47d5bd4712d7e9d43c14164219828db20",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/numpy.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/bpy-pypi-json.txt",
+   "size": 158841,
+   "sha256": "04152c87b7b0c3edd3d69f545f98e07c20853a80ae4957f0d4e51ea03e2de892",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/bpy-pypi-json.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/scipy.txt",
+   "size": 1531,
+   "sha256": "221e59f5e910fd7f94e44f0dac77436a11338c285c6346232e4a850a50da0e94",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/scipy.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/fetch_report.json",
+   "size": 18196,
+   "sha256": "0226141ea48ac52ce5d0ff66866515abefa4bd0d806a08013abbccfb851f1bde",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/fetch_report.json"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/occt.txt",
+   "size": 26434,
+   "sha256": "e237fa56668030e928551ddd60f05df5fe957f75eab874bbd017e085ed722e7c",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/occt.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/mlt.txt",
+   "size": 26521,
+   "sha256": "592987e8510228d546540b84a22444bde98e48d03078d3b2eefcd889bec5ce8c",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/mlt.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/soundtouch.txt",
+   "size": 24389,
+   "sha256": "84c6d82dc7de80f5b73f231edfd3ddc5b53513908117452bfa37ea36bb4b7e0a",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/soundtouch.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/octave.txt",
+   "size": 35149,
+   "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/octave.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/freecad.txt",
+   "size": 27030,
+   "sha256": "7ffe1954587c77dfba1cf8eb9b2ea743671fa6e63f9e7a2f258119d42e14eefe",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/freecad.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/ardour-plugin-note.txt",
+   "size": 16291,
+   "sha256": "ef1ec8140a63fbdb3e91a8e41b0d8e6773c97c9c636eabff121b2cdbd1145ff6",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/ardour-plugin-note.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/GPL-3.0-or-later.txt",
+   "size": 34674,
+   "sha256": "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/GPL-3.0-or-later.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/openimageio.txt",
+   "size": 11357,
+   "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/openimageio.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/gegl-gpl-plugins.txt",
+   "size": 35149,
+   "sha256": "91426ca32752da845045a6b642613dea8172948023604f350c4b9997f05fb45c",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/gegl-gpl-plugins.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/sympy.txt",
+   "size": 1504,
+   "sha256": "7dd70629ccb62e03d679f6be35822c37bd34840ee841554a87d54b5af51443b5",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/sympy.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/synfig.txt",
+   "size": 35149,
+   "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/synfig.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/kicad-contrib.txt",
+   "size": 4636,
+   "sha256": "3a985e7929778ed421ddf7115a8dad28e3534a8147a375eff44e54b9a53ec056",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/kicad-contrib.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/godot-contrib.txt",
+   "size": 11261,
+   "sha256": "9517d9970455cb8a487516f8852353060e0b4b119d191191ffd31393b623724a",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/godot-contrib.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/openusd.txt",
+   "size": 49827,
+   "sha256": "4d6e8e3a9bd0104e10c48e3bc6af2f0976448a70a377d20cef674740f96f4452",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/openusd.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/kdenlive.txt",
+   "size": 34670,
+   "sha256": "b6a8bf63ae2c95b0aa256ee774680d7bd18f21f457da75466f7610b3b16acc4e",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/kdenlive.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/AGPL-3.0.txt",
+   "size": 34020,
+   "sha256": "d8a6cc31abc16b6748c7a21f21611f5a1ec33f67d22ca23d7da1c19b95496bee",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/AGPL-3.0.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/opencolorio.txt",
+   "size": 1485,
+   "sha256": "82a40c52065ee968aa62015735e84378ac11425db7a233e6a2dcd2c83fc24276",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/opencolorio.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/natron.txt",
+   "size": 18092,
+   "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/natron.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/pipewire-mit.txt",
+   "size": 1218,
+   "sha256": "8909c319a7e27dbb33a15b9035f89ab3b7b2f6a12f8bcddc755206a8db1ada44",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/pipewire-mit.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/openscad.txt",
+   "size": 18382,
+   "sha256": "1805a29c3bccbc0428ce0048a1dfdeb9b1867677410e99c89c3c30932ae8c7d5",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/openscad.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/glaxnimate.txt",
+   "size": 29,
+   "sha256": "e68fb628b41c120aaedf75634250899b7a829b860eb44b7d92eb5ad4d7392bf3",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/glaxnimate.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/gstreamer.txt",
+   "size": 2270,
+   "sha256": "dff0d1a6d8c8acb2f2fe7a250bdc4b02a1cfff7285ba42f42f57ada69a9fe8f5",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/gstreamer.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/GPL-3.0.txt",
+   "size": 34674,
+   "sha256": "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/GPL-3.0.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/gimp.txt",
+   "size": 35151,
+   "sha256": "e79e9c8a0c85d735ff98185918ec94ed7d175efc377012787aebcf3b80f0d90b",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/gimp.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/assimp.txt",
+   "size": 3791,
+   "sha256": "21195d410708b82757d3e34c3a40c427f6e59339da862e9480d4fcdc79b7a1bd",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/assimp.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/freecad-ai-policy.txt",
+   "size": 2270,
+   "sha256": "2f20a4406153ef3b7f9273752c3b08f3032bfe777f5d64371955f593df8d69fe",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/freecad-ai-policy.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/portaudio.txt",
+   "size": 3524,
+   "sha256": "ec52a1952d701f94e5135719a47376da4ee0b4a0201f1cafb49f61db6480ac3d",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/portaudio.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/jupyter-server.txt",
+   "size": 1588,
+   "sha256": "5ca74e4d2eeb9330b0d129c25f874d3544a13413bc62ae8d367819100d095072",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/jupyter-server.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/ffmpeg.txt",
+   "size": 10746,
+   "sha256": "0c0f84b347baa5edb55ad594cb9b8dc3a6ae47b652131ff4533a16b3773e89df",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/ffmpeg.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/opentoonz.txt",
+   "size": 2285,
+   "sha256": "0d25442ea242187a08fea3ef810fe702031d55f15bb81a4f4f97b148df988f59",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/opentoonz.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/skia.txt",
+   "size": 1507,
+   "sha256": "5f787c1dee3c56547f09ccc2906ab5f5293c4d8dd6c8654e573216c38e908dbd",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/skia.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/kicad-ai-policy.txt",
+   "size": 315,
+   "sha256": "1a895eb803871f010a24e86ed9ba764b2ec972111583698503e0853c88ed549c",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/kicad-ai-policy.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/imagemagick.txt",
+   "size": 12557,
+   "sha256": "131447ad0099069beaa32acf1700716eea294a5bdf936d8211d7026b1849e5d4",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/imagemagick.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/GPL-2.0.txt",
+   "size": 17337,
+   "sha256": "aaf135472f81c5b4a0dca9367e5bb5e9750032b5bebe5442b36e4c0a47430df3",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/GPL-2.0.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/inkscape-ai-policy.txt",
+   "size": 29817,
+   "sha256": "88c96ad5ae03698de7306a80b6f89de2384407f1a0b243e05cea9fa5536bd303",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/inkscape-ai-policy.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/libraw.txt",
+   "size": 1153,
+   "sha256": "c91cd5a149e87f1c88e2ca8c31e66bab4ada32024ae3902fd7dccaf0250a42b4",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/libraw.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/libmpv.txt",
+   "size": 4096,
+   "sha256": "bfe9ee4cceabcb8ecbfadf208d04156f73d801e6a57369a5606bb8341e204a23",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/libmpv.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/materialx.txt",
+   "size": 10173,
+   "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/materialx.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/pipewire.txt",
+   "size": 2270,
+   "sha256": "2577f24a7b66950f5f7eaf50cc3985ad2ba286fa63fe9663a63351f7d21b92ac",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/pipewire.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/librecad.txt",
+   "size": 4035,
+   "sha256": "211000d6635a62c76ae212baf868d6f0bce38bee11ac68100325f3dfae826197",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/librecad.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/godot.txt",
+   "size": 1149,
+   "sha256": "b0435e3b3e4e55238f05f4b306f30524a1b2e20147810d436eaa554fa6855c80",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/godot.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/krita.txt",
+   "size": 35147,
+   "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/krita.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/cairo.txt",
+   "size": 2270,
+   "sha256": "6c7a1dcc7cab9c30766dded36d633a73c29c3f5b7bba5dc03a262568f3c68e28",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/cairo.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/opentimelineio.txt",
+   "size": 11357,
+   "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/opentimelineio.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/gmsh.txt",
+   "size": 2090,
+   "sha256": "17812acf6a37f147e538ee9ffeefa52846ade70eb0a5f2197cc3b66883c73de3",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/gmsh.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/VERIFICATION_LOG.md",
+   "size": 10374,
+   "sha256": "2462c3d36e84b3ebd5ef484be8a488811a8864fbc52429addd0513c2532a17ab",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/VERIFICATION_LOG.md"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/jack2.txt",
+   "size": 15220,
+   "sha256": "d8c320ffc0030d1b096ae4732b50d2b811cf95e9a9b7377c1127b2563e0a0388",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/jack2.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/ffmpeg-ai-policy.txt",
+   "size": 48710,
+   "sha256": "14e7dc8fa3c8b86d342116325ac128c6c52c78ecdc904927be3a247597b5f231",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/ffmpeg-ai-policy.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/LGPL-3.0.txt",
+   "size": 42098,
+   "sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/LGPL-3.0.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/tracktion.txt",
+   "size": 748,
+   "sha256": "d86b440f57d2138af510a4d2ba8fdfcc6f7277f443923d5d651004ff7ad58f86",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/tracktion.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/LGPL-2.1.txt",
+   "size": 26001,
+   "sha256": "5749785c8bdefafcb5d798270ed0a967036fe2ca63dcedade1627565dfef81d2",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/LGPL-2.1.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/ardour.txt",
+   "size": 16291,
+   "sha256": "ef1ec8140a63fbdb3e91a8e41b0d8e6773c97c9c636eabff121b2cdbd1145ff6",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/ardour.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/calculix-header.txt",
+   "size": 2041,
+   "sha256": "fafad0eb653fbb0e77226f154676f06d477be79694da828af55a445aa85214c8",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/calculix-header.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "license_data/gegl.txt",
+   "size": 7639,
+   "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/license_data/gegl.txt"
+  },
+  {
+   "revision": "R2",
+   "path": "HANDOFF.md",
+   "size": 11439,
+   "sha256": "7344844ffa3e98fbad35040d9844715a1dfb972aa13201bcd9d4285e74511028",
+   "published": "docs/research/DKP-RD-001/R2/HANDOFF.md",
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/HANDOFF.md"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_INTEGRATION_MATRIX.csv",
+   "size": 21751,
+   "sha256": "6bea8b966d8e30066673829241e014a6ada652ff5cf24f08e7abacd5f5e4aa61",
+   "published": "docs/research/DKP-RD-001/R2/ENGINE_INTEGRATION_MATRIX.csv",
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_INTEGRATION_MATRIX.csv"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_REGISTRY.xlsx",
+   "size": 20595,
+   "sha256": "2ce47b597906b458c83478f60660a890076505e61c185e6f05cc6f3409c2d3b3",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_REGISTRY.xlsx"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/prototype_c_video.py",
+   "size": 8770,
+   "sha256": "a5c378a8854e594818eda49ae1141a483cd2cdf72abc7056a227c24c26aa47f8",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/prototype_c_video.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/E_adapter_v0/results/src.png",
+   "size": 360,
+   "sha256": "5884aa307e15d32709b2ec0bf3fe9cf901b5bc90959087eb0347d37b974f7163",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/E_adapter_v0/results/src.png"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/E_adapter_v0/results/prototype_e_report.json",
+   "size": 618,
+   "sha256": "21a6e62a2b88c4bab2a6698f7dc157d8fd4a0c9323b0f164096af31b9394ce25",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/E_adapter_v0/results/prototype_e_report.json"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/E_adapter_v0/results/prototype_e_job_history.json",
+   "size": 839,
+   "sha256": "288cb490e6e71ff01ffd38d00234c31335bf620a2eda4ff2f9e5dc91d44d73ad",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/E_adapter_v0/results/prototype_e_job_history.json"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/E_adapter_v0/results/out_pillow.png",
+   "size": 359,
+   "sha256": "c10b26f1b6af1e83f9b0d87b8f6b8e01d5338dd40f62a2b836f9197ab0d7714a",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/E_adapter_v0/results/out_pillow.png"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/E_adapter_v0/results/out_opencv.png",
+   "size": 432,
+   "sha256": "9a3175d1d4d9431fdd53add3f937f6063be3d26f474c6a87987383643f5266cd",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/E_adapter_v0/results/out_opencv.png"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/render_red.png",
+   "size": 67365,
+   "sha256": "ecf1755e17117bb77f2555e28d8e539858b20dcfdb9326ff84540810d583ed96",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/B_blender/results/render_red.png"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/scene.gltf",
+   "size": 1556,
+   "sha256": "2030d19c2dcca8c89dc0cc151322846820920068ca89dfbc675b5c4a1342c3f7",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/B_blender/results/scene.gltf"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/prototype_b_report.json",
+   "size": 761,
+   "sha256": "8ae2d550def75caa490666e73f9f65ad97c5df5ee027f06d24ac86d638509c84",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/B_blender/results/prototype_b_report.json"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/render_blue_subdiv4.png",
+   "size": 67561,
+   "sha256": "5915745b2671e21832786697b89cdd984b998c552cf8f86735f2444c5c249431",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/B_blender/results/render_blue_subdiv4.png"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/B_blender/results/scene.bin",
+   "size": 840,
+   "sha256": "e60b98069e47c47e89ce1919d0f9cbd22c9f19ee212ce39a42c8f819d3379b55",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/B_blender/results/scene.bin"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/B_blender/prototype_b_blender.py",
+   "size": 6135,
+   "sha256": "9a04c908ec3b3e4dc80ef72c1a2dcce50e891e4082624a59bec2c232f66f4cb9",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/B_blender/prototype_b_blender.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/test_prototype_e_v2.py",
+   "size": 16919,
+   "sha256": "9eb0e79a6870e487004c3ab2f8218e4b31505d68ffef5b2929a2e13eea4b18e2",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/test_prototype_e_v2.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/repro_rd_r1_004.py",
+   "size": 2325,
+   "sha256": "c0d6dc18e963a1170edd13a794b86b82cf44d1f5d54e4d095b73beed2931fb73",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/repro_rd_r1_004.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/A_ffmpeg/results/prototype_a_report.json",
+   "size": 2105,
+   "sha256": "3d31d09e25f3dc503a28583b6c18956f88db1d53f4b88726732316f0a2c6ea44",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/A_ffmpeg/results/prototype_a_report.json"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/A_ffmpeg/results/transcoded_cancelled.mp4",
+   "size": 1233620,
+   "sha256": "7f194fd2ae6641233ba4a239ad80db7860aeb45973f930b0f750042396ed3b11",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/A_ffmpeg/results/transcoded_cancelled.mp4"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/A_ffmpeg/prototype_a_ffmpeg.py",
+   "size": 13053,
+   "sha256": "619ad1fc999f58c0cf9bdaf1a525f9c0b60a4a8c5143fa4753797d5ac3955b7b",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/A_ffmpeg/prototype_a_ffmpeg.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/README_R0.md",
+   "size": 3288,
+   "sha256": "dfea8cc7a92e1445e52edfc35e028524a707aecc286bf09cf75386e760e071dd",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/README_R0.md"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/repro_rd_r1_001.py",
+   "size": 2223,
+   "sha256": "58a2e5a8a39c7ece7216baaf137cd02514030a10b9fc9e5b21ab0debd6a69b35",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/repro_rd_r1_001.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/repro_rd_r1_002.py",
+   "size": 2897,
+   "sha256": "ffa1d873457476bfc1bf2b0aa4ea3aa7f7d965f383ea69393a4a5ffab4bc6b32",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/repro_rd_r1_002.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/C_video/prototype_c_video.py",
+   "size": 8770,
+   "sha256": "a5c378a8854e594818eda49ae1141a483cd2cdf72abc7056a227c24c26aa47f8",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/C_video/prototype_c_video.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/C_video/mlt_scenario.md",
+   "size": 4707,
+   "sha256": "95e1890c0ff41c8f236fc3942604f3bc034edadc5e6a40a82d864a07bf40b6d4",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/C_video/mlt_scenario.md"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/C_video/results/prototype_c_report.json",
+   "size": 699,
+   "sha256": "15a7ae8e45d6e9e1d4c596ddb261a4c33c97e3f29210e39d89b38a8a82f4935b",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/C_video/results/prototype_c_report.json"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/C_video/results/composed_v1.mp4",
+   "size": 234830,
+   "sha256": "a4523e1e7536e933cb4eb62394bed11cd6e9e8cc90622c26d9a1588ff1993b26",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/C_video/results/composed_v1.mp4"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/C_video/results/composed_v2_fade1s.mp4",
+   "size": 228376,
+   "sha256": "63bd9de0dafa2831c7b0384cd3f75a23919bb7dbb2f87556673b597547debbca",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/C_video/results/composed_v2_fade1s.mp4"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/D_raster/prototype_d_raster.py",
+   "size": 6914,
+   "sha256": "ca06c15ce139dd52f5fd62b3cd4af0bc849144c96f9020cd8cec42050da2d32c",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/D_raster/prototype_d_raster.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/D_raster/reproduce_scenario.md",
+   "size": 2992,
+   "sha256": "a8ad609a977938f1ac8525c349ee2ea0e04dcf1eb763f8e3a6eba14b3da64daf",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/D_raster/reproduce_scenario.md"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/prototype_d_report.json",
+   "size": 843,
+   "sha256": "0f02d81a9ddd984f5941daf7975ebc904fc1ed3037307489b06248e54acef9b3",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/D_raster/results/prototype_d_report.json"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/raster_opencv.png",
+   "size": 9438,
+   "sha256": "1161263ebf6a7da8456007616216c9da0e3394ce8022208670ad5e0b0f04e4f1",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/D_raster/results/raster_opencv.png"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/raster_ffmpeg.png",
+   "size": 2226,
+   "sha256": "4059f6e973bee2ed0af9ffac7bc28920ec20f59aa092fd68b197a7e7054f6afb",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/D_raster/results/raster_ffmpeg.png"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/D_raster/results/raster_pillow.png",
+   "size": 2545,
+   "sha256": "cbde58490228229d6855fc8ff66965d84a76dc4b42fc1435572bb686c18ecf54",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/D_raster/results/raster_pillow.png"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/prototype_d_raster.py",
+   "size": 6914,
+   "sha256": "ca06c15ce139dd52f5fd62b3cd4af0bc849144c96f9020cd8cec42050da2d32c",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/prototype_d_raster.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/prototype_e_v3.py",
+   "size": 42616,
+   "sha256": "dbbc9c31713d0afea00c15e87b5c8849fb0b706a9c223dd46e341f1f09116a8d",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/prototype_e_v3.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/prototype_e_v2.py",
+   "size": 26891,
+   "sha256": "0d60d82591001799bb53deec432bfc62f7d51d09b3927676110f247837726618",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/prototype_e_v2.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/repro_rd_r1_003.py",
+   "size": 1900,
+   "sha256": "99f0eadb25c9362d11011e90dd21bb07edb516d37760ebf9ec05517c499f38c2",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/repro_rd_r1_003.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/prototype_a_ffmpeg.py",
+   "size": 13053,
+   "sha256": "619ad1fc999f58c0cf9bdaf1a525f9c0b60a4a8c5143fa4753797d5ac3955b7b",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/prototype_a_ffmpeg.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/prototype_b_blender.py",
+   "size": 6135,
+   "sha256": "9a04c908ec3b3e4dc80ef72c1a2dcce50e891e4082624a59bec2c232f66f4cb9",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/prototype_b_blender.py"
+  },
+  {
+   "revision": "R2",
+   "path": "ENGINE_PROTOTYPES/test_prototype_e_v3.py",
+   "size": 42007,
+   "sha256": "e4c1e44870c1e15e6f4a9af775c1db7067bc60f9fc1277315a5997290b13e638",
+   "published": null,
+   "local": "DKP-RD-001-R2.zip!DKP-RD-001-R2/ENGINE_PROTOTYPES/test_prototype_e_v3.py"
+  }
+ ]
+}

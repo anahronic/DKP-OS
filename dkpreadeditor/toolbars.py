@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Настраиваемые панели инструментов: скрытие отдельных инструментов и целых панелей,
 контекстное меню панели и меню «Инструменты» со всеми инструментами (в т.ч. скрытыми)."""
 import re
@@ -56,6 +58,26 @@ class _Entry:
 class ToolbarRegistry:
     def __init__(self):
         self.entries = []
+        # панели, видимость которых по виду вкладки решает оболочка (shell/contextual.py, DKP-DEV-001.08)
+        self.contextual_kinds = set()
+        self._listeners = []
+
+    def add_listener(self, fn):
+        """Вызывать ``fn()`` после применения настроек панелей (слабая ссылка на метод-обработчик)."""
+        self._listeners.append(weakref.WeakMethod(fn) if hasattr(fn, "__self__") else (lambda: fn))
+
+    def _notify(self):
+        alive = []
+        for ref in self._listeners:
+            fn = ref()
+            if fn is None:
+                continue
+            alive.append(ref)
+            try:
+                fn()
+            except RuntimeError:  # окно с панелями уже уничтожено
+                pass
+        self._listeners = alive
 
     # ------------------------------------------------ настройки
     @staticmethod
@@ -164,6 +186,7 @@ class ToolbarRegistry:
         self._prune()
         for e in self.entries:
             self.apply(e)
+        self._notify()
 
     def apply(self, e):
         tb = e.toolbar
@@ -200,7 +223,7 @@ class ToolbarRegistry:
                 else:
                     tb.addAction(a)
                 current = list(tb.actions())
-        if e.kind not in ("pdf.annot", "pdf.props"):  # их видимость зависит ещё и от вкладки
+        if e.kind not in self.contextual_kinds:  # видимость контекстных панелей зависит ещё и от вкладки
             tb.setVisible(self.is_bar_visible(e.kind))
 
     # ------------------------------------------------ меню

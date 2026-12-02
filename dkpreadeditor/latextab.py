@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Редактор LaTeX в духе Overleaf: исходник слева, PDF справа, компиляция (Tectonic или
 установленный TeX), SyncTeX (двойной щелчок в PDF -> строка исходника и обратно),
 подсветка синтаксиса, автодополнение, список ошибок, проекты из нескольких файлов."""
@@ -9,10 +11,8 @@ import tempfile
 import threading
 import time
 import urllib.request
-import zipfile
 from pathlib import Path
 
-import pymupdf as fitz
 from PySide6.QtCore import Qt, Signal, QTimer, QProcess, QRectF, QStringListModel, QPointF
 from PySide6.QtGui import (QSyntaxHighlighter, QTextCharFormat, QColor, QFont, QTextCursor, QKeySequence,
                            QAction, QImage, QPixmap, QPainter, QPen, QTextDocument, QIcon)
@@ -24,16 +24,16 @@ from PySide6.QtWidgets import (
 
 from . import officeio
 from .texttab import TextDocTab, PlainEdit
+from .core import platform
 from .utils import APP_NAME, settings, data_dir
 from . import theme
 from .toolbars import REGISTRY
 from .i18n import _t
+from . import pdfengine  # единственная точка импорта PyMuPDF (ADR-0007)
 
 LATEX_EXTS = {".tex", ".latex", ".ltx", ".sty", ".cls", ".bib", ".bbl", ".dtx", ".ins"}
 TEXT_PROJECT_EXTS = LATEX_EXTS | {".txt", ".md", ".bst", ".cfg", ".def", ".csv", ".dat"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".pdf", ".eps", ".svg", ".gif", ".bmp"}
-TECTONIC_URL = ("https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/"
-                "tectonic-0.17.0-x86_64-pc-windows-msvc.zip")
 
 PREAMBLE = r"""\usepackage{iftex}
 \ifXeTeX
@@ -221,7 +221,8 @@ def app_root():
 
 
 def find_tectonic():
-    for p in (app_root() / "tools" / "tectonic.exe", data_dir() / "tools" / "tectonic.exe"):
+    exe = platform.executable_name("tectonic")
+    for p in (app_root() / "tools" / exe, data_dir() / "tools" / exe):
         if p.exists():
             return str(p)
     return shutil.which("tectonic")
@@ -693,7 +694,7 @@ class PdfPreview(QScrollArea):
             data = f.read()  # не держим файл открытым — иначе компилятор не сможет его перезаписать
         if self.doc is not None:
             self.doc.close()
-        self.doc = fitz.open("pdf", data)
+        self.doc = pdfengine.open_document(data=data)
         self.placeholder.hide()
         for lb in self.labels:
             lb.deleteLater()
@@ -705,8 +706,12 @@ class PdfPreview(QScrollArea):
         self._relayout()
         QTimer.singleShot(0, lambda: sb.setValue(int(ratio * sb.maximum())))
 
+    def _alive(self):
+        """Документ открыт и не пуст (после закрытия вкладки таймеры ещё могут сработать — KL-020)."""
+        return self.doc is not None and not self.doc.is_closed and len(self.doc) > 0
+
     def _relayout(self):
-        if not self.doc or not len(self.doc):
+        if not self._alive():
             return
         avail = max(200, self.viewport().width() - 30)
         w0 = self.doc[0].rect.width
@@ -719,7 +724,7 @@ class PdfPreview(QScrollArea):
         self._timer.start(10)
 
     def _render_visible(self):
-        if not self.doc:
+        if not self._alive():
             return
         top = self.verticalScrollBar().value()
         bottom = top + self.viewport().height()
@@ -728,8 +733,8 @@ class PdfPreview(QScrollArea):
             y = lb.y()
             if y + lb.height() < top - 400 or y > bottom + 400 or self._rendered.get(i) == self.scale:
                 continue
-            pix = self.doc[i].get_pixmap(matrix=fitz.Matrix(self.scale * dpr, self.scale * dpr), alpha=False)
-            img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888).copy()
+            samples, w, h, stride = pdfengine.render_rgb(self.doc[i], self.scale, dpr)
+            img = QImage(samples, w, h, stride, QImage.Format_RGB888).copy()
             pm = QPixmap.fromImage(img)
             pm.setDevicePixelRatio(dpr)
             lb.setPixmap(pm)
@@ -737,7 +742,7 @@ class PdfPreview(QScrollArea):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        if self.doc:
+        if self._alive():
             QTimer.singleShot(0, self._relayout)
 
     def wheelEvent(self, e):
@@ -1374,13 +1379,19 @@ class LatexTab(TextDocTab):
         dest.mkdir(exist_ok=True)
         result = {}
 
+        asset = platform.tectonic_asset()
+
         def work():
             try:
-                tmp = dest / "tectonic.zip"
-                urllib.request.urlretrieve(TECTONIC_URL, tmp)
-                with zipfile.ZipFile(tmp) as z:
-                    z.extractall(dest)
+                if asset is None:
+                    raise RuntimeError(_t("Для этой системы нет готовой сборки Tectonic — установите LaTeX "
+                                          "(TeX Live, MiKTeX) или Tectonic вручную."))
+                url, kind = asset
+                tmp = dest / ("tectonic." + kind)
+                urllib.request.urlretrieve(url, tmp)
+                platform.extract_archive(tmp, kind, dest)
                 tmp.unlink()
+                platform.make_executable(dest / platform.executable_name("tectonic"))
                 result["ok"] = True
             except Exception as e:
                 result["error"] = str(e)
@@ -1475,6 +1486,8 @@ class LatexTab(TextDocTab):
         if self.process:
             self.process.kill()
             self.process.waitForFinished(2000)
-        if self.preview.doc:
+        if self.preview.doc is not None:
+            self.preview._timer.stop()
             self.preview.doc.close()
+            self.preview.doc = None
         super().close_document()

@@ -1,0 +1,16 @@
+{
+  "name": "DKP OS: release and milestone tags are immutable",
+  "target": "tag",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/tags/v*", "refs/tags/baseline-*", "refs/tags/phase-*"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    { "type": "deletion" },
+    { "type": "update" }
+  ],
+  "bypass_actors": []
+}

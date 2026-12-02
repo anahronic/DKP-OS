@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Цифровые подписи: создание сертификата, подписание PDF, проверка подписей."""
 import datetime as dt
 import os
@@ -17,6 +19,12 @@ DOCUMENT_SIGNING_OID = ObjectIdentifier("1.3.6.1.4.1.311.10.3.12")
 
 
 # ---------------------------------------------------------------- сертификат
+def _write_atomic(path, data: bytes, before_replace=None):
+    """Безопасная атомарная запись (core.safefile, QA-001-001): подписанный PDF может заменять исходный."""
+    from .core import safefile
+    safefile.write_bytes(path, data, before_replace=before_replace)
+
+
 def create_self_signed_pfx(path, common_name, email="", org="", country="",
                            password="", years=5):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -54,11 +62,9 @@ def create_self_signed_pfx(path, common_name, email="", org="", country="",
            if password else serialization.NoEncryption())
     data = pkcs12.serialize_key_and_certificates(
         common_name.encode(), key, cert, None, enc)
-    with open(path, "wb") as f:
-        f.write(data)
+    _write_atomic(path, data)
     # открытая часть — чтобы отправлять получателям для проверки
-    with open(str(path).rsplit(".", 1)[0] + ".cer", "wb") as f:
-        f.write(cert.public_bytes(serialization.Encoding.DER))
+    _write_atomic(str(path).rsplit(".", 1)[0] + ".cer", cert.public_bytes(serialization.Encoding.DER))
     return path
 
 
@@ -88,7 +94,7 @@ def existing_signature_names(data: bytes):
 
 def sign_pdf(data: bytes, out_path, pfx_path, password, *, page_index=0, box=None,
              field_name=None, reason="", location="", contact="", image_png=None,
-             show_text=True, tsa_url=""):
+             show_text=True, tsa_url="", before_replace=None):
     """Подписывает PDF (bytes) и записывает результат в out_path.
 
     box — (x0, y0, x1, y1) в координатах PDF (начало внизу слева) или None
@@ -171,14 +177,14 @@ def sign_pdf(data: bytes, out_path, pfx_path, password, *, page_index=0, box=Non
                 os.remove(tmp_path)
             except OSError:
                 pass
-    with open(out_path, "wb") as f:
-        f.write(out.getvalue())
+    # подписанный PDF может заменять исходный файл; before_replace — например, закрыть открытый документ
+    _write_atomic(out_path, out.getvalue(), before_replace=before_replace)
     return field_name
 
 
 def _appearance_pdf(path, w, h, lines, image_png):
     """Внешний вид видимой подписи: векторная страница размером с поле."""
-    import pymupdf as fitz
+    from .pdfengine import fitz
     doc = fitz.open()
     page = doc.new_page(width=w, height=h)
     text_rect = fitz.Rect(3, 2, w - 3, h - 2)

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Генераторы синтетических тестовых документов.
 
 Все документы создаются программно во временной папке теста и не содержат реальных данных.
@@ -231,7 +233,7 @@ def make_epub(path):
 
 # --- PDF (PyMuPDF; шрифт с кириллицей из системы) ----------------------------------------------
 def make_pdf(path, pages=3):
-    import fitz
+    import pymupdf as fitz
     from dkpreadeditor.utils import FONT_FILE
 
     doc = fitz.open()

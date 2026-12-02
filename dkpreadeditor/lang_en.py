@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """English translation of the DKPReadEditor interface (source language is Russian).
 
 STRINGS   — exact strings;
@@ -453,6 +455,16 @@ STRINGS = {
     '&Справка': '&Help',
     'Руководство пользователя': 'User guide',
     'О программе': 'About',
+    'Свободная программа: её можно использовать, изучать, распространять и изменять на условиях '
+    'GNU Affero General Public License версии 3 или (по вашему выбору) любой более поздней версии.':
+        'Free software: you may use, study, share and modify it under the terms of the GNU Affero General '
+        'Public License, version 3 or (at your option) any later version.',
+    'Программа распространяется БЕЗ КАКИХ-ЛИБО ГАРАНТИЙ, в том числе без подразумеваемых гарантий '
+    'товарной пригодности и пригодности для определённой цели.':
+        'This program comes WITHOUT ANY WARRANTY, without even the implied warranty of MERCHANTABILITY or '
+        'FITNESS FOR A PARTICULAR PURPOSE.',
+    'Текст лицензии': 'License text',
+    'Исходный код': 'Source code',
     'Основная': 'Main',
     'Печать (Ctrl+P)': 'Print (Ctrl+P)',
     '🔏 Цифровая подпись': '🔏 Digital signature',

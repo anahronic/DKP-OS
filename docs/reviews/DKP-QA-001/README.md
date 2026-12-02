@@ -3,8 +3,8 @@
 | Поле | Значение |
 |------|----------|
 | Аудитор | Z.ai (Level 2) |
-| Статус | ASSIGNED; начинается после завершения DKP-DEV-001 |
-| Пакет для аудита | готовит Claude Code в задаче DKP-DEV-001.15 командой `python tools/make_handoff_package.py DKP-QA-001 …` |
+| Статус | ASSIGNED; пакет готов 2026-12-01, проверяемый коммит `3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d` |
+| Пакет для аудита | [HANDOFF.md](HANDOFF.md) и документы этого каталога; архив `DKP-QA-001.zip` собирается из коммита передачи (`tools/make_handoff_package.py`) |
 | Блокирует | DKP-DEV-002 (Phase 2) — вместе с DKP-ARCH-001 и разрешением основателя |
 
 ## Состав пакета (Governance §11)

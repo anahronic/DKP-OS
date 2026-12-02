@@ -13,11 +13,18 @@
 > telemetry, no mandatory registration, full offline operation; commercial AI services are optional.
 
 ## Текущее состояние
-Основа DKP OS — настольное приложение **DKPReadEditor 1.4.1** (Windows). Это **Phase 0**
-(аудит, тесты, архитектура) из [дорожной карты](MASTER_ROADMAP.md); дальше — Phase 1:
-модульное ядро. Подробно — [PROJECT_STATE.md](PROJECT_STATE.md).
+Основа DKP OS — настольное приложение **DKPReadEditor** (Windows, Linux).
+* Стабильная версия — **1.4.1** (`main`, контур Stable).
+* **Phase 1** (модульное ядро) реализована в ветке `phase-1-foundation`, кандидат выпуска
+  **1.5.0-rc.1**. Статус — UNDER_REVIEW: независимый аудит и архитектурная приёмка. Отчёт —
+  [docs/reports/PHASE_1_REPORT.md](docs/reports/PHASE_1_REPORT.md).
+* Ядро без Qt: события, команды, форматы, обработчики, права агентов. Студия PDF. Палитра команд
+  (Ctrl+Shift+P). Интерфейс на иврите справа налево.
 
-Что умеет DKPReadEditor (русский и английский интерфейс):
+Подробно — [PROJECT_STATE.md](PROJECT_STATE.md), план — [MASTER_ROADMAP.md](MASTER_ROADMAP.md),
+подключение новых возможностей — [docs/PLUGIN_API.md](docs/PLUGIN_API.md).
+
+Что умеет DKPReadEditor (русский, английский и иврит):
 - **PDF** — просмотр, поиск, комментарии, заполнение форм, собственноручная и цифровая подпись,
   проверка подписей, работа со страницами, защита паролем, экспорт (в том числе в Word), печать.
 - **Документы** Word (DOCX, DOC), ODT, RTF, HTML — редактор с форматированием, таблицами и рисунками.
@@ -28,7 +35,8 @@
   закладками, а также редактирование книг с сохранением в EPUB и FB2.
 
 Изменения сохраняются автоматически. Все версии файлов хранятся в истории
-(`.dkp-history.sqlite` в папке проекта), к любой можно откатиться. Фактическая поддержка
+(`.dkp-history.sqlite` в папке проекта; файл появляется при первом сохранении), к любой можно
+откатиться. Фактическая поддержка
 форматов — в [docs/FORMAT_REGISTRY.md](docs/FORMAT_REGISTRY.md).
 
 ## Установка и запуск (Windows)
@@ -59,19 +67,26 @@ python -m venv .venv
 | Миссия | [MANIFESTO.md](MANIFESTO.md) |
 | Разработчикам и ИИ-агентам | [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md) |
 | Управление проектом | [TEAM](docs/governance/TEAM.md) · [DEVELOPMENT_RULES](docs/governance/DEVELOPMENT_RULES.md) · [TASK_REGISTRY](docs/governance/TASK_REGISTRY.md) · [DECISION_LOG](docs/governance/DECISION_LOG.md) · [RISK_REGISTER](docs/governance/RISK_REGISTER.md) · `PROJECT_STATE.json` |
-| Архитектура и планы | [ARCHITECTURE](docs/ARCHITECTURE.md) · [MASTER_ROADMAP](MASTER_ROADMAP.md) · [PROJECT_STATE](PROJECT_STATE.md) · [ADR](docs/architecture/adr/README.md) |
-| Возможности | [FORMAT_REGISTRY](docs/FORMAT_REGISTRY.md) · [FEATURE_MATRIX](docs/FEATURE_MATRIX.md) · [COMPATIBILITY_MATRIX](docs/COMPATIBILITY_MATRIX.md) · [KNOWN_LIMITATIONS](docs/KNOWN_LIMITATIONS.md) |
+| Архитектура и планы | [ARCHITECTURE](ARCHITECTURE.md) · [MASTER_ROADMAP](MASTER_ROADMAP.md) · [PROJECT_STATE](PROJECT_STATE.md) · [ADR](docs/architecture/adr/README.md) |
+| Подключение студий, форматов, команд | [PLUGIN_API](docs/PLUGIN_API.md) · [COMMANDS](docs/COMMANDS.md) |
+| Возможности | [FORMAT_REGISTRY](docs/FORMAT_REGISTRY.md) · [FEATURE_MATRIX](docs/FEATURE_MATRIX.md) · [COMPATIBILITY_MATRIX](docs/COMPATIBILITY_MATRIX.md) · [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) · [документы протоколов Дикенократии](docs/PROTOCOL_DOCUMENTS.md) |
 | Качество и безопасность | [TEST_PLAN](docs/TEST_PLAN.md) · [SECURITY_MODEL](docs/SECURITY_MODEL.md) · [AI_INTEGRATION](docs/AI_INTEGRATION.md) |
 | Зависимости и лицензии | [DEPENDENCIES](docs/DEPENDENCIES.md) · [LICENSE_MATRIX](docs/LICENSE_MATRIX.md) |
+| Восстановление | [RECOVERY.md](RECOVERY.md) — резервные копии, аварийное восстановление, передача контекста новому агенту |
 | История и передача | [CHANGELOG.md](CHANGELOG.md) · [отчёты](docs/reports/) · [HANDOFF](docs/handoffs/) · [исследования](docs/research/) · [аудиты](docs/reviews/) |
-| Исходное ТЗ | [DKP OS.md](DKP%20OS.md) |
+| Исходные ТЗ и решения основателя | [docs/specifications/](docs/specifications/INDEX.md) |
 
 ## Технологии
 Python 3.12, PySide6 (Qt 6), PyMuPDF, pyHanko, python-docx, olefile, lxml, Pillow, cryptography,
 Tectonic (скачивается программой при первой компиляции LaTeX).
 
 ## Лицензия
-**Лицензия проекта ещё не выбрана** — решение за владельцем. Рекомендация — AGPL-3.0-or-later
-([ADR 0006](docs/architecture/adr/0006-project-license.md)). Пока файла LICENSE нет, действуют условия
-авторского права по умолчанию. Лицензии зависимостей — в
-[docs/LICENSE_MATRIX.md](docs/LICENSE_MATRIX.md).
+Собственный код DKP OS распространяется по лицензии **GNU Affero General Public License v3.0 or
+later** (SPDX: `AGPL-3.0-or-later`). Решение основателя от 2026-12-01
+([ADR 0006](docs/architecture/adr/0006-project-license.md)).
+* Полный текст лицензии — [LICENSE](LICENSE); краткое уведомление и перечень сторонних
+  компонентов — [NOTICE](NOTICE).
+* В каждом исходном файле есть заголовок `SPDX-License-Identifier: AGPL-3.0-or-later`.
+* Сторонние компоненты сохраняют свои лицензии: [docs/LICENSE_MATRIX.md](docs/LICENSE_MATRIX.md).
+* Официальные версии DKP OS распространяются бесплатно, без рекламы, обязательных подписок и
+  искусственных ограничений функциональности.

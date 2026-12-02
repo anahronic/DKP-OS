@@ -1,4 +1,10 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """История изменений: версии файлов в отдельном файле .dkp-history.sqlite в папке проекта.
+
+Открытие документа ничего не создаёт рядом с ним (D-034): если в папке ещё нет истории, исходное
+состояние хранится в памяти и записывается при первом сохранении. Так просмотр канонических текстов
+(например, протоколов в чужом репозитории) не оставляет следов в их папке.
 
 Версия записывается при каждом сохранении (ручном и автосохранении). Автосохранения, сделанные
 чаще, чем раз в AUTO_MERGE_SECONDS, объединяются в одну версию, чтобы история не разрасталась.
@@ -36,12 +42,8 @@ def max_versions():
 
 
 def _hide(path):
-    if os.name == "nt":
-        try:
-            import ctypes
-            ctypes.windll.kernel32.SetFileAttributesW(str(path), 0x02)
-        except Exception:
-            pass
+    from .core.platform import hide_file
+    hide_file(path)
 
 
 class History:
@@ -76,14 +78,16 @@ class History:
             return p.replace("\\", "/")
         return (p if rel.startswith("..") else rel).replace("\\", "/")
 
-    def record(self, file_path, kind="save"):
-        try:
-            if not os.path.isfile(file_path) or os.path.getsize(file_path) > MAX_SNAPSHOT:
+    def record(self, file_path, kind="save", data=None):
+        """Записать версию файла; ``data`` — содержимое, снятое раньше (исходное состояние при открытии)."""
+        if data is None:
+            try:
+                if not os.path.isfile(file_path) or os.path.getsize(file_path) > MAX_SNAPSHOT:
+                    return False
+                with open(file_path, "rb") as f:
+                    data = f.read()
+            except OSError:
                 return False
-            with open(file_path, "rb") as f:
-                data = f.read()
-        except OSError:
-            return False
         key = self._key(file_path)
         sha = hashlib.sha1(data).hexdigest()
         now = time.time()
@@ -115,6 +119,27 @@ class History:
     def delete(self, vid):
         self.conn.execute("DELETE FROM versions WHERE id=?", (vid,))
         self.conn.commit()
+
+
+MAX_PENDING_SNAPSHOT = 32 * 1024 * 1024  # исходное состояние в памяти до первого сохранения
+
+
+def exists_in(project_dir):
+    """В папке уже есть история (файл создан раньше — пользователем или версией 1.4)."""
+    return bool(project_dir) and os.path.isfile(os.path.join(project_dir, DB_NAME))
+
+
+def snapshot(paths):
+    """Содержимое файлов для отложенной версии «при открытии»: {путь: байты}."""
+    out = {}
+    for p in paths:
+        try:
+            if os.path.isfile(p) and os.path.getsize(p) <= MAX_PENDING_SNAPSHOT:
+                with open(p, "rb") as f:
+                    out[p] = f.read()
+        except OSError:
+            pass
+    return out
 
 
 def for_dir(project_dir):
@@ -261,8 +286,8 @@ class HistoryDialog(QDialog):
         base, ext = os.path.splitext(self.file_path)
         path, _ = QFileDialog.getSaveFileName(self, _t("Сохранить версию как"), base + _t("_версия") + ext)
         if path:
-            with open(path, "wb") as f:
-                f.write(self.hist.data(vid))
+            from .officeio import _atomic_bytes  # атомарно (DKP-DEV-001.18)
+            _atomic_bytes(path, self.hist.data(vid))
 
     def _delete(self):
         vid = self._current_id()

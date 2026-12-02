@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Форматированные документы (DOCX, ODT, RTF, HTML): чтение, запись, перекрёстная конвертация.
 
 Проверяется сохранность Unicode (русский, иврит, математические символы, эмодзи вне BMP, CJK),
@@ -101,7 +103,7 @@ def test_plain_export_from_rich(app, tmp_path):
 
 
 def test_export_pdf_contains_text(app, tmp_path):
-    import fitz
+    import pymupdf as fitz
     doc, _ = load(S.make(tmp_path, ".docx"))
     out = tmp_path / "o.pdf"
     officeio.export_pdf(doc, str(out))
@@ -112,10 +114,8 @@ def test_export_pdf_contains_text(app, tmp_path):
     assert "французских" in text
 
 
-@pytest.mark.preexisting
-@pytest.mark.xfail(reason="PRE-EXISTING (KL-001): направление абзаца RTL (w:bidi) не читается и не "
-                          "записывается; символы иврита сохраняются, флаг направления теряется")
 def test_docx_rtl_paragraph_direction_preserved(app, tmp_path):
+    """KL-001 (было до реорганизации, исправлено в DKP-DEV-001.11): флаг w:bidi сохраняется."""
     src = S.make_docx(str(tmp_path / "rtl.docx"), with_bidi=True)
     doc, _ = load(src)
     out = tmp_path / "rtl_out.docx"
@@ -127,8 +127,33 @@ def test_docx_rtl_paragraph_direction_preserved(app, tmp_path):
 
 
 @pytest.mark.preexisting
-@pytest.mark.xfail(reason="PRE-EXISTING (KL-002): формулы Word (OMML, m:oMath) теряются при импорте DOCX")
+# KL-002 частично исправлена (DKP-QA-001): было strict xfail — формулы OMML терялись при импорте
 def test_docx_omml_equation_text_kept(app, tmp_path):
     src = S.make_docx(str(tmp_path / "m.docx"), with_omml=True)
     doc, _ = load(src)
     assert "E=mc2" in doc.toPlainText()
+
+
+def _rtl_blocks(doc):
+    from PySide6.QtCore import Qt
+    out = []
+    b = doc.begin()
+    while b.isValid():
+        if b.blockFormat().layoutDirection() == Qt.RightToLeft:
+            out.append(b.text().strip())
+        b = b.next()
+    return out
+
+
+@pytest.mark.parametrize("dst", [".docx", ".odt", ".rtf"])
+@pytest.mark.parametrize("src", [".docx", ".html"])
+def test_rtl_direction_roundtrip(app, tmp_path, src, dst):
+    """KL-001: направление RTL читается (DOCX w:bidi, HTML dir=rtl) и сохраняется в DOCX/ODT/RTF."""
+    doc, _ = load(S.make(tmp_path, src, name="src"))
+    assert S.SAMPLE_HE in _rtl_blocks(doc)
+    assert S.SAMPLE_RU not in " ".join(_rtl_blocks(doc))  # русские абзацы остаются LTR
+    out = tmp_path / ("rtl" + dst)
+    officeio.save_rich(doc, str(out))
+    doc2, _ = load(out)
+    assert S.SAMPLE_HE in _rtl_blocks(doc2), f"{src}->{dst}: потерян RTL"
+    assert S.TITLE_RU not in _rtl_blocks(doc2)

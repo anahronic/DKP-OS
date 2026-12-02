@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Окно настроек: общие, интерфейс (язык, тема, шрифт), панели инструментов."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
@@ -11,7 +13,7 @@ from .toolbars import REGISTRY, KIND_TITLES
 from .utils import settings, author_name
 from .i18n import _t
 
-LANGUAGES = [("ru", _t("Русский")), ("en", "English")]
+LANGUAGES = [("ru", _t("Русский")), ("en", "English"), ("he", "עברית")]
 
 
 class PreferencesDialog(QDialog):

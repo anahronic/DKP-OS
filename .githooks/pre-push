@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# DKP OS pre-push guard (DKP-INFRA-005): прямой push в main, стабильные теги без приёмки,
+# удаление main/тегов и force push блокируются. Логика — в tools/verify.py (pre-push-hook).
+root=$(git rev-parse --show-toplevel) || exit 1
+py="${DKP_PYTHON:-}"
+[ -n "$py" ] || { [ -x "$root/.venv/Scripts/python.exe" ] && py="$root/.venv/Scripts/python.exe"; }
+[ -n "$py" ] || { [ -x "$root/.venv/bin/python" ] && py="$root/.venv/bin/python"; }
+[ -n "$py" ] || py=$(command -v python3 || command -v python)
+[ -n "$py" ] || { echo "[dkp pre-push] Python не найден — push отклонён" >&2; exit 1; }
+exec "$py" "$root/tools/verify.py" --root "$root" pre-push-hook "$@"

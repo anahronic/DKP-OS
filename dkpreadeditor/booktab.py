@@ -1,8 +1,9 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Вкладка чтения электронных книг (EPUB, FB2, MOBI, CBZ…): перекомпоновка текста под окно,
 размер и вид шрифта, темы, оглавление, закладки, поиск, запоминание позиции."""
 import os
 
-import pymupdf as fitz
 from PySide6.QtCore import Qt, Signal, QTimer, QRectF, QPointF
 from PySide6.QtGui import QImage, QPixmap, QPainter, QColor, QKeySequence, QAction, QTransform
 from PySide6.QtWidgets import (
@@ -15,6 +16,8 @@ from .utils import APP_NAME, settings
 from . import theme
 from .toolbars import REGISTRY
 from .i18n import _t
+from . import officeio
+from .pdfengine import fitz  # единственная точка импорта PyMuPDF (ADR-0007)
 
 PX = 96 / 72
 THEMES = {  # название: (цвет бумаги, тонирование (чёрный, белый) или None)
@@ -119,6 +122,7 @@ class BookView(QWidget):
 
 
 class BookTab(QWidget):
+    tab_kind = "book"  # core/tabs.py
     modifiedChanged = Signal(bool)
     statusChanged = Signal()
 
@@ -615,7 +619,7 @@ class BookTab(QWidget):
                 pdf.set_toc([t[:3] for t in toc])
             except Exception:
                 pass
-        pdf.save(path, garbage=3, deflate=True)
+        officeio.save_pdf_atomic(pdf, path, garbage=3, deflate=True)
         pdf.close()
         d.close()
 

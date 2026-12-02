@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Project metadata (PEP 621 / PEP 639). The application is not packaged yet: it runs from the
+# working copy (README.md). Runtime dependencies are pinned in requirements.txt / constraints.txt.
+# The version must match dkpreadeditor/utils.py APP_VERSION (checked by tests/test_license.py).
+
+[project]
+name = "dkpreadeditor"
+version = "1.5.0"
+description = "DKP OS / DKPReadEditor: free universal computing environment (PDF, documents, books, LaTeX)"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.12"
+keywords = ["pdf", "editor", "docx", "epub", "latex", "dikenocracy", "dkp-os"]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Environment :: X11 Applications :: Qt",
+    "Natural Language :: Russian",
+    "Natural Language :: English",
+    "Natural Language :: Hebrew",
+]
+
+[project.urls]
+Homepage = "https://github.com/anahronic/DKP-OS"
+Source = "https://github.com/anahronic/DKP-OS"
+Mission = "https://dikenocracy.com"

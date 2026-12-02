@@ -1,7 +1,8 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Вкладка одного документа: боковая панель + холст."""
 import os
 
-import pymupdf as fitz
 from PySide6.QtCore import Qt, QSize, QTimer, Signal, QPoint
 from PySide6.QtGui import QImage, QPixmap, QIcon, QColor
 from PySide6.QtWidgets import (
@@ -13,6 +14,9 @@ from .canvas import PageCanvas, MARGIN, GAP, ANNOT_NAMES, SKIP_ANNOTS
 from .utils import APP_NAME, settings
 from . import theme
 from .i18n import _t
+from . import officeio
+from .core import safefile
+from .pdfengine import fitz  # единственная точка импорта PyMuPDF (ADR-0007)
 
 THUMB_W = 110
 MAX_UNDO = 25
@@ -27,6 +31,7 @@ class _Scroll(QScrollArea):
 
 
 class DocumentTab(QWidget):
+    tab_kind = "pdf"  # core/tabs.py
     pageChanged = Signal(int)
     modifiedChanged = Signal(bool)
     zoomChanged = Signal(float)
@@ -103,7 +108,7 @@ class DocumentTab(QWidget):
         self.sig_list.itemClicked.connect(self._sig_clicked)
         sl.addWidget(self.sig_list)
         vb = QPushButton(_t("Проверить подписи"))
-        vb.clicked.connect(lambda: self.main.verify_signatures())
+        vb.clicked.connect(lambda: self.main.pdf.verify_signatures())
         sl.addWidget(vb)
         self.sidebar.addTab(sig, _t("Подписи"))
 
@@ -369,8 +374,8 @@ class DocumentTab(QWidget):
         m.addAction(_t("Переместить вниз"), lambda: self.move_page(pages[0], 1)).setEnabled(n == 1)
         m.addSeparator()
         m.addAction(_t("Вставить пустую страницу после"), lambda: self.insert_blank(pages[-1]))
-        m.addAction(_t("Вставить страницы из файла…"), lambda: self.main.insert_from_file(pages[-1]))
-        m.addAction(_t(f"Извлечь страницы ({n})…"), lambda: self.main.extract_pages(pages))
+        m.addAction(_t("Вставить страницы из файла…"), lambda: self.main.pdf.insert_from_file(pages[-1]))
+        m.addAction(_t(f"Извлечь страницы ({n})…"), lambda: self.main.pdf.extract_pages(pages))
         m.addSeparator()
         m.addAction(_t(f"Удалить страницы ({n})"), lambda: self.delete_pages(pages))
         m.exec(self.thumbs.mapToGlobal(pos))
@@ -475,6 +480,12 @@ class DocumentTab(QWidget):
     def schedule_panels(self):
         self._annot_timer.start(300)
 
+    def save(self):
+        return self.main.pdf.save_tab(self)
+
+    def save_as(self):
+        return self.main.pdf.save_tab_as(self)
+
     def close_document(self):
         """Остановить отложенные задачи и закрыть PDF.
 
@@ -491,7 +502,7 @@ class DocumentTab(QWidget):
 
     def _banner_link(self, link):
         if link == "verify":
-            self.main.verify_signatures()
+            self.main.pdf.verify_signatures()
         elif link == "fields":
             self.main.act_fields.toggle()
 
@@ -512,7 +523,7 @@ class DocumentTab(QWidget):
     def _annot_double(self, it):
         data = it.data(0, Qt.UserRole)
         if data:
-            self.main.annotation_properties(self, data[0], data[1])
+            self.main.pdf.annotation_properties(self, data[0], data[1])
 
     def _sig_clicked(self, it):
         data = it.data(Qt.UserRole)
@@ -525,8 +536,7 @@ class DocumentTab(QWidget):
         name = it.text()
         path, _ = QFileDialog.getSaveFileName(self, _t("Сохранить вложение"), name)
         if path:
-            with open(path, "wb") as f:
-                f.write(self.doc.embfile_get(name))
+            officeio._atomic_bytes(path, self.doc.embfile_get(name))
 
     def _add_attachment(self):
         path, _ = QFileDialog.getOpenFileName(self, _t("Вложить файл"))
@@ -720,12 +730,22 @@ class DocumentTab(QWidget):
         same = bool(self.doc.name) and os.path.exists(target) and \
             os.path.normcase(os.path.abspath(self.doc.name)) == os.path.normcase(target)
         if same and self.doc.can_save_incrementally():
+            safefile.check_target(target)  # не писать по символической ссылке (QA-001-001)
             self.doc.save(target, incremental=True, encryption=fitz.PDF_ENCRYPT_KEEP)
         else:
-            tmp = target + ".~tmp"
-            self.doc.save(tmp, garbage=3, deflate=True, encryption=fitz.PDF_ENCRYPT_KEEP)
-            self.doc.close()
-            os.replace(tmp, target)
+            # безопасная атомарная запись (core.safefile, QA-001-001): сбой записи не трогает оригинал,
+            # временный файл — в собственном каталоге со случайным именем; документ закрывается только
+            # перед заменой (Windows не заменяет открытые файлы)
+            closed = []
+            try:
+                safefile.write_atomic(
+                    target, lambda tmp: self.doc.save(tmp, garbage=3, deflate=True,
+                                                      encryption=fitz.PDF_ENCRYPT_KEEP),
+                    before_replace=lambda: (self.doc.close(), closed.append(True)))
+            except Exception:
+                if closed and self.path:
+                    self.reopen(self.path)  # замена не удалась после закрытия — вернуть прежний файл
+                raise
             self.reopen(target)
         self.path = target
         self.set_modified(False)

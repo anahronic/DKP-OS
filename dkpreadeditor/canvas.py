@@ -1,8 +1,9 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Холст с непрерывной прокруткой страниц, выделением текста и инструментами."""
 import datetime as dt
 from collections import OrderedDict
 
-import pymupdf as fitz
 from PySide6.QtCore import Qt, QRect, QRectF, QPoint, QPointF, QUrl, Signal
 from PySide6.QtGui import (QPainter, QImage, QPixmap, QColor, QPen, QBrush,
                            QPainterPath, QGuiApplication, QDesktopServices, QPolygonF)
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import QWidget, QMenu, QInputDialog, QMessageBox
 from .utils import author_name, rgb
 from .i18n import _t
 from . import theme
+from .pdfengine import fitz  # единственная точка импорта PyMuPDF (ADR-0007)
 
 GAP = 12
 MARGIN = 16
@@ -606,7 +608,7 @@ class PageCanvas(QWidget):
         if self.tool in (Tool.HAND, Tool.ERASER):
             a = self.annot_at(i, pt)
             if a:
-                self.tab.main.annotation_properties(self.tab, i, a[0])
+                self.tab.main.pdf.annotation_properties(self.tab, i, a[0])
                 return
         if self.tool == Tool.SELECT:
             ws = self.words(i)
@@ -652,7 +654,7 @@ class PageCanvas(QWidget):
             a = self.annot_at(i, self.w2f(i, pos))
             if a:
                 menu.addAction(_t("Свойства комментария…"),
-                               lambda: main.annotation_properties(self.tab, i, a[0]))
+                               lambda: main.pdf.annotation_properties(self.tab, i, a[0]))
                 menu.addAction(_t("Удалить комментарий"), lambda: self.delete_annot(i, a[0]))
                 menu.addSeparator()
             menu.addAction(_t("Выделить весь текст страницы"), lambda: self.select_all_on_page(i))
@@ -709,7 +711,7 @@ class PageCanvas(QWidget):
                 continue
             ft = w.field_type
             if ft == fitz.PDF_WIDGET_TYPE_SIGNATURE:
-                self.tab.main.sign_field(self.tab, i, w.field_name, fitz.Rect(w.rect))
+                self.tab.main.pdf.sign_field(self.tab, i, w.field_name, fitz.Rect(w.rect))
                 return True
             if ft == fitz.PDF_WIDGET_TYPE_BUTTON:
                 return True
@@ -844,7 +846,7 @@ class PageCanvas(QWidget):
                 qr = QRect(int(d["start"].x()), int(d["start"].y()),
                            int(200 * self.zoom), int(60 * self.zoom))
             self.toolFinished.emit()
-            self.tab.main.digital_sign(self.tab, i, self.rect_from_display(i, qr))
+            self.tab.main.pdf.digital_sign(self.tab, i, self.rect_from_display(i, qr))
 
     def _text_box(self, pos, text, fs):
         font = fitz.Font("helv")

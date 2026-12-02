@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Вкладка текстового документа: Word (DOCX/DOC), ODT, RTF, HTML и простой текст."""
 import math
 import os
@@ -880,6 +882,10 @@ class TextDocTab(QWidget):
     def toolbar_kind(self):
         return "rich" if self.rich else "plain"
 
+    @property
+    def tab_kind(self):  # core/tabs.py
+        return self.toolbar_kind()
+
     def _apply_paper(self):
         if not isinstance(self.editor, RichEdit):
             return
@@ -925,6 +931,12 @@ class TextDocTab(QWidget):
             tab.loaded_page = tab.editor.page()
             if officeio.ext_of(path) == ".docx":
                 tab.template = path
+            tab.omml_formulas = meta.get("omml_formulas", 0)
+            if tab.omml_formulas:
+                tab.show_banner(_t(f"В документе формулы Word: {tab.omml_formulas}. Они показаны линейным текстом; "
+                                   "при сохранении в DOCX формулы станут обычным текстом. Чтобы сохранить "
+                                   "исходные формулы, сохраните изменения в новый файл («Сохранить как»). "
+                                   "Автосохранение в этот файл отключено."))
             if meta.get("readonly"):
                 tab.readonly_format = True
                 tab.show_banner(_t("Старый формат Word 97–2003 (DOC) открыт только как текст, без оформления. "
@@ -1703,7 +1715,22 @@ class TextDocTab(QWidget):
     def save(self):
         if not self.path or self.readonly_format or not officeio.can_write(self.path):
             return self.save_as()
-        return self._write(self.path)
+        if getattr(self, "omml_formulas", 0):
+            # KL-002: не перезаписывать исходный DOCX с формулами незаметно
+            r = QMessageBox.question(
+                self, APP_NAME,
+                _t(f"Документ содержит формулы Word ({self.omml_formulas}). При сохранении в этот файл "
+                   "формулы будут заменены обычным текстом.\n\nДа — перезаписать файл; "
+                   "Нет — сохранить в новый файл; Отмена — не сохранять."),
+                QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
+            if r == QMessageBox.Cancel:
+                return False
+            if r == QMessageBox.No:
+                return self.save_as()
+        ok = self._write(self.path)
+        if ok:
+            self.omml_formulas = 0  # файл сохранён программой: исходных формул в нём больше нет
+        return ok
 
     def save_as(self):
         if self.path:
@@ -1736,6 +1763,7 @@ class TextDocTab(QWidget):
         if not self._write(path):
             return False
         self.path = os.path.abspath(path)
+        self.omml_formulas = 0  # новый файл записан программой: формул OMML в нём нет, исходный не тронут
         self.readonly_format = False
         self.banner.hide()
         self.modifiedChanged.emit(self.modified)

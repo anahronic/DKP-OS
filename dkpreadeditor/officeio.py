@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Чтение и запись текстовых документов: DOCX, DOC (только текст), ODT, RTF, HTML и простой текст.
 
 Все «богатые» форматы читаются в промежуточную модель (список абзацев и таблиц), из которой
@@ -26,6 +28,7 @@ from PySide6.QtGui import (QTextDocument, QTextCursor, QTextCharFormat, QTextBlo
                            QTextFormat, QTextDocumentWriter, QTextTable, QColor, QFont, QImage,
                            QBrush)
 from .i18n import _t
+from .core import safefile
 
 PX = 96 / 72  # пункты -> пиксели
 MM = 72 / 25.4  # миллиметры -> пункты
@@ -83,6 +86,39 @@ def looks_like_text(path):
 
 
 # ====================================================================== простой текст
+_C0 = frozenset(range(0x20)) - {0x09, 0x0A, 0x0D}
+
+
+def _plausible_text(text: str) -> bool:
+    if not text:
+        return False
+    ok = sum(1 for c in text if c.isprintable() or c in "\t\n\r")
+    return ok / len(text) >= 0.97
+
+
+def guess_utf16(data: bytes):
+    """UTF-16 без BOM (KL-003). Старшие байты символов одного алфавита — управляющие коды C0
+    (латиница 0x00, греческий 0x03, кириллица 0x04, иврит 0x05…), которых почти нет в 8-битном
+    тексте. Решение принимается только при строгом декодировании без ошибок и правдоподобном тексте;
+    иначе None — тогда пользователь выбирает кодировку вручную («Перечитать в кодировке…»)."""
+    sample = data[:4096]
+    if len(sample) < 8:
+        return None
+    sample = sample[:len(sample) - len(sample) % 2]
+    for enc, hi, lo in (("utf-16-le", sample[1::2], sample[0::2]), ("utf-16-be", sample[0::2], sample[1::2])):
+        ctrl_hi = sum(b in _C0 for b in hi) / len(hi)
+        ctrl_lo = sum(b in _C0 for b in lo) / len(lo)
+        if ctrl_hi < 0.5 or ctrl_hi < 3 * ctrl_lo:
+            continue
+        try:
+            text = data[:len(data) - len(data) % 2].decode(enc)
+        except UnicodeDecodeError:
+            continue
+        if len(data) % 2 == 0 and _plausible_text(text):
+            return enc
+    return None
+
+
 def decode_text(data: bytes):
     """-> (текст, кодировка, перевод строки)."""
     if data.startswith(b"\xef\xbb\xbf"):
@@ -90,12 +126,8 @@ def decode_text(data: bytes):
     elif data.startswith((b"\xff\xfe", b"\xfe\xff")):
         enc = "utf-16"
     else:
-        sample = data[:4096]
-        if len(sample) > 8 and sample[1::2].count(0) > len(sample) // 4:
-            enc = "utf-16-le"
-        elif len(sample) > 8 and sample[0::2].count(0) > len(sample) // 4:
-            enc = "utf-16-be"
-        else:
+        enc = guess_utf16(data)
+        if enc is None:
             try:
                 data.decode("utf-8")
                 enc = "utf-8"
@@ -118,20 +150,24 @@ def write_text(path, text, encoding="utf-8", newline="\r\n"):
 
 
 def _atomic_bytes(path, data):
-    tmp = path + ".~tmp"
-    with open(tmp, "wb") as f:
-        f.write(data)
-    os.replace(tmp, path)
+    """Атомарная безопасная запись байтов (core.safefile, QA-001-001)."""
+    safefile.write_bytes(path, data)
 
 
 def _atomic(path, write_fn):
-    tmp = path + ".~tmp"
-    try:
-        write_fn(tmp)
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+    """Атомарная безопасная запись через писателя ``write_fn(tmp_path)`` (core.safefile, QA-001-001)."""
+    safefile.write_atomic(path, write_fn)
+
+
+def save_pdf_atomic(doc, path, **kw):
+    """Сохранить документ PyMuPDF через временный файл и замену (DKP-DEV-001.18):
+    сбой посреди записи не портит существующий файл и не оставляет временных файлов."""
+    _atomic(path, lambda tmp: doc.save(tmp, **kw))
+
+
+def write_text_native(path, text):
+    """Текст с переводами строк платформы (как open(path, "w")), но атомарно."""
+    safefile.write_text(path, text, encoding="utf-8", newline=None)
 
 
 # ====================================================================== построение QTextDocument
@@ -191,7 +227,13 @@ def _block_format(b):
         bf.setHeadingLevel(int(b["heading"]))
     if b.get("page_break"):
         bf.setPageBreakPolicy(QTextFormat.PageBreak_AlwaysBefore)
+    if b.get("rtl"):  # абзац справа налево (иврит, арабский) — KL-001
+        bf.setLayoutDirection(Qt.RightToLeft)
     return bf
+
+
+def _is_rtl(bf: QTextBlockFormat) -> bool:
+    return bf.hasProperty(QTextFormat.LayoutDirection) and bf.layoutDirection() == Qt.RightToLeft
 
 
 def add_image_resource(doc: QTextDocument, data: bytes):
@@ -336,6 +378,59 @@ R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 WP_NS = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
 V_NS = "urn:schemas-microsoft-com:vml"
+M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+
+
+def _m(tag):
+    return f"{{{M_NS}}}{tag}"
+
+
+def _grp(s: str) -> str:
+    return s if len(s) <= 1 or (s.startswith("(") and s.endswith(")")) else f"({s})"
+
+
+def omml_to_text(el) -> str:
+    """Формула Word (OMML) → линейная запись (KL-002): дроби (a)/(b), степени x^2, индексы x_i, корни √,
+    скобки, суммы и интегралы. Структура формулы теряется, содержимое — нет."""
+    tag = el.tag
+
+    def part(name):
+        c = el.find(_m(name))
+        return omml_to_text(c) if c is not None else ""
+
+    def chr_of(pr_name, child, default):
+        pr = el.find(_m(pr_name))
+        c = pr.find(_m(child)) if pr is not None else None
+        v = c.get(_m("val")) if c is not None else None
+        return default if v is None else v
+
+    if tag == _m("t"):
+        return el.text or ""
+    if tag in (_m("rPr"), _m("ctrlPr"), _m("fPr"), _m("dPr"), _m("naryPr"), _m("radPr"), _m("sSupPr"),
+               _m("sSubPr"), _m("sSubSupPr"), _m("funcPr"), _m("oMathParaPr")):
+        return ""
+    if tag == _m("f"):
+        return f"{_grp(part('num'))}/{_grp(part('den'))}"
+    if tag == _m("sSup"):
+        return f"{part('e')}^{_grp(part('sup'))}"
+    if tag == _m("sSub"):
+        return f"{part('e')}_{_grp(part('sub'))}"
+    if tag == _m("sSubSup"):
+        return f"{part('e')}_{_grp(part('sub'))}^{_grp(part('sup'))}"
+    if tag == _m("rad"):
+        deg = part("deg")
+        return (f"root{_grp(deg)}" if deg else "√") + _grp(part("e"))
+    if tag == _m("d"):
+        beg, end = chr_of("dPr", "begChr", "("), chr_of("dPr", "endChr", ")")
+        sep = chr_of("dPr", "sepChr", ",")
+        return beg + sep.join(omml_to_text(e) for e in el.findall(_m("e"))) + end
+    if tag == _m("nary"):
+        op = chr_of("naryPr", "chr", "∫")
+        sub, sup = part("sub"), part("sup")
+        return op + (f"_{_grp(sub)}" if sub else "") + (f"^{_grp(sup)}" if sup else "") + " " + part("e")
+    if tag == _m("func"):
+        return f"{part('fName')}{_grp(part('e'))}"
+    return "".join(omml_to_text(c) for c in el)
 
 
 def _w(tag):
@@ -385,6 +480,7 @@ class _DocxReader:
         self.def_ppr = self._ppr(dd.find(f"{_w('pPrDefault')}/{_w('pPr')}")) if dd is not None else {}
         self._srpr, self._sppr = {}, {}
         self.nums, self.abstract = {}, {}
+        self.omml_count = 0  # формулы Word, переведённые в текст (KL-002)
         try:
             from docx.opc.constants import RELATIONSHIP_TYPE as RT
             np_ = self.part.part_related_by(RT.NUMBERING)
@@ -460,6 +556,9 @@ class _DocxReader:
         jc = ppr.find(_w("jc"))
         if jc is not None and _wv(jc) in JC:
             p["align"] = JC[_wv(jc)]
+        bidi = ppr.find(_w("bidi"))
+        if bidi is not None:
+            p["rtl"] = _on(bidi)
         ind = ppr.find(_w("ind"))
         if ind is not None:
             left = ind.get(_w("left")) or ind.get(_w("start"))
@@ -550,6 +649,8 @@ class _DocxReader:
         base = dict(self.def_rpr)
         base.update(self.style_rpr(self.default_pstyle))
         meta = {"font": (base.get("font") or self.theme["minor"], base.get("size") or 11)}
+        if self.omml_count:
+            meta["omml_formulas"] = self.omml_count
         sect = self.d.element.body.find(_w("sectPr"))
         if sect is not None:
             page = dict(DEFAULT_PAGE)
@@ -594,7 +695,7 @@ class _DocxReader:
         runs = []
         self.runs(p, base, runs, None)
         blk = {"type": "p", "runs": runs}
-        for k in ("align", "left", "right", "first", "before", "after", "line", "page_break"):
+        for k in ("align", "left", "right", "first", "before", "after", "line", "page_break", "rtl"):
             if pp.get(k) is not None:
                 blk[k] = pp[k]
         heading = self.heading_of(sid)
@@ -632,6 +733,14 @@ class _DocxReader:
                 c = ch.find(_w("sdtContent"))
                 if c is not None:
                     self.runs(c, base, out, href)
+            elif t in (_m("oMath"), _m("oMathPara")):
+                # KL-002: формула Word не пропадает молча — её содержимое показывается линейным текстом,
+                # а документ помечается, чтобы предупредить пользователя перед перезаписью DOCX
+                n = 1 if t == _m("oMath") else max(1, len(ch.findall(_m("oMath"))))
+                self.omml_count += n
+                text = omml_to_text(ch)
+                if text:
+                    out.append((text, dict({k: v for k, v in base.items() if v not in (None, False)}, italic=True)))
 
     def run(self, r, base, out, href):
         props = dict(base)
@@ -927,6 +1036,9 @@ class _OdtReader:
         if al:
             p["align"] = {"start": "left", "left": "left", "center": "center", "end": "right",
                           "right": "right", "justify": "justify"}.get(al)
+        wm = pp.get(_o("style", "writing-mode"))
+        if wm in ("rl-tb", "rl"):
+            p["rtl"] = True
         for attr, key in (("margin-left", "left"), ("margin-right", "right"), ("text-indent", "first"),
                           ("margin-top", "before"), ("margin-bottom", "after")):
             v = pp.get(_o("fo", attr))
@@ -1241,7 +1353,7 @@ class _RtfReader:
 
     def _finish_para(self, st, in_cell=False):
         blk = {"type": "p", "runs": self.runs}
-        for k in ("align", "left", "first", "before", "after", "heading"):
+        for k in ("align", "left", "first", "before", "after", "heading", "rtl"):
             if st["para"].get(k) is not None:
                 blk[k] = st["para"][k]
         if self.next_page_break:
@@ -1464,6 +1576,8 @@ class _RtfReader:
             st["hidden"] = p != 0
         elif w in ("ql", "qc", "qr", "qj", "qd"):
             para["align"] = {"ql": "left", "qc": "center", "qr": "right", "qj": "justify", "qd": "justify"}[w]
+        elif w in ("rtlpar", "ltrpar"):
+            para["rtl"] = w == "rtlpar"
         elif w in ("li", "lin"):
             para["left"] = (p or 0) / 20
         elif w == "fi":
@@ -1818,6 +1932,14 @@ class _DocxWriter:
             pf.line_spacing = bf.lineHeight() / 100
         if bf.pageBreakPolicy() & QTextFormat.PageBreak_AlwaysBefore:
             pf.page_break_before = True
+        if _is_rtl(bf):
+            from docx.oxml import OxmlElement
+            ppr = p._p.get_or_add_pPr()
+            if ppr.find(_w("bidi")) is None:
+                _insert_ordered(ppr, OxmlElement("w:bidi"), (
+                    "adjustRightInd", "snapToGrid", "spacing", "ind", "contextualSpacing", "mirrorIndents",
+                    "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl",
+                    "divId", "cnfStyle", "rPr", "sectPr", "pPrChange"))
         for fr in _fragments(block):
             fmt = fr.charFormat()
             if fmt.isImageFormat():
@@ -2036,6 +2158,8 @@ class _RtfWriter:
         al = _align(bf)
         if al:
             s.append({"center": "\\qc", "right": "\\qr", "justify": "\\qj"}[al])
+        if _is_rtl(bf):
+            s.append("\\rtlpar")
         qlist = block.textList()
         prefix = ""
         if qlist is not None:
@@ -2325,6 +2449,8 @@ class _OdtWriter:
         al = _align(bf)
         if al:
             a.append(f'fo:text-align="{ {"center": "center", "right": "end", "justify": "justify"}[al]}"')
+        if _is_rtl(bf):
+            a.append('style:writing-mode="rl-tb"')
         if block.textList() is None:
             left = bf.leftMargin() + bf.indent() * self.qdoc.indentWidth()
             if left:

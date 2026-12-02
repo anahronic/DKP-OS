@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Профиль данных: где хранятся настройки и данные приложения.
 
 По умолчанию (как в версии 1.4): настройки — QSettings("DKPReadEditor", "DKPReadEditor")

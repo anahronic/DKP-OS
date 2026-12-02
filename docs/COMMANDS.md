@@ -1,0 +1,125 @@
+<!-- Сгенерировано из реестра команд командой `python tools/gen_docs.py`. Не редактировать вручную. -->
+
+# Команды DKP OS
+
+Все действия платформы выполняются через реестр команд (ADR-0003). Вызов: `REGISTRY.execute(id, params, caller)`. Разрешения: `read` — читает документы и файлы, `write` — изменяет документы или файлы, `exec` — запускает внешние процессы, `net` — обращается к сети, `ui` — открывает окна и диалоги (нужен пользователь), `dangerous` — необратимое или опасное действие (требует подтверждения). Для ИИ-агентов команды фильтруются политикой (`core/permissions.py`): по умолчанию агенту не видна ни одна.
+
+Всего команд: **78**.
+
+## app
+
+| Идентификатор | Название | Контекст | Разрешения | Клавиши | Параметры |
+|---|---|---|---|---|---|
+| `app.command_palette` | Палитра команд… | — | ui | Ctrl+Shift+P | — |
+| `app.quit` | Выход | — | — | Ctrl+Q | — |
+| `app.settings` | Настройки… | — | ui | Ctrl+, | — |
+
+## edit
+
+| Идентификатор | Название | Контекст | Разрешения | Клавиши | Параметры |
+|---|---|---|---|---|---|
+| `edit.copy` | Копировать текст | tab.any | read | Ctrl+C | — |
+| `edit.find` | Найти… | — | — | Ctrl+F | — |
+| `edit.find_next` | Найти далее | — | — | F3 | — |
+| `edit.find_previous` | Найти ранее | — | — | Shift+F3 | — |
+| `edit.redo` | Повторить | tab.any | write | Ctrl+Y | — |
+| `edit.replace` | Найти и заменить… | tab.replace | ui | Ctrl+H | — |
+| `edit.select_all` | Выделить всё | tab.any | — | Ctrl+A | — |
+| `edit.undo` | Отменить | tab.any | write | Ctrl+Z | — |
+
+## file
+
+| Идентификатор | Название | Контекст | Разрешения | Клавиши | Параметры |
+|---|---|---|---|---|---|
+| `file.close_tab` | Закрыть вкладку | tab.any | — | Ctrl+W | — |
+| `file.edit_book` | Открыть книгу для редактирования… | — | read, ui | — | — |
+| `file.export_pdf` | Сохранить как PDF… | tab.document | ui, write | — | — |
+| `file.history` | История изменений… | — | ui | Ctrl+Alt+Z | — |
+| `file.new_document` | Новый документ (Word) | — | — | Ctrl+N | — |
+| `file.new_latex` | Новый документ LaTeX… | — | ui, write | — | — |
+| `file.new_text` | Новый текстовый файл | — | — | Ctrl+Shift+T | — |
+| `file.open` | Открыть… | — | read, ui | Ctrl+O | — |
+| `file.open_path` | Открыть файл по пути | — | read | — | `path` |
+| `file.page_setup` | Параметры страницы… | tab.paged | ui | — | — |
+| `file.print` | Печать… | tab.any | ui | Ctrl+P | — |
+| `file.project_folder` | Папка проекта… | — | ui | — | — |
+| `file.save` | Сохранить | tab.any | write | Ctrl+S | — |
+| `file.save_as` | Сохранить как… | tab.any | ui, write | Ctrl+Shift+S | — |
+
+## help
+
+| Идентификатор | Название | Контекст | Разрешения | Клавиши | Параметры |
+|---|---|---|---|---|---|
+| `help.about` | О программе | — | ui | — | — |
+| `help.manual` | Руководство пользователя | — | — | F1 | — |
+| `help.shortcuts` | Горячие клавиши | — | ui | — | — |
+
+## pdf
+
+| Идентификатор | Название | Контекст | Разрешения | Клавиши | Параметры |
+|---|---|---|---|---|---|
+| `pdf.annotations.delete_all` | Удалить все комментарии… | tab.pdf | write | — | — |
+| `pdf.annotations.flatten` | Сделать комментарии постоянными (сгладить)… | tab.pdf | write | — | — |
+| `pdf.export_docx` | Документ Word (DOCX)… | tab.pdf | ui, write | — | — |
+| `pdf.export_images` | Страницы в изображения (PNG/JPG)… | tab.pdf | ui, write | — | — |
+| `pdf.export_rasterized` | Документ как изображения в PDF (растровая копия)… | tab.pdf | ui, write | — | — |
+| `pdf.export_text` | Текст (TXT)… | tab.pdf | ui, write | — | — |
+| `pdf.from_images` | Создать PDF из изображений… | — | read, ui | — | — |
+| `pdf.merge_files` | Объединить файлы в один PDF… | — | read, ui | — | — |
+| `pdf.pages.delete` | Удалить страницы… | tab.pdf | ui, write | — | — |
+| `pdf.pages.extract` | Извлечь страницы… | tab.pdf | ui, write | — | — |
+| `pdf.pages.insert_blank` | Вставить пустую страницу | tab.pdf | write | — | — |
+| `pdf.pages.insert_from_file` | Вставить страницы из файла… | tab.pdf | read, ui, write | — | — |
+| `pdf.pages.move_down` | Переместить страницу вниз | tab.pdf | write | — | — |
+| `pdf.pages.move_up` | Переместить страницу вверх | tab.pdf | write | — | — |
+| `pdf.pages.rotate_all` | Повернуть все страницы… | tab.pdf | ui, write | — | — |
+| `pdf.pages.rotate_ccw` | Повернуть против часовой | tab.pdf | write | Ctrl+Shift+- | — |
+| `pdf.pages.rotate_cw` | Повернуть по часовой | tab.pdf | write | Ctrl+Shift+= | — |
+| `pdf.pages.split` | Разделить документ… | tab.pdf | ui, write | — | — |
+| `pdf.properties` | Свойства документа… | tab.pdf | ui | Ctrl+D | — |
+| `pdf.save_optimized_copy` | Сохранить уменьшенный размер… | tab.pdf | ui, write | — | — |
+| `pdf.save_protected_copy` | Защитить паролем (сохранить копию)… | tab.pdf | ui, write | — | — |
+| `pdf.to_editor` | Редактировать текст PDF… | tab.pdf | — | — | — |
+
+## sign
+
+| Идентификатор | Название | Контекст | Разрешения | Клавиши | Параметры |
+|---|---|---|---|---|---|
+| `sign.create_certificate` | Создать цифровое удостоверение (сертификат)… | — | ui, write | — | — |
+| `sign.invisible_signature` | 🔏 Невидимая цифровая подпись… | tab.pdf | ui, write | — | — |
+| `sign.manage_signatures` | Управление сохранёнными подписями… | — | ui | — | — |
+| `sign.trusted_certificates` | Доверенные сертификаты… | — | ui | — | — |
+| `sign.verify` | 🛡 Проверить подписи… | tab.pdf | read, ui | — | — |
+
+## view
+
+| Идентификатор | Название | Контекст | Разрешения | Клавиши | Параметры |
+|---|---|---|---|---|---|
+| `view.first_page` | Первая страница | tab.pdf | — | Home | — |
+| `view.fit_page` | Страница целиком | tab.pdf | — | Ctrl+1 | — |
+| `view.fit_width` | По ширине | tab.any | — | Ctrl+2 | — |
+| `view.form_fields` | Подсветка полей форм | — | — | — | `on` |
+| `view.full_width` | Документ во всю ширину окна | — | — | Ctrl+3 | `on` |
+| `view.fullscreen` | Полноэкранный режим | — | — | F11 | `on` |
+| `view.goto_page` | Перейти к странице… | tab.pdf | ui | Ctrl+Shift+N | — |
+| `view.last_page` | Последняя страница | tab.pdf | — | End | — |
+| `view.next_page` | Следующая страница | tab.pdf | — | Right | — |
+| `view.night` | Ночной режим страниц | — | — | — | `on` |
+| `view.panel_files` | Панель «Файлы» | — | — | — | `on` |
+| `view.panel_log` | Панель «Журнал» | — | — | — | `on` |
+| `view.previous_page` | Предыдущая страница | tab.pdf | — | Left | — |
+| `view.read_aloud` | Читать страницу вслух | tab.any | — | Ctrl+Shift+Y | — |
+| `view.ruler` | Линейка | — | — | — | `on` |
+| `view.sidebar` | Боковая панель | — | — | F4 | `on` |
+| `view.stop_reading` | Остановить чтение | — | — | — | — |
+| `view.two_pages` | Разворот (две страницы) | — | — | — | `on` |
+| `view.zoom_in` | Увеличить | tab.any | — | Ctrl++ | — |
+| `view.zoom_out` | Уменьшить | tab.any | — | Ctrl+- | — |
+| `view.zoom_reset` | Фактический размер | tab.any | — | Ctrl+0 | — |
+
+## workspace
+
+| Идентификатор | Название | Контекст | Разрешения | Клавиши | Параметры |
+|---|---|---|---|---|---|
+| `workspace.restore_on_start` | Восстанавливать вкладки при запуске | — | — | — | `on` |
+| `workspace.restore_session` | Открыть вкладки прошлого сеанса | — | read | — | — |

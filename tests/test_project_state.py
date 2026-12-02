@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """PROJECT_STATE.json — единый источник состояния; сгенерированные сводки не должны расходиться с ним."""
 import json
 import sys
@@ -57,6 +59,25 @@ def test_record_tests_parses_junit(tmp_path, monkeypatch):
     monkeypatch.setattr(ps, "OUT_STATE", tmp_path / "PROJECT_STATE.md")
     monkeypatch.setattr(ps, "OUT_TASKS", tmp_path / "TASK_REGISTRY.md")
     ps.main(["record-tests", str(junit), "--commit", "abc1234"])
-    tr = json.loads(state.read_text(encoding="utf-8"))["last_test_run"]
+    tr = json.loads(state.read_text(encoding="utf-8"))["last_test_summary"]
     assert (tr["total"], tr["passed"], tr["failed"], tr["xfailed"], tr["skipped"]) == (4, 1, 1, 1, 1)
     assert tr["commit"] == "abc1234"
+
+
+def test_schema_v2_fields_required():
+    d = json.loads(json.dumps(ps.load()))
+    d.pop("next_action")
+    d["last_verified_sha"] = "abc123"
+    errs = ps.validate(d)
+    assert any("next_action" in e for e in errs) and any("полным SHA" in e for e in errs)
+
+
+def test_future_phases_are_registered_but_not_started():
+    """MASTER_ROADMAP_GPT §4: фазы 3–10 заведены как задачи и не начаты преждевременно."""
+    tasks = {t["id"]: t for t in ps.load()["tasks"]}
+    for n in range(3, 11):
+        t = tasks[f"DKP-DEV-{n:03d}"]
+        assert t["status"] == "PROPOSED", (t["id"], t["status"])
+    # Phase 2 начинается только после утверждения Phase 1 основателем (S-14, D-048)
+    assert tasks["DKP-DEV-001"]["status"] == "ACCEPTED"
+    assert tasks["DKP-DEV-002"]["status"] in ("APPROVED", "IN_PROGRESS")

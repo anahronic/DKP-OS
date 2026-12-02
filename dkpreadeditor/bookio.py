@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Электронные книги для редактора: чтение FB2/EPUB (и любых книг MuPDF — MOBI и т.п.) в
 QTextDocument и запись QTextDocument в EPUB 3 / FB2.
 
@@ -382,7 +384,7 @@ def _clean_chapter(body, base, z, images, cover_path):
 
 # ====================================================================== прочие книги через MuPDF (MOBI и т.п.)
 def read_with_mupdf(path):
-    import pymupdf as fitz
+    from .pdfengine import fitz
     from lxml import etree, html as lhtml
     d = fitz.open(path)
     if d.is_reflowable:
