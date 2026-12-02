@@ -122,7 +122,7 @@
 | `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | IMPLEMENTED |
 | `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | IMPLEMENTED |
 | `DKP-DEV-002.08` | 2H MCP over the Command Registry | APPROVED |
-| `DKP-DEV-002.09` | 2I Agent security | APPROVED |
+| `DKP-DEV-002.09` | 2I Agent security | IN_PROGRESS |
 | `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | APPROVED |
 | `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | APPROVED |
 | `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | APPROVED |

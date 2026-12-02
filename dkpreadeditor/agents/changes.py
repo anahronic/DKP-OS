@@ -71,8 +71,22 @@ def preview(tool_name, tool_input):
     return path, before, after
 
 
+def edit_paths(tool_name, tool_input):
+    """Файлы, которые меняет запрос (для запоминания исходных версий до правки)."""
+    inp = tool_input if isinstance(tool_input, dict) else {}
+    paths = [inp.get(k) for k in ("file_path", "notebook_path") if inp.get(k)]
+    paths += [c.get("path") for c in inp.get("changes") or [] if isinstance(c, dict) and c.get("path")]
+    return paths
+
+
 def preview_diff(tool_name, tool_input):
     """Текст различий для карточки подтверждения (пустая строка — не правка файла)."""
+    if tool_name == "Patch":   # Codex: различия готовы в самом запросе
+        parts = []
+        for c in (tool_input or {}).get("changes") or []:
+            head = f"--- {c.get('path', '')} ({c.get('kind', '')})"
+            parts.append(head + "\n" + (c.get("diff") or ""))
+        return "\n".join(parts) or "(список изменений пуст)"
     p = preview(tool_name, tool_input)
     if p is None:
         return ""
@@ -96,9 +110,27 @@ def _z(out):
     return [p for p in (out or b"").decode("utf-8", "replace").split("\0") if p]
 
 
+def _skipped_dir(root, rel):
+    """Файл лежит в каталоге, который снимки не охватывают (.git, окружения, кэши, вложенные
+    репозитории): его отсутствие в снимке не значит, что агент его создал."""
+    from ..core.snapshots import SKIP_DIRS
+    parts = rel.split("/")[:-1]
+    if any(part in SKIP_DIRS for part in parts):
+        return True
+    d = root
+    for part in parts:
+        d = os.path.join(d, part)
+        if os.path.exists(os.path.join(d, ".git")):
+            return True
+    return False
+
+
 class ChangeTracker:
-    def __init__(self, root):
+    def __init__(self, root, store=None):
         self.root = os.path.abspath(root)
+        self.store = store      # core.snapshots.SnapshotStore: откат без Git
+        self.baseline = None    # снимок папки в начале разговора
+        self._base_names = {}   # normcase(rel) -> rel снимка (регистр букв в Windows)
         self.originals = {}     # ключ пути -> исходные байты или NEW_FILE
         self.paths = {}         # ключ пути -> путь (как его назвал агент или git)
         self.touched = []       # ключи путей, которые правил агент (по порядку)
@@ -117,7 +149,28 @@ class ChangeTracker:
 
     # ------------------------------------------------------------------ начало сеанса
     def start(self):
-        """Снимок Git в начале сеанса (если папка в репозитории). True — снимок есть."""
+        """Снимки начала разговора: папки (если задано хранилище) и Git (если папка в репозитории).
+        True — есть хотя бы один снимок."""
+        if self.store is not None:
+            self.set_baseline(self.store.take(self.root, label="начало разговора"))
+        return self._start_git() or self.baseline is not None
+
+    def set_baseline(self, snap):
+        self.baseline = snap
+        self._base_names = {os.path.normcase(r): r for r in (snap.files if snap else {})}
+        if snap:
+            self._base_names.update({os.path.normcase(r): r for r in snap.skipped})
+
+    def _baseline_rel(self, path):
+        """Относительный путь файла в снимке начала разговора (None — файл вне папки)."""
+        real = self.paths.get(self._key(path), os.path.abspath(path))
+        rel = os.path.relpath(real, self.root)
+        if rel.startswith(".."):
+            return None
+        rel = rel.replace("\\", "/")
+        return self._base_names.get(os.path.normcase(rel), rel)
+
+    def _start_git(self):
         top = git(self.root, "rev-parse", "--show-toplevel")
         if top is None:
             return False
@@ -147,6 +200,13 @@ class ChangeTracker:
         key = self._key(path)
         if key in self.originals:
             return self.originals[key]
+        if self.baseline is not None:
+            rel = self._baseline_rel(path)
+            if rel is not None and rel not in self.baseline.skipped:
+                if rel in self.baseline.files:
+                    return self.store.original(self.baseline, rel)
+                if not _skipped_dir(self.root, rel):
+                    return NEW_FILE   # файла не было в начале разговора
         if self.git_base and self.git_root and key not in self.untracked_before:
             real = self.paths.get(key, os.path.abspath(path))  # git различает регистр букв в путях
             rel = os.path.relpath(real, self.git_root).replace("\\", "/")
@@ -157,6 +217,12 @@ class ChangeTracker:
     def files(self):
         """Пути файлов, которые сейчас отличаются от исходных (правки агента)."""
         keys = list(self.touched)
+        if self.baseline is not None:
+            ch = self.store.changes(self.baseline)
+            for rel in ch["modified"] + ch["added"] + ch["deleted"]:
+                key = self._remember(os.path.join(self.root, rel))
+                if key not in keys:
+                    keys.append(key)
         if self.git_base and self.git_root:
             changed = _z(git(self.git_root, "diff", "--name-only", "-z", self.git_base))
             new = _z(git(self.git_root, "ls-files", "--others", "--exclude-standard", "-z"))

@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2: Git (2C part 2), then LSP (2D), MCP over the Command Registry (2H), self-development scenario (2J).",
+  "next_action": "Phase 2 (D-055): Git (2C part 2), LSP (2D), DAP, MCP over the Command Registry (2H), self-development scenario (2J); real agent integration tests separated from mocks.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -436,7 +436,7 @@
           "id": "DKP-DEV-002.07",
           "title": "2G OpenAI Codex integration (App Server/CLI/SDK)",
           "status": "IMPLEMENTED",
-          "note": "codex exec --json in a sandbox (workspace-write / read-only), resume, changes via Git snapshot; Codex in terminal. Per-action approvals via App Server later (KL-031)"
+          "note": "Agent panel via codex app-server with per-step approvals (commands, file changes with diffs), interrupt, resume; codex exec adapter kept for unattended runs; Codex in terminal"
         },
         {
           "id": "DKP-DEV-002.08",
@@ -446,7 +446,8 @@
         {
           "id": "DKP-DEV-002.09",
           "title": "2I Agent security",
-          "status": "APPROVED"
+          "status": "IN_PROGRESS",
+          "note": "Workspace snapshots before every agent turn (rollback without Git), agent operations journal, dangerous command and outside-workspace detection (explicit approval only), unsaved-editor and concurrent-agent warnings (SECURITY_MODEL). Left: MCP permissions (2H), secrets in OS store"
         },
         {
           "id": "DKP-DEV-002.10",

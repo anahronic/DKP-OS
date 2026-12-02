@@ -14,15 +14,17 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBo
                                QLabel, QLineEdit, QListWidget, QMessageBox, QPlainTextEdit, QPushButton, QSplitter,
                                QTextBrowser, QVBoxLayout, QWidget)
 
+from ..core.snapshots import SnapshotStore
 from ..i18n import _t
-from ..utils import APP_NAME, settings
-from . import claude, codex
+from ..utils import APP_NAME, data_dir, settings
+from . import claude, codex_app, policy
 from .bridge import ApprovalBridge
-from .changes import ChangeTracker, preview, preview_diff
+from .changes import ChangeTracker, edit_paths, preview_diff
+from .journal import AgentJournal
 from .events import DENIED, ERROR, INFO, LIMITS, RESULT, RETRY, SESSION, TEXT, TOOL, TOOL_RESULT, RunOptions
 from .run import AgentRun
 
-PROVIDERS = {claude.ID: claude, codex.ID: codex}
+PROVIDERS = {claude.ID: claude, codex_app.ID: codex_app}
 FILE_SCHEME = "dkp-file"
 
 
@@ -50,6 +52,18 @@ class ApprovalCard(QFrame):
                        f"{html.escape(panel.provider.describe_tool(req.tool_name, req.input))}")
         title.setWordWrap(True)
         lay.addWidget(title)
+        self.risk = panel.assess(req)
+        warnings = list(self.risk.reasons)
+        unsaved = panel.unsaved_tabs(req)
+        if unsaved:
+            warnings.append(_t("в редакторе есть несохранённые правки этого файла: ") + ", ".join(unsaved))
+        if warnings:
+            w = QLabel("⚠ " + html.escape("; ".join(warnings)))
+            w.setWordWrap(True)
+            w.setStyleSheet("color: #e53935; font-weight: bold;")
+            lay.addWidget(w)
+        if self.risk.flagged:
+            self.setStyleSheet("ApprovalCard { border: 2px solid #e53935; border-radius: 4px; }")
         self.detail = QPlainTextEdit()
         self.detail.setReadOnly(True)
         self.detail.setFont(_mono())
@@ -82,6 +96,8 @@ class ApprovalCard(QFrame):
         self.deny_btn.clicked.connect(lambda: panel.deny(req, self.reason.text().strip()))
         for b in (self.allow_btn, self.always_btn, self.deny_btn):
             row.addWidget(b)
+        if self.risk.flagged:
+            self.always_btn.hide()   # опасное действие — только по одному явному разрешению
         row.addStretch(1)
         lay.addLayout(row)
 
@@ -116,8 +132,12 @@ class ChangesDialog(QDialog):
         self.open_btn.clicked.connect(self._open)
         self.revert_btn = QPushButton(_t("Отменить изменения файла…"))
         self.revert_btn.clicked.connect(self._revert)
-        row.addWidget(self.open_btn)
-        row.addWidget(self.revert_btn)
+        self.undo_turn_btn = QPushButton(_t("Откатить последний ход…"))
+        self.undo_turn_btn.clicked.connect(self._undo_turn)
+        self.undo_all_btn = QPushButton(_t("Откатить весь разговор…"))
+        self.undo_all_btn.clicked.connect(self._undo_all)
+        for b in (self.open_btn, self.revert_btn, self.undo_turn_btn, self.undo_all_btn):
+            row.addWidget(b)
         row.addStretch(1)
         bb = QDialogButtonBox(QDialogButtonBox.Close)
         bb.rejected.connect(self.reject)
@@ -148,6 +168,9 @@ class ChangesDialog(QDialog):
         p = self._current()
         self.open_btn.setEnabled(p is not None and os.path.isfile(p))
         self.revert_btn.setEnabled(p is not None and self.panel.tracker.can_revert(p))
+        self.undo_turn_btn.setEnabled(self.panel.turn_snapshot is not None and not self.panel.running)
+        self.undo_all_btn.setEnabled(self.panel.tracker is not None and self.panel.tracker.baseline is not None
+                                     and not self.panel.running)
 
     def _show(self, _row):
         p = self._current()
@@ -177,6 +200,23 @@ class ChangesDialog(QDialog):
         self.refresh()
         return ok
 
+    def _undo_turn(self):
+        if QMessageBox.question(self, APP_NAME, _t("Вернуть все файлы папки к состоянию перед последним ходом "
+                                                    "агента? Файлы, созданные в этом ходе, будут перемещены в "
+                                                    "корзину.")) != QMessageBox.Yes:
+            return []
+        done = self.panel.rollback(self.panel.turn_snapshot, _t("последний ход"))
+        self.refresh()
+        return done
+
+    def _undo_all(self):
+        if QMessageBox.question(self, APP_NAME, _t("Вернуть все файлы папки к состоянию начала разговора? Файлы, "
+                                                    "созданные с тех пор, будут перемещены в корзину.")) != QMessageBox.Yes:
+            return []
+        done = self.panel.rollback(self.panel.tracker.baseline, _t("весь разговор"))
+        self.refresh()
+        return done
+
 
 class AgentPanel(QDockWidget):
     def __init__(self, studio):
@@ -194,6 +234,9 @@ class AgentPanel(QDockWidget):
         self.limits = ""
         self.version = ""
         self.cards = {}
+        self.turn_snapshot = None
+        self.snapshots = SnapshotStore(os.path.join(data_dir(), "agents", "snapshots"))
+        self.journal = AgentJournal(os.path.join(data_dir(), "agents", "journal"))
 
         body = QWidget()
         lay = QVBoxLayout(body)
@@ -418,9 +461,21 @@ class AgentPanel(QDockWidget):
         if not self.version:
             self.version = self.provider.version(exe)
         cwd = self.cwd()
-        if self.tracker is None or os.path.normcase(self.tracker.root) != os.path.normcase(os.path.abspath(cwd)):
-            self.tracker = ChangeTracker(cwd)
-            self.tracker.start()
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            if self.tracker is None or os.path.normcase(self.tracker.root) != os.path.normcase(os.path.abspath(cwd)):
+                self.tracker = ChangeTracker(cwd, store=self.snapshots)
+                self.tracker.start()   # снимок папки — откат возможен и без Git
+                self.turn_snapshot = self.tracker.baseline
+            else:
+                self.turn_snapshot = self.snapshots.take(cwd, label="перед ходом")
+        finally:
+            QApplication.restoreOverrideCursor()
+        others = self.other_agents(cwd)
+        if others:
+            self.note(html.escape(_t("В этой же папке в терминале работает: ") + ", ".join(others) + ". " +
+                                  _t("Одновременные правки одного файла могут затереть друг друга; перед ходом "
+                                     "сделан снимок папки, его можно откатить.")), "#e0a000")
         if self.bridge is None:
             self.bridge = ApprovalBridge(self)
             self.bridge.requested.connect(self._on_request)
@@ -430,8 +485,17 @@ class AgentPanel(QDockWidget):
                           max_turns=settings().value("agents/max_turns", 0, type=int),
                           max_budget_usd=settings().value("agents/max_budget_usd", 0.0, type=float),
                           user_mcp=settings().value("agents/user_mcp", False, type=bool))
-        approval = self.bridge.endpoint() if getattr(self.provider, "APPROVALS", True) else None
-        self.run = AgentRun(self.provider, exe, opts, approval=approval, parent=self)
+        if getattr(self.provider, "SERVER", False):
+            self.run = self.provider.create_run(exe, opts, parent=self)
+            self.run.requested.connect(self._on_request)
+            self.run.cancelled.connect(self._drop_card)
+            self.run.resolved.connect(self._drop_card)
+        else:
+            approval = self.bridge.endpoint() if getattr(self.provider, "APPROVALS", True) else None
+            self.run = AgentRun(self.provider, exe, opts, approval=approval, parent=self)
+        self.journal.write("run_start", provider=self.provider.ID, cwd=cwd, prompt=prompt, mode=opts.mode,
+                           model=opts.model, resume=opts.resume,
+                           snapshot=self.turn_snapshot.id if self.turn_snapshot else None)
         self.run.event.connect(self._on_event)
         self.run.done.connect(self._on_done)
         self._append_html("<br>" if not self.log.document().isEmpty() else "")
@@ -493,6 +557,7 @@ class AgentPanel(QDockWidget):
             path = inp.get("file_path") or inp.get("notebook_path")
             if name in self.file_tools() and path and self.tracker is not None:
                 self.tracker.touch(path)
+            self.journal.write("tool", provider=self.provider.ID, name=name, summary=ev.text, path=path)
             text = html.escape(ev.text)
             if path:
                 text = html.escape(ev.text.replace(os.path.basename(path), "")) + _file_link(path)
@@ -527,6 +592,8 @@ class AgentPanel(QDockWidget):
             settings().setValue(self._session_key(), self.session_id)
         if isinstance(d.get("cost"), (int, float)):
             self.cost = float(d["cost"])
+        if isinstance(d.get("tokens_total"), int):
+            self.tokens = d["tokens_total"]
         usage = d.get("usage") or {}
         if not d.get("cost") and isinstance(usage.get("input_tokens"), int):
             self.tokens += usage.get("input_tokens", 0) + usage.get("output_tokens", 0)
@@ -548,6 +615,19 @@ class AgentPanel(QDockWidget):
 
     def _on_done(self, info):
         self.run = None
+        changed = []
+        if self.turn_snapshot is not None:
+            try:
+                ch = self.snapshots.changes(self.turn_snapshot)
+                changed = ch["modified"] + ch["added"] + ch["deleted"]
+            except OSError:
+                changed = []
+        self.journal.write("run_end", provider=self.provider.ID, ok=info.get("ok"), stopped=info.get("stopped"),
+                           exit_code=info.get("exit_code"), session=self.session_id, files_changed=changed,
+                           result=(info.get("result") or {}).get("subtype"))
+        if changed:
+            self.note(html.escape(_t(f"Изменено файлов за ход: {len(changed)}. Их можно просмотреть и откатить: "
+                                     "«Изменения».")))
         if self.bridge is not None:
             self.bridge.deny_all(_t("Ход агента завершён."))
         for req in list(self.cards):
@@ -575,9 +655,38 @@ class AgentPanel(QDockWidget):
             return _t("Разрешать эту команду в этом разговоре")
         return _t("Разрешать этот инструмент в этом разговоре")
 
+    def assess(self, req):
+        return policy.assess(req.tool_name, req.input, self.cwd())
+
+    def unsaved_tabs(self, req):
+        """Вкладки с несохранёнными правками файлов, которые меняет запрос."""
+        paths = {os.path.normcase(os.path.abspath(p)) for p in edit_paths(req.tool_name, req.input)}
+        if not paths:
+            return []
+        win, out = self.studio.win, []
+        for k in range(win.tabs.count()):
+            t = win.tabs.widget(k)
+            tp = getattr(t, "path", None)
+            if tp and getattr(t, "modified", False) and os.path.normcase(os.path.abspath(tp)) in paths:
+                out.append(os.path.basename(tp))
+        return out
+
+    def other_agents(self, cwd):
+        """Агенты, запущенные во встроенном терминале в той же папке."""
+        term = getattr(self.studio.win, "terminal", None)
+        if term is None:
+            return []
+        key = os.path.normcase(os.path.abspath(cwd))
+        return [getattr(v, "label", "") for v in term.sessions()
+                if getattr(v, "important", False) and v.running and v.cwd
+                and os.path.normcase(os.path.abspath(v.cwd)) == key]
+
     def _on_request(self, req):
-        if self.rule_key(req) in self.rules:
-            self.approve(req)
+        risk = self.assess(req)
+        self.journal.write("approval_request", provider=self.provider.ID, tool=req.tool_name, input=req.input,
+                           risk=risk.reasons)
+        if not risk.flagged and not self.unsaved_tabs(req) and self.rule_key(req) in self.rules:
+            self.approve(req, auto=True)
             return
         card = ApprovalCard(self, req)
         self.cards[req] = card
@@ -587,19 +696,25 @@ class AgentPanel(QDockWidget):
         QApplication.alert(self.studio.win)
         card.allow_btn.setFocus()
 
-    def approve(self, req, remember=False):
-        p = preview(req.tool_name, req.input)
-        path = p[0] if p else req.input.get("notebook_path")
-        if path and self.tracker is not None:
-            self.tracker.capture(path)   # исходная версия — до записи агентом
-            self.tracker.touch(path)
-        if remember:
+    def approve(self, req, remember=False, auto=False):
+        if self.tracker is not None:
+            for path in edit_paths(req.tool_name, req.input):
+                self.tracker.capture(path)   # исходная версия — до записи агентом
+                self.tracker.touch(path)
+        flagged = self.assess(req).flagged
+        if remember and not flagged:
             self.rules.add(self.rule_key(req))
-        ok = req.allow()
+        if remember and not flagged and hasattr(req, "allow_session"):
+            ok = req.allow_session()
+        else:
+            ok = req.allow()
+        self.journal.write("approval", provider=self.provider.ID, tool=req.tool_name,
+                           decision="auto_rule" if auto else ("allow_conversation" if remember and not flagged else "allow"))
         self.refresh_state()
         return ok
 
     def deny(self, req, reason=""):
+        self.journal.write("approval", provider=self.provider.ID, tool=req.tool_name, decision="deny", reason=reason)
         return req.deny(reason or _t("Пользователь отклонил это действие."))
 
     def _drop_card(self, req):
@@ -627,12 +742,32 @@ class AgentPanel(QDockWidget):
             return ok[0] if isinstance(ok, tuple) else ok
 
         ok = self.tracker.revert(path, remove=remove)
+        self.journal.write("revert_file", provider=self.provider.ID, path=path, ok=ok)
         watch = getattr(self.studio.win, "diskwatch", None)
         if watch is not None:
             watch.check_all()
         if ok:
             self.note(html.escape(_t("Изменения агента отменены: ")) + _file_link(path))
         return ok
+
+    def rollback(self, snap, what=""):
+        """Вернуть папку к снимку (ход или начало разговора). Новые файлы — в корзину."""
+        if snap is None or self.running:
+            return []
+        from PySide6.QtCore import QFile
+
+        def remove(p):
+            ok = QFile.moveToTrash(p)
+            return ok[0] if isinstance(ok, tuple) else ok
+
+        done = self.snapshots.restore(snap, remove=remove)
+        self.journal.write("rollback", provider=self.provider.ID, cwd=snap.workspace, snapshot=snap.id, what=what,
+                           files=done)
+        watch = getattr(self.studio.win, "diskwatch", None)
+        if watch is not None:
+            watch.check_all()
+        self.note(html.escape(_t(f"Откат ({what}): восстановлено файлов: {len(done)}.")), "#43a047")
+        return done
 
     def shutdown(self):
         if self.running:

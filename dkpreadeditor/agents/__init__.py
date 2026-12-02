@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 
 from PySide6.QtCore import Qt
@@ -72,6 +73,43 @@ class AgentStudio:
     def codex_in_terminal(self):
         return self.win.terminal.run_program(["codex"], cwd=self.cwd(), title="Codex")
 
+    def show_journal(self):
+        """Журнал действий агентов (все поставщики, независимо от панели)."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtWidgets import QComboBox, QDialog, QHBoxLayout, QPlainTextEdit, QPushButton, QVBoxLayout
+        journal = self.panel.journal
+        dlg = QDialog(self.win)
+        dlg.setWindowTitle(_t("Журнал действий агентов"))
+        dlg.resize(1000, 600)
+        lay = QVBoxLayout(dlg)
+        row = QHBoxLayout()
+        days = QComboBox()
+        for name in journal.days():
+            days.addItem(name[:-6], os.path.join(journal.dir, name))
+        row.addWidget(days, 1)
+        folder = QPushButton(_t("Открыть папку журнала"))
+        folder.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(journal.dir)))
+        row.addWidget(folder)
+        lay.addLayout(row)
+        view = QPlainTextEdit()
+        view.setReadOnly(True)
+        lay.addWidget(view, 1)
+
+        def fill():
+            path = days.currentData()
+            lines = []
+            for r in journal.read(path) if path else []:
+                extra = {k: v for k, v in r.items() if k not in ("ts", "kind")}
+                lines.append(f"{r.get('ts', '')}  {r.get('kind', ''):16} {json.dumps(extra, ensure_ascii=False)[:600]}")
+            view.setPlainText("\n".join(lines) or _t("Записей нет."))
+
+        days.currentIndexChanged.connect(lambda _: fill())
+        fill()
+        dlg.show()
+        self._journal_dlg = dlg
+        return dlg
+
     def confirm_quit(self):
         if not self.panel.running:
             return True
@@ -92,6 +130,8 @@ class AgentStudio:
                          run=lambda mw, p: mw.agents.panel.new_conversation())
         self.act_changes = A(_t("Изменения агента…"), None, cmd="agent.changes", perms={"ui", "read"},
                              run=lambda mw, p: mw.agents.panel.show_changes() is not None)
+        self.act_journal = A(_t("Журнал действий агентов…"), None, cmd="agent.journal", perms={"ui", "read"},
+                             run=lambda mw, p: mw.agents.show_journal() is not None)
         self.act_claude_term = A(_t("Claude Code в терминале"), None, cmd="agent.claude_terminal",
                                  perms={"exec", "net"}, run=lambda mw, p: mw.agents.claude_in_terminal() is not None)
         self.act_claude_cont = A(_t("Claude Code в терминале: продолжить последний разговор"), None,
@@ -106,7 +146,8 @@ class AgentStudio:
                        result={"type": "boolean"},
                        params=object_schema({"prompt": {"type": "string", "minLength": 1}}, required=["prompt"]))
         m = menubar.addMenu(_t("&Агенты"))
-        for a in (self.act_panel, self.act_new, self.act_changes, self.act_stop, None, self.act_claude_term,
+        for a in (self.act_panel, self.act_new, self.act_changes, self.act_journal, self.act_stop, None,
+                  self.act_claude_term,
                   self.act_claude_cont, self.act_codex_term):
             m.addSeparator() if a is None else m.addAction(a)
         return m

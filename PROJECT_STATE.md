@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Phase 2: Git (2C part 2), then LSP (2D), MCP over the Command Registry (2H), self-development scenario (2J).
+**Следующее действие:** Phase 2 (D-055): Git (2C part 2), LSP (2D), DAP, MCP over the Command Registry (2H), self-development scenario (2J); real agent integration tests separated from mocks.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -62,7 +62,7 @@
 | `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | IMPLEMENTED |
 | `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | IMPLEMENTED |
 | `DKP-DEV-002.08` | 2H MCP over the Command Registry | APPROVED |
-| `DKP-DEV-002.09` | 2I Agent security | APPROVED |
+| `DKP-DEV-002.09` | 2I Agent security | IN_PROGRESS |
 | `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | APPROVED |
 | `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | APPROVED |
 | `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | APPROVED |

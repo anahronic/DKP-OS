@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from dkpreadeditor.agents import approval_server, claude, codex
+from dkpreadeditor.agents import approval_server, claude, codex, codex_app
 from dkpreadeditor.agents.changes import NEW_FILE, UNKNOWN, ChangeTracker, preview, preview_diff
 from dkpreadeditor.agents.events import (DENIED, ERROR, LIMITS, RESULT, RETRY, SESSION, TEXT, TOOL, TOOL_RESULT,
                                          ApprovalEndpoint, RunOptions)
@@ -473,9 +473,9 @@ def test_panel_codex_read_only_and_failed_turn(main_window, fake_codex, qtbot, t
 def test_provider_switch_keeps_separate_settings(main_window):
     p = main_window.agents.panel
     assert p.set_provider("codex")
-    assert p.provider is codex and [p.mode_combo.itemData(k) for k in range(p.mode_combo.count())] == \
-        ["workspace-write", "read-only"]
-    p.mode_combo.setCurrentIndex(1)
+    assert p.provider is codex_app and [p.mode_combo.itemData(k) for k in range(p.mode_combo.count())] == \
+        ["ask", "workspace-write", "read-only"]
+    p.mode_combo.setCurrentIndex(2)
     assert p.set_provider("claude")
     assert p.mode == "default"
     assert p.set_provider("codex")

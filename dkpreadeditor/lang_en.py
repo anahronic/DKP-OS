@@ -994,6 +994,23 @@ TERMINAL = {  # встроенный терминал и внешние изме
     'Разрешать правки файлов': 'Allow file edits',
     'Только план (без изменений)': 'Plan only (no changes)',
     'токенов: ': 'tokens: ',
+    'Журнал действий агентов…': 'Agent activity journal…',
+    'Журнал действий агентов': 'Agent activity journal',
+    'Открыть папку журнала': 'Open journal folder',
+    'Записей нет.': 'No entries.',
+    'Откатить последний ход…': 'Roll back last turn…',
+    'Откатить весь разговор…': 'Roll back whole conversation…',
+    'последний ход': 'last turn',
+    'весь разговор': 'whole conversation',
+    'Вернуть все файлы папки к состоянию перед последним ходом агента? Файлы, созданные в этом ходе, будут перемещены в корзину.':
+        'Restore all folder files to their state before the last agent turn? Files created in that turn will be moved to the trash.',
+    'Вернуть все файлы папки к состоянию начала разговора? Файлы, созданные с тех пор, будут перемещены в корзину.':
+        'Restore all folder files to their state at the start of the conversation? Files created since then will be moved to the trash.',
+    'в редакторе есть несохранённые правки этого файла: ': 'the editor has unsaved edits of this file: ',
+    'В этой же папке в терминале работает: ': 'Also working in this folder in the terminal: ',
+    'Одновременные правки одного файла могут затереть друг друга; перед ходом сделан снимок папки, его можно откатить.':
+        'Simultaneous edits of one file may overwrite each other; a folder snapshot was taken before the turn and can be rolled back.',
+    'правка не применена': 'edit not applied',
     'Как агент получает разрешение на правки файлов и команды': 'How the agent gets permission for file edits and commands',
     'Codex работает в песочнице: без запросов разрешения, запись — только в папке проекта (или только чтение). Изменения видны и отменяются в «Изменения».':
         'Codex works in a sandbox: no permission prompts, writes only inside the project folder (or read only). Changes can be viewed and reverted in Changes.',
@@ -1001,6 +1018,9 @@ TERMINAL = {  # встроенный терминал и внешние изме
 STRINGS.update({k: v for k, v in TERMINAL.items() if k not in STRINGS})
 
 TEMPLATES = {
+    'Изменено файлов за ход: {0}. Их можно просмотреть и откатить: «Изменения».':
+        'Files changed in this turn: {0}. Review or roll them back in Changes.',
+    'Откат ({0}): восстановлено файлов: {1}.': 'Rollback ({0}): files restored: {1}.',
     'Изменено файлов: {0}': 'Files changed: {0}',
     'Вернуть файл к состоянию до правок агента?\n{0}': 'Restore the file to its state before the agent edits?\n{0}',
     '{0} не найден. Установите его и войдите в учётную запись (в терминале: claude), затем повторите.':

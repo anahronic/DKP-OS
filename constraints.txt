@@ -26,17 +26,19 @@ prettytable==3.19.0
 propcache==0.5.4
 pycparser==3.0
 Pygments==2.21.0
-pyHanko==0.37.0
 pyhanko-certvalidator==0.32.1
+pyHanko==0.37.0
 pymupdf==1.28.2
 PySide6==6.11.2
 PySide6_Addons==6.11.2
 PySide6_Essentials==6.11.2
-pytest==9.2.0
+pyte==0.8.2
 pytest-qt==4.5.0
 pytest-timeout==2.4.0
+pytest==9.2.0
 python-barcode==0.16.1
 python-docx==1.2.0
+pywinpty==3.1.2; sys_platform == "win32"
 shiboken6==6.11.2
 typing_extensions==4.16.0
 tzdata==2026.4

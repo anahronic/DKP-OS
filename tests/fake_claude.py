@@ -70,7 +70,17 @@ def main():
     cfg = json.loads(arg("--mcp-config")) if arg("--mcp-config") else None
     mcp = Mcp(cfg) if cfg and arg("--permission-prompt-tool") else None
     denials, turns = [], 1
-    if prompt == "slow":
+    if prompt.startswith("bash "):
+        inp = {"command": prompt[5:], "description": "test command"}
+        out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "toolu_b", "name": "Bash",
+                                                            "input": inp}]}})
+        ans = mcp.approve("Bash", inp, "toolu_b") if mcp else {"behavior": "deny"}
+        ok = ans.get("behavior") == "allow"
+        if not ok:
+            denials.append({"tool_name": "Bash", "tool_use_id": "toolu_b", "tool_input": inp})
+        out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_b",
+                                                      "is_error": not ok, "content": "ran" if ok else ans.get("message")}]}})
+    elif prompt == "slow":
         out({"type": "assistant", "message": {"content": [{"type": "text", "text": "working slowly"}]}})
         time.sleep(60)
     elif prompt.startswith("write "):

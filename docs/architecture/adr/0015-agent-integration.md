@@ -45,13 +45,24 @@ Phase 2 требует реального подключения Claude Code и 
 * **Остановка** — дерево процессов по PID (`taskkill /T` в Windows, SIGINT, затем SIGTERM в POSIX);
   разговор продолжается следующим заданием. Открытые документы, изменённые агентом, обновляются через
   `shell/diskwatch.py` (D-051).
-* **Codex** (`agents/codex.py`) — `codex exec --json` (события JSONL: `thread.started`,
+* **Codex в панели** (`agents/codex_app.py`) — App Server (`codex app-server`, JSON-RPC по stdio, без поля
+  `jsonrpc`): `initialize` → `initialized` → `thread/start`/`thread/resume` → `turn/start`; запросы
+  `item/commandExecution/requestApproval` и `item/fileChange/requestApproval` (различия — из элемента
+  `fileChange`) показываются карточками; ответ `accept`, `acceptForSession`, `decline` или `cancel`;
+  остановка — `turn/interrupt`. Режимы: «Спрашивать разрешение» = песочница `read-only` + политика
+  `untrusted`; «Правки в папке проекта» = `workspace-write` + `on-request`; «Только чтение» =
+  `read-only` + `never`. Протокол сверен со схемой `codex app-server generate-json-schema`.
+* **Безопасность (2I):** снимок папки перед каждым ходом (`core/snapshots.py`, откат без Git),
+  журнал агентных операций (`agents/journal.py`), оценка риска команд и путей (`agents/policy.py`):
+  опасное действие и выход за папку проекта — только по явному разрешению, без правил «разрешать
+  всегда».
+* **Codex без интерфейса** (`agents/codex.py`) — `codex exec --json` (события JSONL: `thread.started`,
   `item.started`/`item.completed` для команд, правок файлов и сообщений, `turn.completed` с расходом
   токенов, `turn.failed`). Продолжение — `codex exec … resume <thread_id> -`. Режим `exec` не
   спрашивает разрешений, его ограничивает песочница: `-s workspace-write` или `-s read-only`. Режим
   без песочницы не передаётся. Обёртка npm `codex.cmd` заменяется прямым запуском `node codex.js`,
-  без правил кавычек `cmd.exe`. Подтверждения Codex по одному действию возможны через App Server
-  (`codex app-server`, экспериментальный) — следующий шаг.
+  без правил кавычек `cmd.exe`. В панели используется App Server (выше); `exec` остаётся для запуска
+  без участия пользователя.
 * **Полный интерфейс** — «Claude Code в терминале» и «Codex в терминале» (ADR-0014).
 * Окружение процесса агента — `child_env()` (ADR-0014): без переменных родительского сеанса Claude Code.
 
