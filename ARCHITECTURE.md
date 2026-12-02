@@ -160,7 +160,8 @@ dkpreadeditor/
   shell/        commands_ui (меню ↔ команды) · palette · workspace (панели, журнал, сеанс) ·
                 contextual (контекстные панели студий) · autosave_ui (счётчик, автосохранение, восстановление)
   studios/      __init__ (регистрация встроенных обработчиков) · pdf/ (files, pages, signing,
-                annotations, export, toolbars)
+                annotations, export, toolbars) · code/ (Code Studio: tab, editor, highlighter,
+                languages, diff, search — ADR-0013)
   pdfengine.py  фасад PyMuPDF (ADR-0007)
   mainwindow.py оболочка: окно, меню, общая панель, вкладки, история/автосохранение, справка (~1600 строк)
   doctab, canvas, dialogs, digsig — вкладка и холст PDF; texttab, officeio — документы и текст;

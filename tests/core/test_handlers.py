@@ -7,7 +7,7 @@ import samples as S
 from dkpreadeditor.core.events import EventBus
 from dkpreadeditor.core.formats import REGISTRY as FORMATS, FormatInfo, FormatRegistry
 from dkpreadeditor.core.handlers import REGISTRY as HANDLERS, Handler, HandlerRegistry
-from dkpreadeditor.studios import BOOK_FORMATS, MUPDF_FORMATS, TEXT_FORMATS, register_builtin
+from dkpreadeditor.studios import BOOK_FORMATS, CODE_FORMATS, MUPDF_FORMATS, TEXT_FORMATS, register_builtin
 
 
 def test_choose_by_priority_and_fallback(tmp_path):
@@ -52,7 +52,8 @@ def test_builtin_studios_cover_every_readable_format():
     for f in FORMATS.all():
         assert hr.for_format(f.id), f"нет обработчика для {f.id}"
     assert hr.fallback().id == "pdf.view"
-    assert set(BOOK_FORMATS) | set(TEXT_FORMATS) | set(MUPDF_FORMATS) | {"latex"} == {f.id for f in FORMATS.all()}
+    assert (set(BOOK_FORMATS) | set(TEXT_FORMATS) | set(MUPDF_FORMATS) | set(CODE_FORMATS) | {"latex"}
+            == {f.id for f in FORMATS.all()})
 
 
 def test_new_format_and_studio_without_mainwindow_changes(main_window, tmp_path):

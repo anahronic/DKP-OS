@@ -273,10 +273,17 @@ RICH = {"detect": "tested", "read": "tested", "preview": "tested", "edit": "test
         "convert": ("tested", "→ DOCX, ODT, RTF, HTML, TXT, PDF, EPUB, FB2"), "export": ("tested", "→ PDF")}
 
 PLAIN_TEXT_EXTS = (
-    ".txt", ".text", ".log", ".csv", ".tsv", ".ini", ".cfg", ".conf", ".json", ".xml", ".yaml", ".yml", ".toml",
-    ".properties", ".reg", ".nfo", ".srt", ".sub", ".bat", ".cmd", ".ps1", ".sh", ".vbs", ".py", ".pyw", ".js",
-    ".ts", ".css", ".scss", ".php", ".c", ".h", ".cpp", ".hpp", ".cs", ".java", ".kt", ".go", ".rs", ".sql",
-    ".lua", ".pl", ".rb", ".swift", ".m3u", ".cue", ".env", ".gitignore", ".diff", ".patch", ".rst", ".asc")
+    ".txt", ".text", ".log", ".csv", ".tsv", ".nfo", ".srt", ".sub", ".m3u", ".cue", ".rst", ".asc")
+# исходный код и конфигурация открываются в Code Studio (Phase 2); список — studios/code/languages.py
+SOURCE_EXTS = (
+    ".bash", ".bat", ".c", ".cc", ".cfg", ".cjs", ".cmake", ".cmd", ".code-workspace", ".conf", ".cpp", ".cs",
+    ".csproj", ".css", ".cts", ".csx", ".cxx", ".dart", ".desktop", ".diff", ".dockerfile", ".env",
+    ".gemspec", ".gitignore", ".go", ".gradle", ".h", ".hh",
+    ".hpp", ".hxx", ".ini", ".ino", ".ipp", ".java", ".js", ".json", ".jsonc", ".jsx", ".kt", ".kts", ".ksh",
+    ".less", ".lua", ".mak", ".mjs", ".mk", ".mts", ".patch", ".php", ".pl", ".plist", ".pm", ".properties",
+    ".props", ".ps1", ".psd1", ".psm1", ".py", ".pyi", ".pyw", ".qrc", ".r", ".rake", ".rb", ".reg", ".resx",
+    ".rs", ".sass", ".scss", ".sh", ".sql", ".svelte", ".swift", ".targets", ".toml", ".ts", ".tsx", ".ui",
+    ".vbs", ".vcxproj", ".vue", ".xaml", ".xml", ".xsd", ".xsl", ".xslt", ".yaml", ".yml", ".zsh")
 LATEX_EXTS = (".tex", ".latex", ".ltx", ".sty", ".cls", ".bib", ".bbl", ".dtx", ".ins")
 
 BUILTIN = [
@@ -363,6 +370,12 @@ BUILTIN = [
     FormatInfo("markdown", "Markdown", "text", (".md", ".markdown"), "text/markdown",
                {"detect": "tested", "read": ("tested", "как текст"), "preview": ("partial", "исходный текст, без отрисовки"),
                 "edit": ("tested", "как текст"), "create": "tested", "lossless": "tested"}),
+    FormatInfo("source", "Исходный код и конфигурация", "code", SOURCE_EXTS, "text/plain",
+               {"detect": ("tested", "по расширению и имени файла"),
+                "read": ("tested", "UTF-8, UTF-8-BOM, UTF-16, CP1251"), "preview": "tested",
+                "edit": ("tested", "Code Studio: подсветка, отступы, автодополнение, сравнение"), "create": "tested",
+                "lossless": ("tested", "кодировка и переводы строк сохраняются")},
+               notes="подсветка ≠ поддержка языка; анализ кода — через LSP (Phase 2)"),
     FormatInfo("text", "Простой текст", "text", PLAIN_TEXT_EXTS, "text/plain",
                {"detect": ("tested", "расширение и эвристика содержимого"),
                 "read": ("tested", "UTF-8, UTF-8-BOM, UTF-16, CP1251; UTF-16 без BOM с кириллицей — KL-003"),

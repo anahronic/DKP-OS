@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Phase 2 on phase-2-code-studio: code editor (syntax highlighting, line numbers, search/replace, auto-indent, tabs, save, diff, completion) and project tree; then terminal, Claude Code, Codex, Git/LSP.
+**Следующее действие:** Phase 2: integrated interactive terminal (2C part 1), then Claude Code (2E+2F), Codex (2G), Git/LSP. Code Studio MVP is on phase-2-code-studio.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -54,8 +54,8 @@
 
 | ID | Подзадача | Статус |
 |----|-----------|--------|
-| `DKP-DEV-002.01` | 2A IDE architecture research and editor ADR | APPROVED |
-| `DKP-DEV-002.02` | 2B Code Studio MVP | APPROVED |
+| `DKP-DEV-002.01` | 2A IDE architecture research and editor ADR | IMPLEMENTED |
+| `DKP-DEV-002.02` | 2B Code Studio MVP | IN_PROGRESS |
 | `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | APPROVED |
 | `DKP-DEV-002.04` | 2D Language Intelligence (LSP; DAP design; Python debugging) | APPROVED |
 | `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | APPROVED |

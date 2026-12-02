@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 on phase-2-code-studio: code editor (syntax highlighting, line numbers, search/replace, auto-indent, tabs, save, diff, completion) and project tree; then terminal, Claude Code, Codex, Git/LSP.",
+  "next_action": "Phase 2: integrated interactive terminal (2C part 1), then Claude Code (2E+2F), Codex (2G), Git/LSP. Code Studio MVP is on phase-2-code-studio.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -402,12 +402,14 @@
         {
           "id": "DKP-DEV-002.01",
           "title": "2A IDE architecture research and editor ADR",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED",
+          "note": "ADR-0013: QPlainTextEdit + Pygments"
         },
         {
           "id": "DKP-DEV-002.02",
           "title": "2B Code Studio MVP",
-          "status": "APPROVED"
+          "status": "IN_PROGRESS",
+          "note": "MVP done: code tab, highlighting, indent, brackets, comments, completion, encodings/EOL, project folder tree, find in project, diff with saved, autosave/recovery. Left: folding, multi-cursor, LSP-based completion (2D)"
         },
         {
           "id": "DKP-DEV-002.03",

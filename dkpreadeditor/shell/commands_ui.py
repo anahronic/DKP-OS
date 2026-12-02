@@ -92,5 +92,6 @@ def register_contexts(get_window):
     REGISTRY.set_context("tab.any", lambda: mw() is not None and mw().tabs.currentWidget() is not None)
     REGISTRY.set_context("tab.pdf", lambda: mw() is not None and mw().cur is not None)
     REGISTRY.set_context("tab.document", lambda: mw() is not None and mw().ctab is not None)
+    REGISTRY.set_context("tab.code", lambda: mw() is not None and getattr(mw().ctab, "tab_kind", "") == "code")
     REGISTRY.set_context("tab.paged", lambda: mw() is not None and getattr(mw().ctab, "ruler", None) is not None)
     REGISTRY.set_context("tab.replace", lambda: mw() is not None and "replace" in capabilities(mw().ctab))

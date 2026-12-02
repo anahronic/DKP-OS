@@ -36,6 +36,7 @@ from .shell.autosave_ui import AutoSaveController
 from .core.autosave import AutoSaveResult, SAVED, SKIPPED, FAILED
 from .studios import register_builtin
 from .studios.pdf import PdfStudio
+from .studios.code import CodeStudio
 from .studios.pdf.toolbars import STAMP_NAMES as STAMP_NAMES_RU
 from . import pdfengine
 
@@ -64,6 +65,7 @@ class MainWindow(QMainWindow):
         self.setAcceptDrops(True)
         self.tts = None
         self.pdf = PdfStudio(self)  # студия PDF: операции над PDF (DKP-DEV-001.07)
+        self.code = CodeStudio(self)  # Code Studio: редактор кода и папка проекта (Phase 2)
         self.context_bars = ContextualToolbars()  # панели, объявленные студиями (DKP-DEV-001.08)
         self._fullscreen_state = None
 
@@ -133,6 +135,15 @@ class MainWindow(QMainWindow):
         row.addWidget(b2)
         row.addWidget(b3)
         lay.addLayout(row)
+        row2 = QHBoxLayout()
+        row2.setAlignment(Qt.AlignCenter)
+        for text, slot in ((_t("  Новый файл кода  "), lambda: self.code.new_file()),
+                           (_t("  Открыть папку проекта…  "), lambda: self.code.open_folder())):
+            bc = QPushButton(text)
+            bc.setMinimumHeight(40)
+            bc.clicked.connect(slot)
+            row2.addWidget(bc)
+        lay.addLayout(row2)
         lay.addWidget(QLabel(_t("<br><b>Недавние файлы</b> (двойной щелчок — открыть). "
                              "Можно также перетащить файлы (PDF, Word, книги, LaTeX, текст) в это окно.")))
         self.recent_list = QListWidget()
@@ -433,6 +444,8 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction(A(_t("Удалить страницы…"), self.pdf.delete_pages_dialog, cmd="pdf.pages.delete", context=("tab.pdf",),
                       perms={"ui", "write"}))
+
+        self.code.build_menu(mb)
 
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
         self.tools_menu.aboutToShow.connect(self._fill_tools_menu)

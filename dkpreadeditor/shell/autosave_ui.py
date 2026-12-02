@@ -192,11 +192,14 @@ class AutoSaveController(QObject):
                 for s in {d.session for d in drafts}:
                     self.store.discard_session(s)
                 return []
+        from ..studios.code import CodeTab
         from ..texttab import TextDocTab
+        studios = {"text": TextDocTab, "code": CodeTab}
         opened = []
         for d in drafts:
-            if d.meta.get("studio") == "text":
-                opened.append(self.win.add_text_tab(TextDocTab.from_recovery(self.win, d.meta, d.content)))
+            cls = studios.get(d.meta.get("studio"))
+            if cls is not None:
+                opened.append(self.win.add_text_tab(cls.from_recovery(self.win, d.meta, d.content)))
         for s in {d.session for d in drafts}:
             self.store.discard_session(s)  # открытые вкладки получат черновики уже этого сеанса
         return opened

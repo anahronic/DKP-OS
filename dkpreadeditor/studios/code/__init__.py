@@ -1,0 +1,220 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Code Studio (Phase 2, DKP-DEV-002.02): редактор исходного кода и папка проекта.
+
+* Файлы исходного кода (формат ``source``, ``core/formats.py``) открываются во вкладке ``CodeTab``.
+* Меню «Код»: новый файл, открыть папку проекта (дерево — панель «Файлы»), открыть текущий
+  документ как код, сравнить с сохранённым, перейти к строке, комментарий. Все действия — команды
+  реестра (ADR-0003).
+* Панель «Файлы» в режиме проекта закреплена на папке проекта и не следует за активной вкладкой;
+  контекстное меню: новый файл, новая папка, переименовать, удалить (в корзину), открыть как код.
+"""
+from __future__ import annotations
+
+import os
+
+from PySide6.QtCore import QDir, QFile
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QMenu, QMessageBox
+
+from ...i18n import _t
+from ...utils import APP_NAME, settings
+from . import languages
+from .tab import CodeTab
+
+__all__ = ["CodeStudio", "CodeTab", "languages"]
+
+
+class CodeStudio:
+    def __init__(self, window):
+        self.win = window
+        self.project_root = None
+
+    # ------------------------------------------------ открытие
+    def open_file(self, path):
+        path = os.path.abspath(path)
+        existing = self._open_tab_for(path, exact=True)
+        if existing is not None and getattr(existing, "tab_kind", "") == "code":
+            self.win.tabs.setCurrentWidget(existing)
+            return existing
+        try:
+            tab = CodeTab.open_file(self.win, path)
+        except Exception as e:
+            QMessageBox.critical(self.win, APP_NAME, _t(f"Не удалось открыть документ:\n{e}"))
+            return None
+        return self.win.add_text_tab(tab)
+
+    def new_file(self, language_id=None):
+        lang = language_id or settings().value("code/last_language", "python")
+        return self.win.add_text_tab(CodeTab.new_document(self.win, language_id=lang))
+
+    def open_as_code(self):
+        """Переоткрыть текущий текстовый документ (Markdown, HTML, текст) в редакторе кода."""
+        tab = self.win.ctab
+        path = getattr(tab, "path", None)
+        if tab is None or not path or getattr(tab, "tab_kind", "") == "code":
+            return None
+        if tab.modified:
+            QMessageBox.information(self.win, APP_NAME, _t("Сначала сохраните документ."))
+            return None
+        for k in range(self.win.tabs.count()):
+            if self.win.tabs.widget(k) is tab:
+                self.win.close_tab(k)
+                break
+        return self.open_file(path)
+
+    # ------------------------------------------------ папка проекта
+    def open_folder(self, folder=None):
+        if not folder:
+            start = self.project_root or settings().value("code/project_root", "") or settings().value("last_dir", "")
+            folder = QFileDialog.getExistingDirectory(self.win, _t("Открыть папку проекта"), start)
+        if not folder or not os.path.isdir(folder):
+            return None
+        self.project_root = os.path.abspath(folder)
+        settings().setValue("code/project_root", self.project_root)
+        files = self.win.workspace.files
+        files.pin_root(self.project_root)
+        files.show()
+        files.raise_()
+        self.win.status.showMessage(_t(f"Папка проекта: {self.project_root}"), 6000)
+        return self.project_root
+
+    def close_folder(self):
+        self.project_root = None
+        settings().remove("code/project_root")
+        self.win.workspace.files.pin_root(None)
+
+    def find_in_project(self, query=""):
+        tab = self.win.ctab
+        root = self.project_root or (os.path.dirname(tab.path) if getattr(tab, "path", None) else None)
+        if not root:
+            QMessageBox.information(self.win, APP_NAME, _t("Откройте папку проекта (Код → Открыть папку проекта…)."))
+            return None
+        from .search import ProjectSearchDialog
+        dlg = ProjectSearchDialog(self, root)
+        sel = query or (tab.editor.textCursor().selectedText() if tab is not None and hasattr(tab, "editor") else "")
+        if sel and "\u2029" not in sel:
+            dlg.query.setText(sel)
+        self._search = dlg
+        dlg.show()
+        dlg.query.setFocus()
+        return dlg
+
+    # ------------------------------------------------ действия над текущей вкладкой
+    def _code_tab(self):
+        tab = self.win.ctab
+        return tab if getattr(tab, "tab_kind", "") == "code" else None
+
+    def diff_with_saved(self):
+        tab = self._code_tab()
+        return tab.show_diff_with_saved() if tab else None
+
+    def go_to_line(self):
+        tab = self._code_tab()
+        if tab:
+            tab.ask_go_to_line()
+
+    def toggle_comment(self):
+        tab = self._code_tab()
+        return tab.editor.toggle_comment() if tab else False
+
+    def build_menu(self, menubar):
+        A = self.win._act
+        C = ("tab.code",)
+        self.act_new = A(_t("Новый файл кода"), None, "Ctrl+Alt+N", cmd="code.new_file", perms={"ui", "write"},
+                         run=lambda mw, p: mw.code.new_file() is not None)
+        self.act_open_folder = A(_t("Открыть папку проекта…"), None, "Ctrl+K", cmd="code.open_folder",
+                                 perms={"ui", "read"}, run=lambda mw, p: mw.code.open_folder() is not None)
+        self.act_close_folder = A(_t("Закрыть папку проекта"), None, cmd="code.close_folder", perms={"ui"},
+                                  run=lambda mw, p: mw.code.close_folder())
+        self.act_find = A(_t("Найти в проекте…"), None, "Ctrl+Shift+F", cmd="code.find_in_project",
+                          perms={"ui", "read"}, run=lambda mw, p: mw.code.find_in_project() is not None)
+        self.act_as_code = A(_t("Открыть как код"), None, cmd="code.open_as_code", context=("tab.document",),
+                             perms={"ui", "read"}, run=lambda mw, p: mw.code.open_as_code() is not None)
+        self.act_diff = A(_t("Сравнить с сохранённым"), None, "Ctrl+Alt+D", cmd="code.diff_saved", context=C,
+                          perms={"ui", "read"}, run=lambda mw, p: mw.code.diff_with_saved() is not None)
+        self.act_goto = A(_t("Перейти к строке…"), None, cmd="code.go_to_line", context=C, perms={"ui"},
+                          run=lambda mw, p: mw.code.go_to_line())
+        self.act_comment = A(_t("Закомментировать строки"), None, cmd="code.toggle_comment", context=C,
+                             perms={"write"}, run=lambda mw, p: mw.code.toggle_comment())
+        m = menubar.addMenu(_t("&Код"))
+        for a in (self.act_new, self.act_open_folder, self.act_close_folder, self.act_find, None, self.act_as_code, None,
+                  self.act_diff, self.act_goto, self.act_comment):
+            m.addSeparator() if a is None else m.addAction(a)
+        return m
+
+    # ------------------------------------------------ контекстное меню панели «Файлы»
+    def files_menu(self, files_dock, pos):
+        idx = files_dock.source_index(files_dock.tree.indexAt(pos))
+        path = files_dock.model.filePath(idx) if idx.isValid() else (files_dock.root or "")
+        folder = path if os.path.isdir(path) else os.path.dirname(path)
+        m = QMenu(files_dock)
+        if os.path.isfile(path):
+            m.addAction(_t("Открыть"), lambda: self.win.open_path(path))
+            m.addAction(_t("Открыть как код"), lambda: self.open_file(path))
+            m.addSeparator()
+        if folder:
+            m.addAction(_t("Новый файл…"), lambda: self._new_entry(folder, False))
+            m.addAction(_t("Новая папка…"), lambda: self._new_entry(folder, True))
+        if idx.isValid():
+            m.addAction(_t("Переименовать…"), lambda: self._rename(path))
+            m.addAction(_t("Удалить в корзину"), lambda: self._trash(path))
+        m.exec(files_dock.tree.viewport().mapToGlobal(pos))
+
+    def _new_entry(self, folder, is_dir):
+        name, ok = QInputDialog.getText(self.win, _t("Новая папка") if is_dir else _t("Новый файл"), _t("Имя:"))
+        name = (name or "").strip()
+        if not ok or not name or any(ch in name for ch in '\\/:*?"<>|') or name in (".", ".."):
+            return None
+        target = os.path.join(folder, name)
+        if os.path.exists(target):
+            QMessageBox.warning(self.win, APP_NAME, _t("Файл или папка с таким именем уже существует."))
+            return None
+        if is_dir:
+            os.makedirs(target)
+            return target
+        with open(target, "x", encoding="utf-8"):
+            pass  # пустой новый файл; «x» — не перезаписывает существующий
+        self.open_file(target)
+        return target
+
+    def _rename(self, path):
+        name, ok = QInputDialog.getText(self.win, _t("Переименовать"), _t("Новое имя:"), text=os.path.basename(path))
+        name = (name or "").strip()
+        if not ok or not name or name == os.path.basename(path) or any(ch in name for ch in '\\/:*?"<>|'):
+            return None
+        target = os.path.join(os.path.dirname(path), name)
+        if os.path.exists(target):
+            QMessageBox.warning(self.win, APP_NAME, _t("Файл или папка с таким именем уже существует."))
+            return None
+        if self._open_tab_for(path) is not None:
+            QMessageBox.information(self.win, APP_NAME, _t("Сначала закройте вкладку этого файла."))
+            return None
+        # переименование, а не запись содержимого; существующая цель уже проверена выше
+        if not QDir().rename(path, target):
+            QMessageBox.warning(self.win, APP_NAME, _t("Не удалось переименовать."))
+            return None
+        return target
+
+    def _trash(self, path):
+        if self._open_tab_for(path) is not None:
+            QMessageBox.information(self.win, APP_NAME, _t("Сначала закройте вкладку этого файла."))
+            return False
+        if QMessageBox.question(self.win, APP_NAME, _t(f"Переместить в корзину?\n{path}")) != QMessageBox.Yes:
+            return False
+        ok = QFile.moveToTrash(path)
+        ok = ok[0] if isinstance(ok, tuple) else ok
+        if not ok:
+            QMessageBox.warning(self.win, APP_NAME, _t("Не удалось переместить в корзину."))
+        return bool(ok)
+
+    def _open_tab_for(self, path, exact=False):
+        p = os.path.normcase(os.path.abspath(path))
+        for k in range(self.win.tabs.count()):
+            t = self.win.tabs.widget(k)
+            tp = getattr(t, "path", None)
+            if not tp:
+                continue
+            tp = os.path.normcase(os.path.abspath(tp))
+            if tp == p or (not exact and tp.startswith(p + os.sep)):
+                return t
+        return None

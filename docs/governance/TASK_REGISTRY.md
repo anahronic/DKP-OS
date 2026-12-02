@@ -114,8 +114,8 @@
 
 | Подзадача | Название | Статус |
 |-----------|----------|--------|
-| `DKP-DEV-002.01` | 2A IDE architecture research and editor ADR | APPROVED |
-| `DKP-DEV-002.02` | 2B Code Studio MVP | APPROVED |
+| `DKP-DEV-002.01` | 2A IDE architecture research and editor ADR | IMPLEMENTED |
+| `DKP-DEV-002.02` | 2B Code Studio MVP | IN_PROGRESS |
 | `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | APPROVED |
 | `DKP-DEV-002.04` | 2D Language Intelligence (LSP; DAP design; Python debugging) | APPROVED |
 | `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | APPROVED |

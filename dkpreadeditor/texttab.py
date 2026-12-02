@@ -1133,6 +1133,13 @@ class TextDocTab(QWidget):
         self._sync_plain_combos()
         self.editor.document().setModified(False)
 
+    def _untitled_file_name(self):
+        """Имя, которое «Сохранить как» предлагает новому документу (студии переопределяют)."""
+        return _t("Документ.docx") if self.rich else _t("Текст.txt")
+
+    def _save_filters(self):
+        return RICH_FILTERS if self.rich else PLAIN_FILTERS + ";;" + RICH_FILTERS
+
     def _wrap(self, on):
         settings().setValue("text_wrap", bool(on))
         self.editor.setLineWrapMode(QPlainTextEdit.WidgetWidth if on else QPlainTextEdit.NoWrap)
@@ -1741,9 +1748,8 @@ class TextDocTab(QWidget):
                 ext0 = bookio.book_ext(self.path) if bookio.is_book(self.path) else officeio.ext_of(self.path)
             suggested = base + (".fb2" if ext0 == ".fbz" else ext0)
         else:
-            suggested = os.path.join(settings().value("last_dir", ""),
-                                     _t("Документ.docx") if self.rich else _t("Текст.txt"))
-        filters = RICH_FILTERS if self.rich else PLAIN_FILTERS + ";;" + RICH_FILTERS
+            suggested = os.path.join(settings().value("last_dir", ""), self._untitled_file_name())
+        filters = self._save_filters()
         sel = None
         ext = officeio.ext_of(suggested)
         for flt in filters.split(";;"):
