@@ -19,17 +19,24 @@ import os
 
 import html
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import QMessageBox
 
+from ..core.events import BUS
+from ..core.processes import REGISTRY as PROCESSES
 from ..core.schema import object_schema
+from ..core.tasks import TASKS
 from ..i18n import _t
 from ..shell.commands_ui import ensure_command
+from ..shell.host import adopt_pid
 from ..utils import APP_NAME, settings
 from .panel import AgentPanel
 from .tools import LEVELS as TOOL_LEVELS
 from .tools import level as tools_level
+from .tools import sync_grants
+
+STOP_GRACE_MS = 7000   # после вежливой остановки — завершение оставшихся деревьев процессов
 
 __all__ = ["AgentStudio", "AgentPanel"]
 
@@ -40,6 +47,8 @@ class AgentStudio:
         self.panel = AgentPanel(self)
         window.addDockWidget(Qt.RightDockWidgetArea, self.panel)
         self.panel.hide()
+        sync_grants()   # уровень доступа к инструментам DKP OS — гранты единой модели прав
+        self.last_stop_report = None
 
     # ------------------------------------------------------------------ папка
     def cwd(self):
@@ -73,10 +82,66 @@ class AgentStudio:
 
     def claude_in_terminal(self, cont=False):
         argv = ["claude", "--continue"] if cont else ["claude"]
-        return self.win.terminal.run_program(argv, cwd=self.cwd(), title="Claude Code")
+        return self._adopt_terminal(self.win.terminal.run_program(argv, cwd=self.cwd(), title="Claude Code"),
+                                    "claude", "Claude Code")
 
     def codex_in_terminal(self):
-        return self.win.terminal.run_program(["codex"], cwd=self.cwd(), title="Codex")
+        return self._adopt_terminal(self.win.terminal.run_program(["codex"], cwd=self.cwd(), title="Codex"),
+                                    "codex", "Codex")
+
+    def _adopt_terminal(self, view, agent, title):
+        """Агент, запущенный командой DKP OS в терминале, — зарегистрированный ИИ-процесс (stop_all)."""
+        proc = getattr(view, "proc", None)
+        pid = getattr(proc, "pid", None)
+        if view is None or not pid:
+            return view
+        entry = adopt_pid(pid, owner=f"agent:{agent}", title=f"{title} ({_t('терминал')})", ai=True,
+                          stop=view.terminate, pgid=pid if os.name != "nt" else None)
+        view.agent_entry = entry
+        view.finished.connect(lambda _code, entry_id=entry.id: PROCESSES.forget(entry_id))
+        return view
+
+    # ------------------------------------------------------------------ общая остановка (A7)
+    def stop_all(self, reason=""):
+        """Остановить всю зарегистрированную ИИ-активность: ход агента в панели, вызовы инструментов
+        DKP OS, фоновые задачи с признаком ИИ, процессы агентов (в том числе в терминале). Программы,
+        запущенные пользователем вручную, не останавливаются, а перечисляются в отчёте."""
+        reason = reason or _t("остановлено пользователем")
+        report = {"panel": False, "tool_calls": 0, "tasks": 0, "processes": [], "not_managed": []}
+        if self.panel.running:
+            report["panel"] = bool(self.panel.stop())
+        report["tool_calls"] = self.panel.tools.cancel_all(reason)
+        report["tasks"] = len(TASKS.cancel_where(lambda st: st.ai))
+        report["processes"] = PROCESSES.stop_where(lambda e: e.ai, kill=False)
+        QTimer.singleShot(STOP_GRACE_MS, self._stop_all_finish)
+        term = getattr(self.win, "terminal", None)
+        if term is not None:
+            report["not_managed"] = [v.label for v in term.sessions()
+                                     if v.running and getattr(v, "agent_entry", None) is None]
+        counts = {"panel": report["panel"], "tool_calls": report["tool_calls"], "tasks": report["tasks"],
+                  "processes": len(report["processes"]), "not_managed": len(report["not_managed"])}
+        audit = getattr(getattr(self.win, "core", None), "audit", None)
+        if audit is not None:
+            try:
+                audit.record("user", "agent.stop_all", "agents", "done", **counts)
+            except Exception:
+                pass
+        self.panel.journal.write("stop_all", actor="user", **counts)
+        BUS.publish("agent.stop_all", counts, source="agents")
+        msg = _t(f"Остановлено: ход агента — {'да' if report['panel'] else 'нет'}, вызовов инструментов — "
+                 f"{report['tool_calls']}, задач — {report['tasks']}, процессов агентов — {len(report['processes'])}.")
+        if report["not_managed"]:
+            msg += " " + _t("Не остановлены (запущены не командами DKP OS): ") + ", ".join(report["not_managed"]) + "."
+        self.panel.note(html.escape(msg), "#e0a000")
+        status = getattr(self.win, "status", None)
+        if status is not None:
+            status.showMessage(msg, 10000)
+        self.last_stop_report = report
+        return report
+
+    def _stop_all_finish(self):
+        """Через STOP_GRACE_MS: завершить деревья ИИ-процессов, которые ещё работают (без сирот)."""
+        return PROCESSES.kill_where(lambda e: e.ai)
 
     def show_journal(self):
         """Журнал действий агентов (все поставщики, независимо от панели)."""
@@ -131,6 +196,8 @@ class AgentStudio:
                            run=lambda mw, p: mw.agents.toggle())
         self.act_stop = A(_t("Остановить агента"), None, cmd="agent.stop", perms={"exec"},
                           run=lambda mw, p: mw.agents.panel.stop())
+        self.act_stop_all = A(_t("Остановить всю ИИ-активность"), None, cmd="agent.stop_all", perms={"exec"},
+                              run=lambda mw, p: mw.agents.stop_all() is not None)
         self.act_new = A(_t("Новый разговор с агентом"), None, cmd="agent.new_conversation", perms={"ui"},
                          run=lambda mw, p: mw.agents.panel.new_conversation())
         self.act_changes = A(_t("Изменения агента…"), None, cmd="agent.changes", perms={"ui", "read"},
@@ -151,7 +218,8 @@ class AgentStudio:
                        result={"type": "boolean"},
                        params=object_schema({"prompt": {"type": "string", "minLength": 1}}, required=["prompt"]))
         m = menubar.addMenu(_t("&Агенты"))
-        for a in (self.act_panel, self.act_new, self.act_changes, self.act_journal, self.act_stop, None,
+        for a in (self.act_panel, self.act_new, self.act_changes, self.act_journal, self.act_stop,
+                  self.act_stop_all, None,
                   self.act_claude_term,
                   self.act_claude_cont, self.act_codex_term):
             m.addSeparator() if a is None else m.addAction(a)
@@ -177,6 +245,7 @@ class AgentStudio:
         if lvl not in TOOL_LEVELS:
             return False
         settings().setValue("agents/dkp_tools", lvl)
+        sync_grants(lvl)   # прежние гранты отзываются сразу
         self.act_tools[lvl].setChecked(True)
         self.panel.journal.write("tools_level", actor="user", level=lvl)
         self.panel.note(html.escape(_t("Инструменты DKP OS для агента: ") + self.act_tools[lvl].text() +

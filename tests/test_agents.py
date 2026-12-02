@@ -500,3 +500,52 @@ def test_posix_stop_timers_die_with_the_run(app, qtbot, monkeypatch):
     r.proc.waitForFinished(5000)
     r.deleteLater()
     qtbot.wait(600)   # исключение в таймере провалило бы тест (pytest-qt ловит ошибки цикла событий)
+
+
+# ---------------------------------------------------------------------- общая остановка ИИ (A7, S-21 §6)
+TREE = str(Path(__file__).parent / "contracts" / "proc_tree.py")
+
+
+def _pids(path):
+    try:
+        return [int(x) for x in Path(path).read_text(encoding="ascii").split()]
+    except OSError:
+        return []
+
+
+def test_stop_all_stops_registered_ai_and_reports_unmanaged(panel, qtbot, tmp_path, main_window):
+    """CT-AGT-003, CT-AGT-006: останавливаются ход агента в панели, агент в терминале (запущенный
+    командой DKP OS) и ИИ-задачи — без процессов-сирот; программа пользователя в терминале не
+    затрагивается и указана в отчёте."""
+    from dkpreadeditor.core import platform as P
+    from dkpreadeditor.core.processes import REGISTRY as PROCESSES
+    from dkpreadeditor.core.tasks import TASKS, TaskSpec
+    w = main_window
+    assert panel.send("slow")
+    qtbot.waitUntil(lambda: "working slowly" in panel.log_text(), timeout=30000)
+    run_pid = panel.run.proc.processId()
+    assert any(e.pid == run_pid and e.ai and e.owner == "agent:claude" for e in PROCESSES.list())
+    term_pids, task_pids = tmp_path / "term.txt", tmp_path / "task.txt"
+    ai_view = w.agents._adopt_terminal(w.terminal.run_program([sys.executable, TREE, str(term_pids), "1"],
+                                                              title="agent-term", important=False),
+                                       "claude", "Claude Code")
+    user_view = w.terminal.run_program([sys.executable, "-c", "import time; time.sleep(60)"], title="user-prog",
+                                       important=False)
+    tid = TASKS.submit(TaskSpec("test", "agent:claude", "ai job", ai=True),
+                       lambda ctx: ctx.run_process([sys.executable, TREE, str(task_pids), "1"]))
+    qtbot.waitUntil(lambda: len(_pids(term_pids)) == 2 and len(_pids(task_pids)) == 2, timeout=30000)
+    report = w.agents.stop_all()
+    assert report["panel"] and report["tasks"] == 1 and len(report["processes"]) >= 2
+    assert "user-prog" in report["not_managed"]
+    w.agents._stop_all_finish()                       # истёк срок вежливой остановки
+    pids = _pids(term_pids) + _pids(task_pids) + [run_pid]
+    qtbot.waitUntil(lambda: all(P.process_start_time(p) is None for p in pids), timeout=15000)
+    assert TASKS.wait(tid, 10).state == "cancelled"
+    assert user_view.running                          # программа пользователя работает
+    assert not [e for e in PROCESSES.list(ai=True) if PROCESSES.alive(e)]
+    rec = w.core.audit.query(operation="agent.stop_all")[-1]
+    assert rec.actor == "user" and rec.metadata["not_managed"] >= 1
+    assert "Не остановлены" in panel.log_text()
+    wait_done(qtbot, panel)
+    user_view.terminate()
+    qtbot.waitUntil(lambda: not user_view.running and not ai_view.running, timeout=10000)

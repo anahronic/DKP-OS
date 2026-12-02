@@ -106,6 +106,7 @@ class CodeStudio:
             return None
         self.project_root = os.path.abspath(folder)
         settings().setValue("code/project_root", self.project_root)
+        self._sync_workspace()
         files = self.win.workspace.files
         files.pin_root(self.project_root)
         files.show()
@@ -116,7 +117,14 @@ class CodeStudio:
     def close_folder(self):
         self.project_root = None
         settings().remove("code/project_root")
+        self._sync_workspace()
         self.win.workspace.files.pin_root(None)
+
+    def _sync_workspace(self):
+        """Папка проекта — рабочая область ``project`` (контракт 7)."""
+        core = getattr(self.win, "core", None)
+        if core is not None:
+            core.workspaces.set_project(self.project_root)
 
     def find_in_project(self, query=""):
         tab = self.win.ctab

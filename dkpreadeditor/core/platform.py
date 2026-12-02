@@ -201,3 +201,299 @@ def win_refresh_titlebar(hwnd: int, redraw: bool) -> bool:
         return True
     except Exception:
         return False
+
+
+# ---------------------------------------------------------------------- процессы (A6, A7)
+# Жизненный цикл дочерних процессов: дерево процессов завершается целиком, ограничения ресурсов
+# действуют во время работы, после аварии DKP OS процессы не остаются работать.
+# Windows — объект задания (Job Object): KILL_ON_JOB_CLOSE (закрылся дескриптор — завершены все
+# процессы задания, в том числе при аварии DKP OS), предел памяти всего дерева, предел доли
+# процессора. POSIX — отдельная группа процессов (``start_new_session``), RLIMIT_AS, nice,
+# PR_SET_PDEATHSIG (Linux).
+
+_WIN_CREATE_SUSPENDED = 0x00000004
+_WIN_CREATE_NEW_PROCESS_GROUP = 0x00000200
+_WIN_CREATE_NO_WINDOW = 0x08000000
+_WIN_BELOW_NORMAL = 0x00004000
+_WIN_IDLE = 0x00000040
+
+
+def popen_flags(suspended: bool = False, low_priority: bool = False, idle: bool = False) -> int:
+    """``creationflags`` для ``subprocess.Popen`` на Windows (на других ОС — 0)."""
+    if os_name() != "windows":
+        return 0
+    flags = _WIN_CREATE_NEW_PROCESS_GROUP | _WIN_CREATE_NO_WINDOW
+    if suspended:
+        flags |= _WIN_CREATE_SUSPENDED
+    if idle:
+        flags |= _WIN_IDLE
+    elif low_priority:
+        flags |= _WIN_BELOW_NORMAL
+    return flags
+
+
+def _kernel32():
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateJobObjectW.restype = wintypes.HANDLE
+    k.CreateJobObjectW.argtypes = (ctypes.c_void_p, wintypes.LPCWSTR)
+    k.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+    k.QueryInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD,
+                                            ctypes.c_void_p)
+    k.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    k.TerminateJobObject.argtypes = (wintypes.HANDLE, wintypes.UINT)
+    k.CloseHandle.argtypes = (wintypes.HANDLE,)
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    k.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.c_void_p,) * 4
+    k.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    return k
+
+
+def _job_structs():
+    import ctypes
+    from ctypes import wintypes
+
+    class Basic(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class Io(ctypes.Structure):
+        _fields_ = [(n, ctypes.c_uint64) for n in ("ReadOperationCount", "WriteOperationCount",
+                                                   "OtherOperationCount", "ReadTransferCount",
+                                                   "WriteTransferCount", "OtherTransferCount")]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [("BasicLimitInformation", Basic), ("IoInfo", Io), ("ProcessMemoryLimit", ctypes.c_size_t),
+                    ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                    ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    class Accounting(ctypes.Structure):
+        _fields_ = [("TotalUserTime", ctypes.c_int64), ("TotalKernelTime", ctypes.c_int64),
+                    ("ThisPeriodTotalUserTime", ctypes.c_int64), ("ThisPeriodTotalKernelTime", ctypes.c_int64),
+                    ("TotalPageFaultCount", wintypes.DWORD), ("TotalProcesses", wintypes.DWORD),
+                    ("ActiveProcesses", wintypes.DWORD), ("TotalTerminatedProcesses", wintypes.DWORD)]
+
+    class CpuRate(ctypes.Structure):
+        _fields_ = [("ControlFlags", wintypes.DWORD), ("CpuRate", wintypes.DWORD)]
+
+    return Extended, Accounting, CpuRate
+
+
+def win_job_create(memory_mb: int | None = None, cpu_share: float | None = None) -> int | None:
+    """Новый объект задания: завершение всех процессов при закрытии дескриптора, пределы ресурсов.
+    Возвращает дескриптор или None (не Windows или ошибка)."""
+    if os_name() != "windows":
+        return None
+    try:
+        import ctypes
+        k = _kernel32()
+        Extended, _acc, CpuRate = _job_structs()
+        job = k.CreateJobObjectW(None, None)
+        if not job:
+            return None
+        info = Extended()
+        flags = 0x2000                                    # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if memory_mb:
+            flags |= 0x200                                # JOB_OBJECT_LIMIT_JOB_MEMORY
+            info.JobMemoryLimit = int(memory_mb) * 1024 * 1024
+        info.BasicLimitInformation.LimitFlags = flags
+        if not k.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+            k.CloseHandle(job)
+            return None
+        if cpu_share:
+            rate = CpuRate()
+            rate.ControlFlags = 0x1 | 0x4                 # ENABLE | HARD_CAP
+            rate.CpuRate = max(1, min(10000, int(round(cpu_share * 10000))))
+            k.SetInformationJobObject(job, 15, ctypes.byref(rate), ctypes.sizeof(rate))
+        return int(job)
+    except Exception:
+        return None
+
+
+def win_job_assign(job: int, process_handle: int | None = None, pid: int | None = None) -> bool:
+    """Поместить процесс в задание (по дескриптору процесса или по PID)."""
+    if os_name() != "windows" or not job:
+        return False
+    try:
+        k = _kernel32()
+        h, own = process_handle, False
+        if h is None and pid:
+            h = k.OpenProcess(0x0100 | 0x0001 | 0x1000, False, int(pid))  # SET_QUOTA|TERMINATE|QUERY_LIMITED
+            own = True
+        if not h:
+            return False
+        try:
+            return bool(k.AssignProcessToJobObject(job, h))
+        finally:
+            if own:
+                k.CloseHandle(h)
+    except Exception:
+        return False
+
+
+def win_resume_process(process_handle: int) -> bool:
+    """Продолжить процесс, созданный с CREATE_SUSPENDED (после помещения в задание)."""
+    if os_name() != "windows":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        nt = ctypes.WinDLL("ntdll")
+        nt.NtResumeProcess.argtypes = (wintypes.HANDLE,)
+        return nt.NtResumeProcess(process_handle) == 0
+    except Exception:
+        return False
+
+
+def win_job_terminate(job: int, code: int = 1) -> bool:
+    if os_name() != "windows" or not job:
+        return False
+    try:
+        return bool(_kernel32().TerminateJobObject(job, code))
+    except Exception:
+        return False
+
+
+def win_job_active(job: int) -> int | None:
+    """Число работающих процессов задания (None — неизвестно)."""
+    if os_name() != "windows" or not job:
+        return None
+    try:
+        import ctypes
+        _ext, Accounting, _cpu = _job_structs()
+        acc = Accounting()
+        if not _kernel32().QueryInformationJobObject(job, 1, ctypes.byref(acc), ctypes.sizeof(acc), None):
+            return None
+        return int(acc.ActiveProcesses)
+    except Exception:
+        return None
+
+
+def win_close_handle(handle: int) -> None:
+    if os_name() == "windows" and handle:
+        try:
+            _kernel32().CloseHandle(handle)
+        except Exception:
+            pass
+
+
+def process_start_time(pid: int) -> int | None:
+    """Время запуска работающего процесса в единицах ОС (для сверки PID после аварии) или None,
+    если процесса нет. Отличает процесс от другого с тем же переиспользованным PID; 0 — процесс
+    есть, но время узнать нельзя (не Windows и не Linux)."""
+    if not pid or pid <= 0:
+        return None
+    if os_name() == "windows":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            k = _kernel32()
+            h = k.OpenProcess(0x1000, False, int(pid))    # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return None
+            try:
+                code = wintypes.DWORD()
+                if not k.GetExitCodeProcess(h, ctypes.byref(code)) or code.value != 259:  # STILL_ACTIVE
+                    return None
+                times = [ctypes.c_uint64() for _ in range(4)]
+                if not k.GetProcessTimes(h, *(ctypes.byref(t) for t in times)):
+                    return None
+                return int(times[0].value)
+            finally:
+                k.CloseHandle(h)
+        except Exception:
+            return None
+    try:
+        with open(f"/proc/{int(pid)}/stat", "rb") as f:
+            stat = f.read().decode("ascii", "replace")
+        fields = stat[stat.rindex(")") + 2:].split()
+        if fields[0] in ("Z", "X"):        # зомби и завершённые — не работают
+            return None
+        return int(fields[19])             # starttime (поле 22)
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        os.kill(int(pid), 0)
+    except OSError:
+        return None
+    return 0
+
+
+def posix_group_members(pgid: int) -> list[int]:
+    """PID работающих процессов группы (Linux, по /proc); на других ОС — пустой список."""
+    out = []
+    if not pgid:
+        return out
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return out
+    for name in names:
+        if not name.isdigit():
+            continue
+        try:
+            with open(f"/proc/{name}/stat", "rb") as f:
+                stat = f.read().decode("ascii", "replace")
+            fields = stat[stat.rindex(")") + 2:].split()
+            if int(fields[2]) == pgid and fields[0] not in ("Z", "X"):
+                out.append(int(name))
+        except (OSError, ValueError, IndexError):
+            continue
+    return out
+
+
+def kill_tree(pid: int, pgid: int | None = None, graceful: bool = False) -> bool:
+    """Завершить процесс и его потомков: Windows — ``taskkill /T /F``; POSIX — сигнал группе процессов
+    (SIGTERM при ``graceful``, иначе SIGKILL)."""
+    import signal
+    import subprocess
+    if os_name() == "windows":
+        if not pid:
+            return False
+        r = subprocess.run(["taskkill", "/PID", str(int(pid)), "/T", "/F"], capture_output=True,
+                           creationflags=_WIN_CREATE_NO_WINDOW)
+        return r.returncode == 0
+    sig = signal.SIGTERM if graceful else signal.SIGKILL
+    try:
+        if pgid:
+            os.killpg(int(pgid), sig)
+        elif pid:
+            os.kill(int(pid), sig)
+        return True
+    except OSError:
+        return False
+
+
+def posix_child_setup(memory_mb: int | None = None, nice: int = 0, die_with_parent: bool = True):
+    """``preexec_fn`` для POSIX: предел адресного пространства, понижение приоритета и (Linux) завершение
+    процесса вместе с создавшим его потоком DKP OS. Всё нужное разрешается до fork."""
+    if os_name() == "windows":
+        return None
+    import resource
+    import signal
+    limit = int(memory_mb) * 1024 * 1024 if memory_mb else None
+    prctl = None
+    if die_with_parent and sys.platform.startswith("linux"):
+        try:
+            import ctypes
+            prctl = ctypes.CDLL(None, use_errno=True).prctl
+        except Exception:
+            prctl = None
+    parent = os.getpid()
+    sigkill = int(signal.SIGKILL)
+
+    def setup():
+        if prctl is not None:
+            prctl(1, sigkill)              # PR_SET_PDEATHSIG
+            if os.getppid() != parent:     # родитель успел завершиться до prctl
+                os._exit(1)
+        if limit:
+            resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+        if nice:
+            os.nice(nice)
+    return setup

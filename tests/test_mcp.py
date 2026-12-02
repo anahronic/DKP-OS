@@ -9,13 +9,18 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
+from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QProcess, QProcessEnvironment
+from PySide6.QtCore import QProcess, QProcessEnvironment, QTimer
 
 from dkpreadeditor.agents import claude, codex_app, tools
 from dkpreadeditor.agents.events import ApprovalEndpoint, RunOptions
+from dkpreadeditor.core.commands import REGISTRY, Command, Work
+from dkpreadeditor.core.schema import object_schema
+from dkpreadeditor.core.tasks import TASKS
 
 WAIT = 20000
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="PLATFORM: git не установлен")
@@ -175,8 +180,11 @@ def test_permission_rechecked_right_before_execution_and_cancel(mcp, tmp_path, q
     w.agents.set_tools_level("read")             # пока карточка ждала, пользователь понизил уровень
     panel.approve(req)
     r = client.wait(mid)["result"]
-    assert r["isError"] and r["content"][0]["text"].startswith("unknown_command")
+    # грант уровня «full» отозван при понижении — решение принимается заново и записывается в аудит
+    assert r["isError"] and r["content"][0]["text"].startswith("permission_denied")
     assert sh(root, "diff", "--cached", "--name-only").strip() == ""
+    denied = [a for a in w.core.audit.query(operation="command.write") if a.resource == "command:git.stage"]
+    assert denied and denied[-1].decision == "deny"
     # отмена агентом, пока ждёт подтверждения
     w.agents.set_tools_level("full")
     mid = client.send("tools/call", {"name": "git__stage", "arguments": {"paths": ["s.txt"]}})
@@ -234,3 +242,83 @@ def test_claude_prompt_for_dkp_tool_is_host_enforced(main_window):
     panel._on_request(req)
     assert calls == [1] and not panel.cards
     assert any(e.get("decision") == "host_enforced" for e in panel.journal.read())
+
+
+# ---------------------------------------------------------------------- неблокирующие вызовы (S-22 §2, §4)
+TREE = str(Path(__file__).parent / "contracts" / "proc_tree.py")
+
+
+@pytest.fixture
+def slow_tool(tmp_path):
+    """Временная команда группы ``git.*`` с длительной фоновой частью (дочерний процесс)."""
+    pidfile = tmp_path / "slow.txt"
+
+    def handler(ctx, p):
+        return Work(lambda t: t.run_process([sys.executable, TREE, str(pidfile), "0", str(p["seconds"])]).returncode,
+                    lambda code: f"exit {code}")
+    REGISTRY.register(Command("git.test_slow", "Slow test", handler, permissions={"read"}, result={"type": "string"},
+                              params=object_schema({"seconds": {"type": "number"}}, required=["seconds"])))
+    yield pidfile
+    REGISTRY.unregister("git.test_slow")
+
+
+def _pids(path):
+    try:
+        return [int(x) for x in Path(path).read_text(encoding="ascii").split()]
+    except OSError:
+        return []
+
+
+def test_gui_stays_responsive_during_long_tool_call(mcp, slow_tool, qtbot):
+    w, panel, client = mcp
+    w.agents.set_tools_level("read")
+    ticks = []
+    timer = QTimer()
+    timer.timeout.connect(lambda: ticks.append(time.monotonic()))
+    timer.start(20)
+    t0 = time.monotonic()
+    mid = client.send("tools/call", {"name": "git__test_slow", "arguments": {"seconds": 1.5}})
+    r = client.wait(mid)["result"]
+    timer.stop()
+    elapsed = time.monotonic() - t0
+    assert not r["isError"] and r["content"][0]["text"] == "exit 0"
+    assert elapsed >= 1.4
+    # цикл событий интерфейса работал всё время вызова: ни одной паузы дольше 0.5 с
+    gaps = [b - a for a, b in zip(ticks, ticks[1:])]
+    assert len(ticks) > 30 and max(gaps) < 0.5, max(gaps)
+
+
+def test_cancel_long_running_tool_call_kills_process(mcp, slow_tool, qtbot):
+    from dkpreadeditor.core import platform as P
+    w, panel, client = mcp
+    w.agents.set_tools_level("read")
+    mid = client.send("tools/call", {"name": "git__test_slow", "arguments": {"seconds": 60}})
+    qtbot.waitUntil(lambda: len(_pids(slow_tool)) == 1, timeout=WAIT)
+    assert any(t.ai and t.owner == "agent:claude" for t in TASKS.active())
+    t0 = time.monotonic()
+    client.send("notifications/cancelled", {"requestId": mid}, notify=True)
+    r = client.wait(mid)["result"]
+    assert r["isError"] and r["content"][0]["text"].startswith("cancelled")
+    assert time.monotonic() - t0 < 10
+    pid = _pids(slow_tool)[0]
+    qtbot.waitUntil(lambda: P.process_start_time(pid) is None, timeout=10000)
+
+
+def test_two_agents_work_in_parallel(mcp, slow_tool, qtbot):
+    w, panel, client = mcp
+    w.agents.set_tools_level("read")
+    ep = panel.ensure_bridge().endpoint(tools=True)
+    other = McpClient(qtbot, ep, agent="codex")
+    try:
+        other.call("initialize", {"protocolVersion": "2025-06-18"})
+        other.send("notifications/initialized", notify=True)
+        t0 = time.monotonic()
+        a = client.send("tools/call", {"name": "git__test_slow", "arguments": {"seconds": 1.2}})
+        b = other.send("tools/call", {"name": "git__test_slow", "arguments": {"seconds": 1.2}})
+        ra, rb = client.wait(a)["result"], other.wait(b)["result"]
+        assert not ra["isError"] and not rb["isError"]
+        assert time.monotonic() - t0 < 2.3          # выполнялись одновременно
+        owners = {e.get("agent") for e in panel.journal.read() if e.get("tool") == "git.test_slow"}
+        assert owners == {"claude", "codex"}
+    finally:
+        other.close()

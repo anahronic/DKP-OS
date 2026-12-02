@@ -9,9 +9,14 @@
   видно; ``read`` — только команды с правом ``read``; ``full`` — также изменения, процессы, сеть и
   опасные операции. Видны только команды из ``ALLOW`` с объявленными правами; команды интерфейса
   (``ui``) и управления агентами (``agent.*``) не видны никогда;
-* **права проверяются непосредственно перед исполнением**: политика строится заново из текущих
-  настроек после подтверждения, затем ``execute_for_agent`` и реестр проверяют её ещё раз —
-  обойти Permission Manager нельзя;
+* **права проверяются непосредственно перед исполнением**: уровень доступа выдаётся грантами единой
+  модели прав (``core/grants``, A8; субъект ``agent:*``, ресурсы ``command:<группа>``); смена уровня
+  отзывает прежние гранты сразу. После подтверждения политика строится заново, гранты проверяются
+  ``authorize`` (с записью решения в аудит), затем реестр проверяет права вызывающего ещё раз — обойти
+  Permission Manager нельзя, а отзыв во время ожидания подтверждения отклоняет вызов;
+* **неблокирующее исполнение** (S-22 §2): длительная часть команды (``Work``) выполняется в общем
+  планировщике задач (``core/tasks``) с признаком ИИ и бюджетом ``MCP_BUDGET``; отдельного планировщика
+  для MCP нет; ``agent.stop_all`` отменяет такие задачи вместе с их процессами;
 * **побочные эффекты** помечены в описании и аннотациях инструмента; ``write``, ``exec``, ``net`` и
   ``dangerous`` требуют подтверждения пользователя **при каждом вызове** (карточка в панели агента);
   ``dangerous`` нельзя разрешить «на весь разговор»;
@@ -20,18 +25,23 @@
   передаётся ``CancelToken``;
 * **объём ответа** ограничен ``MAX_RESULT_CHARS``; **конфиденциальные данные** (ключи ``token``,
   ``password``, ``secret``…, закрытые ключи) заменяются на ``***``;
-* **аудит** — каждый запрос списка, вызов, решение и результат записываются в журнал агентов.
+* **аудит** — каждый запрос списка, вызов, решение и результат записываются в журнал агентов;
+  решения о правах и вызовы команд — в независимый журнал аудита (контракт 12) с общим
+  ``correlation_id``.
 """
 from __future__ import annotations
 
 import json
-import re
 import time
 
 from PySide6.QtCore import QObject
 
 from ..core.commands import REGISTRY, CancelToken, CommandError
-from ..core.permissions import AgentPolicy, command_id, execute_for_agent, tool_descriptors
+from ..core.events import new_id
+from ..core.grants import MANAGER
+from ..core.permissions import AgentPolicy, command_id, submit_for_agent, tool_descriptors
+from ..core.redaction import redact
+from ..core.tasks import TASKS, Budget
 from ..i18n import _t
 from ..utils import settings
 from . import policy as risk_policy
@@ -42,9 +52,9 @@ DENY = ("agent.*",)
 GRANTS = {"off": frozenset(), "read": frozenset({"read"}),
           "full": frozenset({"read", "write", "exec", "net", "dangerous"})}
 MAX_RESULT_CHARS = 64_000
-SECRET_KEY = re.compile(r"(?i)(token|secret|password|passphrase|passwd|api[_-]?key|authorization|cookie|"
-                        r"private[_-]?key|credential)")
-PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S)
+MCP_BUDGET = Budget(wall_seconds=300)
+GRANT_NOTE = "agents/dkp_tools"
+PRINCIPAL = "agent:*"
 
 
 def level() -> str:
@@ -58,18 +68,23 @@ def policy_for(agent: str, lvl: str | None = None) -> AgentPolicy:
                        require_permissions=True)
 
 
-def redact(value, depth=0):
-    """Скрыть конфиденциальные значения в результате команды."""
-    if depth > 20:
-        return "…"
-    if isinstance(value, dict):
-        return {k: ("***" if isinstance(k, str) and SECRET_KEY.search(k) and v not in (None, "", [], {})
-                    else redact(v, depth + 1)) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [redact(v, depth + 1) for v in value]
-    if isinstance(value, str):
-        return PRIVATE_KEY.sub("***", value)
-    return value
+def sync_grants(lvl: str | None = None, manager=None) -> list:
+    """Гранты единой модели прав для текущего уровня доступа (прежние отзываются немедленно)."""
+    pm = manager or MANAGER
+    lvl = lvl or level()
+    pm.revoke_where(lambda g: g.note.startswith(GRANT_NOTE), reason=f"level={lvl}")
+    if lvl == "off":
+        return []
+    res = tuple("command:" + p for p in ALLOW)
+    out = [pm.grant(PRINCIPAL, ["command.read"], res, confirm=False, note=f"{GRANT_NOTE}:read")]
+    if lvl == "full":
+        out.append(pm.grant(PRINCIPAL, ["command.write", "command.exec", "command.net", "command.dangerous"], res,
+                            confirm=True, note=f"{GRANT_NOTE}:full"))
+    return out
+
+
+def _ops(cmd):
+    return [f"command.{p}" for p in sorted(cmd.permissions)]
 
 
 def render(result):
@@ -156,8 +171,14 @@ class ToolHost(QObject):
             self._reply_error(call, cid, CommandError("unknown_command", "команда недоступна агенту", cid),
                               decision="hidden")
             return
+        principal = f"agent:{call.agent}"
+        checks = [MANAGER.check(principal, op, f"command:{cid}") for op in _ops(cmd)]
+        if not all(d.allowed for d in checks):
+            self._reply_error(call, cid, CommandError("permission_denied", "нет действующего разрешения", cid),
+                              decision="no_grant")
+            return
         params = dict(call.arguments)
-        if pol.needs_confirmation(cmd):
+        if pol.needs_confirmation(cmd) or any(d.needs_confirmation for d in checks):
             req = ToolCallRequest(self, call, cmd, params)
             self.waiting[call.request_id] = req
             self._journal("tool_request", agent=call.agent, tool=cid, params=redact(params),
@@ -170,23 +191,37 @@ class ToolHost(QObject):
         self.waiting.pop(call.request_id, None)
         if call.cancelled or call.answered:
             return
+        decision = "confirmed" if confirmed else "auto"
+        corr = new_id()
+        # права — заново, непосредственно перед исполнением: уровень могли понизить, пока ждали решения
+        principal = f"agent:{call.agent}"
+        for op in _ops(cmd):
+            d = MANAGER.authorize(principal, op, f"command:{cmd.id}", correlation_id=corr,
+                                  confirm=lambda _text: confirmed)
+            if not d.allowed:
+                self._reply_error(call, cmd.id, CommandError("permission_denied", d.reason, cmd.id),
+                                  decision=decision)
+                return
         token = CancelToken()
-        self.running[call.request_id] = token
+        self.running[call.request_id] = [token, None]
         t0 = time.perf_counter()
-        try:
-            # политика заново — из текущих настроек: уровень могли понизить, пока ждали решения
-            result = execute_for_agent(REGISTRY, policy_for(call.agent), cmd.id, params,
-                                       confirm=lambda _c, _p: confirmed, token=token)
-        except CommandError as e:
-            self._reply_error(call, cmd.id, e, decision="confirmed" if confirmed else "auto")
-            return
-        finally:
+
+        def done(ok, value):
             self.running.pop(call.request_id, None)
-        text, structured, truncated = render(result)
-        self._journal("tool_call", agent=call.agent, tool=cmd.id, params=redact(params), ok=True,
-                      decision="confirmed" if confirmed else "auto", chars=len(text), truncated=truncated,
-                      ms=round((time.perf_counter() - t0) * 1000, 1))
-        call.reply({"ok": True, "text": text, "structured": structured, "truncated": truncated})
+            if not ok:
+                self._reply_error(call, cmd.id, value if isinstance(value, CommandError) else
+                                  CommandError("failed", str(value), cmd.id), decision=decision)
+                return
+            text, structured, truncated = render(value)
+            self._journal("tool_call", agent=call.agent, tool=cmd.id, params=redact(params), ok=True,
+                          decision=decision, chars=len(text), truncated=truncated, correlation_id=corr,
+                          ms=round((time.perf_counter() - t0) * 1000, 1))
+            call.reply({"ok": True, "text": text, "structured": structured, "truncated": truncated})
+        task_id = submit_for_agent(REGISTRY, policy_for(call.agent), cmd.id, params, on_done=done,
+                                   confirm=lambda _c, _p: confirmed, token=token, correlation_id=corr,
+                                   budget=MCP_BUDGET)
+        if task_id and call.request_id in self.running:
+            self.running[call.request_id][1] = task_id
 
     def _reply_error(self, call, cid, err, decision=""):
         self.waiting.pop(call.request_id, None)
@@ -201,11 +236,35 @@ class ToolHost(QObject):
             self.panel._drop_card(req)
             self._reply_error(req.call, req.cmd.id, CommandError("cancelled", _t("вызов отменён агентом"),
                                                                  req.cmd.id), decision="cancelled")
-        token = self.running.get(request_id)
-        if token is not None:
-            token.cancel()
+        run = self.running.get(request_id)
+        self._stop_running(run)
         self._journal("tool_cancel", agent=agent, request_id=request_id,
-                      state="waiting" if req else ("running" if token else "unknown"))
+                      state="waiting" if req else ("running" if run else "unknown"))
+
+    @staticmethod
+    def _stop_running(run):
+        if run is None:
+            return
+        token, task_id = run
+        token.cancel()
+        if task_id:
+            TASKS.cancel(task_id)   # завершает и процессы задачи
+
+    def cancel_all(self, reason="") -> int:
+        """Отклонить ожидающие и отменить выполняемые вызовы (``agent.stop_all``)."""
+        n = 0
+        for rid, req in list(self.waiting.items()):
+            self.waiting.pop(rid, None)
+            if not req.answered:
+                req.answered = True
+                self.panel._drop_card(req)
+                self._reply_error(req.call, req.cmd.id, CommandError("cancelled", reason or _t("остановлено"),
+                                                                     req.cmd.id), decision="stop_all")
+                n += 1
+        for rid, run in list(self.running.items()):
+            self._stop_running(run)
+            n += 1
+        return n
 
     def dropped(self, call):
         """Соединение закрыто до ответа (агент остановлен): убрать карточку, отменить выполнение."""
@@ -213,6 +272,4 @@ class ToolHost(QObject):
         if req is not None:
             req.answered = True
             self.panel._drop_card(req)
-        token = self.running.get(call.request_id)
-        if token is not None:
-            token.cancel()
+        self._stop_running(self.running.get(call.request_id))

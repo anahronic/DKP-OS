@@ -21,6 +21,7 @@ from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
 
 from ...core.jsonframes import FrameReader, encode
 from ...i18n import _t
+from ...shell.host import adopt_qprocess
 
 RUNNING, PAUSED, STARTING, ENDED = "running", "paused", "starting", "ended"
 
@@ -70,6 +71,7 @@ class DapSession(QObject):
         if not p.waitForStarted(15000):
             self._end(_t(f"не удалось запустить адаптер отладки: {self.argv[0]}"))
             return False
+        adopt_qprocess(p, owner="service:debug", title="debug adapter", ai=False)
         self._config = (dict(breakpoints), list(exception_filters))
         self.request("initialize", {
             "clientID": "dkp-os", "clientName": "DKP OS", "adapterID": launch_args.get("type", "python"),

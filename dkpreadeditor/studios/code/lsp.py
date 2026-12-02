@@ -26,6 +26,7 @@ from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, QUrl,
 
 from ...core.jsonframes import FrameReader, encode
 from ...i18n import _t
+from ...shell.host import adopt_qprocess
 from ...utils import settings
 
 SEVERITY = {1: "error", 2: "warning", 3: "info", 4: "hint"}
@@ -136,6 +137,7 @@ class LspClient(QObject):
         if not p.waitForStarted(15000):
             self.closing = True
             return False
+        adopt_qprocess(p, owner="service:lsp", title=os.path.basename(str(self.argv[0])), ai=False)
         root_uri = path_to_uri(self.root)
         self._send({"jsonrpc": "2.0", "id": self._new_id(self._on_initialized), "method": "initialize", "params": {
             "processId": os.getpid(), "rootUri": root_uri, "rootPath": self.root,

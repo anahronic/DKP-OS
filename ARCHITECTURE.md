@@ -158,14 +158,20 @@ dkpreadeditor/
 dkpreadeditor/
   core/         без Qt: events · commands (+schema) · formats · handlers · tabs · permissions ·
                 platform · project · safefile · autosave (сроки, S-15) · recovery (черновики) ·
-                diskstate (версия файла на диске: внешние изменения) · jsonframes (кадры Content-Length для LSP и DAP) · components (внешние компоненты отдельного процесса)
+                diskstate (версия файла на диске: внешние изменения) · jsonframes (кадры Content-Length для LSP и DAP) · components (внешние компоненты отдельного процесса) ·
+                контракты ядра v1 (2M, ADR-0017): api (версии контрактов) · storage (пространства имён данных) ·
+                audit (журнал аудита с цепочкой хешей) · grants (гранты: ресурс, срок, отзыв) · tasks (планировщик
+                задач) · processes (деревья дочерних процессов, восстановление после аварии) · git (служба Git,
+                worktree) · workspaces (рабочие области) · plugins (манифест модуля) · host (HostServices) ·
+                redaction (скрытие секретов и содержимого)
   shell/        commands_ui (меню ↔ команды) · palette · workspace (панели, журнал, сеанс) ·
                 contextual (контекстные панели студий) · autosave_ui (счётчик, автосохранение, восстановление) ·
-                diskwatch (сверка открытых файлов с диском)
+                diskwatch (сверка открытых файлов с диском) · host (подключение служб ядра: диспетчер в поток
+                интерфейса, аудит, рабочие области, учёт процессов QProcess)
   studios/      __init__ (регистрация встроенных обработчиков) · pdf/ (files, pages, signing,
                 annotations, export, toolbars) · code/ (Code Studio: tab, editor, highlighter,
                 languages, diff, search — ADR-0013; lsp — клиент языковых серверов, problems — панель) · terminal/ (pty, vt, view, панель — ADR-0014) ·
-                git/ (repo — вызовы git без Qt, panel — панель «Git») · debug/ (dap — сеанс DAP, адаптер — отдельный процесс; panel — панель «Отладка»)
+                git/ (repo — совместимость, служба перенесена в core/git.py; panel — панель «Git») · debug/ (dap — сеанс DAP, адаптер — отдельный процесс; panel — панель «Отладка»)
   agents/       ИИ-агенты (ADR-0015): events (события без поставщика) · claude (адаптер CLI) ·
                 approval_server (MCP-сервер подтверждений, отдельный процесс) · bridge (локальный мост) ·
                 run (ход агента, QProcess) · changes (предпросмотр, изменения, отмена) · panel · mcp_server (MCP-сервер инструментов DKP OS, отдельный процесс) · tools (исполнение инструментов: права, подтверждение, аудит — ADR-0016)

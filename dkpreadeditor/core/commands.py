@@ -17,6 +17,15 @@
 6. Проверка результата по схеме ``result`` (если задана).
 7. Запись в журнал и событие ``command.executed`` / ``command.failed`` на шине.
 
+Версия 1.1 (контракт 1, A6):
+* ``correlation_id`` — связь вызова с событиями, задачами и аудитом (по умолчанию — из контекста
+  ``events.correlation()`` или новый);
+* обработчик может вернуть ``Work``: ``run(ctx)`` — длительная часть без Qt, ``then(value)`` — итог в
+  потоке интерфейса. ``execute`` выполняет её сразу в текущем потоке, ``submit`` — в общем
+  планировщике задач (``core/tasks``) без блокировки интерфейса; так выполняются вызовы MCP;
+* вызовы агентов и подключаемых модулей записываются в журнал аудита (``registry.audit``) до и после
+  исполнения; если аудит недоступен, вызов отклоняется (fail-closed, контракт 12).
+
 Журнал не хранит содержимое параметров (документы, пароли): только имена параметров и типы
 значений (SECURITY_MODEL.md).
 """
@@ -29,9 +38,10 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from .events import BUS, EventBus
+from .events import BUS, EventBus, correlation, current_correlation
 from .schema import SchemaError, check_schema, freeze, object_schema, thaw, validate
 
+CONTRACT_VERSION = "1.1"
 COMMAND_ID = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 
 PERMISSIONS = {
@@ -44,12 +54,13 @@ PERMISSIONS = {
 }
 
 CALLER_KINDS = {"ui", "shortcut", "palette", "script", "agent", "plugin", "test", "system"}
+AUDITED_CALLERS = frozenset({"agent", "plugin"})
 ALL_PERMISSIONS = frozenset(PERMISSIONS)
 
 
 class CommandError(Exception):
     CODES = {"unknown_command", "invalid_params", "context_unavailable", "permission_denied", "cancelled",
-             "failed", "invalid_result"}
+             "failed", "invalid_result", "budget_exceeded"}
 
     def __init__(self, code: str, message: str, command_id: str = "", details: Any = None):
         assert code in self.CODES, code
@@ -114,6 +125,16 @@ class Caller:
 
 USER = Caller.trusted("ui", "user")        # пользователь интерфейса (вызов из кода приложения)
 SYSTEM = Caller.trusted("system", "dkp")   # служебные действия приложения
+
+
+@dataclass(frozen=True)
+class Work:
+    """Длительная часть команды (1.1). ``run(ctx: TaskContext)`` выполняется в фоновом потоке и не
+    обращается к Qt; ``then(value)`` — в потоке интерфейса, её значение становится результатом команды."""
+    run: Callable[[Any], Any]
+    then: Callable[[Any], Any] | None = None
+    title: str = ""
+    budget: Any = None            # tasks.Budget; по умолчанию — бюджет вызывающего
 
 
 @dataclass
@@ -182,6 +203,7 @@ class JournalEntry:
     ok: bool
     code: str
     duration_ms: float
+    correlation_id: str = ""
 
 
 def _sanitize(params: dict) -> dict:
@@ -196,6 +218,8 @@ class CommandRegistry:
         self.bus = bus if bus is not None else BUS
         self.journal: deque[JournalEntry] = deque(maxlen=keep_journal)
         self._lock = threading.RLock()
+        self.audit = None        # AuditService (оболочка задаёт при запуске)
+        self.scheduler = None    # TaskScheduler для submit(); None — общий core.tasks.TASKS
 
     # ---------------------------------------------------------- регистрация
     def register(self, cmd: Command) -> Command:
@@ -250,60 +274,180 @@ class CommandRegistry:
         return [c for c in self.list() if self.is_available(c.id, caller)]
 
     # ---------------------------------------------------------- выполнение
-    def execute(self, id: str, params: dict | None = None, caller: Caller = USER,
-                token: CancelToken | None = None) -> Any:
-        t0 = time.perf_counter()
-        params = dict(params or {})
-        cmd = self._commands.get(id)
-        if not isinstance(caller, Caller):  # некорректный вызывающий — отказ, а не права по умолчанию
-            caller = Caller("system", "invalid-caller")
-            err = CommandError("permission_denied", "некорректный вызывающий", id)
-            self._record(id, caller, {}, False, err.code, t0)
-            self.bus.publish("command.failed", {"id": id, "caller": caller.kind, "code": err.code,
-                                                "message": err.message}, source="commands")
-            raise err
+    def _fail(self, id, caller, params, err: "CommandError", t0):
+        self._record(id, caller, params, False, err.code, t0)
         try:
-            if cmd is None:
-                raise CommandError("unknown_command", "команда не зарегистрирована", id)
-            # права проверяются первыми: без разрешения параметры и контекст не обрабатываются (QA-001-002)
-            if not caller.allows(cmd.permissions):
-                need = sorted(cmd.permissions - caller.permissions)
-                raise CommandError("permission_denied", f"нет разрешений: {', '.join(need)}", id)
-            try:
-                params = validate(params, cmd.params)
-            except SchemaError as e:
-                raise CommandError("invalid_params", str(e), id, {"path": e.path}) from None
-            ok, missing = self.context_ok(cmd)
-            if not ok:
-                raise CommandError("context_unavailable", f"контекст {missing!r} не выполнен", id)
-            ctx = CommandContext(self, caller, token or CancelToken(), self.services)
-            try:
-                result = cmd.handler(ctx, params)
-            except Cancelled:
-                raise CommandError("cancelled", "операция отменена", id) from None
-            except CommandError:
-                raise
-            except Exception as e:
-                raise CommandError("failed", f"{type(e).__name__}: {e}", id) from e
-            if cmd.result:
-                try:
-                    validate(result, cmd.result)
-                except SchemaError as e:
-                    raise CommandError("invalid_result", str(e), id) from None
-        except CommandError as err:
-            self._record(id, caller, params, False, err.code, t0)
-            self.bus.publish("command.failed", {"id": id, "caller": caller.kind, "code": err.code,
-                                                "message": err.message}, source="commands")
+            self._audit(caller, id, "failed", code=err.code)
+        except CommandError:
+            pass
+        self.bus.publish("command.failed", {"id": id, "caller": caller.kind, "code": err.code,
+                                            "message": err.message}, source="commands")
+
+    def _audit(self, caller, id, decision, **meta):
+        if self.audit is None or caller.kind not in AUDITED_CALLERS:
+            return
+        try:
+            self.audit.record(f"{caller.kind}:{caller.name}", "command.execute", f"command:{id}", decision, **meta)
+        except Exception as e:
+            if decision == "allow":   # fail-closed: без записи в аудит разрешения нет
+                raise CommandError("permission_denied", "журнал аудита недоступен", id) from e
+
+    def _prepare(self, id, params, caller):
+        """Шаги 1–4 и запись разрешения в аудит. Возвращает (команда, проверенные параметры)."""
+        cmd = self._commands.get(id)
+        if cmd is None:
+            raise CommandError("unknown_command", "команда не зарегистрирована", id)
+        # права проверяются первыми: без разрешения параметры и контекст не обрабатываются (QA-001-002)
+        if not caller.allows(cmd.permissions):
+            need = sorted(cmd.permissions - caller.permissions)
+            raise CommandError("permission_denied", f"нет разрешений: {', '.join(need)}", id)
+        try:
+            params = validate(params, cmd.params)
+        except SchemaError as e:
+            raise CommandError("invalid_params", str(e), id, {"path": e.path}) from None
+        ok, missing = self.context_ok(cmd)
+        if not ok:
+            raise CommandError("context_unavailable", f"контекст {missing!r} не выполнен", id)
+        self._audit(caller, id, "allow")
+        return cmd, params
+
+    @staticmethod
+    def _call(cmd, ctx, params):
+        try:
+            return cmd.handler(ctx, params)
+        except Cancelled:
+            raise CommandError("cancelled", "операция отменена", cmd.id) from None
+        except CommandError:
             raise
+        except Exception as e:
+            raise CommandError("failed", f"{type(e).__name__}: {e}", cmd.id) from e
+
+    @staticmethod
+    def _finish_value(cmd, value):
+        if cmd.result:
+            try:
+                validate(value, cmd.result)
+            except SchemaError as e:
+                raise CommandError("invalid_result", str(e), cmd.id) from None
+        return value
+
+    def _succeed(self, id, caller, params, t0):
         self._record(id, caller, params, True, "", t0)
+        try:
+            self._audit(caller, id, "done")
+        except CommandError:
+            pass
         self.bus.publish("command.executed", {"id": id, "caller": caller.kind,
                                               "duration_ms": round((time.perf_counter() - t0) * 1000, 3)},
                          source="commands")
+
+    def _invalid_caller(self, id, t0):
+        caller = Caller("system", "invalid-caller")
+        err = CommandError("permission_denied", "некорректный вызывающий", id)
+        self._record(id, caller, {}, False, err.code, t0)
+        self.bus.publish("command.failed", {"id": id, "caller": caller.kind, "code": err.code,
+                                            "message": err.message}, source="commands")
+        raise err
+
+    @staticmethod
+    def _owner(caller):
+        return f"{caller.kind}:{caller.name or caller.kind}"
+
+    def execute(self, id: str, params: dict | None = None, caller: Caller = USER,
+                token: CancelToken | None = None, *, correlation_id: str = "") -> Any:
+        t0 = time.perf_counter()
+        params = dict(params or {})
+        if not isinstance(caller, Caller):  # некорректный вызывающий — отказ, а не права по умолчанию
+            self._invalid_caller(id, t0)
+        with correlation(correlation_id or None):
+            try:
+                cmd, params = self._prepare(id, params, caller)
+                token = token or CancelToken()
+                result = self._call(cmd, CommandContext(self, caller, token, self.services), params)
+                if isinstance(result, Work):   # длительная часть — здесь же, синхронно
+                    from .tasks import TaskContext, TaskSpec
+                    spec = TaskSpec("command", self._owner(caller), cmd.title, ai=caller.kind == "agent")
+                    try:
+                        value = result.run(TaskContext.inline(spec, token))
+                        result = result.then(value) if result.then else value
+                    except Cancelled:
+                        raise CommandError("cancelled", "операция отменена", id) from None
+                    except CommandError:
+                        raise
+                    except Exception as e:
+                        raise CommandError("failed", f"{type(e).__name__}: {e}", id) from e
+                result = self._finish_value(cmd, result)
+            except CommandError as err:
+                self._fail(id, caller, params, err, t0)
+                raise
+            self._succeed(id, caller, params, t0)
         return result
+
+    def submit(self, id: str, params: dict | None = None, caller: Caller = USER, *,
+               on_done: Callable[[bool, Any], None], token: CancelToken | None = None, correlation_id: str = "",
+               budget=None, priority=None, scheduler=None) -> str | None:
+        """Неблокирующее выполнение (1.1). Проверки и быстрая часть — сразу, в текущем потоке; ``Work`` —
+        в общем планировщике задач. Итог — ``on_done(ok, результат | CommandError)`` в потоке интерфейса.
+        Возвращает идентификатор задачи или None (команда завершилась сразу)."""
+        t0 = time.perf_counter()
+        params = dict(params or {})
+        if not isinstance(caller, Caller):
+            self._invalid_caller(id, t0)
+        with correlation(correlation_id or None) as cid:
+            try:
+                cmd, params = self._prepare(id, params, caller)
+                token = token or CancelToken()
+                result = self._call(cmd, CommandContext(self, caller, token, self.services), params)
+                if not isinstance(result, Work):
+                    result = self._finish_value(cmd, result)
+            except CommandError as err:
+                self._fail(id, caller, params, err, t0)
+                on_done(False, err)
+                return None
+            if not isinstance(result, Work):
+                self._succeed(id, caller, params, t0)
+                on_done(True, result)
+                return None
+            from . import tasks
+            work = result
+            sched = scheduler or self.scheduler or tasks.TASKS
+            spec = tasks.TaskSpec("command", self._owner(caller), work.title or cmd.title,
+                                  budget=work.budget or budget or tasks.Budget(),
+                                  priority=tasks.Priority.INTERACTIVE if priority is None else priority,
+                                  correlation_id=cid, ai=caller.kind == "agent")
+
+            def done(status, value):
+                with correlation(cid):
+                    try:
+                        if status.state != "done":
+                            if isinstance(value, CommandError):
+                                raise value
+                            code = {"cancelled": "cancelled", "budget_exceeded": "budget_exceeded"}.get(
+                                status.state, "failed")
+                            raise CommandError(code, status.error or code, id)
+                        out = self._finish_value(cmd, work.then(value) if work.then else value)
+                    except CommandError as err:
+                        self._fail(id, caller, params, err, t0)
+                        on_done(False, err)
+                        return
+                    except Exception as e:
+                        err = CommandError("failed", f"{type(e).__name__}: {e}", id)
+                        self._fail(id, caller, params, err, t0)
+                        on_done(False, err)
+                        return
+                    self._succeed(id, caller, params, t0)
+                    on_done(True, out)
+            try:
+                return sched.submit(spec, work.run, on_done=done, token=token)
+            except Exception as e:
+                err = CommandError("failed", f"{type(e).__name__}: {e}", id)
+                self._fail(id, caller, params, err, t0)
+                on_done(False, err)
+                return None
 
     def _record(self, id, caller, params, ok, code, t0):
         self.journal.append(JournalEntry(time.time(), id, caller.kind, caller.name, _sanitize(params), ok, code,
-                                         (time.perf_counter() - t0) * 1000))
+                                         (time.perf_counter() - t0) * 1000, current_correlation()))
 
     # ---------------------------------------------------------- описание
     def render_markdown(self) -> str:

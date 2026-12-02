@@ -27,6 +27,7 @@ from .prefs import PreferencesDialog
 from .i18n import _t
 from .core.handlers import REGISTRY as HANDLERS, HandlerFailure
 from .core.events import BUS
+from .core.tasks import TASKS
 from .core.tabs import capabilities as tab_capabilities, tab_info
 from .core.commands import REGISTRY as COMMANDS
 from .shell.commands_ui import bind, ensure_command, register_contexts
@@ -34,6 +35,7 @@ from .shell.workspace import Workspace
 from .shell.contextual import ContextualToolbars
 from .shell.autosave_ui import AutoSaveController
 from .shell.diskwatch import DiskWatcher
+from .shell.host import init_core_services
 from .core.autosave import AutoSaveResult, SAVED, SKIPPED, FAILED
 from .studios import register_builtin
 from .studios.pdf import PdfStudio
@@ -63,6 +65,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         register_builtin(HANDLERS)  # встроенные студии (идемпотентно)
+        self.core = init_core_services()  # службы ядра 2M: аудит, хранилище, рабочие области, процессы
         COMMANDS.services["main_window"] = self  # обработчики команд работают с текущим окном
         register_contexts(lambda: COMMANDS.services.get("main_window"))
         self.setWindowTitle(APP_NAME)
@@ -892,6 +895,7 @@ class MainWindow(QMainWindow):
         self.diskwatch.stop()
         self.agents.shutdown()
         self.terminal.shutdown()
+        TASKS.cancel_where(lambda st: True)  # фоновые задачи окна (с их процессами)
         self.code.shutdown()  # языковые серверы
         self.debug.shutdown()  # отлаживаемая программа и адаптер
         e.accept()

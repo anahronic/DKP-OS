@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
 
 from ...i18n import _t
 from ...utils import APP_NAME
-from .repo import GitError, GitRepo, find_root, git_env
+from ...core.git import GitError, GitRepo, find_root, git_env
 
 _STATUS = {"M": "изменён", "A": "добавлен", "D": "удалён", "R": "переименован", "C": "скопирован",
            "U": "конфликт", "T": "тип изменён", "?": "новый"}

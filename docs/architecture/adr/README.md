@@ -23,3 +23,4 @@
 | [0014](0014-terminal.md) | Встроенный терминал: ConPTY/PTY + модель экрана pyte + свой разборщик VT | Claude Code | ACCEPTED (обратимое, Phase 2) |
 | [0015](0015-agent-integration.md) | ИИ-агенты: официальный CLI (stream-json) + MCP-сервер подтверждений DKP OS | Claude Code | ACCEPTED (обратимое, Phase 2) |
 | [0016](0016-mcp-over-command-registry.md) | Инструменты DKP OS для агентов: MCP поверх реестра команд | Claude Code | ACCEPTED (обратимое, Phase 2, S-21 §5) |
+| [0017](0017-core-contracts-v1.md) | Контракты ядра v1 (2M): версии, хранилище, события 1.1, аудит, Git и рабочие области, задачи и процессы, общая остановка ИИ, права, манифест, `HostServices` | Claude Code | ACCEPTED (обратимое, Phase 2, S-22 §2) |

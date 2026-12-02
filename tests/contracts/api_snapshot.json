@@ -1,0 +1,131 @@
+{
+ "api": {
+  "signatures": {
+   "api:ApiInfo.supports": "(self, contract: str, spec: str) -> bool",
+   "api:ContractError": "(code: str, message: str = '', details: Any = None)"
+  },
+  "version": "1.0"
+ },
+ "audit": {
+  "signatures": {
+   "audit:AuditRecord": "(id: str, ts: str, actor: str, operation: str, resource: str, decision: str, policy_version: str, correlation_id: str, metadata: dict, prev_hash: str, integrity: str)",
+   "audit:AuditService.append": "(self, record: AuditRecord) -> AuditRecord",
+   "audit:AuditService.query": "(self, since: str = '', actor: str = '', limit: int = 500, operation: str = '', correlation_id: str = '') -> list[AuditRecord]",
+   "audit:AuditService.record": "(self, actor: str, operation: str, resource: str = '', decision: str = 'done', *, correlation_id: str = '', policy_version: str = '', **metadata) -> AuditRecord",
+   "audit:AuditService.verify": "(self, day: str | None = None) -> dict",
+   "audit:AuditService.verify_chain": "(self, day: str | None = None) -> bool"
+  },
+  "version": "1.0"
+ },
+ "commands": {
+  "signatures": {
+   "commands:Caller": "(kind: str, name: str, permissions: frozenset)",
+   "commands:CancelToken.cancel": "(self)",
+   "commands:Command": "(id: str, title: str, handler: Callable[[CommandContext, dict], Any], description: str, params: dict, result: dict, context: tuple, permissions: frozenset, side_effects: str, undoable: bool, cancellable: bool, category: str, shortcut: str)",
+   "commands:CommandRegistry.describe": "(self, caller: Caller | None = None) -> list[dict]",
+   "commands:CommandRegistry.execute": "(self, id: str, params: dict | None = None, caller: Caller = Caller(kind='ui', name='user', permissions={'dangerous', 'exec', 'net', 'read', 'ui', 'write'}), token: CancelToken | None = None, *, correlation_id: str = '') -> Any",
+   "commands:CommandRegistry.get": "(self, id: str) -> Command | None",
+   "commands:CommandRegistry.register": "(self, cmd: Command) -> Command",
+   "commands:CommandRegistry.submit": "(self, id: str, params: dict | None = None, caller: Caller = Caller(kind='ui', name='user', permissions={'dangerous', 'exec', 'net', 'read', 'ui', 'write'}), *, on_done: Callable[[bool, Any], None], token: CancelToken | None = None, correlation_id: str = '', budget = None, priority = None, scheduler = None) -> str | None",
+   "commands:CommandRegistry.unregister": "(self, id: str)",
+   "commands:Work": "(run: Callable[[Any], Any], then: Callable[[Any], Any] | None, title: str, budget: Any)"
+  },
+  "version": "1.1"
+ },
+ "events": {
+  "signatures": {
+   "events:Event": "(name: <class 'str'>, data: <class 'dict'>, source: <class 'str'>, ts: <class 'float'>, id: <class 'str'>, correlation_id: <class 'str'>, schema: <class 'str'>)",
+   "events:EventBus.publish": "(self, name: <class 'str'>, data: dict | None = None, source: <class 'str'> = '', *, correlation_id: <class 'str'> = '', schema: <class 'str'> = '') -> <class 'dkpreadeditor.core.events.Event'>",
+   "events:EventBus.scoped": "(self, namespaces, source: <class 'str'>) -> ScopedEventBus",
+   "events:EventBus.subscribe": "(self, pattern: <class 'str'>, handler: typing.Callable[[dkpreadeditor.core.events.Event], typing.Any]) -> <class 'dkpreadeditor.core.events.Subscription'>",
+   "events:ScopedEventBus.publish": "(self, name: <class 'str'>, data: dict | None = None, *, correlation_id: <class 'str'> = '', schema: <class 'str'> = '') -> <class 'dkpreadeditor.core.events.Event'>",
+   "events:ScopedEventBus.subscribe": "(self, pattern: <class 'str'>, handler: typing.Callable[[dkpreadeditor.core.events.Event], typing.Any]) -> <class 'dkpreadeditor.core.events.Subscription'>",
+   "events:correlation": "(correlation_id: str | None = None)",
+   "events:current_correlation": "() -> <class 'str'>"
+  },
+  "version": "1.1"
+ },
+ "git": {
+  "signatures": {
+   "git:GitRepo.commit": "(self, message, amend = False, all_changes = False)",
+   "git:GitRepo.diff": "(self, path, staged = False)",
+   "git:GitRepo.status": "(self)",
+   "git:GitRepo.worktree_add": "(self, path, branch, base = 'HEAD', run_hooks = False, new_branch = True)",
+   "git:GitRepo.worktree_remove": "(self, path, force = False)",
+   "git:find_root": "(path)"
+  },
+  "version": "1.1"
+ },
+ "host": {
+  "signatures": {
+   "host:HostServices": "(api: ApiInfo, module_id: str, commands: Any, events: Any, capabilities: Any, permissions: Any, agents: Any, sandbox: Any, workspaces: Any, tasks: Any, git: Any, storage: Any, identity: Any, audit: Any, network: Any, ui: Any)",
+   "host:HostServices.require": "(self, name: str, min_version: str) -> Any",
+   "host:build_host_services": "(manifest: dict, *, registry = None, bus = None, storage = None, permissions = None, audit = None, tasks = None, workspaces = None, workspace_ids = [], granted = [], api: ApiInfo | None = None) -> PluginHandle"
+  },
+  "version": "1.0"
+ },
+ "permissions": {
+  "signatures": {
+   "grants:Decision": "(allowed: bool, reason: str, grant_id: str, needs_confirmation: bool)",
+   "grants:Grant": "(grant_id: str, principal: str, operations: tuple, resources: tuple, expires_at: str | None, confirm: bool, issued_by: str, note: str)",
+   "grants:PermissionManager.authorize": "(self, principal: str, operation: str, resource: str, *, correlation_id: str = '', confirm: Callable[[str], bool] | None = None) -> Decision",
+   "grants:PermissionManager.check": "(self, principal: str, operation: str, resource: str) -> Decision",
+   "grants:PermissionManager.grant": "(self, principal: str, operations, resources, *, expires_at: str | None = None, ttl_seconds: float | None = None, confirm: bool = True, issued_by: str = 'user', note: str = '') -> Grant",
+   "grants:PermissionManager.grants": "(self, principal: str | None = None) -> list[Grant]",
+   "grants:PermissionManager.revoke": "(self, grant_id: str, reason: str = '', by: str = 'user') -> bool"
+  },
+  "version": "1.0"
+ },
+ "plugins": {
+  "signatures": {
+   "plugins:check_manifest": "(data) -> list[str]",
+   "plugins:compatible": "(manifest: dict, api: ApiInfo | None = None) -> tuple[bool, list[str]]",
+   "plugins:load_manifest": "(path) -> dict"
+  },
+  "version": "1.0"
+ },
+ "storage": {
+  "signatures": {
+   "storage:ScopedStorage.data_dir": "(self, namespace: str | None = None) -> str",
+   "storage:ScopedStorage.path": "(self, rel: str) -> str",
+   "storage:ScopedStorage.register_eraser": "(self, eraser: Callable[[], None]) -> None",
+   "storage:ScopedStorage.register_export": "(self, exporter: Callable[[], dict]) -> None",
+   "storage:ScopedStorage.settings": "(self) -> KeyValueStore",
+   "storage:ScopedStorage.write_atomic": "(self, rel: str, data: bytes) -> str",
+   "storage:StorageService.backup_paths": "(self) -> list[str]",
+   "storage:StorageService.data_dir": "(self, namespace: str) -> str",
+   "storage:StorageService.export_backup": "(self, dest) -> dict",
+   "storage:StorageService.scoped": "(self, namespace: str) -> 'ScopedStorage'",
+   "storage:StorageService.settings": "(self, namespace: str) -> KeyValueStore"
+  },
+  "version": "1.0"
+ },
+ "tasks": {
+  "signatures": {
+   "tasks:Budget": "(wall_seconds: float | None, memory_mb: int | None, cpu_share: float | None, disk_mb: int | None)",
+   "tasks:Priority": "(*values)",
+   "tasks:TaskContext.progress": "(self, fraction: float | None = None, message: str = '')",
+   "tasks:TaskContext.run_process": "(self, argv, *, cwd = None, env = None, input: bytes | None = None, timeout: float | None = None) -> ProcessResult",
+   "tasks:TaskScheduler.cancel": "(self, task_id: str) -> bool",
+   "tasks:TaskScheduler.list": "(self, owner: str | None = None) -> list[TaskStatus]",
+   "tasks:TaskScheduler.status": "(self, task_id: str) -> TaskStatus",
+   "tasks:TaskScheduler.submit": "(self, spec: TaskSpec, work: Callable[[TaskContext], Any], *, on_done: Callable[[TaskStatus, Any], None] | None = None, token: CancelToken | None = None) -> str",
+   "tasks:TaskSpec": "(kind: str, owner: str, title: str, budget: Budget, priority: Priority, correlation_id: str, ai: bool)"
+  },
+  "version": "1.0"
+ },
+ "workspaces": {
+  "signatures": {
+   "workspaces:Workspace": "(id: str, root: str, kind: str, owner: str, repo: str | None, branch: str | None, base_commit: str | None, created: str, label: str)",
+   "workspaces:WorkspaceManager.changes": "(self, ws_id: str, snapshot_id: str) -> dict",
+   "workspaces:WorkspaceManager.create_scratch": "(self, owner: str = 'user', label: str = '') -> Workspace",
+   "workspaces:WorkspaceManager.create_worktree": "(self, repo: str, branch: str, base: str = 'HEAD', owner: str = 'user', label: str = '', runner = None) -> Workspace",
+   "workspaces:WorkspaceManager.dispose": "(self, ws_id: str, runner = None) -> None",
+   "workspaces:WorkspaceManager.project": "(self) -> Workspace | None",
+   "workspaces:WorkspaceManager.resolve": "(self, ws_id: str, rel: str = '.') -> str",
+   "workspaces:WorkspaceManager.restore": "(self, ws_id: str, snapshot_id: str, paths: list[str] | None = None) -> list[str]",
+   "workspaces:WorkspaceManager.snapshot": "(self, ws_id: str, label: str = '') -> str"
+  },
+  "version": "1.0"
+ }
+}

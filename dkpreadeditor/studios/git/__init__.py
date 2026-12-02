@@ -17,7 +17,8 @@ from ...core.schema import object_schema
 from ...i18n import _t
 from ...shell.commands_ui import ensure_command
 from .panel import GitPanel
-from .repo import GitError, GitRepo, find_root
+from ...core.commands import Work
+from ...core.git import GitError, GitRepo, find_root, task_runner
 
 __all__ = ["GitStudio", "GitPanel", "GitRepo", "GitError", "find_root"]
 
@@ -80,11 +81,28 @@ class GitStudio:
             raise GitError(("status",), -1, "", _t("папка проекта не в репозитории Git"))
         return repo
 
-    def status_dict(self):
-        st = self._need_repo().status()
+    @staticmethod
+    def _status_dict(st):
         return {"branch": st.branch, "head": st.head, "upstream": st.upstream, "ahead": st.ahead,
                 "behind": st.behind, "staged": [e.path for e in st.staged],
                 "unstaged": [e.path for e in st.unstaged], "conflicts": [e.path for e in st.conflicts]}
+
+    def status_dict(self):
+        return self._status_dict(self._need_repo().status())
+
+    def _work(self, fn, then=None, refresh=False):
+        """Команда Git с фоновой частью (S-22 §2): репозиторий определяется сейчас, в потоке интерфейса;
+        ``git`` выполняется в общем планировщике задач (отмена и бюджет завершают процесс вместе с
+        потомками); ``then`` и обновление панели — снова в потоке интерфейса."""
+        root = self._need_repo().root
+
+        def finish(value):
+            if then is not None:
+                value = then(root, value)
+            if refresh:
+                self.panel.refresh()
+            return value
+        return Work(lambda tctx: fn(GitRepo(root, runner=task_runner(tctx))), finish, title="git")
 
     def build_menu(self, menubar):
         A = self.win._act
@@ -104,20 +122,21 @@ class GitStudio:
         self.act_fetch, self.act_pull, self.act_push = acts_net
 
         # команды с параметрами — для скриптов, палитры и агентов (MCP)
-        ensure_command("git.status", _t("Состояние репозитория Git"), lambda mw, p: mw.git.status_dict(),
+        ensure_command("git.status", _t("Состояние репозитория Git"),
+                       lambda mw, p: mw.git._work(lambda r: mw.git._status_dict(r.status())),
                        permissions={"read"}, category="Git", result={"type": "object"},
                        description=_t("Ветка, подготовленные и изменённые файлы, конфликты"))
         ensure_command("git.diff", _t("Различия Git"),
-                       lambda mw, p: (mw.git._need_repo().diff(p["path"], p.get("staged", False)) if p.get("path")
-                                      else mw.git._need_repo().diff_all(p.get("staged", False))),
+                       lambda mw, p: mw.git._work(lambda r: r.diff(p["path"], p.get("staged", False)) if p.get("path")
+                                                  else r.diff_all(p.get("staged", False))),
                        permissions={"read"}, category="Git", result={"type": "string"},
                        params=object_schema({"path": {"type": "string"}, "staged": {"type": "boolean"}}))
         ensure_command("git.log", _t("История коммитов Git"),
-                       lambda mw, p: [c.__dict__ for c in mw.git._need_repo().log(p.get("n", 20))],
+                       lambda mw, p: mw.git._work(lambda r: [c.__dict__ for c in r.log(p.get("n", 20))]),
                        permissions={"read"}, category="Git", result={"type": "array"},
                        params=object_schema({"n": {"type": "integer", "minimum": 1, "maximum": 500}}))
         ensure_command("git.stage", _t("Подготовить файлы к коммиту"),
-                       lambda mw, p: (mw.git._need_repo().stage(p["paths"]), mw.git.panel.refresh(), True)[2],
+                       lambda mw, p: mw.git._work(lambda r: (r.stage(p["paths"]), True)[1], refresh=True),
                        permissions={"write"}, category="Git", result={"type": "boolean"},
                        params=object_schema({"paths": {"type": "array", "items": {"type": "string"}, "minItems": 1}},
                                             required=["paths"]))
@@ -127,11 +146,11 @@ class GitStudio:
                        params=object_schema({"message": {"type": "string", "minLength": 1},
                                              "all": {"type": "boolean"}}, required=["message"]))
         ensure_command("git.create_branch", _t("Создать ветку Git и перейти на неё"),
-                       lambda mw, p: (mw.git._need_repo().create_branch(p["name"]), mw.git.panel.refresh(), p["name"])[2],
+                       lambda mw, p: mw.git._work(lambda r: (r.create_branch(p["name"]), p["name"])[1], refresh=True),
                        permissions={"write"}, category="Git", result={"type": "string"},
                        params=object_schema({"name": {"type": "string", "minLength": 1}}, required=["name"]))
         ensure_command("git.checkout", _t("Перейти на ветку Git"),
-                       lambda mw, p: (mw.git._need_repo().checkout(p["branch"]), mw.git.panel.refresh(), True)[2],
+                       lambda mw, p: mw.git._work(lambda r: (r.checkout(p["branch"]), True)[1], refresh=True),
                        permissions={"write"}, category="Git", result={"type": "boolean"},
                        params=object_schema({"branch": {"type": "string", "minLength": 1}}, required=["branch"]))
 
@@ -142,8 +161,7 @@ class GitStudio:
         return m
 
     def _commit_cmd(self, p):
-        repo = self._need_repo()
-        sha = repo.commit(p["message"], all_changes=bool(p.get("all")))
-        self.journal_commit(repo.root, sha, p["message"])
-        self.panel.refresh()
-        return sha
+        def then(root, sha):
+            self.journal_commit(root, sha, p["message"])
+            return sha
+        return self._work(lambda r: r.commit(p["message"], all_changes=bool(p.get("all"))), then, refresh=True)

@@ -10,7 +10,9 @@ import sys
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
+from ..core import platform as P
 from ..i18n import _t
+from ..shell.host import adopt_qprocess, new_session
 from ..studios.terminal.pty import child_env
 from .events import ERROR, RESULT, AgentEvent
 
@@ -58,10 +60,13 @@ class AgentRun(QObject):
         p.readyReadStandardError.connect(self._stderr)
         p.finished.connect(self._on_finished)
         p.errorOccurred.connect(self._on_error)
+        self.session = new_session(p)   # POSIX: своя группа процессов — завершается целиком
         self.proc = p
         p.start()
         if not p.waitForStarted(15000):
             return False
+        adopt_qprocess(p, owner=f"agent:{getattr(self.provider, 'ID', 'agent')}",
+                       title=getattr(self.provider, "NAME", "agent"), ai=True, stop=self.stop, session=self.session)
         if stdin_text:
             p.write(stdin_text.encode("utf-8"))
         p.closeWriteChannel()
@@ -135,4 +140,8 @@ class AgentRun(QObject):
 
     def _kill_if_running(self):
         if self.running:
-            self.proc.kill()
+            pid = self.proc.processId()
+            if getattr(self, "session", False) and pid:
+                P.kill_tree(pid, pgid=pid)   # вместе с потомками
+            else:
+                self.proc.kill()

@@ -1,0 +1,144 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Подключение служб ядра (подфаза 2M, A1–A9) к приложению.
+
+* ``ui_dispatcher()`` — доставка вызовов из фоновых потоков в поток интерфейса (очередь Qt): её
+  получают шина событий (события из фоновых потоков) и планировщик задач (результаты, ``task.*``).
+* ``init_core_services()`` — один раз на процесс: хранилище с пространствами имён, журнал аудита,
+  рабочие области, менеджер прав, файл учёта процессов. Перед этим завершаются процессы, оставшиеся
+  от аварийно завершённого прошлого сеанса (``ProcessRegistry.recover``), — с записью в аудит.
+* ``adopt_qprocess`` — учёт процесса ``QProcess`` (агенты, языковые серверы, отладчик) в реестре
+  процессов: на Windows он помещается в объект задания (потомки завершаются вместе с ним, в том числе
+  при аварии DKP OS), на POSIX — в новую сессию (группа процессов).
+"""
+from __future__ import annotations
+
+import logging
+import os
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+
+from PySide6.QtCore import QCoreApplication, QObject, QProcess, Qt, Signal, Slot
+
+from .. import utils
+from ..core.audit import AuditService
+from ..core.commands import REGISTRY
+from ..core.events import BUS
+from ..core.grants import MANAGER
+from ..core.processes import REGISTRY as PROCESSES
+from ..core.processes import ProcessRegistry
+from ..core.storage import StorageService
+from ..core.tasks import TASKS
+from ..core.workspaces import WorkspaceManager
+
+log = logging.getLogger("dkp.host")
+
+
+class UiDispatcher(QObject):
+    _posted = Signal(object)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._posted.connect(self._run, Qt.QueuedConnection)
+
+    def post(self, fn):
+        self._posted.emit(fn)
+
+    @Slot(object)
+    def _run(self, fn):
+        try:
+            fn()
+        except Exception:   # ошибка доставки не роняет цикл событий
+            log.exception("Ошибка при доставке в поток интерфейса")
+
+
+_DISPATCHER: UiDispatcher | None = None
+
+
+def ui_dispatcher() -> UiDispatcher:
+    global _DISPATCHER
+    if _DISPATCHER is None:
+        _DISPATCHER = UiDispatcher(QCoreApplication.instance())
+    return _DISPATCHER
+
+
+@dataclass
+class CoreServices:
+    root: Path
+    storage: StorageService
+    audit: AuditService
+    workspaces: WorkspaceManager
+    recovered: list
+
+
+_SERVICES: CoreServices | None = None
+
+
+def init_core_services() -> CoreServices:
+    global _SERVICES
+    root = utils.data_dir()
+    if _SERVICES is not None and _SERVICES.root == root:
+        return _SERVICES
+    storage = StorageService(root)
+    audit = AuditService(storage.data_dir("audit"))
+    workspaces = WorkspaceManager(storage.data_dir("workspaces"))
+    MANAGER.audit, MANAGER.workspaces = audit, workspaces
+    REGISTRY.audit = audit
+    disp = ui_dispatcher()
+    BUS.set_dispatcher(disp.post, threading.main_thread().ident)
+    TASKS.dispatcher = disp.post
+    ledger = Path(storage.data_dir("tasks")) / "processes.json"
+    recovered = []
+    try:
+        recovered = ProcessRegistry.recover(ledger)
+    except Exception:
+        log.exception("Восстановление процессов прошлого сеанса")
+    PROCESSES.set_ledger(ledger)
+    if recovered:
+        try:
+            audit.record("host:dkp-os", "process.recovered", "processes", "done", count=len(recovered),
+                         items=[{"owner": r.get("owner", ""), "title": r.get("title", "")} for r in recovered])
+        except Exception:
+            pass
+    REGISTRY.services.update(storage=storage, audit=audit, workspaces=workspaces, tasks=TASKS, processes=PROCESSES,
+                             permissions=MANAGER)
+    _SERVICES = CoreServices(root, storage, audit, workspaces, recovered)
+    return _SERVICES
+
+
+def new_session(proc: QProcess) -> bool:
+    """POSIX: запускать процесс в новой сессии (своя группа процессов) — чтобы завершать его потомков."""
+    flags = getattr(QProcess, "UnixProcessFlag", None)
+    flag = getattr(flags, "CreateNewSession", None) if flags is not None else None
+    if flag is None or not hasattr(proc, "setUnixProcessParameters"):
+        return False
+    try:
+        proc.setUnixProcessParameters(flag)
+        return True
+    except Exception:
+        return False
+
+
+def adopt_qprocess(proc: QProcess, *, owner: str, title: str, ai: bool, stop=None, session: bool = False):
+    """Учесть запущенный ``QProcess`` в реестре процессов; запись снимается по его завершении.
+    ``session`` — процесс был запущен с ``new_session`` (POSIX: группа процессов = его PID)."""
+    try:
+        pid = int(proc.processId())
+    except RuntimeError:
+        return None
+    if not pid:
+        return None
+    entry = PROCESSES.adopt(pid, owner=owner, title=title, ai=ai, stop=stop,
+                            pgid=pid if (session and os.name != "nt") else None)
+
+    def forget(*_a, entry_id=entry.id):
+        PROCESSES.forget(entry_id)
+    proc.finished.connect(forget)
+    return entry
+
+
+def adopt_pid(pid: int, *, owner: str, title: str, ai: bool, stop=None, pgid: int | None = None):
+    if not pid:
+        return None
+    return PROCESSES.adopt(int(pid), owner=owner, title=title, ai=ai, stop=stop, pgid=pgid)

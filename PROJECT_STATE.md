@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Phase 2 (S-21 §8): core contracts v1 (2M) -> self-development (2J) -> real Claude Code/Codex integration tests (incl. Codex MCP) -> full Phase 2 audit -> release candidate.
+**Следующее действие:** Phase 2 (S-22 §5): self-development scenario (2J) -> real Claude Code and Codex integration tests (incl. Codex MCP, KL-036) -> full Phase 2 acceptance package. Founder: approve D-060.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -68,7 +68,7 @@
 | `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | APPROVED |
 | `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
 | `DKP-DEV-002.14` | External changes of open files (coordinator decision D-051) | IMPLEMENTED |
-| `DKP-DEV-002.15` | 2M Core contracts v1 (A1-A9, HostServices) | APPROVED |
+| `DKP-DEV-002.15` | 2M Core contracts v1 (A1-A9, HostServices) | IMPLEMENTED |
 
 ## Блокирующие проблемы
 

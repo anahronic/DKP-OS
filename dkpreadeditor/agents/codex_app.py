@@ -25,6 +25,7 @@ import sys
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
 from ..i18n import _t
+from ..shell.host import adopt_qprocess, new_session
 from ..studios.terminal.pty import child_env
 from ..utils import APP_VERSION
 from . import codex as _exec
@@ -160,11 +161,13 @@ class CodexAppRun(QObject):
         p.readyReadStandardError.connect(self._stderr)
         p.finished.connect(self._on_finished)
         self.proc = p
+        session = new_session(p)
         p.start()
         if not p.waitForStarted(15000):
             self.event.emit(AgentEvent(ERROR, _t("Не удалось запустить: ") + self.argv[0]))
             self._finish(-1)
             return False
+        adopt_qprocess(p, owner="agent:codex", title="Codex App Server", ai=True, stop=self.stop, session=session)
         self._call("initialize", {"clientInfo": {"name": "dkp_os", "title": "DKP OS", "version": APP_VERSION}},
                    "init")
         return True

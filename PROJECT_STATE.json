@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 (S-21 §8): core contracts v1 (2M) -> self-development (2J) -> real Claude Code/Codex integration tests (incl. Codex MCP) -> full Phase 2 audit -> release candidate.",
+  "next_action": "Phase 2 (S-22 §5): self-development scenario (2J) -> real Claude Code and Codex integration tests (incl. Codex MCP, KL-036) -> full Phase 2 acceptance package. Founder: approve D-060.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -443,7 +443,7 @@
           "id": "DKP-DEV-002.08",
           "title": "2H MCP over the Command Registry",
           "status": "IMPLEMENTED",
-          "note": "MCP over the Command Registry (ADR-0016, D-063): stdio server dkp_os forwards to DKP OS; ToolHost executes registered commands only; levels off (default) / read / full; permission re-checked right before execution; write/exec/net/dangerous confirmed per call; schema validation; cancellation; 64k result limit; secrets redacted; audit in the agent journal; debug.evaluate = exec+dangerous. Verified with the real Claude Code (haiku). Codex path tested for format only (KL-036)"
+          "note": "MCP over the Command Registry (ADR-0016, D-063): stdio server dkp_os forwards to DKP OS; ToolHost executes registered commands only; levels off (default) / read / full; permission re-checked right before execution; write/exec/net/dangerous confirmed per call; schema validation; cancellation; 64k result limit; secrets redacted; audit in the agent journal; debug.evaluate = exec+dangerous. Verified with the real Claude Code (haiku). Codex path tested for format only (KL-036); S-22 (DKP-ARCH-005): CI ccdaaa2 independently confirmed, MCP preliminarily accepted; long operations moved to the shared Task Scheduler (2M)"
         },
         {
           "id": "DKP-DEV-002.09",
@@ -480,8 +480,8 @@
         {
           "id": "DKP-DEV-002.15",
           "title": "2M Core contracts v1 (A1-A9, HostServices)",
-          "status": "APPROVED",
-          "note": "Approved by coordinator S-19 §2 (D-061); Gate 2 includes CT-2, CT-7, CT-8, CT-9, CT-10, CT-12, CT-17 on Windows and Linux. Order: after MCP (2H)"
+          "status": "IMPLEMENTED",
+          "note": "Core contracts v1 (ADR-0017, D-065): core/api (versions, signature snapshot), storage (namespaces), events 1.1 (correlation_id, cross-thread delivery), audit (SHA-256 chain, fail-closed, crash recovery), grants (resource/expiry/revocation), git + workspaces (worktree without hooks), tasks + processes (Job Objects / process groups, memory and CPU limits, crash recovery ledger), agent.stop_all, plugin manifest, HostServices per module. MCP runs through the shared scheduler (S-22 §2). Contract tests tests/contracts/ (CT-2/7/8/9/10/12/17, CT-HST, CT-PRM, CT-AGT-003/006). Limits: KL-037"
         }
       ]
     },

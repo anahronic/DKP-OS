@@ -3,7 +3,7 @@
 | Поле | Значение |
 |------|----------|
 | Документ | DKP-ARCH-002 / контракты ядра |
-| Версия | 1.0-draft (2026-12-02) |
+| Версия | 1.1 (2026-12-02): контракты подфазы 2M реализованы (ADR-0017); изменения — в [журнале совместимости](CONTRACT_COMPATIBILITY_LOG.md) |
 | Автор | Claude Code |
 | Статус | **Одобрен как основа разработки** (S-21 §4, D-062): архитектура `HostServices` и разделение ответственности 17 служб. **Не заморожен**: окончательная стабилизация — после реализации и прохождения контрактных тестов |
 | Основа | фактический код DKP-OS (`phase-2-code-studio`, `0714394`), DKP-CE v0.1.0 и v0.2.0 (статический анализ; изменения v0.2.0 — [DKP_CE_V020_DELTA_REVIEW](DKP_CE_V020_DELTA_REVIEW.md)), дорожные карты CE и ACE v0.1, ADR-0003, ADR-0012, ADR-0015 |
@@ -69,6 +69,10 @@ class HostServices:
 * **безопасное отключение** — `PluginHandle.deactivate()` и отзыв всех выданных прав; после
   отключения порты экземпляра отвечают `unavailable` (CT-PLG-003).
 
+**Реализация (2M):** `core/host.py` — `build_host_services(manifest, …)` собирает фасад из портов с
+областью (`ScopedCommands`, `ScopedEventBus`, `ScopedStorage`, `ScopedPermissions`, `ScopedAudit`,
+`ScopedTasks`, `ScopedWorkspaces`, `ScopedGit`); тесты — `tests/contracts/test_ct_host.py`.
+
 Контрактные тесты: CT-HST-001 модуль без права на службу получает `None`, а не службу; CT-HST-002
 Storage одного модуля не видит данных другого; CT-HST-003 отзыв права действует до следующего вызова;
 CT-HST-004 после `deactivate()` порты отвечают `unavailable`.
@@ -93,8 +97,7 @@ CT-HST-004 после `deactivate()` порты отвечают `unavailable`.
 скриптов, CLI и агентов (ADR-0003, инвариант 3 MASTER_ROADMAP_GPT). Не хранит состояние предметной
 области; не выдаёт права (их проверяет контракт 4).
 
-**Состояние DKP-OS:** IMPLEMENTED — `core/commands.py` (`Command`, `CommandRegistry`, `Caller`,
-`CancelToken`, журнал), `shell/commands_ui.py` (меню, сочетания).
+**Состояние DKP-OS:** IMPLEMENTED, версия 1.1 — `core/commands.py` (`Command`, `CommandRegistry`, `Caller`, `CancelToken`, `Work`, журнал с `correlation_id`; `submit` — неблокирующее исполнение через Task Scheduler; аудит вызовов агентов и модулей, fail-closed), `shell/commands_ui.py` (меню, сочетания). Тесты: `tests/contracts/test_ct_commands_async.py`, `test_ct_host.py`.
 
 ```python
 class CommandRegistryPort(Protocol):           # версия 1.0
@@ -126,8 +129,7 @@ CT-CMD-002 параметры вне схемы → `invalid_params`; CT-CMD-003
 **Граница.** Уведомления «что произошло» между независимыми частями. Не управляющий канал: команда
 через шину не выполняется. Доставка синхронная, в потоке издателя.
 
-**Состояние DKP-OS:** IMPLEMENTED — `core/events.py` (`BUS`, шаблоны `a.*`, история, изоляция ошибок
-подписчиков). В v1 добавляется конверт события (категория A).
+**Состояние DKP-OS:** IMPLEMENTED, версия 1.1 — `core/events.py` (`BUS`, шаблоны `a.*`, история, изоляция ошибок подписчиков, конверт `id`/`correlation_id`/`schema`, контекст `correlation()`, доставка из фоновых потоков в поток интерфейса через диспетчер `shell/host.py`, `ScopedEventBus` для подсистем). Тесты: `tests/contracts/test_ct_events.py`.
 
 ```python
 @dataclass(frozen=True)
@@ -188,10 +190,7 @@ class CapabilityRegistryPort(Protocol):
 **операцию** над **ресурсом** хоста. Единственный арбитр доступа к файлам, процессам, сети и
 секретам хоста. Предметные правила подсистем (CE: самопроверка) — вне его границы.
 
-**Состояние DKP-OS:** PARTIAL — права команд и `Caller` (`core/commands.py`), `AgentPolicy`
-(`core/permissions.py`: видимость команд, подтверждение), оценка риска команд и путей
-(`agents/policy.py`), MCP-сервер подтверждений (ADR-0015). Нет грантов по ресурсам со сроком и общего
-аудита решений.
+**Состояние DKP-OS:** IMPLEMENTED (v1, 2M) — `core/grants.py` (`Grant`, `Decision`, `PermissionManager`: default deny, срок, отзыв, подтверждение `*.dangerous`, решения в аудит, fail-closed, ресурсы `fs:` через Workspace Manager; `ScopedPermissions` без выдачи грантов); видимость команд для агента — `AgentPolicy` (`core/permissions.py`), оценка риска — `agents/policy.py`; уровень доступа агента к инструментам DKP OS выдаётся грантами (`agents/tools.sync_grants`). Тесты: `tests/contracts/test_ct_permissions.py`.
 
 ```python
 @dataclass(frozen=True)
@@ -232,9 +231,7 @@ CT-PRM-005 опасная операция требует подтвержден
 инструментами: Claude Code, Codex) и **задание** (submit → результат: ACE, генерация CE). Не хранит
 память и права поставщика (они в службах хоста).
 
-**Состояние DKP-OS:** PARTIAL — события без поставщика (`agents/events.py`), адаптеры Claude Code
-(CLI, ADR-0015) и Codex (App Server), панель «Агент», журнал агентных операций. Стиль «задание» и
-реестр поставщиков — нет.
+**Состояние DKP-OS:** PARTIAL — события без поставщика (`agents/events.py`), адаптеры Claude Code (CLI, ADR-0015) и Codex (App Server), панель «Агент», журнал агентных операций; общая остановка `agent.stop_all` (`agents/__init__.py`, A7) по реестру процессов `core/processes.py` и задачам с признаком ИИ. Стиль «задание» и реестр поставщиков — нет.
 
 ```python
 class AgentProvider(Protocol):             # версия 1.0
@@ -336,8 +333,7 @@ CT-SBX-004 превышение времени прерывает процесс
 **Граница.** Изолированные рабочие области: папка проекта, отдельная рабочая копия Git (worktree) для
 задачи агента или вклада CE, временная область. Снимки и откат. Не управляет содержимым файлов.
 
-**Состояние DKP-OS:** PARTIAL — папка проекта Code Studio, снимки папки (`core/snapshots.py`), учёт
-изменений агента (`agents/changes.py`). Нет реестра рабочих областей и worktree.
+**Состояние DKP-OS:** IMPLEMENTED (v1, 2M) — `core/workspaces.py` (`Workspace`, `WorkspaceManager`: проект из Code Studio, worktree и временные области в `data_dir("workspaces")`, `resolve`, снимки и откат через `core/snapshots.py`, `dispose`); учёт изменений агента — `agents/changes.py`. Тесты: `tests/contracts/test_ct_git_workspaces.py`.
 
 ```python
 @dataclass(frozen=True)
@@ -373,8 +369,7 @@ class WorkspaceManagerPort(Protocol):
 агентов, сетевые операции Git, снимки, индексация, задания ACE, прогоны песочницы. Не определяет,
 **что** выполняется.
 
-**Состояние DKP-OS:** PLANNED — отдельные `QProcess` (агенты, Git, LSP, терминал), `CancelToken`
-команд; общего планировщика нет. ADR-0012: JobSpec с глубокой неизменяемостью.
+**Состояние DKP-OS:** IMPLEMENTED (v1, 2M) — `core/tasks.py` (`Budget`, `Priority`, `TaskSpec`, `TaskScheduler`, `TaskContext.run_process`; результат и события `task.*` в потоке интерфейса); процессы задач — `core/processes.py` (объекты заданий Windows, группы процессов POSIX, пределы памяти и доли процессора, файл учёта для восстановления после аварии). На нём — вызовы MCP и команды Git. Тесты: `tests/contracts/test_ct_tasks.py`.
 
 ```python
 @dataclass(frozen=True)
@@ -412,8 +407,7 @@ class TaskSchedulerPort(Protocol):
 **Граница.** Операции с репозиториями через официальный `git`: состояние, различия, подготовка,
 коммит, ветки, история, сеть, worktree. Не обходит хуки и защиту веток.
 
-**Состояние DKP-OS:** IMPLEMENTED (без worktree) — `studios/git/repo.py` (`GitRepo`), панель «Git»,
-команды `git.*` (D-057). Модуль без Qt — переносится в `core/` без изменения поведения.
+**Состояние DKP-OS:** IMPLEMENTED, версия 1.1 — `core/git.py` (`GitRepo` с worktree без хуков, исполнитель процессов задачи; прежний путь `studios/git/repo.py` — совместимость), панель «Git», команды `git.*` с фоновой частью (D-057, D-065). Тесты: `tests/test_git.py`, `tests/contracts/test_ct_git_workspaces.py`; CT-GIT-005 — хук `verify.py pre-push-hook` в репозитории DKP OS (`tests/test_verify.py`).
 
 ```python
 class GitServicePort(Protocol):            # версия 1.0
@@ -437,8 +431,7 @@ worktree недоверенного кода хуки отключаются **�
 **Граница.** Где и как подсистемы хранят данные: пространства имён в профиле (Stable и Development
 разделены), миграции, экспорт, удаление, резервное копирование. Не навязывает формат данных подсистемы.
 
-**Состояние DKP-OS:** PARTIAL — `utils.data_dir()` (профиль контура), QSettings, черновики
-восстановления, снимки, атомарная запись `core/safefile.py`, `tools/backup.py`.
+**Состояние DKP-OS:** IMPLEMENTED (v1, 2M) — `core/storage.py` (`StorageService`: `data_dir(namespace)` в профиле контура, `ScopedStorage` для подсистем, настройки-примитивы, экспорт, удаление, `backup_paths`, `export_backup`), атомарная запись `core/safefile.py`; QSettings хоста, черновики восстановления, снимки; `tools/backup.py` — резерв репозитория. Тесты: `tests/contracts/test_ct_storage.py`.
 
 ```python
 class StorageServicePort(Protocol):        # версия 1.0
@@ -486,9 +479,7 @@ Manager (`secret.read`).
 **Граница.** Неизменяемый журнал значимых действий: кто, что, над чем, решение, когда, с какой
 политикой; цепочка хешей для обнаружения подделки. Не хранит содержимое документов.
 
-**Состояние DKP-OS:** PARTIAL — журнал команд (в памяти), журнал агентных операций
-(`agents/journal.py`, JSON Lines по дням), события Git. У DKP-CE — цепочка SHA-256 (`prev_hash →
-integrity`), которую стоит принять как основу.
+**Состояние DKP-OS:** IMPLEMENTED (v1, 2M) — `core/audit.py` (`AuditRecord`, `AuditService`: JSON Lines по дням в `data_dir("audit")`, цепочка SHA-256 по модели CE, `fsync`, восстановление после обрыва записи, `verify`, хранение 365 дней, fail-closed); журнал агентных операций (`agents/journal.py`) остаётся подробным представлением для интерфейса и связан с аудитом через `correlation_id`. Тесты: `tests/contracts/test_ct_audit.py`.
 
 ```python
 @dataclass(frozen=True)
@@ -549,8 +540,7 @@ class NetworkServicePort(Protocol):        # версия 1.0
 загружается, отключается и удаляется. Не исполняет недоверенный код в процессе оболочки без решения
 пользователя.
 
-**Состояние DKP-OS:** PLANNED (Phase 7). Сейчас — внутренний API встроенных студий
-(`docs/PLUGIN_API.md`), изоляция сбоев обработчиков (DKP-DEV-001.17).
+**Состояние DKP-OS:** PARTIAL (2M) — манифест `dkp-plugin.json` (`core/plugins.py`, схема `docs/contracts/dkp-plugin.schema.json`), проверка совместимости, сборка `HostServices` и `PluginHandle.deactivate()` (`core/host.py`). Загрузки внешних пакетов, подписи и изоляции нет (Phase 7). Внутренний API встроенных студий — `docs/PLUGIN_API.md`. Тесты: `tests/contracts/test_ct_host.py`.
 
 ```json
 // dkp-plugin.json — манифест, версия 1.0
@@ -660,7 +650,7 @@ Manager и разрешения; отзыв источника помечает 
 
 **Граница.** Версии контрактов, проверка совместимости при подключении, правила изменения.
 
-**Состояние DKP-OS:** нет (`docs/PLUGIN_API.md`: внутренний API «не заморожен»).
+**Состояние DKP-OS:** IMPLEMENTED (2M) — `core/api.py` (таблица версий, `ApiInfo`, `ContractError`), снимок сигнатур `tests/contracts/api_snapshot.json` и `tools/api_snapshot.py`, журнал совместимости [CONTRACT_COMPATIBILITY_LOG](CONTRACT_COMPATIBILITY_LOG.md). Тесты: `tests/contracts/test_ct_api.py`.
 
 ```python
 # core/api.py — версия 1.0
@@ -684,7 +674,8 @@ JSON Schema данных (`$id` с версией) хранятся в `docs/con
 
 ## 18. Сводка контрактных тестов
 
-Будущий каталог `tests/contracts/` (DKP-OS) и пакет `dkp_contract_tests` для подсистем: те же тесты
+Каталог `tests/contracts/` (DKP-OS, файлы `test_ct_*.py`; Gate 2: контракты 2, 7, 8, 9, 10, 12, 17 —
+реализованы в 2M) и будущий пакет `dkp_contract_tests` для подсистем: те же тесты
 запускаются против реализации хоста (DKP-OS CI) и против двойников (CI Z.ai), чтобы подсистема
 проверяла совместимость, не имея доступа к хосту.
 
