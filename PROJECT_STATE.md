@@ -2,21 +2,21 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-12-02 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.4.1` (b4a6314, 2026-11-30) — Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)
+**Обновлено:** 2026-12-02 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
 
 **Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
 Предыдущий: `DKP-DEV-000` — **ACCEPTED** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
 
-**Следующее действие:** Merge PR #1 into main (required checks), verify the merge commit, tag v1.5.0, GitHub Release, Stable contour, backup checkpoint; then Phase 2 (S-14 §2): Intelligent AutoSave (S-15), code editor, project tree, terminal, Claude Code, Codex, Git/LSP.
+**Следующее действие:** Phase 2 (DKP-DEV-002, APPROVED, S-14 §2) on branch phase-2-code-studio: Intelligent AutoSave (S-15), code editor and project tree, terminal, Claude Code, Codex, Git/LSP/debugging, self-development.
 
-**Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `1b4209e93ad301487ac774c1c4594860a8ccedb4`
+**Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
 Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP_GPT.md](docs/specifications/MASTER_ROADMAP_GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.5. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
 
 ## Последний прогон тестов
 
-* Локально (2026-12-02, коммит `1b4209e93ad301487ac774c1c4594860a8ccedb4`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2, PyMuPDF 1.28.2 (local, full scope incl. network)): всего **457**, прошло **452**, упало **0**, xfail **0**, пропущено **5**.
-* CI: `success` на `1b4209e` (windows-latest + ubuntu-latest, not network).
+* Локально (2026-12-02, коммит `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2, PyMuPDF 1.28.2 (local, full scope incl. network)): всего **457**, прошло **452**, упало **0**, xfail **0**, пропущено **5**.
+* CI: `success` на `e2c9c29` (windows-latest + ubuntu-latest, not network).
 
 ## Активные задачи
 
@@ -88,6 +88,7 @@
 * `DKP-DEV-001` — [docs/handoffs/DKP-DEV-001_HANDOFF.md](docs/handoffs/DKP-DEV-001_HANDOFF.md), проверенный коммит `3e22995b4f`; пакет: dist/DKP-DEV-001.zip and dist/DKP-QA-001.zip (local, not in git; built from the handoff commit)
 * `DKP-QA-001 iteration 1 response (R1)` — [docs/reviews/DKP-QA-001/HANDOFF.md](docs/reviews/DKP-QA-001/HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-QA-001-R1.zip (local, not in git; built from the handoff commit)
 * `DKP-PRE-PHASE-2` — [docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md](docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-PRE-PHASE-2.zip (local, not in git)
+* `Release v1.5.0` — [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md), проверенный коммит `e2c9c29acc`; пакет: https://github.com/anahronic/DKP-OS/releases/tag/v1.5.0
 
 ## Ожидаемые результаты исследований
 
@@ -107,7 +108,7 @@
 
 | Контур | Где | Запуск |
 |--------|-----|--------|
-| Stable | .stable/ (git worktree, v1.4.1) | DKPReadEditor.bat, DKPReadEditor.lnk |
+| Stable | .stable/ (git worktree, v1.5.0) | DKPReadEditor.bat, DKPReadEditor.lnk |
 | Development | working copy, profile .dkp-profile/dev | DKPReadEditor-dev.bat / tools/contours.py dev-run |
 | Testing | pytest, temporary profile | tools/contours.py test |
 
