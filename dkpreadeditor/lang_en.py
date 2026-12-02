@@ -987,6 +987,16 @@ TERMINAL = {  # встроенный терминал и внешние изме
     '5 ч': '5 h',
     '7 дн': '7 d',
     'Не удалось запустить ': 'Could not start ',
+    'Правки в папке проекта (песочница)': 'Edits in the project folder (sandbox)',
+    'Только чтение': 'Read only',
+    'Модель по умолчанию': 'Default model',
+    'Спрашивать разрешение': 'Ask for permission',
+    'Разрешать правки файлов': 'Allow file edits',
+    'Только план (без изменений)': 'Plan only (no changes)',
+    'токенов: ': 'tokens: ',
+    'Как агент получает разрешение на правки файлов и команды': 'How the agent gets permission for file edits and commands',
+    'Codex работает в песочнице: без запросов разрешения, запись — только в папке проекта (или только чтение). Изменения видны и отменяются в «Изменения».':
+        'Codex works in a sandbox: no permission prompts, writes only inside the project folder (or read only). Changes can be viewed and reverted in Changes.',
 }
 STRINGS.update({k: v for k, v in TERMINAL.items() if k not in STRINGS})
 

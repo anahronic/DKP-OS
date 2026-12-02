@@ -45,6 +45,13 @@ Phase 2 требует реального подключения Claude Code и 
 * **Остановка** — дерево процессов по PID (`taskkill /T` в Windows, SIGINT, затем SIGTERM в POSIX);
   разговор продолжается следующим заданием. Открытые документы, изменённые агентом, обновляются через
   `shell/diskwatch.py` (D-051).
+* **Codex** (`agents/codex.py`) — `codex exec --json` (события JSONL: `thread.started`,
+  `item.started`/`item.completed` для команд, правок файлов и сообщений, `turn.completed` с расходом
+  токенов, `turn.failed`). Продолжение — `codex exec … resume <thread_id> -`. Режим `exec` не
+  спрашивает разрешений, его ограничивает песочница: `-s workspace-write` или `-s read-only`. Режим
+  без песочницы не передаётся. Обёртка npm `codex.cmd` заменяется прямым запуском `node codex.js`,
+  без правил кавычек `cmd.exe`. Подтверждения Codex по одному действию возможны через App Server
+  (`codex app-server`, экспериментальный) — следующий шаг.
 * **Полный интерфейс** — «Claude Code в терминале» и «Codex в терминале» (ADR-0014).
 * Окружение процесса агента — `child_env()` (ADR-0014): без переменных родительского сеанса Claude Code.
 

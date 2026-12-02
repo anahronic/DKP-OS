@@ -139,7 +139,11 @@ class TerminalPanel(QDockWidget):
     def showEvent(self, e):
         super().showEvent(e)
         if self.tabs.count() == 0:
-            QTimer.singleShot(0, lambda: self.tabs.count() == 0 and self.isVisible() and self.studio.new_terminal())
+            QTimer.singleShot(0, self, self._open_first)  # привязан к панели: не сработает после её удаления
+
+    def _open_first(self):
+        if self.tabs.count() == 0 and self.isVisible():
+            self.studio.new_terminal()
 
     def views(self):
         return [self.tabs.widget(k) for k in range(self.tabs.count())]

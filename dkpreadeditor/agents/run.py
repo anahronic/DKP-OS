@@ -15,6 +15,7 @@ from ..studios.terminal.pty import child_env
 from .events import ERROR, RESULT, AgentEvent
 
 MAX_STDERR = 64 * 1024
+STOP_TERM_MS, STOP_KILL_MS = 3000, 6000   # POSIX: SIGINT, затем SIGTERM, затем SIGKILL
 
 
 class AgentRun(QObject):
@@ -37,7 +38,10 @@ class AgentRun(QObject):
 
     @property
     def running(self):
-        return self.proc is not None and self.proc.state() != QProcess.NotRunning
+        try:
+            return self.proc is not None and self.proc.state() != QProcess.NotRunning
+        except RuntimeError:  # процесс уже удалён вместе с окном
+            return False
 
     def start(self):
         argv, stdin_text = self.provider.command(self.exe, self.opts, self.approval)
@@ -120,6 +124,15 @@ class AgentRun(QObject):
                 os.kill(pid, signal.SIGINT)  # CLI завершает ход и записывает его
             except OSError:
                 pass
-            QTimer.singleShot(3000, lambda: self.running and self.proc.terminate())
-            QTimer.singleShot(6000, lambda: self.running and self.proc.kill())
+            # таймеры привязаны к объекту хода: удалится он — Qt отменит и их
+            QTimer.singleShot(STOP_TERM_MS, self, self._terminate_if_running)
+            QTimer.singleShot(STOP_KILL_MS, self, self._kill_if_running)
         return True
+
+    def _terminate_if_running(self):
+        if self.running:
+            self.proc.terminate()
+
+    def _kill_if_running(self):
+        if self.running:
+            self.proc.kill()

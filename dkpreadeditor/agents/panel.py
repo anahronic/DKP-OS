@@ -16,13 +16,13 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBo
 
 from ..i18n import _t
 from ..utils import APP_NAME, settings
-from . import claude
+from . import claude, codex
 from .bridge import ApprovalBridge
 from .changes import ChangeTracker, preview, preview_diff
 from .events import DENIED, ERROR, INFO, LIMITS, RESULT, RETRY, SESSION, TEXT, TOOL, TOOL_RESULT, RunOptions
 from .run import AgentRun
 
-PROVIDERS = {claude.ID: claude}
+PROVIDERS = {claude.ID: claude, codex.ID: codex}
 FILE_SCHEME = "dkp-file"
 
 
@@ -47,7 +47,7 @@ class ApprovalCard(QFrame):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
         title = QLabel(f"<b>{html.escape(panel.provider.NAME)} {_t('просит разрешение')}:</b> "
-                       f"{html.escape(claude.describe_tool(req.tool_name, req.input))}")
+                       f"{html.escape(panel.provider.describe_tool(req.tool_name, req.input))}")
         title.setWordWrap(True)
         lay.addWidget(title)
         self.detail = QPlainTextEdit()
@@ -190,6 +190,7 @@ class AgentPanel(QDockWidget):
         self.tracker = None
         self.rules = set()
         self.cost = 0.0
+        self.tokens = 0
         self.limits = ""
         self.version = ""
         self.cards = {}
@@ -202,22 +203,14 @@ class AgentPanel(QDockWidget):
         for pid, mod in PROVIDERS.items():
             self.provider_combo.addItem(mod.NAME, pid)
         self.mode_combo = QComboBox()
-        for mid, title in self.provider.MODES:
-            self.mode_combo.addItem(_t(title), mid)
-        k = self.mode_combo.findData(settings().value("agents/mode", "default"))
-        self.mode_combo.setCurrentIndex(max(k, 0))
-        self.mode_combo.currentIndexChanged.connect(lambda _: settings().setValue("agents/mode", self.mode))
+        self.mode_combo.currentIndexChanged.connect(self._mode_changed)
         self.model_combo = QComboBox()
         self.model_combo.setEditable(True)
-        for alias, title in self.provider.MODELS:
-            self.model_combo.addItem(_t(title), alias)
-        saved = settings().value("agents/model", "")
-        k = self.model_combo.findData(saved)
-        if k >= 0:
-            self.model_combo.setCurrentIndex(k)
-        elif saved:
-            self.model_combo.setEditText(saved)
-        self.model_combo.currentIndexChanged.connect(lambda _: settings().setValue("agents/model", self.model))
+        self.model_combo.currentIndexChanged.connect(self._model_changed)
+        self.model_combo.lineEdit().editingFinished.connect(lambda: self._model_changed(0))
+        self._filling = False
+        self.provider_combo.currentIndexChanged.connect(
+            lambda _: self.set_provider(self.provider_combo.currentData()))
         for w in (self.provider_combo, self.mode_combo, self.model_combo):
             row.addWidget(w)
         lay.addLayout(row)
@@ -267,12 +260,63 @@ class AgentPanel(QDockWidget):
         row.addWidget(self.stop_btn)
         lay.addLayout(row)
         self.setWidget(body)
+        want = settings().value("agents/provider", claude.ID)
+        self.set_provider(want if want in PROVIDERS else claude.ID)
+
+    # ------------------------------------------------------------------ поставщик
+    def set_provider(self, pid):
+        """Сменить поставщика (Claude Code, Codex): свои режимы, модели и разговоры."""
+        if pid not in PROVIDERS or self.running:
+            k = self.provider_combo.findData(self.provider.ID)
+            self.provider_combo.blockSignals(True)
+            self.provider_combo.setCurrentIndex(max(k, 0))
+            self.provider_combo.blockSignals(False)
+            return False
+        changed = getattr(self, "_provider_id", None) not in (None, pid)
+        self._provider_id = pid
+        self.provider = PROVIDERS[pid]
+        settings().setValue("agents/provider", pid)
+        self._filling = True
+        self.provider_combo.blockSignals(True)
+        self.provider_combo.setCurrentIndex(max(self.provider_combo.findData(pid), 0))
+        self.provider_combo.blockSignals(False)
+        self.mode_combo.clear()
+        for mid, title in self.provider.MODES:
+            self.mode_combo.addItem(_t(title), mid)
+        k = self.mode_combo.findData(settings().value(f"agents/{pid}/mode", self.provider.MODES[0][0]))
+        self.mode_combo.setCurrentIndex(max(k, 0))
+        self.model_combo.clear()
+        for alias, title in self.provider.MODELS:
+            self.model_combo.addItem(_t(title), alias)
+        saved = settings().value(f"agents/{pid}/model", "")
+        k = self.model_combo.findData(saved)
+        if k >= 0:
+            self.model_combo.setCurrentIndex(k)
+        elif saved:
+            self.model_combo.setEditText(saved)
+        self.mode_combo.setToolTip(_t("Codex работает в песочнице: без запросов разрешения, запись — только в папке "
+                                      "проекта (или только чтение). Изменения видны и отменяются в «Изменения».")
+                                   if not getattr(self.provider, "APPROVALS", True) else
+                                   _t("Как агент получает разрешение на правки файлов и команды"))
+        self._filling = False
+        self.version = ""
+        if changed:
+            self.new_conversation()
         self.refresh_state()
+        return True
+
+    def _mode_changed(self, _i):
+        if not self._filling and self.mode_combo.count():
+            settings().setValue(f"agents/{self.provider.ID}/mode", self.mode)
+
+    def _model_changed(self, _i):
+        if not self._filling:
+            settings().setValue(f"agents/{self.provider.ID}/model", self.model)
 
     # ------------------------------------------------------------------ свойства
     @property
     def mode(self):
-        return self.mode_combo.currentData() or "default"
+        return self.mode_combo.currentData() or self.provider.MODES[0][0]
 
     @property
     def model(self):
@@ -290,12 +334,16 @@ class AgentPanel(QDockWidget):
         return self.studio.cwd()
 
     def _session_key(self):
-        return "agents/session/" + quote(os.path.normcase(self.cwd()), safe="")
+        return f"agents/{self.provider.ID}/session/" + quote(os.path.normcase(self.cwd()), safe="")
+
+    def file_tools(self):
+        return getattr(self.provider, "FILE_TOOLS", claude.FILE_TOOLS)
 
     def refresh_state(self):
         cwd = self.cwd()
         self.folder_label.setText(_t("Папка: ") + cwd)
         self.send_btn.setEnabled(not self.running)
+        self.provider_combo.setEnabled(not self.running)
         self.stop_btn.setEnabled(self.running)
         self.resume_btn.setVisible(self.session_id is None and bool(settings().value(self._session_key(), "")))
         parts = []
@@ -305,6 +353,8 @@ class AgentPanel(QDockWidget):
             parts.append(_t("разговор ") + self.session_id[:8])
         if self.cost:
             parts.append(f"${self.cost:.4f}")
+        elif self.tokens:
+            parts.append(_t("токенов: ") + f"{self.tokens:,}".replace(",", " "))
         if self.limits:
             parts.append(self.limits)
         if self.running:
@@ -361,8 +411,9 @@ class AgentPanel(QDockWidget):
             return False
         exe = self.provider.find_executable()
         if not exe:
+            login = "claude" if self.provider is claude else "codex login"
             self.note(html.escape(_t(f"{self.provider.NAME} не найден. Установите его и войдите в учётную запись "
-                                     "(в терминале: claude), затем повторите.")), "#e53935")
+                                     f"(в терминале: {login}), затем повторите.")), "#e53935")
             return False
         if not self.version:
             self.version = self.provider.version(exe)
@@ -379,7 +430,8 @@ class AgentPanel(QDockWidget):
                           max_turns=settings().value("agents/max_turns", 0, type=int),
                           max_budget_usd=settings().value("agents/max_budget_usd", 0.0, type=float),
                           user_mcp=settings().value("agents/user_mcp", False, type=bool))
-        self.run = AgentRun(self.provider, exe, opts, approval=self.bridge.endpoint(), parent=self)
+        approval = self.bridge.endpoint() if getattr(self.provider, "APPROVALS", True) else None
+        self.run = AgentRun(self.provider, exe, opts, approval=approval, parent=self)
         self.run.event.connect(self._on_event)
         self.run.done.connect(self._on_done)
         self._append_html("<br>" if not self.log.document().isEmpty() else "")
@@ -410,6 +462,7 @@ class AgentPanel(QDockWidget):
         self.tracker = None
         self.rules.clear()
         self.cost = 0.0
+        self.tokens = 0
         self._append_html("<hr>")
         self.note(_t("Новый разговор."))
         self.refresh_state()
@@ -438,7 +491,7 @@ class AgentPanel(QDockWidget):
         elif ev.kind == TOOL:
             name, inp = ev.data.get("name"), ev.data.get("input") or {}
             path = inp.get("file_path") or inp.get("notebook_path")
-            if name in claude.FILE_TOOLS and path and self.tracker is not None:
+            if name in self.file_tools() and path and self.tracker is not None:
                 self.tracker.touch(path)
             text = html.escape(ev.text)
             if path:
@@ -474,6 +527,9 @@ class AgentPanel(QDockWidget):
             settings().setValue(self._session_key(), self.session_id)
         if isinstance(d.get("cost"), (int, float)):
             self.cost = float(d["cost"])
+        usage = d.get("usage") or {}
+        if not d.get("cost") and isinstance(usage.get("input_tokens"), int):
+            self.tokens += usage.get("input_tokens", 0) + usage.get("output_tokens", 0)
         secs = (d.get("duration_ms") or 0) / 1000
         if d.get("ok"):
             msg = _t(f"Готово · ходов: {d.get('turns') or 0} · {secs:.0f} с")
@@ -505,7 +561,7 @@ class AgentPanel(QDockWidget):
 
     # ------------------------------------------------------------------ подтверждения
     def rule_key(self, req):
-        if req.tool_name in claude.FILE_TOOLS:
+        if req.tool_name in self.file_tools():
             return ("edit",)
         if req.tool_name in ("Bash", "PowerShell"):
             return ("cmd", str(req.input.get("command", "")))

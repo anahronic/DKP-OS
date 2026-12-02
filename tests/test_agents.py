@@ -14,13 +14,27 @@ from pathlib import Path
 
 import pytest
 
-from dkpreadeditor.agents import approval_server, claude
+from dkpreadeditor.agents import approval_server, claude, codex
 from dkpreadeditor.agents.changes import NEW_FILE, UNKNOWN, ChangeTracker, preview, preview_diff
-from dkpreadeditor.agents.events import (DENIED, LIMITS, RESULT, RETRY, SESSION, TEXT, TOOL, TOOL_RESULT,
+from dkpreadeditor.agents.events import (DENIED, ERROR, LIMITS, RESULT, RETRY, SESSION, TEXT, TOOL, TOOL_RESULT,
                                          ApprovalEndpoint, RunOptions)
 from dkpreadeditor.core.commands import REGISTRY
 
 FAKE = Path(__file__).with_name("fake_claude.py")
+FAKE_CODEX = Path(__file__).with_name("fake_codex.py")
+
+# строки, снятые с настоящего codex-cli 0.160.1 (сокращены)
+REAL_CODEX_LINES = [
+    '{"type":"thread.started","thread_id":"01a236d5-1859"}',
+    '{"type":"turn.started"}',
+    '{"type":"item.started","item":{"id":"item_0","type":"command_execution","command":"powershell.exe -Command '
+    'Set-Content ok.txt ok","aggregated_output":"","exit_code":null,"status":"in_progress"}}',
+    '{"type":"item.completed","item":{"id":"item_0","type":"command_execution","command":"powershell.exe",'
+    '"aggregated_output":"","exit_code":0,"status":"completed"}}',
+    '{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":""}}',
+    '{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"done"}}',
+    '{"type":"turn.completed","usage":{"input_tokens":35523,"cached_input_tokens":17664,"output_tokens":98}}',
+]
 
 # строки, снятые с настоящего Claude Code 2.1.319 (сокращены)
 REAL_LINES = [
@@ -230,8 +244,20 @@ def fake(monkeypatch):
         return [sys.executable, str(FAKE), *argv[1:]], stdin
 
     return types.SimpleNamespace(ID="claude", NAME="Claude Code", MODES=claude.MODES, MODELS=claude.MODELS,
-                                 find_executable=lambda: sys.executable, version=lambda exe=None: "fake 1.0",
-                                 command=command, parse=claude.parse)
+                                 FILE_TOOLS=claude.FILE_TOOLS, find_executable=lambda: sys.executable,
+                                 version=lambda exe=None: "fake 1.0", command=command, parse=claude.parse,
+                                 describe_tool=claude.describe_tool)
+
+
+@pytest.fixture
+def fake_codex():
+    def command(exe, opts, approval=None):
+        return [sys.executable, str(FAKE_CODEX), *codex.args(opts)], opts.prompt
+
+    return types.SimpleNamespace(ID="codex", NAME="Codex", MODES=codex.MODES, MODELS=codex.MODELS,
+                                 FILE_TOOLS=codex.FILE_TOOLS, APPROVALS=False, find_executable=lambda: sys.executable,
+                                 version=lambda exe=None: "codex fake", command=command, parse=codex.parse,
+                                 describe_tool=codex.describe_tool)
 
 
 @pytest.fixture
@@ -357,3 +383,120 @@ def test_cli_in_terminal_uses_project_folder(main_window, monkeypatch, tmp_path)
     assert calls == [(["claude"], str(tmp_path), "Claude Code"), (["claude", "--continue"], str(tmp_path), "Claude Code"),
                      (["codex"], str(tmp_path), "Codex")]
     w.code.close_folder()
+
+
+# ---------------------------------------------------------------------- Codex (2G)
+def test_codex_parse_real_jsonl():
+    events = [ev for line in REAL_CODEX_LINES for ev in codex.parse(line)]
+    assert [ev.kind for ev in events] == [SESSION, TOOL, TOOL_RESULT, TEXT, RESULT]
+    assert events[0].data["session_id"] == "01a236d5-1859"
+    assert events[1].data["name"] == "Bash" and events[1].text.startswith("Команда: powershell.exe")
+    assert events[2].data == {"id": "item_0", "error": False}
+    assert events[3].text == "done"   # пустое сообщение пропущено
+    assert events[4].data["ok"] and events[4].data["usage"]["input_tokens"] == 35523
+
+
+def test_codex_parse_file_changes_and_failures():
+    fc = codex.parse('{"type":"item.completed","item":{"id":"i","type":"file_change","status":"completed",'
+                     '"changes":[{"path":"/p/a.py","kind":"update"},{"path":"/p/n.py","kind":"add"},'
+                     '{"path":"/p/old.py","kind":"delete"}]}}')
+    assert [(e.data["name"], e.text) for e in fc] == [("Edit", "Изменяет a.py"), ("Write", "Создаёт файл n.py"),
+                                                      ("Delete", "Удаляет old.py")]
+    failed = codex.parse('{"type":"turn.failed","error":{"message":"usage limit reached"}}')[0]
+    assert failed.kind == RESULT and not failed.data["ok"] and failed.data["errors"] == ["usage limit reached"]
+    assert codex.parse('{"type":"error","message":"boom"}')[0].kind == ERROR
+    bad = codex.parse('{"type":"item.completed","item":{"id":"c","type":"command_execution","exit_code":2,'
+                      '"aggregated_output":"no","status":"failed"}}')[0]
+    assert bad.data["error"] and bad.text == "no"
+
+
+def test_codex_command_line(monkeypatch):
+    opts = RunOptions("task", "/w", mode="read-only", model="gpt-x", resume="tid-1")
+    assert codex.args(opts) == ["exec", "--json", "-s", "read-only", "--skip-git-repo-check", "-C", "/w",
+                                "-m", "gpt-x", "resume", "tid-1", "-"]
+    argv, stdin = codex.command("/bin/codex", RunOptions("t", "/w"), None)
+    assert stdin == "t" and argv[0] == "/bin/codex" and argv[1:4] == ["exec", "--json", "-s"]
+    assert "workspace-write" in argv and "danger-full-access" not in " ".join(argv)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PLATFORM: обёртки npm .cmd есть только в Windows")
+def test_codex_npm_wrapper_runs_node_directly(tmp_path, monkeypatch):
+    js = tmp_path / "node_modules" / "@openai" / "codex" / "bin" / "codex.js"
+    js.parent.mkdir(parents=True)
+    js.write_text("// stub", encoding="utf-8")
+    cmd = tmp_path / "codex.cmd"
+    cmd.write_text("@echo off", encoding="ascii")
+    monkeypatch.setattr(codex.shutil, "which", lambda name: r"C:\node\node.exe" if name == "node" else None)
+    assert codex.launcher(str(cmd)) == [r"C:\node\node.exe", str(js)]
+
+
+def test_panel_codex_writes_and_tracks(main_window, fake_codex, qtbot, tmp_path):
+    w = main_window
+    w.code.open_folder(str(tmp_path))
+    p = w.agents.panel
+    p.provider = fake_codex
+    p.mode_combo.clear()
+    for mid, title in codex.MODES:
+        p.mode_combo.addItem(title, mid)
+    assert p.mode == "workspace-write"
+    assert p.send("write made.txt by codex")
+    wait_done(qtbot, p)
+    assert (tmp_path / "made.txt").read_text(encoding="utf-8") == "by codex"
+    assert not p.cards   # Codex не запрашивает разрешений: работает в песочнице
+    log = p.log_text()
+    assert "Команда: write made.txt" in log and "Создаёт файл" in log and "finished" in log
+    assert "токенов: 1 020" in p.status.text()
+    assert any(f.endswith("made.txt") for f in p.tracker.files())
+    sid = p.session_id
+    assert p.send("again")
+    wait_done(qtbot, p)
+    assert f"echo: again resume={sid}" in p.log_text()
+    w.code.close_folder()
+
+
+def test_panel_codex_read_only_and_failed_turn(main_window, fake_codex, qtbot, tmp_path):
+    w = main_window
+    w.code.open_folder(str(tmp_path))
+    p = w.agents.panel
+    p.provider = fake_codex
+    p.mode_combo.clear()
+    p.mode_combo.addItem("ro", "read-only")
+    assert p.send("write blocked.txt nope")
+    wait_done(qtbot, p)
+    assert not (tmp_path / "blocked.txt").exists() and "Access is denied" in p.log_text()
+    assert p.send("fail")
+    wait_done(qtbot, p)
+    assert "usage limit reached" in p.log_text()
+    w.code.close_folder()
+
+
+def test_provider_switch_keeps_separate_settings(main_window):
+    p = main_window.agents.panel
+    assert p.set_provider("codex")
+    assert p.provider is codex and [p.mode_combo.itemData(k) for k in range(p.mode_combo.count())] == \
+        ["workspace-write", "read-only"]
+    p.mode_combo.setCurrentIndex(1)
+    assert p.set_provider("claude")
+    assert p.mode == "default"
+    assert p.set_provider("codex")
+    assert p.mode == "read-only"           # режим запомнен для каждого поставщика
+    assert not p.set_provider("unknown")
+    p.set_provider("claude")
+
+
+def test_posix_stop_timers_die_with_the_run(app, qtbot, monkeypatch):
+    """Таймеры эскалации остановки (POSIX) не срабатывают после удаления хода (ошибка CI Linux)."""
+    from dkpreadeditor.agents import run as run_mod
+    monkeypatch.setattr(run_mod, "STOP_TERM_MS", 150)
+    monkeypatch.setattr(run_mod, "STOP_KILL_MS", 300)
+    monkeypatch.setattr(run_mod.sys, "platform", "linux")
+    monkeypatch.setattr(run_mod.os, "kill", lambda pid, sig: None)
+    prov = types.SimpleNamespace(command=lambda exe, opts, approval: (
+        [sys.executable, "-c", "import time; time.sleep(30)"], ""), parse=lambda line: [])
+    r = run_mod.AgentRun(prov, sys.executable, RunOptions("x", os.getcwd()))
+    assert r.start() and r.running
+    assert r.stop()
+    r.proc.kill()
+    r.proc.waitForFinished(5000)
+    r.deleteLater()
+    qtbot.wait(600)   # исключение в таймере провалило бы тест (pytest-qt ловит ошибки цикла событий)
