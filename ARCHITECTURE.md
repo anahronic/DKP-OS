@@ -241,4 +241,8 @@ MainWindow.open_path(path)
 * [План интеграции CE](docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md),
   [план интеграции ACE](docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md)
 * [Изменения дорожной карты A/B/C](docs/architecture/integration/ROADMAP_ADJUSTMENTS.md)
-* [Требования к DKP-CE для Z.ai](docs/architecture/integration/ZAI_COMPATIBILITY_REQUIREMENTS.md)
+* [Требования совместимости к DKP-CE — основа интеграционного чек-листа](docs/architecture/integration/ZAI_COMPATIBILITY_REQUIREMENTS.md)
+* DKP-CE v0.2.0 (S-19, D-061): [изменения и их влияние](docs/architecture/integration/DKP_CE_V020_DELTA_REVIEW.md),
+  [исходный артефакт](docs/architecture/integration/DKP_CE_SOURCE_ARTIFACTS.md),
+  [открытые задачи](docs/architecture/integration/DKP_CE_OPEN_ISSUES.md). Фасад `HostServices` и подфаза 2M
+  одобрены координатором; интеграция CE — после основной дорожной карты и решения владельца.

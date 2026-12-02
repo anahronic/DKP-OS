@@ -50,6 +50,7 @@
 | `DKP-INFRA-006` | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-ARCH-002` | Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS | Claude Code | HIGH | **UNDER_REVIEW** |
+| `DKP-ARCH-003` | DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues | Claude Code | HIGH | **UNDER_REVIEW** |
 
 ### Подзадачи `DKP-DEV-002`
 
@@ -69,6 +70,7 @@
 | `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | APPROVED |
 | `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
 | `DKP-DEV-002.14` | External changes of open files (coordinator decision D-051) | IMPLEMENTED |
+| `DKP-DEV-002.15` | 2M Core contracts v1 (A1-A9, HostServices) | APPROVED |
 
 ## Блокирующие проблемы
 

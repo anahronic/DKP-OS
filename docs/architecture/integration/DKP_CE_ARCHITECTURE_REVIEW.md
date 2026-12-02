@@ -8,7 +8,7 @@
 | Предмет | `DKP-CE_IMPLEMENTATION_v0.1.0.zip` (Z.ai, 165 файлов, ≈13 200 строк Python; SHA-256 архива см. §1), `DKP-CE_ROADMAP_v0.1`, `DKP-ACE_ROADMAP_v0.1`, ТЗ `DKP-CE-DEV-001` |
 | База DKP-OS | ветка `phase-2-code-studio`, коммит `0714394` (Phase 2: Code Studio, терминал, агенты, Git) |
 | Метод | **только статический анализ.** Код Z.ai не запускался, установочные сценарии не выполнялись, архив не изменялся и в рабочую среду не подключался |
-| Статус | на рассмотрении координатора |
+| Статус | рассмотрен координатором (S-19); выводы сохраняются. Изменения версии 0.2.0 — [DKP_CE_V020_DELTA_REVIEW](DKP_CE_V020_DELTA_REVIEW.md), открытые задачи — [DKP_CE_OPEN_ISSUES](DKP_CE_OPEN_ISSUES.md) |
 
 Связанные документы: [DKP_CORE_CONTRACTS](DKP_CORE_CONTRACTS.md) ·
 [DKP_INTEGRATION_MATRIX](DKP_INTEGRATION_MATRIX.md) · [DKP_CE_INTEGRATION_PLAN](DKP_CE_INTEGRATION_PLAN.md) ·
