@@ -1,10 +1,14 @@
 # SPDX-FileCopyrightText: 2026 DKP OS contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Мост подтверждений: локальный TCP-сервер (только 127.0.0.1) для MCP-сервера ``approval_server.py``.
+"""Мост агента: локальный TCP-сервер (только 127.0.0.1) для MCP-серверов ``approval_server.py``
+(подтверждения) и ``mcp_server.py`` (инструменты DKP OS, 2H).
 
-Каждый запрос — одна строка JSON ``{"token", "request": {"tool_name", "input", "tool_use_id"}}``;
-ответ — одна строка ``{"behavior": "allow"|"deny", ...}``. Запрос без верного одноразового токена
-отклоняется сразу. Если соединение закрыто до ответа (агент остановлен), запрос считается отменённым.
+Каждый запрос — одна строка JSON с одноразовым токеном; ответ — одна строка JSON:
+* подтверждение: ``{"token", "request": {"tool_name", "input", "tool_use_id"}}`` →
+  ``{"behavior": "allow"|"deny", ...}``;
+* инструмент: ``{"token", "agent", "op": "list"|"call"|"cancel", ...}`` → ответ ``agents/tools.py``.
+Запрос без верного токена отклоняется сразу. Если соединение закрыто до ответа (агент остановлен),
+запрос считается отменённым.
 """
 from __future__ import annotations
 
@@ -21,6 +25,7 @@ from .events import ApprovalEndpoint
 
 MAX_REQUEST_BYTES = 8 << 20
 SERVER_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "approval_server.py")
+TOOLS_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mcp_server.py")
 
 
 def console_python():
@@ -68,10 +73,40 @@ class ApprovalRequest:
         return True
 
 
+class ToolCall:
+    """Операция MCP-сервера инструментов: ``op`` — list, call или cancel."""
+
+    def __init__(self, bridge, sock, msg):
+        self.bridge = bridge
+        self.sock = sock
+        self.op = str(msg.get("op") or "")
+        self.agent = str(msg.get("agent") or "agent")[:64]
+        self.name = str(msg.get("name") or "")
+        self.arguments = msg.get("arguments") if isinstance(msg.get("arguments"), dict) else {}
+        self.request_id = str(msg.get("request_id") or "")
+        self.answered = False
+        self.cancelled = False
+
+    def reply(self, answer: dict):
+        if self.answered or self.cancelled:
+            return False
+        self.answered = True
+        try:
+            self.sock.write((json.dumps(answer, ensure_ascii=False, default=str) + "\n").encode("utf-8"))
+            self.sock.flush()
+            self.sock.disconnectFromHost()
+        except RuntimeError:
+            pass
+        self.bridge._forget(self)
+        return True
+
+
 class ApprovalBridge(QObject):
     requested = Signal(object)   # ApprovalRequest
     resolved = Signal(object)    # ответ дан
     cancelled = Signal(object)   # соединение закрыто до ответа
+    tool_request = Signal(object)    # ToolCall (MCP-сервер инструментов DKP OS)
+    tool_cancelled = Signal(object)  # соединение вызова инструмента закрыто до ответа
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -87,8 +122,10 @@ class ApprovalBridge(QObject):
     def port(self):
         return self.server.serverPort()
 
-    def endpoint(self):
-        return ApprovalEndpoint(self.port, self.token, console_python(), SERVER_SCRIPT)
+    def endpoint(self, tools=False):
+        """Куда агенту обращаться; ``tools`` — подключить и MCP-сервер инструментов DKP OS."""
+        return ApprovalEndpoint(self.port, self.token, console_python(), SERVER_SCRIPT,
+                                TOOLS_SCRIPT if tools else "")
 
     def _accept(self):
         while self.server.hasPendingConnections():
@@ -113,8 +150,14 @@ class ApprovalBridge(QObject):
             sock.abort()
             return
         if not isinstance(msg, dict) or not hmac.compare_digest(str(msg.get("token", "")), self.token):
-            sock.write(b'{"behavior": "deny", "message": "invalid token"}\n')
+            sock.write(b'{"behavior": "deny", "ok": false, "error": {"code": "permission_denied", '
+                       b'"message": "invalid token"}, "message": "invalid token"}\n')
             sock.disconnectFromHost()
+            return
+        if "op" in msg:
+            call = ToolCall(self, sock, msg)
+            self.pending.append(call)
+            self.tool_request.emit(call)
             return
         req = ApprovalRequest(self, sock, msg.get("request") if isinstance(msg.get("request"), dict) else {})
         self.pending.append(req)
@@ -125,7 +168,7 @@ class ApprovalBridge(QObject):
             if req.sock is sock and not req.answered:
                 req.cancelled = True
                 self._forget(req)
-                self.cancelled.emit(req)
+                (self.tool_cancelled if isinstance(req, ToolCall) else self.cancelled).emit(req)
         self._bufs.pop(id(sock), None)
         sock.deleteLater()
 
@@ -135,7 +178,10 @@ class ApprovalBridge(QObject):
 
     def deny_all(self, message="Остановлено пользователем."):
         for req in list(self.pending):
-            req.deny(message)
+            if isinstance(req, ToolCall):
+                req.reply({"ok": False, "error": {"code": "cancelled", "message": message}})
+            else:
+                req.deny(message)
 
     def close(self):
         self.deny_all()

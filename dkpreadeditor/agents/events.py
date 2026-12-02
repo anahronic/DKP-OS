@@ -47,8 +47,10 @@ class RunOptions:
 
 @dataclass
 class ApprovalEndpoint:
-    """Куда адаптер направляет запросы подтверждений (локальный мост DKP OS)."""
+    """Куда адаптер направляет запросы подтверждений (локальный мост DKP OS). ``tools_script`` — MCP-сервер
+    инструментов DKP OS (2H); пусто — инструменты агенту не подключаются."""
     port: int
     token: str
     python: str
     server_script: str
+    tools_script: str = ""

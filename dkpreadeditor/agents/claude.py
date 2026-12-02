@@ -55,10 +55,18 @@ def version(exe=None):
     return out.stdout.strip()
 
 
+TOOLS_SERVER = "dkp_os"           # MCP-сервер инструментов DKP OS (agents/mcp_server.py)
+TOOLS_PREFIX = f"mcp__{TOOLS_SERVER}__"
+
+
 def mcp_config(approval: ApprovalEndpoint):
-    return {"mcpServers": {SERVER_NAME: {
-        "type": "stdio", "command": approval.python, "args": ["-I", approval.server_script],
-        "env": {"DKP_APPROVAL_PORT": str(approval.port), "DKP_APPROVAL_TOKEN": approval.token}}}}
+    env = {"DKP_APPROVAL_PORT": str(approval.port), "DKP_APPROVAL_TOKEN": approval.token}
+    servers = {SERVER_NAME: {"type": "stdio", "command": approval.python, "args": ["-I", approval.server_script],
+                             "env": env}}
+    if approval.tools_script:
+        servers[TOOLS_SERVER] = {"type": "stdio", "command": approval.python, "args": ["-I", approval.tools_script],
+                                 "env": {**env, "DKP_MCP_AGENT": "claude"}}
+    return {"mcpServers": servers}
 
 
 def command(exe, opts: RunOptions, approval: ApprovalEndpoint | None):

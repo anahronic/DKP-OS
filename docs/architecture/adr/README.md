@@ -22,3 +22,4 @@
 | [0013](0013-code-editor.md) | Редактор Code Studio: QPlainTextEdit + Pygments; Monaco — возможная замена | Claude Code | ACCEPTED (обратимое, Phase 2) |
 | [0014](0014-terminal.md) | Встроенный терминал: ConPTY/PTY + модель экрана pyte + свой разборщик VT | Claude Code | ACCEPTED (обратимое, Phase 2) |
 | [0015](0015-agent-integration.md) | ИИ-агенты: официальный CLI (stream-json) + MCP-сервер подтверждений DKP OS | Claude Code | ACCEPTED (обратимое, Phase 2) |
+| [0016](0016-mcp-over-command-registry.md) | Инструменты DKP OS для агентов: MCP поверх реестра команд | Claude Code | ACCEPTED (обратимое, Phase 2, S-21 §5) |

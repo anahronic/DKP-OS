@@ -158,7 +158,7 @@ dkpreadeditor/
 dkpreadeditor/
   core/         без Qt: events · commands (+schema) · formats · handlers · tabs · permissions ·
                 platform · project · safefile · autosave (сроки, S-15) · recovery (черновики) ·
-                diskstate (версия файла на диске: внешние изменения) · jsonframes (кадры Content-Length для LSP и DAP)
+                diskstate (версия файла на диске: внешние изменения) · jsonframes (кадры Content-Length для LSP и DAP) · components (внешние компоненты отдельного процесса)
   shell/        commands_ui (меню ↔ команды) · palette · workspace (панели, журнал, сеанс) ·
                 contextual (контекстные панели студий) · autosave_ui (счётчик, автосохранение, восстановление) ·
                 diskwatch (сверка открытых файлов с диском)
@@ -168,7 +168,7 @@ dkpreadeditor/
                 git/ (repo — вызовы git без Qt, panel — панель «Git») · debug/ (dap — сеанс DAP, адаптер — отдельный процесс; panel — панель «Отладка»)
   agents/       ИИ-агенты (ADR-0015): events (события без поставщика) · claude (адаптер CLI) ·
                 approval_server (MCP-сервер подтверждений, отдельный процесс) · bridge (локальный мост) ·
-                run (ход агента, QProcess) · changes (предпросмотр, изменения, отмена) · panel
+                run (ход агента, QProcess) · changes (предпросмотр, изменения, отмена) · panel · mcp_server (MCP-сервер инструментов DKP OS, отдельный процесс) · tools (исполнение инструментов: права, подтверждение, аудит — ADR-0016)
   pdfengine.py  фасад PyMuPDF (ADR-0007)
   mainwindow.py оболочка: окно, меню, общая панель, вкладки, история/автосохранение, справка (~1600 строк)
   doctab, canvas, dialogs, digsig — вкладка и холст PDF; texttab, officeio — документы и текст;

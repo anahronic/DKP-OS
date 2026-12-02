@@ -59,7 +59,24 @@ def describe_tool(name, inp):
     return _exec.describe_tool(name, inp)
 
 
-def create_run(exe, opts, parent=None, argv=None, env=None):
+def mcp_args(tools):
+    """Переопределения конфигурации Codex (``-c ключ=значение`` в TOML): MCP-сервер инструментов DKP OS.
+    Строки JSON без экранирования не-ASCII — допустимые базовые строки TOML."""
+    if tools is None or not tools.tools_script:
+        return []
+
+    def s(v):
+        return json.dumps(str(v), ensure_ascii=False)
+    env = (f"{{DKP_APPROVAL_PORT={s(tools.port)},DKP_APPROVAL_TOKEN={s(tools.token)},"
+           f"DKP_MCP_AGENT={s('codex')}}}")
+    return ["-c", f"mcp_servers.dkp_os.command={s(tools.python)}",
+            "-c", f"mcp_servers.dkp_os.args=[{s('-I')},{s(tools.tools_script)}]",
+            "-c", f"mcp_servers.dkp_os.env={env}"]
+
+
+def create_run(exe, opts, parent=None, argv=None, env=None, tools=None):
+    if argv is None and tools is not None:
+        argv = [*launcher(exe), "app-server", *mcp_args(tools)]
     return CodexAppRun(exe, opts, parent=parent, argv=argv, env=env)
 
 

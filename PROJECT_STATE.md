@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Phase 2 (S-21 §8): MCP over the Command Registry (2H) -> core contracts v1 (2M) -> self-development (2J) -> real Claude Code/Codex integration tests -> full Phase 2 audit -> release candidate.
+**Следующее действие:** Phase 2 (S-21 §8): core contracts v1 (2M) -> self-development (2J) -> real Claude Code/Codex integration tests (incl. Codex MCP) -> full Phase 2 audit -> release candidate.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -61,7 +61,7 @@
 | `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | IMPLEMENTED |
 | `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | IMPLEMENTED |
 | `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | IMPLEMENTED |
-| `DKP-DEV-002.08` | 2H MCP over the Command Registry | APPROVED |
+| `DKP-DEV-002.08` | 2H MCP over the Command Registry | IMPLEMENTED |
 | `DKP-DEV-002.09` | 2I Agent security | IN_PROGRESS |
 | `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | APPROVED |
 | `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | APPROVED |

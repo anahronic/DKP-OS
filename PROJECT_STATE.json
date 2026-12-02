@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 (S-21 §8): MCP over the Command Registry (2H) -> core contracts v1 (2M) -> self-development (2J) -> real Claude Code/Codex integration tests -> full Phase 2 audit -> release candidate.",
+  "next_action": "Phase 2 (S-21 §8): core contracts v1 (2M) -> self-development (2J) -> real Claude Code/Codex integration tests (incl. Codex MCP) -> full Phase 2 audit -> release candidate.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -442,8 +442,8 @@
         {
           "id": "DKP-DEV-002.08",
           "title": "2H MCP over the Command Registry",
-          "status": "APPROVED",
-          "note": "S-21 §5: only registered commands; permission check right before execution, no bypass of the Permission Manager; side effects marked; dangerous operations confirmed; parameter validation; cancellation; result size limits; secrets protected; audit. debug.evaluate is not a safe read"
+          "status": "IMPLEMENTED",
+          "note": "MCP over the Command Registry (ADR-0016, D-063): stdio server dkp_os forwards to DKP OS; ToolHost executes registered commands only; levels off (default) / read / full; permission re-checked right before execution; write/exec/net/dangerous confirmed per call; schema validation; cancellation; 64k result limit; secrets redacted; audit in the agent journal; debug.evaluate = exec+dangerous. Verified with the real Claude Code (haiku). Codex path tested for format only (KL-036)"
         },
         {
           "id": "DKP-DEV-002.09",

@@ -21,6 +21,7 @@ from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtWidgets import QMessageBox
 
 from ...core import components
+from ...core.commands import REGISTRY
 from ...core.schema import object_schema
 from ...i18n import _t
 from ...shell.commands_ui import ensure_command
@@ -431,10 +432,13 @@ class DebugStudio:
         ensure_command("debug.state", _t("Состояние отладки"), lambda mw, p: mw.debug.state_dict(),
                        permissions={"read"}, category="Debug", result={"type": "object"},
                        description=_t("Состояние, место остановки, стек вызовов, переменные, точки останова"))
+        REGISTRY.set_context("debug.paused", lambda: bool(getattr(
+            getattr(REGISTRY.services.get("main_window"), "debug", None), "paused", False)))
         ensure_command("debug.evaluate", _t("Вычислить выражение в отлаживаемой программе"),
-                       lambda mw, p: mw.debug.evaluate_sync(p["expression"]), permissions={"exec"},
-                       category="Debug", result={"type": "string"},
-                       side_effects=_t("выполняет код в отлаживаемой программе"),
+                       lambda mw, p: mw.debug.evaluate_sync(p["expression"]), permissions={"exec", "dangerous"},
+                       category="Debug", result={"type": "string"}, context=("debug.paused",),
+                       side_effects=_t("выполняет произвольный код в отлаживаемой программе и может изменить её "
+                                       "состояние"),
                        params=object_schema({"expression": {"type": "string", "minLength": 1}},
                                             required=["expression"]))
         m = menubar.addMenu(_t("&Отладка"))

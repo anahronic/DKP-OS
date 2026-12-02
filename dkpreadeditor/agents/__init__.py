@@ -17,14 +17,19 @@ from __future__ import annotations
 import json
 import os
 
+import html
+
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import QMessageBox
 
 from ..core.schema import object_schema
 from ..i18n import _t
 from ..shell.commands_ui import ensure_command
-from ..utils import APP_NAME
+from ..utils import APP_NAME, settings
 from .panel import AgentPanel
+from .tools import LEVELS as TOOL_LEVELS
+from .tools import level as tools_level
 
 __all__ = ["AgentStudio", "AgentPanel"]
 
@@ -150,4 +155,30 @@ class AgentStudio:
                   self.act_claude_term,
                   self.act_claude_cont, self.act_codex_term):
             m.addSeparator() if a is None else m.addAction(a)
+        # инструменты DKP OS для агента (MCP, 2H): по умолчанию выключены
+        sub = m.addMenu(_t("Инструменты DKP OS для агента"))
+        group = QActionGroup(sub)
+        self.act_tools = {}
+        for lvl, title in (("off", _t("Выключены")),
+                           ("read", _t("Только чтение (состояние Git, ошибки кода, отладка)")),
+                           ("full", _t("Чтение и изменения (каждое изменение — с подтверждения)"))):
+            a = A(title, None, cmd=f"agent.tools_{lvl}", perms={"ui"},
+                  run=lambda mw, p, v=lvl: mw.agents.set_tools_level(v))
+            a.setCheckable(True)
+            group.addAction(a)
+            sub.addAction(a)
+            self.act_tools[lvl] = a
+        self.act_tools[tools_level()].setChecked(True)
         return m
+
+    def set_tools_level(self, lvl):
+        """Уровень доступа агента к командам DKP OS; действует для новых заданий агента, а понижение —
+        сразу (DKP OS проверяет уровень при каждом вызове)."""
+        if lvl not in TOOL_LEVELS:
+            return False
+        settings().setValue("agents/dkp_tools", lvl)
+        self.act_tools[lvl].setChecked(True)
+        self.panel.journal.write("tools_level", actor="user", level=lvl)
+        self.panel.note(html.escape(_t("Инструменты DKP OS для агента: ") + self.act_tools[lvl].text() +
+                                    _t(" (для следующего задания)")))
+        return True

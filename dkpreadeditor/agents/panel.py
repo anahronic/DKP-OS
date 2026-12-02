@@ -20,6 +20,8 @@ from ..utils import APP_NAME, data_dir, settings
 from . import claude, codex_app, policy
 from .bridge import ApprovalBridge
 from .changes import ChangeTracker, edit_paths, preview_diff
+from .claude import TOOLS_PREFIX
+from .tools import ToolHost
 from .journal import AgentJournal
 from .events import DENIED, ERROR, INFO, LIMITS, RESULT, RETRY, SESSION, TEXT, TOOL, TOOL_RESULT, RunOptions
 from .run import AgentRun
@@ -48,8 +50,9 @@ class ApprovalCard(QFrame):
         self.setStyleSheet("ApprovalCard { border: 2px solid #e0a000; border-radius: 4px; }")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
+        what = getattr(req, "description", None) or panel.provider.describe_tool(req.tool_name, req.input)
         title = QLabel(f"<b>{html.escape(panel.provider.NAME)} {_t('просит разрешение')}:</b> "
-                       f"{html.escape(panel.provider.describe_tool(req.tool_name, req.input))}")
+                       f"{html.escape(what)}")
         title.setWordWrap(True)
         lay.addWidget(title)
         self.risk = panel.assess(req)
@@ -225,6 +228,7 @@ class AgentPanel(QDockWidget):
         self.setObjectName("dock.agent")
         self.provider = claude
         self.bridge = None
+        self.tools = ToolHost(self)     # инструменты DKP OS для агента (MCP, 2H)
         self.run = None
         self.session_id = None
         self.tracker = None
@@ -476,22 +480,20 @@ class AgentPanel(QDockWidget):
             self.note(html.escape(_t("В этой же папке в терминале работает: ") + ", ".join(others) + ". " +
                                   _t("Одновременные правки одного файла могут затереть друг друга; перед ходом "
                                      "сделан снимок папки, его можно откатить.")), "#e0a000")
-        if self.bridge is None:
-            self.bridge = ApprovalBridge(self)
-            self.bridge.requested.connect(self._on_request)
-            self.bridge.cancelled.connect(self._drop_card)
-            self.bridge.resolved.connect(self._drop_card)
+        self.ensure_bridge()
         opts = RunOptions(prompt=prompt, cwd=cwd, mode=self.mode, model=self.model, resume=self.session_id or "",
                           max_turns=settings().value("agents/max_turns", 0, type=int),
                           max_budget_usd=settings().value("agents/max_budget_usd", 0.0, type=float),
                           user_mcp=settings().value("agents/user_mcp", False, type=bool))
+        tools = self.bridge.endpoint(tools=True) if self.tools.enabled else None
         if getattr(self.provider, "SERVER", False):
-            self.run = self.provider.create_run(exe, opts, parent=self)
+            self.run = self.provider.create_run(exe, opts, parent=self, **({"tools": tools} if tools else {}))
             self.run.requested.connect(self._on_request)
             self.run.cancelled.connect(self._drop_card)
             self.run.resolved.connect(self._drop_card)
         else:
-            approval = self.bridge.endpoint() if getattr(self.provider, "APPROVALS", True) else None
+            approval = (self.bridge.endpoint(tools=self.tools.enabled) if getattr(self.provider, "APPROVALS", True)
+                        else None)
             self.run = AgentRun(self.provider, exe, opts, approval=approval, parent=self)
         self.journal.write("run_start", provider=self.provider.ID, cwd=cwd, prompt=prompt, mode=opts.mode,
                            model=opts.model, resume=opts.resume,
@@ -508,6 +510,17 @@ class AgentPanel(QDockWidget):
             self.run = None
         self.refresh_state()
         return started
+
+    def ensure_bridge(self):
+        """Локальный мост для MCP-серверов агента (подтверждения и инструменты DKP OS)."""
+        if self.bridge is None:
+            self.bridge = ApprovalBridge(self)
+            self.bridge.requested.connect(self._on_request)
+            self.bridge.cancelled.connect(self._drop_card)
+            self.bridge.resolved.connect(self._drop_card)
+            self.bridge.tool_request.connect(self.tools.handle)
+            self.bridge.tool_cancelled.connect(self.tools.dropped)
+        return self.bridge
 
     def stop(self):
         if not self.running:
@@ -659,7 +672,8 @@ class AgentPanel(QDockWidget):
         return _t("Разрешать этот инструмент в этом разговоре")
 
     def assess(self, req):
-        return policy.assess(req.tool_name, req.input, self.cwd())
+        own = getattr(req, "risk", None)        # инструмент DKP OS оценивает риск сам (права команды)
+        return own if own is not None else policy.assess(req.tool_name, req.input, self.cwd())
 
     def unsaved_tabs(self, req):
         """Вкладки с несохранёнными правками файлов, которые меняет запрос."""
@@ -685,6 +699,12 @@ class AgentPanel(QDockWidget):
                 and os.path.normcase(os.path.abspath(v.cwd)) == key]
 
     def _on_request(self, req):
+        if str(req.tool_name).startswith(TOOLS_PREFIX):
+            # инструмент DKP OS: решение принимает сама DKP OS при исполнении (agents/tools.py) —
+            # права, подтверждение операций с побочными эффектами, аудит; двойной вопрос не нужен
+            self.journal.write("approval", provider=self.provider.ID, tool=req.tool_name, decision="host_enforced")
+            req.allow()
+            return
         risk = self.assess(req)
         self.journal.write("approval_request", provider=self.provider.ID, tool=req.tool_name, input=req.input,
                            risk=risk.reasons)

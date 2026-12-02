@@ -123,7 +123,7 @@
 | `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | IMPLEMENTED |
 | `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | IMPLEMENTED |
 | `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | IMPLEMENTED |
-| `DKP-DEV-002.08` | 2H MCP over the Command Registry | APPROVED |
+| `DKP-DEV-002.08` | 2H MCP over the Command Registry | IMPLEMENTED |
 | `DKP-DEV-002.09` | 2I Agent security | IN_PROGRESS |
 | `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | APPROVED |
 | `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | APPROVED |
