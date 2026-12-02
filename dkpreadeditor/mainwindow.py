@@ -657,6 +657,8 @@ class MainWindow(QMainWindow):
 
     def _tab_changed(self, _):
         self._sync_toolbars()
+        if hasattr(self, "debug"):
+            self.debug.update_actions()  # F5/F9 отладки — только во вкладке кода
         if hasattr(self, "autosaver"):
             self.autosaver.refresh()  # счётчик показывает состояние текущего документа
         if hasattr(self, "diskwatch") and self.tabs.currentWidget() is not None:

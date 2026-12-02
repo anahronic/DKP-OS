@@ -25,6 +25,15 @@ def open_code(main_window, path, text):
     return main_window.code.open_file(str(path))
 
 
+def wait_debug(qtbot, d, pred, what):
+    """Дождаться состояния отладки; при тайм-ауте — состояние и вывод для диагностики."""
+    try:
+        qtbot.waitUntil(lambda: bool(pred()), timeout=WAIT)
+    except Exception as e:  # noqa: BLE001 — TimeoutError pytest-qt
+        raise AssertionError(f"{what}: {d.state_dict()} reason={d.stop_reason!r} "
+                             f"console={d.panel.console.toPlainText()[-800:]!r}") from e
+
+
 def test_debugpy_is_never_imported_into_dkp_os():
     """pydevd внутри debugpy — EPL-1.0 (несовместима с GPL при связывании): только отдельный процесс."""
     for py in (ROOT / "dkpreadeditor").rglob("*.py"):
@@ -85,7 +94,7 @@ def test_session_breakpoint_stack_variables_evaluate_steps(main_window, tmp_path
     d.set_breakpoint(str(p), 2)
     assert tab.editor.breakpoint_lines() == [2]
     assert REGISTRY.execute("debug.start") is True                       # F5
-    qtbot.waitUntil(lambda: d.paused and d.location is not None, timeout=WAIT)
+    wait_debug(qtbot, d, lambda: d.paused and d.location and tab.editor.exec_line == 1, "breakpoint")
     st = REGISTRY.execute("debug.state")
     assert st["state"] == "paused" and st["reason"] == "breakpoint"
     assert st["location"]["line"] == 2 and Path(st["location"]["path"]).name == "prog.py"
@@ -98,12 +107,13 @@ def test_session_breakpoint_stack_variables_evaluate_steps(main_window, tmp_path
     qtbot.waitUntil(lambda: d.panel.vars.topLevelItemCount() >= 1, timeout=WAIT)
 
     assert REGISTRY.execute("debug.step_over") is True                   # F10
-    qtbot.waitUntil(lambda: d.paused and d.location and d.location[1] == 3, timeout=WAIT)
+    wait_debug(qtbot, d, lambda: d.paused and d.location and d.location[1] == 3 and tab.editor.exec_line == 2,
+               "step over")
     assert REGISTRY.execute("debug.step_out") is True                    # Shift+F11
-    qtbot.waitUntil(lambda: d.paused and d.location and d.location[1] == 5, timeout=WAIT)
-    assert tab.editor.exec_line == 4
+    wait_debug(qtbot, d, lambda: d.paused and d.location and d.location[1] == 5 and tab.editor.exec_line == 4,
+               "step out")
     assert REGISTRY.execute("debug.start") is True                       # F5 на паузе — продолжить
-    qtbot.waitUntil(lambda: d.session is None, timeout=WAIT)
+    wait_debug(qtbot, d, lambda: d.session is None, "finish")
     assert "result 5" in d.panel.console.toPlainText()
     assert d.exit_code == 0 and tab.editor.exec_line is None
     assert QKeySequence("F11") in main_window.act_fullscreen.shortcuts()
@@ -116,7 +126,7 @@ def test_uncaught_exception_and_stop_running_program(main_window, tmp_path, qtbo
     p = tmp_path / "boom.py"
     open_code(main_window, p, "x = 1\nraise ValueError('boom')\n")
     assert d.start(str(p))
-    qtbot.waitUntil(lambda: d.paused and d.location is not None, timeout=WAIT)
+    wait_debug(qtbot, d, lambda: d.paused and d.location is not None, "exception")
     assert d.stop_reason == "exception" and d.location[1] == 2
     assert "boom" in d.panel.console.toPlainText() or "boom" in d.panel.status.text()
     assert REGISTRY.execute("debug.stop") is True                        # Shift+F5

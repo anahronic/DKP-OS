@@ -80,8 +80,10 @@ class DebugPanel(QDockWidget):
         self.stack.blockSignals(False)
 
     def show_scopes(self, scopes, gen):
+        """Показать области переменных кадра; вернуть новое поколение (None — ответ устарел)."""
         if gen != self.generation:
-            return
+            return None
+        self.generation += 1             # ответы для удаляемых строк дерева больше не принимаются
         self.vars.clear()
         for k, sc in enumerate(scopes):
             it = QTreeWidgetItem([sc.get("name", ""), "", ""])
@@ -91,6 +93,7 @@ class DebugPanel(QDockWidget):
             self.vars.addTopLevelItem(it)
             if k == 0 and not sc.get("expensive"):
                 it.setExpanded(True)            # локальные переменные — сразу
+        return self.generation
 
     def _expand(self, item):
         if item.data(0, LOADED_ROLE):

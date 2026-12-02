@@ -70,7 +70,8 @@ class DebugStudio:
         if term is not None:
             window.tabifyDockWidget(term, self.panel)
         self.panel.hide()
-        window.tabs.currentChanged.connect(lambda _i: self.update_actions())
+        # смена вкладки → update_actions вызывает MainWindow._tab_changed: связанный метод окна PySide
+        # не вызывает, когда окно уже разрушается (lambda вызвалась бы и обратилась к удалённым вкладкам)
 
     # ------------------------------------------------------------------ состояние
     @property
@@ -313,6 +314,7 @@ class DebugStudio:
             except RuntimeError:
                 pass
             self._exec_tab = None
+        self.location = None             # кадр без файла (встроенный код) — места в редакторе нет
         if path and os.path.isfile(path):
             self.location = (os.path.abspath(path), line)
             tab = self.win.code.open_file(path)
@@ -323,12 +325,12 @@ class DebugStudio:
         gen = self.panel.generation
 
         def got_scopes(scopes):
-            if gen != self.panel.generation:
+            now = self.panel.show_scopes(scopes, gen)
+            if now is None or self.session is None:
                 return
-            self.panel.show_scopes(scopes, gen)
             if scopes and scopes[0].get("variablesReference"):
                 self.session.variables(scopes[0]["variablesReference"],
-                                       lambda vs: gen == self.panel.generation and setattr(self, "variables", vs))
+                                       lambda vs: now == self.panel.generation and setattr(self, "variables", vs))
         if self.frame_id is not None:
             self.session.scopes(self.frame_id, got_scopes)
         return True
