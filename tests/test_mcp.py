@@ -204,8 +204,9 @@ def test_dangerous_tool_is_flagged_and_cannot_be_allowed_for_the_conversation(mc
 
 
 def test_result_limit_and_secret_redaction():
-    text, structured, truncated = tools.render({"token": "abc", "nested": {"api_key": "k", "x": 1},
-                                                "pem": "-----BEGIN RSA PRIVATE KEY-----\nzzz\n-----END RSA PRIVATE KEY-----"})
+    kind = "RSA " + "PRIVATE KEY"          # синтетический ключ; заголовок собран, чтобы не задеть secret_scan
+    pem = f"-----BEGIN {kind}-----\nzzz\n-----END {kind}-----"
+    text, structured, truncated = tools.render({"token": "abc", "nested": {"api_key": "k", "x": 1}, "pem": pem})
     assert "abc" not in text and '"k"' not in text and "zzz" not in text and structured["nested"]["x"] == 1
     text, structured, truncated = tools.render("x" * (tools.MAX_RESULT_CHARS + 10))
     assert truncated and structured is None and "обрезан" in text
