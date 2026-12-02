@@ -888,7 +888,68 @@ CODE_STUDIO = {  # Code Studio (Phase 2)
 }
 STRINGS.update({k: v for k, v in CODE_STUDIO.items() if k not in STRINGS})
 
+TERMINAL = {  # встроенный терминал и внешние изменения файлов (Phase 2)
+    '&Терминал': '&Terminal',
+    'Терминал': 'Terminal',
+    'Новый терминал': 'New terminal',
+    'Новый терминал с оболочкой': 'New terminal with shell',
+    'Показать или скрыть терминал': 'Show or hide terminal',
+    'Прервать (Ctrl+C)': 'Interrupt (Ctrl+C)',
+    'Завершить процесс терминала': 'Kill terminal process',
+    'Очистить терминал': 'Clear terminal',
+    'Выполнить команду в терминале': 'Run command in terminal',
+    'Открывает новый терминал и выполняет в нём команду оболочки': 'Opens a new terminal and runs a shell command in it',
+    'запускает процессы': 'starts processes',
+    'Новый терминал (выбор оболочки — стрелка)': 'New terminal (arrow: choose shell)',
+    'Завершить процесс': 'Kill process',
+    'Очистить': 'Clear',
+    'Оболочка по умолчанию': 'Default shell',
+    'Командная строка (cmd)': 'Command Prompt (cmd)',
+    'Не найдена командная оболочка.': 'No command shell found.',
+    'Не удалось запустить': 'Could not start',
+    'Программа не найдена': 'Program not found',
+    'завершён': 'exited',
+    'Процесс завершён': 'Process exited',
+    'код': 'code',
+    'Enter — запустить снова': 'Enter to restart',
+    'Копировать': 'Copy',
+    'Вставить': 'Paste',
+    'Выделить всё': 'Select all',
+    'Открыть: ': 'Open: ',
+    'Сравнить…': 'Compare…',
+    'Загрузить с диска': 'Load from disk',
+    'Оставить мою версию': 'Keep my version',
+    'удалён или перемещён': 'was deleted or moved',
+    'изменён другой программой (например, ИИ-агентом)': 'was changed by another program (for example, an AI agent)',
+    'на диске: ': 'on disk: ',
+    'в редакторе: ': 'in editor: ',
+    'Различия с файлом на диске: ': 'Differences with the file on disk: ',
+    'Файла на диске нет — сравнивать не с чем.': 'The file is not on disk — nothing to compare.',
+    'Не удалось перечитать файл: ': 'Could not re-read the file: ',
+    'файл изменён на диске другой программой — сравните версии':
+        'the file was changed on disk by another program — compare the versions',
+}
+STRINGS.update({k: v for k, v in TERMINAL.items() if k not in STRINGS})
+
 TEMPLATES = {
+    'В терминале «{0}» выполняется программа. Завершить её и закрыть терминал?':
+        'A program is running in terminal "{0}". Stop it and close the terminal?',
+    'В терминале выполняются программы: {0}.\nЗавершить их и выйти?': 'Programs are running in the terminal: {0}.\n'
+                                                                      'Stop them and quit?',
+    '«{0}» обновлён: файл изменён другой программой': '"{0}" reloaded: the file was changed by another program',
+    'Файл «{0}» {1} после того, как он был открыт или сохранён здесь.\n\n'
+    'Да — сохранить вашу версию поверх него; Нет — показать различия; Отмена — не сохранять.':
+        'The file "{0}" {1} after it was opened or saved here.\n\n'
+        'Yes — save your version over it; No — show the differences; Cancel — do not save.',
+    'Файл «{0}» удалён или перемещён на диске. Текст в редакторе сохранён; автосохранение этот файл не создаёт заново.':
+        'The file "{0}" was deleted or moved on disk. The text in the editor is kept; autosave does not recreate the file.',
+    'Файл «{0}» изменён на диске другой программой, а здесь есть несохранённые правки. Автосохранение его не '
+    'перезапишет: сравните версии и выберите нужную.':
+        'The file "{0}" was changed on disk by another program, and there are unsaved edits here. Autosave will not '
+        'overwrite it: compare the versions and choose one.',
+    'Файлы изменены на диске другой программой: {0}.\n\nДа — сохранить ваши версии поверх них; Нет — эти файлы не '
+    'сохранять.': 'Files were changed on disk by another program: {0}.\n\nYes — save your versions over them; '
+                  'No — do not save these files.',
     'Добавлено строк: {0}, удалено строк: {1}.': 'Lines added: {0}, removed: {1}.',
     'Папка проекта: {0}': 'Project folder: {0}',
     'Найдено: {0} в файлах: {1}': 'Found: {0} in files: {1}',

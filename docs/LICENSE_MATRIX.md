@@ -23,6 +23,9 @@
 | lxml | 6.1.3 | BSD-3-Clause (libxml2/libxslt — MIT) | импорт | да | да |
 | olefile | 0.47 | BSD-2-Clause | импорт | да | да |
 | Pygments | 2.21.0 | BSD-2-Clause | импорт (подсветка Code Studio, Phase 2) | да | да |
+| pyte | 0.8.2 | LGPL-3.0 | импорт (модель экрана терминала, ADR-0014) | да | да, по LGPL: модуль заменяем |
+| wcwidth | 0.9.5 | MIT | импорт (ширина символов терминала) | да | да |
+| pywinpty (содержит ConPTY/OpenConsole из Windows Terminal и winpty) | 3.1.2 | MIT (все части) | импорт и процесс-посредник ConPTY; только Windows | да | да |
 | Pillow | 12.3.0 | MIT-CMU (HPND) | импорт | да | да |
 | cryptography | 50.0.1 | Apache-2.0 / BSD-3-Clause | импорт | да | да |
 | Транзитивные: asn1crypto, oscrypto, attrs, tzlocal, uritools, python-barcode, fonttools, cffi, pycparser, idna | — | MIT / MIT-0 / BSD | импорт | да | да |
@@ -36,7 +39,7 @@
 
 **Инструменты разработки** (в дистрибутив не входят): pytest (MIT), pytest-qt (MIT), pytest-timeout
 (MIT), pip-licenses (MIT), Pygments (BSD-2), pluggy (MIT), iniconfig (MIT), packaging
-(Apache-2.0/BSD), colorama (BSD), prettytable (BSD), wcwidth (MIT).
+(Apache-2.0/BSD), colorama (BSD), prettytable (BSD).
 
 ## 2. Лицензионные конфликты
 

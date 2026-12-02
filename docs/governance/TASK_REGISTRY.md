@@ -110,13 +110,13 @@
 * **Коммиты:** —
 * **Тесты:** —
 * **Результаты проверки:** —
-* **Известные ограничения:** Blocked: explicit founder approval required (BLK-002)
+* **Известные ограничения:** —
 
 | Подзадача | Название | Статус |
 |-----------|----------|--------|
 | `DKP-DEV-002.01` | 2A IDE architecture research and editor ADR | IMPLEMENTED |
 | `DKP-DEV-002.02` | 2B Code Studio MVP | IN_PROGRESS |
-| `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | APPROVED |
+| `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | IN_PROGRESS |
 | `DKP-DEV-002.04` | 2D Language Intelligence (LSP; DAP design; Python debugging) | APPROVED |
 | `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | APPROVED |
 | `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | APPROVED |
@@ -127,6 +127,7 @@
 | `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | APPROVED |
 | `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | APPROVED |
 | `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
+| `DKP-DEV-002.14` | External changes of open files (coordinator decision D-051) | IMPLEMENTED |
 
 ## DKP-DEV-003
 

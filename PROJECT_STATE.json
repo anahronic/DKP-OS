@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2: integrated interactive terminal (2C part 1), then Claude Code (2E+2F), Codex (2G), Git/LSP. Code Studio MVP is on phase-2-code-studio.",
+  "next_action": "Phase 2: Claude Code integration (2E+2F) over the official CLI, then Codex (2G), Git/LSP. Code Studio, terminal and external-change sync are on phase-2-code-studio.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -395,9 +395,7 @@
       "commits": [],
       "tests": [],
       "verification": "",
-      "limitations": [
-        "Blocked: explicit founder approval required (BLK-002)"
-      ],
+      "limitations": [],
       "subtasks": [
         {
           "id": "DKP-DEV-002.01",
@@ -414,7 +412,8 @@
         {
           "id": "DKP-DEV-002.03",
           "title": "2C Terminal (ConPTY/PTY) and Git",
-          "status": "APPROVED"
+          "status": "IN_PROGRESS",
+          "note": "Part 1 done (ADR-0014): terminal panel, ConPTY/PTY, xterm emulation (colors, alternate screen, resize, Ctrl+C, bracketed paste, mouse, scrollback, file links); official Claude Code and Codex CLIs run in it. Left: Git (part 2)"
         },
         {
           "id": "DKP-DEV-002.04",
@@ -465,6 +464,12 @@
           "id": "DKP-DEV-002.13",
           "title": "Intelligent AutoSave and crash recovery (S-15)",
           "status": "IMPLEMENTED"
+        },
+        {
+          "id": "DKP-DEV-002.14",
+          "title": "External changes of open files (coordinator decision D-051)",
+          "status": "IMPLEMENTED",
+          "note": "Reload when unmodified; conflict bar (compare / load / keep mine); autosave never overwrites external changes; LaTeX per file (KL-030)"
         }
       ]
     },

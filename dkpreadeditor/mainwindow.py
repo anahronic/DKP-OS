@@ -33,10 +33,12 @@ from .shell.commands_ui import bind, ensure_command, register_contexts
 from .shell.workspace import Workspace
 from .shell.contextual import ContextualToolbars
 from .shell.autosave_ui import AutoSaveController
+from .shell.diskwatch import DiskWatcher
 from .core.autosave import AutoSaveResult, SAVED, SKIPPED, FAILED
 from .studios import register_builtin
 from .studios.pdf import PdfStudio
 from .studios.code import CodeStudio
+from .studios.terminal import TerminalStudio
 from .studios.pdf.toolbars import STAMP_NAMES as STAMP_NAMES_RU
 from . import pdfengine
 
@@ -83,6 +85,7 @@ class MainWindow(QMainWindow):
 
         self._build_actions()
         self.workspace = Workspace(self)  # док-панели и сеанс (DKP-DEV-001.12)
+        self.terminal = TerminalStudio(self)  # встроенный терминал: панель до восстановления раскладки
         self._build_menus()
         self._build_toolbars()
         self.status = self.statusBar()
@@ -90,6 +93,7 @@ class MainWindow(QMainWindow):
         self.autosave_label.setToolTip(_t("Автосохранение и история изменений (Файл → История изменений…)"))
         self.status.addPermanentWidget(self.autosave_label)
         self.autosaver = AutoSaveController(self)  # автосохранение по сроку и черновики (S-15)
+        self.diskwatch = DiskWatcher(self)  # внешние изменения открытых файлов (агенты, другие программы)
         self.status.addPermanentWidget(self.autosaver.label)
         self.status_page = QLabel()
         self.status.addPermanentWidget(self.status_page)
@@ -100,6 +104,7 @@ class MainWindow(QMainWindow):
             self.restoreGeometry(geo)
         self.workspace.startup()
         self.autosaver.start()
+        self.diskwatch.start()
         QTimer.singleShot(0, self.autosaver.restore_orphans)  # черновики после аварийного завершения
 
     # ================================================================ UI
@@ -446,6 +451,7 @@ class MainWindow(QMainWindow):
                       perms={"ui", "write"}))
 
         self.code.build_menu(mb)
+        self.terminal.build_menu(mb)
 
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
         self.tools_menu.aboutToShow.connect(self._fill_tools_menu)
@@ -641,6 +647,8 @@ class MainWindow(QMainWindow):
         self._sync_toolbars()
         if hasattr(self, "autosaver"):
             self.autosaver.refresh()  # счётчик показывает состояние текущего документа
+        if hasattr(self, "diskwatch") and self.tabs.currentWidget() is not None:
+            self.diskwatch.check(self.tabs.currentWidget())  # файл могли изменить, пока вкладка была скрыта
         ct = self.ctab
         if ct:
             self.search_info.setText("")
@@ -857,6 +865,9 @@ class MainWindow(QMainWindow):
         return True
 
     def closeEvent(self, e):
+        if not self.terminal.confirm_quit():  # в терминале работает агент или другая запущенная программа
+            e.ignore()
+            return
         self.workspace.save()  # вкладки сеанса и раскладка панелей — до закрытия вкладок
         while self.tabs.count():
             if not self.close_tab(self.tabs.count() - 1):
@@ -864,6 +875,8 @@ class MainWindow(QMainWindow):
                 return
         settings().setValue("geometry", self.saveGeometry())
         self.autosaver.shutdown()  # нормальный выход: черновики восстановления больше не нужны
+        self.diskwatch.stop()
+        self.terminal.shutdown()
         e.accept()
 
     def save(self):
@@ -1331,7 +1344,11 @@ class MainWindow(QMainWindow):
                 tab.save_to(path)
                 ok = True
             elif isinstance(tab, LatexTab):
-                ok = tab.save()
+                if tab.disk_conflict():
+                    tab.sync_with_disk()
+                    tab.save(auto=True)  # остальные файлы проекта сохраняются
+                    return AutoSaveResult(SKIPPED, _t("файл изменён на диске другой программой — сравните версии"))
+                ok = tab.save(auto=True)
             elif isinstance(tab, TextDocTab):
                 path = tab.path
                 if not path:
@@ -1345,6 +1362,11 @@ class MainWindow(QMainWindow):
                     return self.autosaver.draft_or_skip(tab, _t("формулы Word будут заменены текстом — сохраните вручную"))
                 if bookio.is_book(path) and bookio.book_ext(path) not in bookio.EDITABLE_BOOK_EXTS:
                     return self.autosaver.draft_or_skip(tab, _t("этот формат книги сохраняется только вручную"))
+                if tab.path and tab.disk_conflict():
+                    # файл изменён или удалён ИИ-агентом или другой программой: не перезаписывать молча
+                    tab.sync_with_disk()
+                    return self.autosaver.draft_or_skip(tab, _t("файл изменён на диске другой программой — "
+                                                                "сравните версии"))
                 ok = tab._write(path, notify=False)
                 if not ok:
                     return AutoSaveResult(FAILED, getattr(tab, "last_write_error", "") or _t("ошибка записи"))

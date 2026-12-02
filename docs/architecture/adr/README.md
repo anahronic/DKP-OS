@@ -20,3 +20,4 @@
 | [0011](0011-release-acceptance.md) | Стабильные теги и переходы фаз — только после приёмки | ChatGPT (основа §6) | ACCEPTED; частично заменяет 0008 |
 | [0012](0012-universal-engine-adapter.md) | Universal Engine Adapter: реестры движков и возможностей, супервизор, JobSpec, изоляция | Z.ai / Claude Code | ACCEPTED концептуально (S-11 §7); реализация — Phase 3+ |
 | [0013](0013-code-editor.md) | Редактор Code Studio: QPlainTextEdit + Pygments; Monaco — возможная замена | Claude Code | ACCEPTED (обратимое, Phase 2) |
+| [0014](0014-terminal.md) | Встроенный терминал: ConPTY/PTY + модель экрана pyte + свой разборщик VT | Claude Code | ACCEPTED (обратимое, Phase 2) |

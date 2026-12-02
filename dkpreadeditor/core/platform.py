@@ -134,6 +134,20 @@ def set_app_user_model_id(app_id: str) -> bool:
         return False
 
 
+def enable_console_ctrl_c() -> bool:
+    """Windows: восстановить обычную обработку Ctrl+C. Признак «игнорировать Ctrl+C» наследуется
+    дочерними процессами; если среда, запустившая DKP OS, его установила, Ctrl+C во встроенном
+    терминале не прерывал бы программы. События Ctrl+C псевдоконсоли (ConPTY) получают только
+    подключённые к ней процессы, а не сама DKP OS."""
+    if os_name() != "windows":
+        return False
+    try:
+        import ctypes
+        return bool(ctypes.windll.kernel32.SetConsoleCtrlHandler(None, False))
+    except Exception:
+        return False
+
+
 def hide_file(path) -> bool:
     """Скрыть служебный файл (на Windows — атрибут «скрытый»; на других ОС имя уже начинается с точки)."""
     if os_name() != "windows":

@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Phase 2: integrated interactive terminal (2C part 1), then Claude Code (2E+2F), Codex (2G), Git/LSP. Code Studio MVP is on phase-2-code-studio.
+**Следующее действие:** Phase 2: Claude Code integration (2E+2F) over the official CLI, then Codex (2G), Git/LSP. Code Studio, terminal and external-change sync are on phase-2-code-studio.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -56,7 +56,7 @@
 |----|-----------|--------|
 | `DKP-DEV-002.01` | 2A IDE architecture research and editor ADR | IMPLEMENTED |
 | `DKP-DEV-002.02` | 2B Code Studio MVP | IN_PROGRESS |
-| `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | APPROVED |
+| `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | IN_PROGRESS |
 | `DKP-DEV-002.04` | 2D Language Intelligence (LSP; DAP design; Python debugging) | APPROVED |
 | `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | APPROVED |
 | `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | APPROVED |
@@ -67,6 +67,7 @@
 | `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | APPROVED |
 | `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | APPROVED |
 | `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
+| `DKP-DEV-002.14` | External changes of open files (coordinator decision D-051) | IMPLEMENTED |
 
 ## Блокирующие проблемы
 

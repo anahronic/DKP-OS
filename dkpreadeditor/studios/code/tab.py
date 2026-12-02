@@ -136,6 +136,7 @@ class CodeTab(TextDocTab):
         tab.editor.document().setModified(False)
         tab.editor.document().clearUndoRedoStacks()
         tab.editor.moveCursor(QTextCursor.Start)
+        tab.disk.remember(path)
         return tab
 
     # ------------------------------------------------ сохранение

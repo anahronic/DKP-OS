@@ -22,6 +22,7 @@ from .utils import APP_NAME, settings
 from . import theme
 from .toolbars import REGISTRY
 from .i18n import _t, language
+from .core.diskstate import CHANGED, MISSING, SAME, DiskVersion
 
 FONT_SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 48, 72]
 STYLE_NAMES = [_t("Обычный"), _t("Заголовок 1"), _t("Заголовок 2"), _t("Заголовок 3"), _t("Заголовок 4")]
@@ -821,6 +822,48 @@ class PageSetupDialog(QDialog):
 
 
 # ====================================================================== вкладка
+def _utf16_len(s):
+    return len(s.encode("utf-16-le")) // 2
+
+
+def _common_prefix(a, b):
+    lo, hi = 0, min(len(a), len(b))
+    while lo < hi:  # двоичный поиск по срезам: сравнение срезов идёт в C
+        mid = (lo + hi + 1) // 2
+        if a[:mid] == b[:mid]:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
+
+
+def replace_text_minimal(doc, new):
+    """Заменить текст документа на ``new`` одной отменяемой правкой, меняя только отличающийся
+    участок: курсор, закладки и подсветка за его пределами не сбрасываются."""
+    old = doc.toPlainText()
+    if old == new:
+        return False
+    p = _common_prefix(old, new)
+    limit = min(len(old), len(new)) - p
+    lo, hi = 0, limit
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if old[len(old) - mid:] == new[len(new) - mid:]:
+            lo = mid
+        else:
+            hi = mid - 1
+    q = lo
+    start = _utf16_len(old[:p])
+    end = start + _utf16_len(old[p:len(old) - q])
+    c = QTextCursor(doc)
+    c.beginEditBlock()
+    c.setPosition(start)
+    c.setPosition(end, QTextCursor.KeepAnchor)
+    c.insertText(new[p:len(new) - q])
+    c.endEditBlock()
+    return True
+
+
 class TextDocTab(QWidget):
     modifiedChanged = Signal(bool)
     statusChanged = Signal()
@@ -839,6 +882,8 @@ class TextDocTab(QWidget):
         self._search_hits = 0
         self.zoom_steps = 0
         self._replace_dlg = None
+        self.disk = DiskVersion(path)  # версия файла на диске: внешние изменения (агент, другая программа)
+        self.disk_bar = None
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -950,6 +995,7 @@ class TextDocTab(QWidget):
         tab.editor.document().clearUndoRedoStacks()
         tab.editor.moveCursor(QTextCursor.Start)
         tab._sync_block()
+        tab.disk.remember(path)
         return tab
 
     @classmethod
@@ -973,6 +1019,7 @@ class TextDocTab(QWidget):
         tab.editor.document().clearUndoRedoStacks()
         tab.editor.moveCursor(QTextCursor.Start)
         tab._sync_block()
+        tab.disk.remember(path)
         return tab
 
     @classmethod
@@ -990,6 +1037,148 @@ class TextDocTab(QWidget):
     def show_banner(self, text):
         self.banner.setText(text)
         self.banner.show()
+
+    # ------------------------------------------------ внешние изменения файла
+    def disk_conflict(self):
+        """Файл на диске изменён или удалён другой программой после открытия или сохранения, и
+        пользователь ещё не решил, какую версию оставить."""
+        return self.disk.check() != SAME
+
+    def sync_with_disk(self):
+        """Сверка с диском. Без несохранённых правок изменённый файл перечитывается; при правках
+        показывается предупреждение (автосохранение этот файл не перезаписывает)."""
+        state = self.disk.check()
+        if state == SAME:
+            self._hide_disk_bar()
+            return SAME
+        if state == CHANGED and not self.editor.document().isModified():
+            try:
+                self.reload_from_disk()
+            except Exception as e:  # noqa: BLE001 — файл не прочитан: оставить текст и предупредить
+                self._show_disk_bar(state, str(e))
+                return state
+            return "reloaded"
+        self._show_disk_bar(state)
+        return state
+
+    def reload_from_disk(self):
+        """Перечитать файл. Для текста и кода — одной правкой, которую можно отменить (Ctrl+Z)."""
+        path = self.path
+        sb = self.editor.verticalScrollBar().value()
+        if self.book_meta is not None:
+            self.book_meta = bookio.load_book(path, self.editor.document())
+        elif self.rich:
+            pos = self.editor.textCursor().position()
+            meta = officeio.load_rich(path, self.editor.document())
+            if isinstance(self.editor, RichEdit):
+                self.editor.set_page(meta.get("page") or officeio.DEFAULT_PAGE)
+                self.loaded_page = self.editor.page()
+            self.omml_formulas = meta.get("omml_formulas", 0)
+            c = self.editor.textCursor()
+            c.setPosition(min(pos, max(0, self.editor.document().characterCount() - 1)))
+            self.editor.setTextCursor(c)
+        else:
+            text, enc, nl = officeio.read_text(path)
+            replace_text_minimal(self.editor.document(), text)
+            self.encoding, self.newline = enc, nl
+            self._sync_plain_combos()
+        self.editor.document().setModified(False)
+        self.disk.remember(path)
+        self._hide_disk_bar()
+        self.editor.verticalScrollBar().setValue(sb)
+        self.statusChanged.emit()
+
+    def disk_text(self):
+        """Текст файла на диске (для сравнения с редактором)."""
+        if self.rich:
+            doc = QTextDocument()
+            if self.book_meta is not None:
+                bookio.load_book(self.path, doc)
+            else:
+                officeio.load_rich(self.path, doc)
+            return doc.toPlainText()
+        return officeio.read_text(self.path)[0]
+
+    def show_disk_diff(self):
+        from .studios.code.diff import DiffDialog, unified_diff
+        if not self.path or not os.path.exists(self.path):
+            QMessageBox.information(self, APP_NAME, _t("Файла на диске нет — сравнивать не с чем."))
+            return None
+        name = os.path.basename(self.path)
+        res = unified_diff(self.disk_text(), self.editor.toPlainText(), _t("на диске: ") + name,
+                           _t("в редакторе: ") + name)
+        dlg = DiffDialog(self, _t("Различия с файлом на диске: ") + name, *res)
+        dlg.setAttribute(Qt.WA_DeleteOnClose)
+        dlg.show()
+        return dlg
+
+    def keep_my_version(self):
+        """Оставить версию редактора: следующее сохранение заменит внешнюю версию файла."""
+        self.disk.acknowledge()
+        self._hide_disk_bar()
+        if self.modified and hasattr(self.main, "autosaver"):
+            self.main.autosaver.refresh(self)
+
+    def load_disk_version(self):
+        if self.path and os.path.exists(self.path):
+            self.reload_from_disk()
+            return True
+        return False
+
+    def confirm_overwrite_external(self):
+        """Перед ручным сохранением: файл изменён другой программой — спросить (True — записывать)."""
+        state = self.disk.check()
+        if state == SAME:
+            return True
+        name = os.path.basename(self.path or "")
+        what = (_t("удалён или перемещён") if state == MISSING else _t("изменён другой программой (например, ИИ-агентом)"))
+        r = QMessageBox.question(
+            self, APP_NAME,
+            _t(f"Файл «{name}» {what} после того, как он был открыт или сохранён здесь.\n\n"
+               "Да — сохранить вашу версию поверх него; Нет — показать различия; Отмена — не сохранять."),
+            QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
+        if r == QMessageBox.Yes:
+            return True
+        if r == QMessageBox.No:
+            self.show_disk_diff()
+        return False
+
+    def _show_disk_bar(self, state, error=""):
+        if self.disk_bar is None:
+            bar = QWidget()
+            bar.setStyleSheet(theme.banner_style())
+            row = QHBoxLayout(bar)
+            row.setContentsMargins(8, 4, 8, 4)
+            self.disk_label = QLabel()
+            self.disk_label.setWordWrap(True)
+            row.addWidget(self.disk_label, 1)
+            self.disk_buttons = []
+            for text, slot in ((_t("Сравнить…"), self.show_disk_diff),
+                               (_t("Загрузить с диска"), self.load_disk_version),
+                               (_t("Оставить мою версию"), self.keep_my_version)):
+                b = QPushButton(text)
+                b.clicked.connect(lambda _=False, f=slot: f())
+                row.addWidget(b)
+                self.disk_buttons.append(b)
+            self.layout().insertWidget(self.layout().indexOf(self.banner) + 1, bar)
+            self.disk_bar = bar
+        name = os.path.basename(self.path or "")
+        if state == MISSING:
+            text = _t(f"Файл «{name}» удалён или перемещён на диске. Текст в редакторе сохранён; "
+                      "автосохранение этот файл не создаёт заново.")
+        else:
+            text = _t(f"Файл «{name}» изменён на диске другой программой, а здесь есть несохранённые правки. "
+                      "Автосохранение его не перезапишет: сравните версии и выберите нужную.")
+        if error:
+            text += " " + _t("Не удалось перечитать файл: ") + error
+        self.disk_label.setText(text)
+        self.disk_buttons[0].setEnabled(state != MISSING)
+        self.disk_buttons[1].setEnabled(state != MISSING)
+        self.disk_bar.show()
+
+    def _hide_disk_bar(self):
+        if self.disk_bar is not None:
+            self.disk_bar.hide()
 
     # ------------------------------------------------ панели инструментов
     def _act(self, icon, tip, slot, shortcut=None, checkable=False):
@@ -1722,6 +1911,8 @@ class TextDocTab(QWidget):
     def save(self):
         if not self.path or self.readonly_format or not officeio.can_write(self.path):
             return self.save_as()
+        if not self.confirm_overwrite_external():
+            return False
         if getattr(self, "omml_formulas", 0):
             # KL-002: не перезаписывать исходный DOCX с формулами незаметно
             r = QMessageBox.question(
@@ -1809,6 +2000,8 @@ class TextDocTab(QWidget):
             return False
         QApplication.restoreOverrideCursor()
         self.editor.document().setModified(False)
+        self.disk.remember(path)
+        self._hide_disk_bar()
         return True
 
     # ------------------------------------------------ восстановление после аварии (S-15)
