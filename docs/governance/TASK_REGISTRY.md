@@ -47,8 +47,8 @@
 | [`DKP-BUG-013`](#dkp-bug-013) | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **ACCEPTED** | `DKP-QA-001` |
 | [`DKP-QA-002`](#dkp-qa-002) | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** | `DKP-RD-001` |
 | [`DKP-BUG-014`](#dkp-bug-014) | Autosave overwrote a DOCX with Word formulas (OMML) without confirmation | Claude Code | HIGH | **ACCEPTED** | `DKP-BUG-006` |
-| [`DKP-ARCH-002`](#dkp-arch-002) | Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-DEV-002` |
-| [`DKP-ARCH-003`](#dkp-arch-003) | DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-ARCH-002` |
+| [`DKP-ARCH-002`](#dkp-arch-002) | Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS | Claude Code | HIGH | **ACCEPTED** | `DKP-DEV-002` |
+| [`DKP-ARCH-003`](#dkp-arch-003) | DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues | Claude Code | HIGH | **ACCEPTED** | `DKP-ARCH-002` |
 
 ## DKP-DEV-000
 
@@ -698,26 +698,26 @@
 
 **Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** ACCEPTED
 * **Описание:** Coordinator task S-18. Static analysis of the DKP-CE v0.1.0 implementation from Z.ai (untrusted code, not executed or installed) and of the DKP-CE and DKP-ACE roadmaps against MASTER_ROADMAP and the DKP-OS code. Contracts for 17 core services with contract test IDs; integration matrix; CE and ACE integration plans; roadmap changes A/B/C; requirements for Z.ai. Nothing integrated; MASTER_ROADMAP unchanged until the coordinator decides (D-058).
 * **Зависимости:** `DKP-DEV-002`
 * **Критерии приёмки:** Seven documents of S-18 §5 in docs/architecture/integration/; Each significant contract has a verifiable compatibility criterion and a future contract test ID; DKP-OS remains fully functional without DKP-CE and DKP-ACE; Coordinator decision on ROADMAP_ADJUSTMENTS (A1-A9)
 * **Компоненты:** `docs/architecture/integration/DKP_CE_ARCHITECTURE_REVIEW.md`, `docs/architecture/integration/DKP_CORE_CONTRACTS.md`, `docs/architecture/integration/DKP_INTEGRATION_MATRIX.md`, `docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md`, `docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md`, `docs/architecture/integration/ROADMAP_ADJUSTMENTS.md`, `docs/architecture/integration/ZAI_COMPATIBILITY_REQUIREMENTS.md`
 * **Коммиты:** —
 * **Тесты:** —
-* **Результаты проверки:** Static analysis only (S-18 §1). Coordinator S-19 (D-061): HostServices direction and A1-A9 as subphase 2M approved, contract tests in Gate 2, D2-D6 preliminarily approved; documents sent for final check.
+* **Результаты проверки:** Static analysis only (S-18 §1). S-19 (D-061): HostServices and 2M approved. S-21 (D-062): D1-D6 approved (D4 with the coordinator's correction, applied to all documents), HostServices and the 17-service split approved as the basis; contracts not frozen until contract tests pass. Accepted: coordinator, S-21
 * **Известные ограничения:** Contract tests CT-* are specified, not implemented (category A after approval); DKP-CE archive was not executed; runtime findings require the isolated check CE-I2
 
 ## DKP-ARCH-003
 
 **DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** ACCEPTED
 * **Описание:** Coordinator decision S-19. Static diff analysis of DKP-CE v0.2.0 against v0.1.0 and its impact on HostServices, core contracts, integration matrix and plan, security model, skill exchange and Community Hub; v0.2.0 fixed as an immutable artifact outside the working copy; register of open issues (CE-F01..F24, coordinator audit notes, CLAUDE_PENDING_TASKS). CE work is transferred to Claude; integration after the main roadmap and the owner's decision.
 * **Зависимости:** `DKP-ARCH-002`
 * **Критерии приёмки:** Changes v0.1.0 -> v0.2.0 analysed without repeating the full review; All earlier security findings stay open until a test confirms the fix; Archive, documentation, checksum and open issue list stored separately from DKP-OS source code; Coordinator review
 * **Компоненты:** `docs/architecture/integration/DKP_CE_V020_DELTA_REVIEW.md`, `docs/architecture/integration/DKP_CE_SOURCE_ARTIFACTS.md`, `docs/architecture/integration/DKP_CE_OPEN_ISSUES.md`, `docs/architecture/integration/DKP_CORE_CONTRACTS.md`, `docs/architecture/integration/DKP_INTEGRATION_MATRIX.md`, `docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md`, `docs/specifications/2026-12-02_DKP-CE_v0.2.0_CLAUDE_PENDING_TASKS.md`
 * **Коммиты:** —
 * **Тесты:** —
-* **Результаты проверки:** Static analysis only; archive not installed or executed (S-19 §6).
+* **Результаты проверки:** Static analysis only. S-21: package DKP-ARCH-003.zip verified by the coordinator (14 files match FILE_MANIFEST.json); artifact v0.2.0 stays frozen; CE-F01..F24 kept in the open issue register. Accepted: coordinator, S-21
 * **Известные ограничения:** PostgreSQL and Dockerfile.hub not verified: requires the isolated check CE-I2

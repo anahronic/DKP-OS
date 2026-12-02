@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Phase 2 (S-19 §7): MCP over the Command Registry (2H), core contracts v1 (2M), self-development scenario (2J); real agent integration tests separated from mocks.
+**Следующее действие:** Phase 2 (S-21 §8): MCP over the Command Registry (2H) -> core contracts v1 (2M) -> self-development (2J) -> real Claude Code/Codex integration tests -> full Phase 2 audit -> release candidate.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -49,8 +49,6 @@
 | `DKP-DOC-003` | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-INFRA-006` | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** |
-| `DKP-ARCH-002` | Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS | Claude Code | HIGH | **UNDER_REVIEW** |
-| `DKP-ARCH-003` | DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues | Claude Code | HIGH | **UNDER_REVIEW** |
 
 ### Подзадачи `DKP-DEV-002`
 

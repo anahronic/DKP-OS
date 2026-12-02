@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 (S-19 §7): MCP over the Command Registry (2H), core contracts v1 (2M), self-development scenario (2J); real agent integration tests separated from mocks.",
+  "next_action": "Phase 2 (S-21 §8): MCP over the Command Registry (2H) -> core contracts v1 (2M) -> self-development (2J) -> real Claude Code/Codex integration tests -> full Phase 2 audit -> release candidate.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -419,7 +419,7 @@
           "id": "DKP-DEV-002.04",
           "title": "2D Language Intelligence (LSP; DAP design; Python debugging)",
           "status": "IMPLEMENTED",
-          "note": "LSP (D-059): python-lsp-server bundled (Jedi, pyflakes), diagnostics and Problems panel, hover, go to definition, server completion, code.diagnostics. DAP (D-060): debugpy as a separate process (EPL-1.0 pydevd never imported), breakpoints, F5/F10/F11/Shift+F11, call stack, variables, evaluate, uncaught exceptions, debug.* commands. Limits: KL-033, KL-034"
+          "note": "LSP (D-059): python-lsp-server bundled (Jedi, pyflakes), diagnostics and Problems panel, hover, go to definition, server completion, code.diagnostics. DAP (D-060): debugpy as a separate process (EPL-1.0 pydevd never imported), breakpoints, F5/F10/F11/Shift+F11, call stack, variables, evaluate, uncaught exceptions, debug.* commands. Limits: KL-033, KL-034. Preliminarily accepted by the coordinator (S-21 §1, CI ff9d0f4 Windows+Linux); unexplained Linux SIGSEGV tracked as KL-035"
         },
         {
           "id": "DKP-DEV-002.05",
@@ -442,7 +442,8 @@
         {
           "id": "DKP-DEV-002.08",
           "title": "2H MCP over the Command Registry",
-          "status": "APPROVED"
+          "status": "APPROVED",
+          "note": "S-21 §5: only registered commands; permission check right before execution, no bypass of the Permission Manager; side effects marked; dangerous operations confirmed; parameter validation; cancellation; result size limits; secrets protected; audit. debug.evaluate is not a safe read"
         },
         {
           "id": "DKP-DEV-002.09",
@@ -1539,7 +1540,7 @@
       "title": "Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "UNDER_REVIEW",
+      "status": "ACCEPTED",
       "description": "Coordinator task S-18. Static analysis of the DKP-CE v0.1.0 implementation from Z.ai (untrusted code, not executed or installed) and of the DKP-CE and DKP-ACE roadmaps against MASTER_ROADMAP and the DKP-OS code. Contracts for 17 core services with contract test IDs; integration matrix; CE and ACE integration plans; roadmap changes A/B/C; requirements for Z.ai. Nothing integrated; MASTER_ROADMAP unchanged until the coordinator decides (D-058).",
       "depends_on": [
         "DKP-DEV-002"
@@ -1561,7 +1562,7 @@
       ],
       "commits": [],
       "tests": [],
-      "verification": "Static analysis only (S-18 §1). Coordinator S-19 (D-061): HostServices direction and A1-A9 as subphase 2M approved, contract tests in Gate 2, D2-D6 preliminarily approved; documents sent for final check.",
+      "verification": "Static analysis only (S-18 §1). S-19 (D-061): HostServices and 2M approved. S-21 (D-062): D1-D6 approved (D4 with the coordinator's correction, applied to all documents), HostServices and the 17-service split approved as the basis; contracts not frozen until contract tests pass. Accepted: coordinator, S-21",
       "limitations": [
         "Contract tests CT-* are specified, not implemented (category A after approval)",
         "DKP-CE archive was not executed; runtime findings require the isolated check CE-I2"
@@ -1572,7 +1573,7 @@
       "title": "DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "UNDER_REVIEW",
+      "status": "ACCEPTED",
       "description": "Coordinator decision S-19. Static diff analysis of DKP-CE v0.2.0 against v0.1.0 and its impact on HostServices, core contracts, integration matrix and plan, security model, skill exchange and Community Hub; v0.2.0 fixed as an immutable artifact outside the working copy; register of open issues (CE-F01..F24, coordinator audit notes, CLAUDE_PENDING_TASKS). CE work is transferred to Claude; integration after the main roadmap and the owner's decision.",
       "depends_on": [
         "DKP-ARCH-002"
@@ -1594,7 +1595,7 @@
       ],
       "commits": [],
       "tests": [],
-      "verification": "Static analysis only; archive not installed or executed (S-19 §6).",
+      "verification": "Static analysis only. S-21: package DKP-ARCH-003.zip verified by the coordinator (14 files match FILE_MANIFEST.json); artifact v0.2.0 stays frozen; CE-F01..F24 kept in the open issue register. Accepted: coordinator, S-21",
       "limitations": [
         "PostgreSQL and Dockerfile.hub not verified: requires the isolated check CE-I2"
       ]

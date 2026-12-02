@@ -25,6 +25,16 @@ application at the user's request:
   * Pillow ............................. MIT-CMU (HPND)
   * cryptography ....................... Apache-2.0 or BSD-3-Clause
   * Tectonic (downloaded on demand) .... MIT
+  * python-lsp-server, Jedi, pyflakes .. MIT (language server, separate process)
+  * debugpy (Microsoft) ................ MIT; bundles PyDev.Debugger (pydevd) under the
+                                         Eclipse Public License 1.0. debugpy runs ONLY as a separate
+                                         process (Debug Adapter Protocol) and is never imported into
+                                         DKP OS. Its license texts are kept in the installed package
+                                         (debugpy/ThirdPartyNotices.txt and the dist-info LICENSE).
+                                         Source code of debugpy and pydevd:
+                                         <https://github.com/microsoft/debugpy> (tag v1.8.22),
+                                         <https://pypi.org/project/debugpy/1.8.22/#files> (sdist),
+                                         <https://github.com/fabioz/PyDev.Debugger>.
 
 The complete list, including transitive dependencies and compatibility notes, is in
 docs/LICENSE_MATRIX.md. Official DKP OS releases are distributed free of charge, without

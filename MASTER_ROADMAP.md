@@ -125,8 +125,9 @@
    сначала с Claude Code, затем с Codex.
 
 Уточнение [S-19](docs/specifications/2026-12-02_DKP-ARCH-003_CE-V0.2.0_DECISION.md) §7: после Git и LSP — завершение DAP → MCP (2H) → контракты ядра (2M) →
-самостоятельная разработка (2J) → остальные этапы. DKP-CE интегрируется только после основной дорожной
-карты и отдельного решения владельца; DKP-ACE пока не реализуется.
+самостоятельная разработка (2J) → остальные этапы. [S-21](docs/specifications/2026-12-02_DKP-ARCH-004_FINAL-ALIGNMENT.md) §8: MCP → 2M → 2J → реальные
+интеграционные тесты Claude Code и Codex → полный аудит Phase 2 → кандидат стабильного выпуска.
+DKP-CE и DKP-ACE — см. §6.
 
 **Функциональное завершение Phase 2 ([S-13](docs/specifications/2026-12-02_FUNCTIONAL-PRIORITY_PHASE-2-AUTHORIZATION.md) §14):** прежние возможности сохранены; можно
 открыть программный проект, редактировать код, работать в терминале, с Claude Code и Codex, запускать
@@ -145,9 +146,9 @@
 | 2H | DKP-DEV-002.08 | MCP поверх Command Registry | второго механизма выполнения нет; у каждой команды схемы, права, побочные эффекты, подтверждение, отмена, журнал; по умолчанию агенту ничего не доступно |
 | 2I | DKP-DEV-002.09 | Agent Security: prompt injection, выход за проект, ссылки, секреты, команды, Git, сеть, зависимости, ресурсы, аварии | права реально ограничивают действия; без обещания песочницы, если её нет; секреты — в хранилище ОС |
 | 2J | DKP-DEV-002.10 | Самостоятельная разработка DKP OS: Stable правит отдельную копию Development | сценарий из 14 шагов (AGENTS.md → тесты → коммит); Stable не меняется; внешний launcher и RECOVERY сохраняются |
-| 2K | DKP-DEV-002.11 | Панель управления разработкой по `PROJECT_STATE.json` | отображение задач, статусов, тестов, ADR, HANDOFF, PR; агенты — в отдельных ветках или worktree |
+| 2K | DKP-DEV-002.11 | Панель управления разработкой по `PROJECT_STATE.json` | отображение задач, статусов, тестов, ADR, HANDOFF, PR; агенты — в отдельных ветках или worktree через Workspace Manager (2M, A5; [контракт 7](docs/architecture/integration/DKP_CORE_CONTRACTS.md)) |
 | 2L | DKP-DEV-002.12 | Расширение профессиональной IDE: DAP, рефакторинг, сборка, компиляторы, venv и пакеты, Jupyter, профилирование, SSH, удалённая разработка, контейнеры, мобильная, веб, настольная и системная разработка, расширения | у каждой подфазы свои критерии; не блокирует переход к следующим студиям |
-| 2M | DKP-DEV-002.15 | Контракты ядра v1 ([S-19](docs/specifications/2026-12-02_DKP-ARCH-003_CE-V0.2.0_DECISION.md) §2, [ROADMAP_ADJUSTMENTS](docs/architecture/integration/ROADMAP_ADJUSTMENTS.md) A1–A9): версии контрактов, пространства имён данных, конверт событий 1.1, Audit Service, Git Service с worktree и Workspace Manager, Task Scheduler, общая остановка ИИ, права с ресурсами и сроком, манифест подключаемого модуля; фасад `HostServices` | контрактные тесты CT-2, CT-7, CT-8, CT-9, CT-10, CT-12, CT-17 проходят на Windows и Linux; DKP OS работает без DKP-CE и DKP-ACE ([DKP_CORE_CONTRACTS](docs/architecture/integration/DKP_CORE_CONTRACTS.md)) |
+| 2M | DKP-DEV-002.15 | Контракты ядра v1 ([S-19](docs/specifications/2026-12-02_DKP-ARCH-003_CE-V0.2.0_DECISION.md) §2, [ROADMAP_ADJUSTMENTS](docs/architecture/integration/ROADMAP_ADJUSTMENTS.md) A1–A9): версии контрактов, пространства имён данных, конверт событий 1.1, Audit Service, Git Service с worktree и Workspace Manager, Task Scheduler, общая остановка ИИ, права с ресурсами и сроком, манифест подключаемого модуля; фасад `HostServices` | контрактные тесты CT-2, CT-7, CT-8, CT-9, CT-10, CT-12, CT-17 проходят на Windows и Linux; DKP OS работает без DKP-CE и DKP-ACE ([DKP_CORE_CONTRACTS](docs/architecture/integration/DKP_CORE_CONTRACTS.md)). Дополнительно (S-21 §6): нет потерянных событий при параллельной работе; верный `correlation_id`; рабочие области изолированы; после отмены задачи нет процессов-сирот; границы прав соблюдаются; журнал аудита устойчив; восстановление после аварийного завершения; `agent.stop_all` останавливает все зарегистрированные ИИ-процессы и задачи, границы для незарегистрированных процессов документированы |
 
 **Gate 2** (S-11 §27):
 * документный функционал Phase 1 сохранён;
@@ -171,7 +172,8 @@
 
 С учётом принятого исследования DKP-RD-001 ([S-11](docs/specifications/2026-12-01_PHASE-1-ACCEPTANCE_PHASE-2-SPEC.md) §28, [ADR-0012](docs/architecture/adr/0012-universal-engine-adapter.md)):
 * Universal Engine Adapter, Engine Supervisor, изоляция медиадвижков, проверяемая регистрация
-  возможностей, безопасная работа с файлами;
+  возможностей, безопасная работа с файлами; адаптер и супервизор реализуются поверх Task Scheduler и
+  Sandbox Manager ([контракты 6, 8](docs/architecture/integration/DKP_CORE_CONTRACTS.md)), инференс DKP-ACE — один из движков (D3);
 * просмотр изображений, воспроизведение аудио и видео, метаданные, миниатюры, перемотка, покадровый
   просмотр, субтитры, базовая конвертация;
 * прогресс, отмена, тайм-ауты, восстановление после сбоев.
@@ -185,6 +187,23 @@ Backlog — [PHASE_3_BACKLOG.md](docs/research/DKP-RD-001/PHASE_3_BACKLOG.md) (P
 ## 6. Phase 4 и далее
 **Backlog Document Studio:** обратимое редактирование формул Word (OMML) — чтение, правка и запись без
 потери структуры (KL-002, S-13 §3).
+
+**Phase 7 (Unified Automation and Extensibility):** манифест подключаемого модуля и версии контрактов
+вводятся уже в 2M; Phase 7 добавляет загрузку внешних пакетов, подпись и изоляцию (D5).
+
+**Подсистемы DKP-CE и DKP-ACE** ([S-21](docs/specifications/2026-12-02_DKP-ARCH-004_FINAL-ALIGNMENT.md) §3, D4 с поправкой координатора):
+* **DKP-CE** (Community Engine) интегрируется только после завершения основной дорожной карты DKP-OS,
+  выполнения применимых требований безопасности и отдельного решения владельца; после одного лишь
+  завершения Phase 2 — не допускается. План — [DKP_CE_INTEGRATION_PLAN](docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md), открытые задачи —
+  [DKP_CE_OPEN_ISSUES](docs/architecture/integration/DKP_CE_OPEN_ISSUES.md), исходный артефакт v0.2.0 зафиксирован ([DKP_CE_SOURCE_ARTIFACTS](docs/architecture/integration/DKP_CE_SOURCE_ARTIFACTS.md)).
+* **DKP-ACE** (Adaptive Compute Engine) реализуется после завершения основной дорожной карты и
+  отдельного утверждения ACE-0 — [DKP_ACE_INTEGRATION_PLAN](docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md).
+* До этого разрабатываются только общие архитектурные контракты, нужные самой DKP-OS и будущим
+  подсистемам (2M).
+
+**Архитектурные контракты** (D6): службы ядра, их границы и контрактные тесты —
+[DKP_CORE_CONTRACTS](docs/architecture/integration/DKP_CORE_CONTRACTS.md). Фасад `HostServices` одобрен как основа (S-21 §4); контракты не
+заморожены до реализации и прохождения контрактных тестов.
 
 План — по основе ([MASTER_ROADMAP_GPT.md §4](docs/specifications/MASTER_ROADMAP_GPT.md)). Детализация фазы — перед её
 началом, по результатам предыдущей. **Ни одна будущая фаза не начинается без разрешения основателя**
@@ -202,5 +221,6 @@ Backlog — [PHASE_3_BACKLOG.md](docs/research/DKP-RD-001/PHASE_3_BACKLOG.md) (P
 | 1.3 | 2026-12-01 | Claude Code | Подзадача 1.19 (документы протоколов Дикенократии); основа и ТЗ перенесены в `docs/specifications/`; Gate 1 дополнен: Phase 1 после реализации получает UNDER_REVIEW, слияние с `main` — только после аудита, приёмки и разрешения основателя | решения основателя 2026-12-01 (D-029, D-030, D-031) |
 | 1.5 | 2026-12-02 | Claude Code | Приоритет функциональности; итог Phase 1 и путь к `v1.5.0`; порядок реализации и функциональное завершение Phase 2; OMML — backlog Document Studio; DKP-RD-001 закрыто | S-13, D-044…D-047 |
 | 1.6 | 2026-12-02 | Claude Code | Подфаза 2M «Контракты ядра v1» и контрактные тесты в Gate 2 (изменение D1 из ROADMAP_ADJUSTMENTS). Изменения D2–D6 одобрены предварительно и вносятся после окончательной проверки документов координатором | S-19 §2, D-061 |
+| 1.7 | 2026-12-02 | Claude Code | Изменения D2–D6: 2K → Workspace Manager; Phase 3 поверх Task Scheduler и Sandbox Manager; DKP-CE и DKP-ACE — после основной дорожной карты (D4 с поправкой координатора); Phase 7 и манифест; раздел об архитектурных контрактах. Приоритеты Phase 2 по S-21 §8 | S-21 §3, §8, D-062 |
 
 Удалённых пунктов нет. Требования прежней дорожной карты 0.1 полностью вошли в §2–§3.

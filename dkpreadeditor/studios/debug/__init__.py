@@ -14,13 +14,13 @@
 """
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 
 from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtWidgets import QMessageBox
 
+from ...core import components
 from ...core.schema import object_schema
 from ...i18n import _t
 from ...shell.commands_ui import ensure_command
@@ -45,8 +45,10 @@ def adapter_argv(language_id="python"):
     custom = settings().value(f"debug/adapter/{language_id}", "")
     if custom:
         return split_command(custom)
-    if language_id == "python" and importlib.util.find_spec("debugpy") is not None:
-        return [console_python(), "-m", "debugpy.adapter"]
+    if language_id == "python":
+        comp = components.get("debugpy")        # независимый заменяемый компонент (D-060)
+        if comp.available():
+            return [console_python(), "-m", comp.module]
     return None
 
 

@@ -71,6 +71,20 @@ def test_breakpoints_toggle_shift_persist_and_closed_files(main_window, tmp_path
     assert main_window.debug.lines_for(str(other)) == [2] and main_window.debug.lines_for(str(p)) == [2]
 
 
+def test_without_debugpy_debugging_is_disabled_and_the_rest_works(main_window, tmp_path, dialogs, monkeypatch):
+    """debugpy — необязательный заменяемый компонент: без него отключается только отладка (S-21 §2)."""
+    from dkpreadeditor.core import components
+    monkeypatch.setattr(components.ExternalComponent, "available", lambda self: False)
+    p = tmp_path / "nodbg.py"
+    tab = open_code(main_window, p, "x = 1\n")
+    assert main_window.debug.start() is False
+    assert any("debugpy" in t for t in dialogs.kinds("warning"))
+    assert main_window.debug.session is None
+    assert REGISTRY.execute("debug.toggle_breakpoint") is True           # точки останова — без адаптера
+    tab.editor.insertPlainText("y = 2\n")
+    assert main_window.save() and p.read_text(encoding="utf-8").startswith("y = 2")
+
+
 def test_debug_actions_follow_tab_kind(main_window, tmp_path):
     d = main_window.debug
     assert not d.act_start.isEnabled()                                   # нет вкладки кода
