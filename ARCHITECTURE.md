@@ -156,9 +156,9 @@ dkpreadeditor/
 ```
 dkpreadeditor/
   core/         без Qt: events · commands (+schema) · formats · handlers · tabs · permissions ·
-                platform · project
+                platform · project · safefile · autosave (сроки, S-15) · recovery (черновики)
   shell/        commands_ui (меню ↔ команды) · palette · workspace (панели, журнал, сеанс) ·
-                contextual (контекстные панели студий)
+                contextual (контекстные панели студий) · autosave_ui (счётчик, автосохранение, восстановление)
   studios/      __init__ (регистрация встроенных обработчиков) · pdf/ (files, pages, signing,
                 annotations, export, toolbars)
   pdfengine.py  фасад PyMuPDF (ADR-0007)
@@ -206,6 +206,10 @@ MainWindow.open_path(path)
 * Манифест проекта `dkp-project.json` (схема 1, миграции, хеш целостности) — `core/project.py`,
   `docs/PROJECT_FORMAT.md`; в интерфейсе пока не используется.
 * История версий — `.dkp-history.sqlite` в папке проекта, создаётся при первом сохранении.
+* Автосохранение (S-15): раз в секунду читаются только флаги «изменён»; срок — от первого изменения;
+  как сохранить, решает студия (`MainWindow.autosave_result`). Черновики восстановления —
+  `<данные>/recovery/<сеанс>/`; сеанс держит `QLockFile`, каталоги неработающих сеансов предлагаются к
+  восстановлению; при нормальном выходе каталог удаляется.
 
 ### Что осталось от ограничений части A
 | Ограничение 1.4.1 | Состояние |

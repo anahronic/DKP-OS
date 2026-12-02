@@ -11,24 +11,19 @@
   },
   "project_version": "1.5.0",
   "active_phase": {
-    "id": "phase-1",
-    "title": "Phase 1 — Universal Foundation",
-    "task": "DKP-DEV-001",
-    "branch": "phase-1-foundation",
-    "status": "ACCEPTED",
-    "release_candidate": "v1.5.0 released (e2c9c29)",
-    "previous_candidates": [
-      "v1.5.0-rc.1 (3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d) — CHANGES_REQUIRED by DKP-QA-001 iteration 1",
-      "v1.5.0-rc.2 (09df3f46eed63f52fcd9089484a565a720675f53) — findings fixed; coordinator: no full re-audit (S-13 §3)"
-    ],
-    "final_check": "docs/acceptance/PHASE_1_ACCEPTANCE.md",
-    "merged": "PR #1 -> main, merge commit e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4"
+    "id": "phase-2",
+    "title": "Phase 2 — Code Studio and AI Hub",
+    "task": "DKP-DEV-002",
+    "branch": "phase-2-code-studio",
+    "status": "IN_PROGRESS",
+    "approved": "S-14 (docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md), D-048"
   },
   "previous_phase": {
-    "id": "phase-0",
-    "task": "DKP-DEV-000",
+    "id": "phase-1",
+    "task": "DKP-DEV-001",
     "status": "ACCEPTED",
-    "handoff": "docs/handoffs/DKP-DEV-000_HANDOFF.md"
+    "release": "v1.5.0",
+    "handoff": "docs/acceptance/PHASE_1_ACCEPTANCE.md"
   },
   "stable_tag": {
     "tag": "v1.5.0",
@@ -73,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 (DKP-DEV-002, APPROVED, S-14 §2) on branch phase-2-code-studio: Intelligent AutoSave (S-15), code editor and project tree, terminal, Claude Code, Codex, Git/LSP/debugging, self-development.",
+  "next_action": "Phase 2 on phase-2-code-studio: code editor (syntax highlighting, line numbers, search/replace, auto-indent, tabs, save, diff, completion) and project tree; then terminal, Claude Code, Codex, Git/LSP.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -384,7 +379,7 @@
       "title": "Phase 2 — Code Studio and AI Hub",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "APPROVED",
+      "status": "IN_PROGRESS",
       "description": "Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).",
       "depends_on": [
         "DKP-DEV-001",
@@ -407,62 +402,67 @@
         {
           "id": "DKP-DEV-002.01",
           "title": "2A IDE architecture research and editor ADR",
-          "status": "BLOCKED"
+          "status": "APPROVED"
         },
         {
           "id": "DKP-DEV-002.02",
           "title": "2B Code Studio MVP",
-          "status": "BLOCKED"
+          "status": "APPROVED"
         },
         {
           "id": "DKP-DEV-002.03",
           "title": "2C Terminal (ConPTY/PTY) and Git",
-          "status": "BLOCKED"
+          "status": "APPROVED"
         },
         {
           "id": "DKP-DEV-002.04",
           "title": "2D Language Intelligence (LSP; DAP design; Python debugging)",
-          "status": "BLOCKED"
+          "status": "APPROVED"
         },
         {
           "id": "DKP-DEV-002.05",
           "title": "2E AI Provider Adapter (vendor-neutral)",
-          "status": "BLOCKED"
+          "status": "APPROVED"
         },
         {
           "id": "DKP-DEV-002.06",
           "title": "2F Claude Code integration (official CLI/Agent SDK)",
-          "status": "BLOCKED"
+          "status": "APPROVED"
         },
         {
           "id": "DKP-DEV-002.07",
           "title": "2G OpenAI Codex integration (App Server/CLI/SDK)",
-          "status": "BLOCKED"
+          "status": "APPROVED"
         },
         {
           "id": "DKP-DEV-002.08",
           "title": "2H MCP over the Command Registry",
-          "status": "BLOCKED"
+          "status": "APPROVED"
         },
         {
           "id": "DKP-DEV-002.09",
           "title": "2I Agent security",
-          "status": "BLOCKED"
+          "status": "APPROVED"
         },
         {
           "id": "DKP-DEV-002.10",
           "title": "2J Self-development: Stable edits Development",
-          "status": "BLOCKED"
+          "status": "APPROVED"
         },
         {
           "id": "DKP-DEV-002.11",
           "title": "2K Development coordination panel (PROJECT_STATE)",
-          "status": "BLOCKED"
+          "status": "APPROVED"
         },
         {
           "id": "DKP-DEV-002.12",
           "title": "2L Professional IDE extensions (DAP, build, Jupyter, SSH...)",
-          "status": "BLOCKED"
+          "status": "APPROVED"
+        },
+        {
+          "id": "DKP-DEV-002.13",
+          "title": "Intelligent AutoSave and crash recovery (S-15)",
+          "status": "IMPLEMENTED"
         }
       ]
     },

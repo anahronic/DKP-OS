@@ -1769,7 +1769,10 @@ class TextDocTab(QWidget):
         self.modifiedChanged.emit(self.modified)
         return True
 
-    def _write(self, path):
+    def _write(self, path, notify=True):
+        """Записать документ в ``path``. ``notify=False`` — без окна об ошибке (автосохранение):
+        текст ошибки остаётся в ``last_write_error``."""
+        self.last_write_error = ""
         try:
             QApplication.setOverrideCursor(Qt.WaitCursor)
             bext = bookio.book_ext(path)
@@ -1794,11 +1797,41 @@ class TextDocTab(QWidget):
                 officeio.write_text(path, self.editor.toPlainText(), self.encoding, self.newline)
         except Exception as e:
             QApplication.restoreOverrideCursor()
-            QMessageBox.critical(self, APP_NAME, _t(f"Ошибка сохранения:\n{e}"))
+            self.last_write_error = str(e)
+            if notify:
+                QMessageBox.critical(self, APP_NAME, _t(f"Ошибка сохранения:\n{e}"))
             return False
         QApplication.restoreOverrideCursor()
         self.editor.document().setModified(False)
         return True
+
+    # ------------------------------------------------ восстановление после аварии (S-15)
+    def content_revision(self):
+        return self.editor.document().revision()
+
+    def recovery_snapshot(self):
+        """(метаданные, содержимое) для черновика восстановления; файл пользователя не читается."""
+        meta = {"studio": "text", "rich": bool(self.rich), "title": self.title.lstrip("*"), "path": self.path}
+        if self.rich:
+            return dict(meta, format="html"), self.editor.document().toHtml()
+        return dict(meta, format="text", encoding=self.encoding, newline=self.newline), self.editor.toPlainText()
+
+    @classmethod
+    def from_recovery(cls, main, meta, content):
+        """Новая несохранённая вкладка из черновика. Исходный файл не перезаписывается: сохранить
+        можно через «Сохранить как»."""
+        tab = cls.new_document(main, bool(meta.get("rich")))
+        if meta.get("format") == "html":
+            tab.editor.document().setHtml(content)
+        else:
+            tab.editor.setPlainText(content)
+            tab.encoding = meta.get("encoding") or tab.encoding
+            tab.newline = meta.get("newline") or tab.newline
+        tab.editor.document().setModified(True)
+        src = meta.get("path") or meta.get("title") or ""
+        tab.show_banner(_t(f"Восстановлено после аварийного завершения: {src}. Документ не сохранён — "
+                           "сохраните его («Сохранить как»)."))
+        return tab
 
     def _page_to_save(self, template):
         """Лист для записи в файл; None — оставить как в исходном DOCX (поля не меняли)."""

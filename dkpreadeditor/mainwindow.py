@@ -32,6 +32,8 @@ from .core.commands import REGISTRY as COMMANDS
 from .shell.commands_ui import bind, ensure_command, register_contexts
 from .shell.workspace import Workspace
 from .shell.contextual import ContextualToolbars
+from .shell.autosave_ui import AutoSaveController
+from .core.autosave import AutoSaveResult, SAVED, SKIPPED, FAILED
 from .studios import register_builtin
 from .studios.pdf import PdfStudio
 from .studios.pdf.toolbars import STAMP_NAMES as STAMP_NAMES_RU
@@ -85,16 +87,18 @@ class MainWindow(QMainWindow):
         self.autosave_label = QLabel()
         self.autosave_label.setToolTip(_t("Автосохранение и история изменений (Файл → История изменений…)"))
         self.status.addPermanentWidget(self.autosave_label)
+        self.autosaver = AutoSaveController(self)  # автосохранение по сроку и черновики (S-15)
+        self.status.addPermanentWidget(self.autosaver.label)
         self.status_page = QLabel()
         self.status.addPermanentWidget(self.status_page)
-        self._autosave_timer = QTimer(self)
-        self._autosave_timer.timeout.connect(self._autosave_tick)
         self.apply_autosave_settings()
         self.update_actions()
         geo = settings().value("geometry")
         if geo is not None:
             self.restoreGeometry(geo)
         self.workspace.startup()
+        self.autosaver.start()
+        QTimer.singleShot(0, self.autosaver.restore_orphans)  # черновики после аварийного завершения
 
     # ================================================================ UI
     def _build_welcome(self):
@@ -622,6 +626,8 @@ class MainWindow(QMainWindow):
 
     def _tab_changed(self, _):
         self._sync_toolbars()
+        if hasattr(self, "autosaver"):
+            self.autosaver.refresh()  # счётчик показывает состояние текущего документа
         ct = self.ctab
         if ct:
             self.search_info.setText("")
@@ -808,6 +814,8 @@ class MainWindow(QMainWindow):
             self.tabs.setTabText(k, tab.title)
             self.tabs.setTabToolTip(k, tab.path or "")
         self.update_actions()
+        if hasattr(self, "autosaver"):
+            self.autosaver.refresh(tab)  # первая правка запускает срок; сохранение сразу скрывает счётчик
 
     def _remember_page(self, tab):
         if tab.path:
@@ -842,6 +850,7 @@ class MainWindow(QMainWindow):
                 e.ignore()
                 return
         settings().setValue("geometry", self.saveGeometry())
+        self.autosaver.shutdown()  # нормальный выход: черновики восстановления больше не нужны
         e.accept()
 
     def save(self):
@@ -1263,13 +1272,9 @@ class MainWindow(QMainWindow):
                 pass
 
     def apply_autosave_settings(self):
-        s = settings()
-        if s.value("autosave/enabled", True, type=bool):
-            self._autosave_timer.start(max(2, s.value("autosave/interval", 5, type=int)) * 1000)
-            self.autosave_label.setText(_t("Автосохранение: вкл."))
-        else:
-            self._autosave_timer.stop()
-            self.autosave_label.setText(_t("Автосохранение: выкл."))
+        self.autosaver.apply_settings()
+        on = self.autosaver.manager.policy.enabled
+        self.autosave_label.setText(_t("Автосохранение: вкл.") if on else _t("Автосохранение: выкл."))
 
     def _untitled_path(self, tab):
         folder = tab.history_dir
@@ -1287,26 +1292,29 @@ class MainWindow(QMainWindow):
         return path
 
     def _autosave_tick(self):
-        for k in range(self.tabs.count()):
-            tab = self.tabs.widget(k)
-            if isinstance(tab, BookTab) or not getattr(tab, "modified", False):
-                continue
-            self.autosave_tab(tab)
+        self.autosaver.tick()  # раз в секунду: только флаги «изменён» и надпись счётчика (S-15)
 
     def autosave_tab(self, tab, kind="auto"):
         """Сохраняет вкладку без вопросов. Возвращает True, если файл записан."""
+        return self.autosave_result(tab, kind).saved
+
+    def autosave_result(self, tab, kind="auto") -> AutoSaveResult:
+        """Сохранение без вопросов пользователю. Если запись требует подтверждения или грозит потерей
+        данных, файл не трогается: пишется черновик восстановления (если студия его поддерживает)."""
+        if not getattr(tab, "modified", False):
+            return AutoSaveResult(SKIPPED, _t("нет несохранённых изменений"))
         ok = False
         try:
             if isinstance(tab, DocumentTab):
                 path = tab.path
                 if not path:
                     if not getattr(tab, "history_explicit", False):
-                        return False
+                        return AutoSaveResult(SKIPPED, _t("у документа ещё нет имени файла — сохраните его вручную"))
                     path = self._untitled_path(tab)
                 incremental = (tab.doc.name and os.path.normcase(os.path.abspath(tab.doc.name)) ==
                                os.path.normcase(os.path.abspath(path)) and tab.doc.can_save_incrementally())
                 if tab.has_signatures() and not incremental:
-                    return False
+                    return AutoSaveResult(SKIPPED, _t("подписанный PDF сохраняется только вручную"))
                 tab.save_to(path)
                 ok = True
             elif isinstance(tab, LatexTab):
@@ -1315,26 +1323,31 @@ class MainWindow(QMainWindow):
                 path = tab.path
                 if not path:
                     if not getattr(tab, "history_explicit", False):
-                        return False
+                        return self.autosaver.draft_or_skip(tab, _t("у документа ещё нет имени файла"))
                     path = self._untitled_path(tab)
                 if tab.readonly_format or not officeio.can_write(path):
-                    return False
+                    return self.autosaver.draft_or_skip(tab, _t("формат только для чтения — «Сохранить как»"))
                 if getattr(tab, "omml_formulas", 0):
-                    return False  # KL-002: формулы Word заменяются текстом только с подтверждения (tab.save)
+                    # KL-002: формулы Word заменяются текстом только с подтверждения (tab.save)
+                    return self.autosaver.draft_or_skip(tab, _t("формулы Word будут заменены текстом — сохраните вручную"))
                 if bookio.is_book(path) and bookio.book_ext(path) not in bookio.EDITABLE_BOOK_EXTS:
-                    return False
-                ok = tab._write(path)
-                if ok and not tab.path:
+                    return self.autosaver.draft_or_skip(tab, _t("этот формат книги сохраняется только вручную"))
+                ok = tab._write(path, notify=False)
+                if not ok:
+                    return AutoSaveResult(FAILED, getattr(tab, "last_write_error", "") or _t("ошибка записи"))
+                if not tab.path:
                     tab.path = os.path.abspath(path)
                     self.add_recent(tab.path)
+            else:
+                return AutoSaveResult(SKIPPED, "")
         except Exception as e:
-            self.status.showMessage(_t(f"Автосохранение не удалось: {e}"), 6000)
-            return False
-        if ok:
-            self.record_history(tab, kind)
-            self.refresh_tab_title(tab)
-            self.autosave_label.setText(_t("Автосохранено ") + time.strftime("%H:%M:%S"))
-        return ok
+            return AutoSaveResult(FAILED, str(e))
+        if not ok:
+            return AutoSaveResult(FAILED, _t("ошибка записи"))
+        self.record_history(tab, kind)
+        self.refresh_tab_title(tab)
+        self.autosave_label.setText(_t("Автосохранено ") + time.strftime("%H:%M:%S"))
+        return AutoSaveResult(SAVED)
 
     def _history_target(self):
         t = self.tabs.currentWidget()

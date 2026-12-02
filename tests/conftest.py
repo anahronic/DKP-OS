@@ -120,6 +120,7 @@ def main_window(app, qtbot, dialogs):
     dialogs.answer = QMessageBox.Discard  # закрыть вкладки без сохранения
     for i in reversed(range(w.tabs.count())):
         w.close_tab(i)
+    w.autosaver.shutdown()  # черновики сеанса окна не должны выглядеть аварийными для следующих тестов
     # исключения в обработчиках команд не теряются: реестр оборачивает их в CommandError("failed")
     failed = [e for e in list(REGISTRY.journal)[start:] if e.code in ("failed", "invalid_result")]
     if failed:

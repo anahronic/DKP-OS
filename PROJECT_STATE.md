@@ -4,10 +4,10 @@
 
 **Обновлено:** 2026-12-02 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
 
-**Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
-Предыдущий: `DKP-DEV-000` — **ACCEPTED** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
+**Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
+Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Phase 2 (DKP-DEV-002, APPROVED, S-14 §2) on branch phase-2-code-studio: Intelligent AutoSave (S-15), code editor and project tree, terminal, Claude Code, Codex, Git/LSP/debugging, self-development.
+**Следующее действие:** Phase 2 on phase-2-code-studio: code editor (syntax highlighting, line numbers, search/replace, auto-indent, tabs, save, diff, completion) and project tree; then terminal, Claude Code, Codex, Git/LSP.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -22,7 +22,7 @@
 
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
-| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **APPROVED** |
+| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **IN_PROGRESS** |
 | `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-005` | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** |
@@ -50,29 +50,23 @@
 | `DKP-INFRA-006` | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** |
 
-### Подзадачи `DKP-DEV-001`
+### Подзадачи `DKP-DEV-002`
 
 | ID | Подзадача | Статус |
 |----|-----------|--------|
-| `DKP-DEV-001.01` | Event bus (core/events.py) | UNDER_REVIEW |
-| `DKP-DEV-001.02` | Command registry (core/commands.py) | UNDER_REVIEW |
-| `DKP-DEV-001.03` | Format registry with signature detection (core/formats.py) | UNDER_REVIEW |
-| `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | UNDER_REVIEW |
-| `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | UNDER_REVIEW |
-| `DKP-DEV-001.06` | Commands for existing File/Edit/View/PDF actions | UNDER_REVIEW |
-| `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | UNDER_REVIEW |
-| `DKP-DEV-001.08` | Contextual toolbars declared by studios | UNDER_REVIEW |
-| `DKP-DEV-001.09` | Command palette | UNDER_REVIEW |
-| `DKP-DEV-001.10` | Platform layer (core/platform.py), Linux CI | UNDER_REVIEW |
-| `DKP-DEV-001.11` | RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI | UNDER_REVIEW |
-| `DKP-DEV-001.12` | Universal workspace prototype (docks, file tree, log, session restore) | UNDER_REVIEW |
-| `DKP-DEV-001.13` | AI readiness: command JSON schemas, permission model, agent filter | UNDER_REVIEW |
-| `DKP-DEV-001.14` | PDF backend facade, import pymupdf (KL-011) | UNDER_REVIEW |
-| `DKP-DEV-001.15` | Full regression, docs, release tag, DKP-QA-001 package | UNDER_REVIEW |
-| `DKP-DEV-001.16` | Versioned resource model and project manifest (minimal, schema-versioned) | UNDER_REVIEW |
-| `DKP-DEV-001.17` | Handler isolation: a failing studio/handler cannot crash the shell | UNDER_REVIEW |
-| `DKP-DEV-001.18` | Safe (atomic) saving audit for every writer; crash/state recovery checks | UNDER_REVIEW |
-| `DKP-DEV-001.19` | Dikenocracy protocol documents: compatibility check and regression tests (Q-002) | UNDER_REVIEW |
+| `DKP-DEV-002.01` | 2A IDE architecture research and editor ADR | APPROVED |
+| `DKP-DEV-002.02` | 2B Code Studio MVP | APPROVED |
+| `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | APPROVED |
+| `DKP-DEV-002.04` | 2D Language Intelligence (LSP; DAP design; Python debugging) | APPROVED |
+| `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | APPROVED |
+| `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | APPROVED |
+| `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | APPROVED |
+| `DKP-DEV-002.08` | 2H MCP over the Command Registry | APPROVED |
+| `DKP-DEV-002.09` | 2I Agent security | APPROVED |
+| `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | APPROVED |
+| `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | APPROVED |
+| `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | APPROVED |
+| `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
 
 ## Блокирующие проблемы
 
