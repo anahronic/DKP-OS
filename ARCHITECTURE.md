@@ -5,11 +5,12 @@
 > практический шаг к Дикенократии (см. [MANIFESTO.md](MANIFESTO.md)). Принципы манифеста —
 > обязательные ограничения каждого решения ([ADR 0009](docs/architecture/adr/0009-mission-constraints.md)).
 
-Документ состоит из трёх частей:
+Документ состоит из четырёх частей:
 * **Часть A** — исходная архитектура DKPReadEditor 1.4.1 (аудит Phase 0, baseline); сохраняется как
   историческая точка отсчёта;
 * **Часть B** — целевая архитектура, утверждённая в ТЗ и ADR;
-* **Часть C** — фактическая архитектура после Phase 1 (на проверке, DKP-QA-001 / DKP-ARCH-001).
+* **Часть C** — фактическая архитектура после Phase 1 (на проверке, DKP-QA-001 / DKP-ARCH-001);
+* **Часть D** — подключаемые подсистемы DKP-CE и DKP-ACE (предложение, DKP-ARCH-002).
 
 Статус реализации частей B: [PROJECT_STATE.md](PROJECT_STATE.md), [MASTER_ROADMAP.md](MASTER_ROADMAP.md).
 
@@ -227,3 +228,17 @@ MainWindow.open_path(path)
 | 4. Нет шины событий | есть (1.1) |
 | 5. Зависимость от Windows | слой платформы (1.10), CI на Linux |
 | 6. PyMuPDF в 9 модулях | фасад и проверяемая граница (1.14, 1.7) |
+
+## Часть D. Подключаемые подсистемы DKP-CE и DKP-ACE (предложение, DKP-ARCH-002)
+
+Архитектурное согласование по заданию координатора S-18 (D-058). Статус — **PROPOSED**: до решения
+координатора ничего не интегрировано и дорожная карта не изменена. DKP-OS полностью работает без CE
+и ACE; подсистемы получают инфраструктуру хоста через `HostServices`.
+
+* [Обзор реализации DKP-CE v0.1.0](docs/architecture/integration/DKP_CE_ARCHITECTURE_REVIEW.md)
+* [Контракты служб ядра (17 служб, тесты CT-*)](docs/architecture/integration/DKP_CORE_CONTRACTS.md)
+* [Матрица интеграции](docs/architecture/integration/DKP_INTEGRATION_MATRIX.md)
+* [План интеграции CE](docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md),
+  [план интеграции ACE](docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md)
+* [Изменения дорожной карты A/B/C](docs/architecture/integration/ROADMAP_ADJUSTMENTS.md)
+* [Требования к DKP-CE для Z.ai](docs/architecture/integration/ZAI_COMPATIBILITY_REQUIREMENTS.md)

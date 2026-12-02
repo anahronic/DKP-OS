@@ -49,6 +49,7 @@
 | `DKP-DOC-003` | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-INFRA-006` | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** |
+| `DKP-ARCH-002` | Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS | Claude Code | HIGH | **UNDER_REVIEW** |
 
 ### Подзадачи `DKP-DEV-002`
 

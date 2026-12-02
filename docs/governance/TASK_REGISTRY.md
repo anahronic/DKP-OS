@@ -47,6 +47,7 @@
 | [`DKP-BUG-013`](#dkp-bug-013) | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **ACCEPTED** | `DKP-QA-001` |
 | [`DKP-QA-002`](#dkp-qa-002) | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** | `DKP-RD-001` |
 | [`DKP-BUG-014`](#dkp-bug-014) | Autosave overwrote a DOCX with Word formulas (OMML) without confirmation | Claude Code | HIGH | **ACCEPTED** | `DKP-BUG-006` |
+| [`DKP-ARCH-002`](#dkp-arch-002) | Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-DEV-002` |
 
 ## DKP-DEV-000
 
@@ -690,3 +691,17 @@
 * **Тесты:** `tests/test_kl002_kl003.py::test_kl002_autosave_never_overwrites_formulas`
 * **Результаты проверки:** Level 1: verify.py full on 1b4209e passed; CI Windows+Linux success; Accepted: founder + coordinator, S-14 (docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md), D-048
 * **Известные ограничения:** —
+
+## DKP-ARCH-002
+
+**Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
+* **Описание:** Coordinator task S-18. Static analysis of the DKP-CE v0.1.0 implementation from Z.ai (untrusted code, not executed or installed) and of the DKP-CE and DKP-ACE roadmaps against MASTER_ROADMAP and the DKP-OS code. Contracts for 17 core services with contract test IDs; integration matrix; CE and ACE integration plans; roadmap changes A/B/C; requirements for Z.ai. Nothing integrated; MASTER_ROADMAP unchanged until the coordinator decides (D-058).
+* **Зависимости:** `DKP-DEV-002`
+* **Критерии приёмки:** Seven documents of S-18 §5 in docs/architecture/integration/; Each significant contract has a verifiable compatibility criterion and a future contract test ID; DKP-OS remains fully functional without DKP-CE and DKP-ACE; Coordinator decision on ROADMAP_ADJUSTMENTS (A1-A9)
+* **Компоненты:** `docs/architecture/integration/DKP_CE_ARCHITECTURE_REVIEW.md`, `docs/architecture/integration/DKP_CORE_CONTRACTS.md`, `docs/architecture/integration/DKP_INTEGRATION_MATRIX.md`, `docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md`, `docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md`, `docs/architecture/integration/ROADMAP_ADJUSTMENTS.md`, `docs/architecture/integration/ZAI_COMPATIBILITY_REQUIREMENTS.md`
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** Static analysis only (S-18 §1). Awaiting coordinator review.
+* **Известные ограничения:** Contract tests CT-* are specified, not implemented (category A after approval); DKP-CE archive was not executed; runtime findings require the isolated check CE-I2

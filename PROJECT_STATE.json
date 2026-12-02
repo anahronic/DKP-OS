@@ -1526,6 +1526,39 @@
       ],
       "verification": "Level 1: verify.py full on 1b4209e passed; CI Windows+Linux success; Accepted: founder + coordinator, S-14 (docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md), D-048",
       "limitations": []
+    },
+    {
+      "id": "DKP-ARCH-002",
+      "title": "Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "UNDER_REVIEW",
+      "description": "Coordinator task S-18. Static analysis of the DKP-CE v0.1.0 implementation from Z.ai (untrusted code, not executed or installed) and of the DKP-CE and DKP-ACE roadmaps against MASTER_ROADMAP and the DKP-OS code. Contracts for 17 core services with contract test IDs; integration matrix; CE and ACE integration plans; roadmap changes A/B/C; requirements for Z.ai. Nothing integrated; MASTER_ROADMAP unchanged until the coordinator decides (D-058).",
+      "depends_on": [
+        "DKP-DEV-002"
+      ],
+      "acceptance": [
+        "Seven documents of S-18 §5 in docs/architecture/integration/",
+        "Each significant contract has a verifiable compatibility criterion and a future contract test ID",
+        "DKP-OS remains fully functional without DKP-CE and DKP-ACE",
+        "Coordinator decision on ROADMAP_ADJUSTMENTS (A1-A9)"
+      ],
+      "components": [
+        "docs/architecture/integration/DKP_CE_ARCHITECTURE_REVIEW.md",
+        "docs/architecture/integration/DKP_CORE_CONTRACTS.md",
+        "docs/architecture/integration/DKP_INTEGRATION_MATRIX.md",
+        "docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md",
+        "docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md",
+        "docs/architecture/integration/ROADMAP_ADJUSTMENTS.md",
+        "docs/architecture/integration/ZAI_COMPATIBILITY_REQUIREMENTS.md"
+      ],
+      "commits": [],
+      "tests": [],
+      "verification": "Static analysis only (S-18 §1). Awaiting coordinator review.",
+      "limitations": [
+        "Contract tests CT-* are specified, not implemented (category A after approval)",
+        "DKP-CE archive was not executed; runtime findings require the isolated check CE-I2"
+      ]
     }
   ],
   "closed_questions": [
