@@ -104,12 +104,38 @@ class CodeTab(TextDocTab):
 
     # ------------------------------------------------ язык
     def set_language(self, language):
+        changed = language is not self.language
         self.language = language
         self.editor.set_language(language, languages.detect_indent(self.editor.toPlainText(), language.indent))
         if self.highlighter is not None:
             self.highlighter.set_language(language)
         self._sync_plain_combos()
         self.statusChanged.emit()
+        lsp = self._lsp()
+        if changed and lsp is not None:
+            lsp.language_changed(self)
+
+    # ------------------------------------------------ языковой сервер (2D)
+    def _lsp(self):
+        return getattr(getattr(self.main, "code", None), "lsp", None)
+
+    def lsp_attach(self):
+        lsp = self._lsp()
+        return lsp.attach(self) if lsp is not None else None
+
+    def close_document(self):
+        lsp = self._lsp()
+        if lsp is not None:
+            lsp.detach(self)
+        super().close_document()
+
+    def save(self):
+        old = self.path
+        ok = super().save()
+        lsp = self._lsp()
+        if ok and lsp is not None and old == self.path:   # «Сохранить как» сообщает серверу сама
+            lsp.saved(self)
+        return ok
 
     # ------------------------------------------------ создание и загрузка
     @classmethod
@@ -150,11 +176,15 @@ class CodeTab(TextDocTab):
         return ";;".join(x for x in (own, _t("Все файлы (*.*)")) if x)
 
     def save_as(self):
+        old = self.path
         ok = super().save_as()
         if ok:
             lang = languages.for_path(self.path)
             if lang is not languages.TEXT and lang is not self.language:
                 self.set_language(lang)
+            lsp = self._lsp()
+            if lsp is not None:
+                lsp.saved(self, old)
         return ok
 
     # ------------------------------------------------ действия

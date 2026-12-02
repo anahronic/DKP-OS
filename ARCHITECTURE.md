@@ -164,7 +164,7 @@ dkpreadeditor/
                 diskwatch (сверка открытых файлов с диском)
   studios/      __init__ (регистрация встроенных обработчиков) · pdf/ (files, pages, signing,
                 annotations, export, toolbars) · code/ (Code Studio: tab, editor, highlighter,
-                languages, diff, search — ADR-0013) · terminal/ (pty, vt, view, панель — ADR-0014) ·
+                languages, diff, search — ADR-0013; lsp — клиент языковых серверов, problems — панель) · terminal/ (pty, vt, view, панель — ADR-0014) ·
                 git/ (repo — вызовы git без Qt, panel — панель «Git»)
   agents/       ИИ-агенты (ADR-0015): events (события без поставщика) · claude (адаптер CLI) ·
                 approval_server (MCP-сервер подтверждений, отдельный процесс) · bridge (локальный мост) ·

@@ -8,17 +8,22 @@
   реестра (ADR-0003).
 * Панель «Файлы» в режиме проекта закреплена на папке проекта и не следует за активной вкладкой;
   контекстное меню: новый файл, новая папка, переименовать, удалить (в корзину), открыть как код.
+* Языковые серверы (LSP, 2D): ошибки и предупреждения в тексте и в панели «Проблемы»,
+  подсказки, переход к определению (F12), дополнение — ``lsp.LspManager``.
 """
 from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QDir, QFile
+from PySide6.QtCore import QDir, QFile, Qt
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMenu, QMessageBox
 
+from ...core.schema import object_schema
 from ...i18n import _t
+from ...shell.commands_ui import ensure_command
 from ...utils import APP_NAME, settings
 from . import languages
+from .lsp import LspManager
 from .tab import CodeTab
 
 __all__ = ["CodeStudio", "CodeTab", "languages"]
@@ -28,6 +33,31 @@ class CodeStudio:
     def __init__(self, window):
         self.win = window
         self.project_root = None
+        self.lsp = LspManager(window)
+        self.problems = None
+
+    def init_panels(self):
+        """Панель «Проблемы» — внизу, рядом с терминалом (после создания остальных панелей)."""
+        from .problems import ProblemsPanel
+        self.problems = ProblemsPanel(self)
+        self.win.addDockWidget(Qt.BottomDockWidgetArea, self.problems)
+        term = getattr(getattr(self.win, "terminal", None), "panel", None)
+        if term is not None:
+            self.win.tabifyDockWidget(term, self.problems)
+        self.problems.hide()
+
+    def toggle_problems(self, on=None):
+        if self.problems is None:
+            return False
+        on = self.problems.isHidden() if on is None else on
+        self.problems.setVisible(on)
+        if on:
+            self.problems.raise_()
+            self.problems.refresh()
+        return on
+
+    def shutdown(self):
+        self.lsp.shutdown()
 
     # ------------------------------------------------ открытие
     def open_file(self, path):
@@ -41,7 +71,9 @@ class CodeStudio:
         except Exception as e:
             QMessageBox.critical(self.win, APP_NAME, _t(f"Не удалось открыть документ:\n{e}"))
             return None
-        return self.win.add_text_tab(tab)
+        tab = self.win.add_text_tab(tab)
+        tab.lsp_attach()
+        return tab
 
     def new_file(self, language_id=None):
         lang = language_id or settings().value("code/last_language", "python")
@@ -117,6 +149,28 @@ class CodeStudio:
         tab = self._code_tab()
         return tab.editor.toggle_comment() if tab else False
 
+    def go_to_definition(self):
+        tab = self._code_tab()
+        return bool(tab.editor.go_to_definition()) if tab else False
+
+    def set_lsp_enabled(self, on):
+        self.lsp.set_enabled(on)
+        if not on and self.problems is not None:
+            self.problems.refresh()
+        return bool(on)
+
+    def restart_lsp(self):
+        if not self.lsp.enabled:
+            self.lsp.set_enabled(True)
+            self.act_lsp.setChecked(True)
+        tabs = self.lsp.restart()
+        self.win.status.showMessage(_t(f"Языковые серверы перезапущены: подключено вкладок — {len(tabs)}"), 6000)
+        return len(tabs)
+
+    def diagnostics(self, path=None):
+        """Проблемы открытых файлов (для скриптов и агентов); ``path`` — только один файл."""
+        return self.lsp.all_problems(os.path.abspath(path) if path else None)
+
     def build_menu(self, menubar):
         A = self.win._act
         C = ("tab.code",)
@@ -136,9 +190,25 @@ class CodeStudio:
                           run=lambda mw, p: mw.code.go_to_line())
         self.act_comment = A(_t("Закомментировать строки"), None, cmd="code.toggle_comment", context=C,
                              perms={"write"}, run=lambda mw, p: mw.code.toggle_comment())
+        self.act_definition = A(_t("Перейти к определению"), None, "F12", cmd="code.go_to_definition", context=C,
+                                perms={"ui", "read"}, run=lambda mw, p: mw.code.go_to_definition())
+        self.act_problems = A(_t("Панель «Проблемы»"), None, "Ctrl+Alt+M", cmd="code.problems", perms={"ui"},
+                              run=lambda mw, p: mw.code.toggle_problems())
+        self.act_lsp = A(_t("Языковые серверы (LSP)"), None, checkable=True, cmd="code.lsp_enabled", perms={"ui"},
+                         run=lambda mw, p: mw.code.set_lsp_enabled(p["on"]))
+        self.act_lsp.setChecked(self.lsp.enabled)
+        self.act_lsp_restart = A(_t("Перезапустить языковые серверы"), None, cmd="code.lsp_restart", perms={"ui"},
+                                 run=lambda mw, p: mw.code.restart_lsp())
+        ensure_command("code.diagnostics", _t("Проблемы в открытых файлах кода"),
+                       lambda mw, p: mw.code.diagnostics(p.get("path")), permissions={"read"}, category="Code",
+                       result={"type": "array"},
+                       description=_t("Ошибки и предупреждения языковых серверов: файл, строка, колонка, "
+                                      "серьёзность, сообщение"),
+                       params=object_schema({"path": {"type": "string"}}))
         m = menubar.addMenu(_t("&Код"))
         for a in (self.act_new, self.act_open_folder, self.act_close_folder, self.act_find, None, self.act_as_code, None,
-                  self.act_diff, self.act_goto, self.act_comment):
+                  self.act_diff, self.act_goto, self.act_comment, None, self.act_definition, self.act_problems,
+                  self.act_lsp, self.act_lsp_restart):
             m.addSeparator() if a is None else m.addAction(a)
         return m
 

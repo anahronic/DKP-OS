@@ -26,6 +26,12 @@
 | pyte | 0.8.2 | LGPL-3.0 | импорт (модель экрана терминала, ADR-0014) | да | да, по LGPL: модуль заменяем |
 | wcwidth | 0.9.5 | MIT | импорт (ширина символов терминала) | да | да |
 | pywinpty (содержит ConPTY/OpenConsole из Windows Terminal и winpty) | 3.1.2 | MIT (все части) | импорт и процесс-посредник ConPTY; только Windows | да | да |
+| python-lsp-server (pylsp) | 1.15.0 | MIT | отдельный процесс (сервер языка Python, 2D); ставится с программой | да | да |
+| Jedi, parso, pyflakes, python-lsp-jsonrpc, black, click, mypy_extensions, platformdirs, pytokens, zipp | — | MIT / BSD-3-Clause | транзитивные зависимости pylsp; выполняются в процессе сервера | да | да |
+| docstring-to-markdown | 0.17 | LGPL-2.1-or-later | транзитивная зависимость pylsp (форматирование подсказок), процесс сервера | да | да, по LGPL: модуль заменяем |
+| ujson | 6.1.0 | BSD-3-Clause AND TCL | транзитивная зависимость pylsp | да | да |
+| pathspec | 1.1.1 | MPL-2.0 | транзитивная зависимость black (pylsp) | да (вторичные лицензии разрешены) | да |
+| importlib_metadata, lazy-importer | — | Apache-2.0 | транзитивные зависимости pylsp | да (Apache-2.0 → GPLv3 односторонне) | да |
 | Claude Code CLI (Anthropic) | ставит пользователь | проприетарная (условия Anthropic) | отдельный процесс (ADR-0015); **не распространяется** проектом | — (агрегат не образуется: не поставляется) | — |
 | Codex CLI (OpenAI) | ставит пользователь | Apache-2.0 | отдельный процесс; не распространяется проектом | да | да |
 | Pillow | 12.3.0 | MIT-CMU (HPND) | импорт | да | да |

@@ -90,6 +90,7 @@ class MainWindow(QMainWindow):
         self.terminal = TerminalStudio(self)  # встроенный терминал: панель до восстановления раскладки
         self.agents = AgentStudio(self)  # ИИ-агенты: панель «Агент» (Claude Code), агенты в терминале
         self.git = GitStudio(self)  # встроенный Git: панель, коммиты, ветки, история
+        self.code.init_panels()  # панель «Проблемы» (языковые серверы) — рядом с терминалом
         self._build_menus()
         self._build_toolbars()
         self.status = self.statusBar()
@@ -884,6 +885,7 @@ class MainWindow(QMainWindow):
         self.diskwatch.stop()
         self.agents.shutdown()
         self.terminal.shutdown()
+        self.code.shutdown()  # языковые серверы
         e.accept()
 
     def save(self):

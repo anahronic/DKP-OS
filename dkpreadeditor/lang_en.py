@@ -1048,6 +1048,26 @@ TERMINAL = {  # встроенный терминал и внешние изме
     'Отметить конфликт решённым': 'Mark conflict resolved',
     'Прервать слияние…': 'Abort merge…',
     'Нет изменений для коммита.': 'Nothing to commit.',
+    # ------------------------------------------------ языковые серверы (2D)
+    'Ошибка': 'Error',
+    'Предупреждение': 'Warning',
+    'Сведения': 'Information',
+    'Подсказка': 'Hint',
+    'Переход к определению: для этого языка нет языкового сервера.':
+        'Go to definition: there is no language server for this language.',
+    'Определение не найдено.': 'Definition not found.',
+    'Проблемы': 'Problems',
+    'Файл': 'File',
+    'Строка': 'Line',
+    'Сообщение': 'Message',
+    'Источник': 'Source',
+    'Перейти к определению': 'Go to definition',
+    'Панель «Проблемы»': 'Problems panel',
+    'Языковые серверы (LSP)': 'Language servers (LSP)',
+    'Перезапустить языковые серверы': 'Restart language servers',
+    'Проблемы в открытых файлах кода': 'Problems in open code files',
+    'Ошибки и предупреждения языковых серверов: файл, строка, колонка, серьёзность, сообщение':
+        'Language server errors and warnings: file, line, column, severity, message',
     'Напишите сообщение коммита.': 'Write a commit message.',
     'Готово.': 'Done.',
     'История Git': 'Git history',
@@ -1062,6 +1082,11 @@ TERMINAL = {  # встроенный терминал и внешние изме
 STRINGS.update({k: v for k, v in TERMINAL.items() if k not in STRINGS})
 
 TEMPLATES = {
+    'не удалось запустить {0}': 'could not start {0}',
+    'Языковой сервер не запущен: {0}': 'Language server not started: {0}',
+    'код завершения {0}': 'exit code {0}',
+    'Языковой сервер остановлен: {0}': 'Language server stopped: {0}',
+    'Языковые серверы перезапущены: подключено вкладок — {0}': 'Language servers restarted: tabs connected: {0}',
     'Изменено файлов за ход: {0}. Их можно просмотреть и откатить: «Изменения».':
         'Files changed in this turn: {0}. Review or roll them back in Changes.',
     'Откат ({0}): восстановлено файлов: {1}.': 'Rollback ({0}): files restored: {1}.',

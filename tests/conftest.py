@@ -112,7 +112,10 @@ def app(qapp):
 def main_window(app, qtbot, dialogs):
     from dkpreadeditor.core.commands import REGISTRY
     from dkpreadeditor.mainwindow import MainWindow
+    from dkpreadeditor.utils import settings
 
+    # языковые серверы (отдельные процессы) — только в тестах, которые включают их явно
+    settings().setValue("lsp/enabled", False)
     w = MainWindow()
     qtbot.addWidget(w)
     start = len(REGISTRY.journal)
@@ -123,6 +126,7 @@ def main_window(app, qtbot, dialogs):
     w.autosaver.shutdown()  # черновики сеанса окна не должны выглядеть аварийными для следующих тестов
     w.agents.shutdown()  # процессы агента, запущенные тестом
     w.terminal.shutdown()  # процессы терминалов, открытых тестом
+    w.code.shutdown()  # языковые серверы, запущенные тестом
     w.diskwatch.stop()
     # исключения в обработчиках команд не теряются: реестр оборачивает их в CommandError("failed")
     failed = [e for e in list(REGISTRY.journal)[start:] if e.code in ("failed", "invalid_result")]
