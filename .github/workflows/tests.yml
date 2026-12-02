@@ -50,8 +50,8 @@ jobs:
         # успех = код pytest 0 + отчёт без failures/errors/xpassed/пропусков (DKP-INFRA-005)
         run: python tools/verify.py tests --scope ci --junit test-results.xml
 
-      - name: Report failing tests as annotations
-        if: failure()
+      - name: Report test summary and failing tests as annotations
+        if: always()
         run: python tools/ci_annotate.py test-results.xml
 
       - name: License inventory

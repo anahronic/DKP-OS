@@ -2,16 +2,16 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-12-01 · **Версия:** 1.5.0rc2 · **Стабильный тег:** `v1.4.1` (b4a6314, 2026-11-30) — Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)
+**Обновлено:** 2026-12-02 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.4.1` (b4a6314, 2026-11-30) — Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)
 
 **Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
 Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
 
-**Следующее действие:** Await DKP-QA-001 re-check of v1.5.0-rc.2 (09df3f4, package DKP-QA-001-R1.zip) and DKP-ARCH-001. Founder: import .github/rulesets (docs/acceptance/MAIN_BRANCH_PROTECTION.md), paste PR #1 description, manual checklist docs/acceptance/MANUAL_ACCEPTANCE_CHECKLIST.md, Q-004 proposal. No merge into main, no stable tag, no Phase 2/3 without founder approval.
+**Следующее действие:** Founder: final approval of Phase 1 = merge PR #1 (phase-1-foundation -> main) on GitHub. Then Claude Code: tag v1.5.0 on the merge commit (verify.py release-tag --acceptance docs/acceptance/PHASE_1_ACCEPTANCE.md), local backup checkpoint, start Phase 2 with the code editor (S-13 §7). No Phase 2 code before that.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `09df3f46eed63f52fcd9089484a565a720675f53`
 
-Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP_GPT.md](docs/specifications/MASTER_ROADMAP_GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.4. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
+Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP_GPT.md](docs/specifications/MASTER_ROADMAP_GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.5. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
 
 ## Последний прогон тестов
 
@@ -33,19 +33,14 @@
 | `DKP-DEV-008` | Phase 8 — Universal Runtime and Compatibility | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-009` | Phase 9 — DKP OS distribution (Linux-based) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-010` | Phase 10 — Professional Feature Parity (continuous) | Claude Code | MEDIUM | **PROPOSED** |
-| `DKP-ARCH-001` | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **ASSIGNED** |
-| `DKP-QA-001` | Independent audit of Phase 1 | ChatGPT | HIGH | **IN_PROGRESS** |
 | `DKP-LIC-001` | Project license: AGPL-3.0-or-later | Claude Code | CRITICAL | **UNDER_REVIEW** |
 | `DKP-BUG-001` | KL-004: password-protected PDF could not be opened (infinite prompt) | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-BUG-002` | KL-005: timers accessed a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-BUG-003` | KL-006 (security): editing a protected PDF and saving removed its password | Claude Code | CRITICAL | **IMPLEMENTED** |
 | `DKP-BUG-004` | KL-007 (security): 'Save protected copy' later encrypted the original | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-BUG-005` | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **UNDER_REVIEW** |
-| `DKP-BUG-006` | KL-002: Word OMML equations dropped on DOCX import (partially fixed) | Claude Code | MEDIUM | **UNDER_REVIEW** |
-| `DKP-BUG-007` | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **UNDER_REVIEW** |
 | `DKP-INFRA-001` | Test infrastructure and CI | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-INFRA-002` | Stable / Development / Testing contours | Claude Code | HIGH | **IMPLEMENTED** |
-| `DKP-INFRA-003` | Server-side protection of main on GitHub; optional gh authentication | Founder | LOW | **BLOCKED** |
 | `DKP-SEC-001` | Network and telemetry audit of 1.4 | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-DOC-001` | Multi-agent governance infrastructure | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-REL-001` | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** |
@@ -55,12 +50,8 @@
 | `DKP-INFRA-005` | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **UNDER_REVIEW** |
 | `DKP-DOC-003` | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-INFRA-006` | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** |
-| `DKP-BUG-009` | QA-001-001: unsafe predictable temporary files (core/safefile.py) | Claude Code | CRITICAL | **UNDER_REVIEW** |
-| `DKP-BUG-010` | QA-001-002: fail-open caller permissions | Claude Code | HIGH | **UNDER_REVIEW** |
-| `DKP-BUG-011` | QA-001-003: project manifest integrity not mandatory | Claude Code | MEDIUM | **UNDER_REVIEW** |
-| `DKP-BUG-012` | QA-001-004: NaN/Infinity accepted by the schema validator | Claude Code | MEDIUM | **UNDER_REVIEW** |
-| `DKP-BUG-013` | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **UNDER_REVIEW** |
 | `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** |
+| `DKP-BUG-014` | Autosave overwrote a DOCX with Word formulas (OMML) without confirmation | Claude Code | HIGH | **IMPLEMENTED** |
 
 ### Подзадачи `DKP-DEV-001`
 
@@ -88,7 +79,7 @@
 
 ## Блокирующие проблемы
 
-* **BLK-002** — Phase 2 requires founder approval after DKP-QA-001 and DKP-ARCH-001 (ждёт: founder; задача `DKP-DEV-002`)
+* **BLK-002** — Phase 2 starts after the founder's final approval of Phase 1 (merge of PR #1 into main, S-13 §3, §6) (ждёт: founder; задача `DKP-DEV-002`)
 
 ## Непринятые ADR и открытые вопросы
 
@@ -111,9 +102,9 @@
 |----|-------------------|----------|--------|
 | M-0 | Phase 0 handed off to coordinator | DKP-DEV-000 handoff + audit package published | IMPLEMENTED |
 | M-1 | Phase 1 core: events, commands, formats, handlers, tab protocol (DKP-DEV-001.01–.05) | all tests green, open_path uses handler registry | UNDER_REVIEW |
-| M-2 | Phase 1 complete: release candidate v1.5.0-rc.1, DKP-QA-001 package (stable v1.5.0 after acceptance) | MASTER_ROADMAP Phase 1 criteria | UNDER_REVIEW |
-| M-3 | Independent audit DKP-QA-001 and architectural acceptance DKP-ARCH-001 | no open CRITICAL/HIGH findings | ASSIGNED |
-| M-4 | Founder approval of Phase 2 | M-3 done | BLOCKED |
+| M-2 | Phase 1 complete: release v1.5.0 (rc.1 -> rc.2 -> 1.5.0) | MASTER_ROADMAP Phase 1 criteria | UNDER_REVIEW |
+| M-3 | Independent audit DKP-QA-001 and architectural acceptance DKP-ARCH-001 | no open CRITICAL/HIGH findings — final check docs/acceptance/PHASE_1_ACCEPTANCE.md | CLOSED |
+| M-4 | Founder final approval of Phase 1 (merge PR #1) and start of Phase 2 | final check done (S-13 §3) | BLOCKED |
 
 ## Контуры
 

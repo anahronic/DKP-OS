@@ -18,19 +18,19 @@
 | [`DKP-DEV-009`](#dkp-dev-009) | Phase 9 — DKP OS distribution (Linux-based) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-008` |
 | [`DKP-DEV-010`](#dkp-dev-010) | Phase 10 — Professional Feature Parity (continuous) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-001` |
 | [`DKP-RD-001`](#dkp-rd-001) | Feasibility of integrating professional open-source engines | Z.ai | HIGH | **ACCEPTED** | — |
-| [`DKP-ARCH-001`](#dkp-arch-001) | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **ASSIGNED** | `DKP-DEV-000`, `DKP-DEV-001`, `DKP-RD-001` |
-| [`DKP-QA-001`](#dkp-qa-001) | Independent audit of Phase 1 | ChatGPT | HIGH | **IN_PROGRESS** | `DKP-DEV-001` |
+| [`DKP-ARCH-001`](#dkp-arch-001) | Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001 | ChatGPT | HIGH | **CLOSED** | `DKP-DEV-000`, `DKP-DEV-001`, `DKP-RD-001` |
+| [`DKP-QA-001`](#dkp-qa-001) | Independent audit of Phase 1 | ChatGPT | HIGH | **CLOSED** | `DKP-DEV-001` |
 | [`DKP-LIC-001`](#dkp-lic-001) | Project license: AGPL-3.0-or-later | Claude Code | CRITICAL | **UNDER_REVIEW** | — |
 | [`DKP-BUG-001`](#dkp-bug-001) | KL-004: password-protected PDF could not be opened (infinite prompt) | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-BUG-002`](#dkp-bug-002) | KL-005: timers accessed a closed PDF after tab close | Claude Code | MEDIUM | **IMPLEMENTED** | — |
 | [`DKP-BUG-003`](#dkp-bug-003) | KL-006 (security): editing a protected PDF and saving removed its password | Claude Code | CRITICAL | **IMPLEMENTED** | — |
 | [`DKP-BUG-004`](#dkp-bug-004) | KL-007 (security): 'Save protected copy' later encrypted the original | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-BUG-005`](#dkp-bug-005) | KL-001: RTL paragraph direction (w:bidi) lost in DOCX/ODT | Claude Code | MEDIUM | **UNDER_REVIEW** | `DKP-DEV-001` |
-| [`DKP-BUG-006`](#dkp-bug-006) | KL-002: Word OMML equations dropped on DOCX import (partially fixed) | Claude Code | MEDIUM | **UNDER_REVIEW** | — |
-| [`DKP-BUG-007`](#dkp-bug-007) | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **UNDER_REVIEW** | — |
+| [`DKP-BUG-006`](#dkp-bug-006) | KL-002: Word OMML equations dropped on DOCX import (partially fixed) | Claude Code | MEDIUM | **ACCEPTED** | — |
+| [`DKP-BUG-007`](#dkp-bug-007) | KL-003: BOM-less UTF-16 Cyrillic text not detected | Claude Code | LOW | **ACCEPTED** | — |
 | [`DKP-INFRA-001`](#dkp-infra-001) | Test infrastructure and CI | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-INFRA-002`](#dkp-infra-002) | Stable / Development / Testing contours | Claude Code | HIGH | **IMPLEMENTED** | `DKP-INFRA-001` |
-| [`DKP-INFRA-003`](#dkp-infra-003) | Server-side protection of main on GitHub; optional gh authentication | Founder | LOW | **BLOCKED** | — |
+| [`DKP-INFRA-003`](#dkp-infra-003) | Server-side protection of main on GitHub; optional gh authentication | Founder | LOW | **CLOSED** | — |
 | [`DKP-SEC-001`](#dkp-sec-001) | Network and telemetry audit of 1.4 | Claude Code | MEDIUM | **IMPLEMENTED** | — |
 | [`DKP-DOC-001`](#dkp-doc-001) | Multi-agent governance infrastructure | Claude Code | HIGH | **IMPLEMENTED** | — |
 | [`DKP-REL-001`](#dkp-rel-001) | Release v1.4.1 (Stable) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-000` |
@@ -40,12 +40,13 @@
 | [`DKP-INFRA-005`](#dkp-infra-005) | Test execution and publication integrity (coordinator ref: DKP-INFRA-001) | Claude Code | CRITICAL | **UNDER_REVIEW** | `DKP-INFRA-001` |
 | [`DKP-DOC-003`](#dkp-doc-003) | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **UNDER_REVIEW** | — |
 | [`DKP-INFRA-006`](#dkp-infra-006) | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-INFRA-005` |
-| [`DKP-BUG-009`](#dkp-bug-009) | QA-001-001: unsafe predictable temporary files (core/safefile.py) | Claude Code | CRITICAL | **UNDER_REVIEW** | `DKP-QA-001` |
-| [`DKP-BUG-010`](#dkp-bug-010) | QA-001-002: fail-open caller permissions | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-QA-001` |
-| [`DKP-BUG-011`](#dkp-bug-011) | QA-001-003: project manifest integrity not mandatory | Claude Code | MEDIUM | **UNDER_REVIEW** | `DKP-QA-001` |
-| [`DKP-BUG-012`](#dkp-bug-012) | QA-001-004: NaN/Infinity accepted by the schema validator | Claude Code | MEDIUM | **UNDER_REVIEW** | `DKP-QA-001` |
-| [`DKP-BUG-013`](#dkp-bug-013) | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **UNDER_REVIEW** | `DKP-QA-001` |
+| [`DKP-BUG-009`](#dkp-bug-009) | QA-001-001: unsafe predictable temporary files (core/safefile.py) | Claude Code | CRITICAL | **ACCEPTED** | `DKP-QA-001` |
+| [`DKP-BUG-010`](#dkp-bug-010) | QA-001-002: fail-open caller permissions | Claude Code | HIGH | **ACCEPTED** | `DKP-QA-001` |
+| [`DKP-BUG-011`](#dkp-bug-011) | QA-001-003: project manifest integrity not mandatory | Claude Code | MEDIUM | **ACCEPTED** | `DKP-QA-001` |
+| [`DKP-BUG-012`](#dkp-bug-012) | QA-001-004: NaN/Infinity accepted by the schema validator | Claude Code | MEDIUM | **ACCEPTED** | `DKP-QA-001` |
+| [`DKP-BUG-013`](#dkp-bug-013) | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **ACCEPTED** | `DKP-QA-001` |
 | [`DKP-QA-002`](#dkp-qa-002) | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** | `DKP-RD-001` |
+| [`DKP-BUG-014`](#dkp-bug-014) | Autosave overwrote a DOCX with Word formulas (OMML) without confirmation | Claude Code | HIGH | **IMPLEMENTED** | `DKP-BUG-006` |
 
 ## DKP-DEV-000
 
@@ -72,7 +73,7 @@
 * **Компоненты:** `dkpreadeditor/core/`, `dkpreadeditor/mainwindow.py`, `dkpreadeditor/studios/`
 * **Коммиты:** `3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d`, `09df3f46eed63f52fcd9089484a565a720675f53`
 * **Тесты:** `tests/ (377: 375 passed, 2 strict xfail)`
-* **Результаты проверки:** Level 1: verify.py full on 09df3f46eed63f52fcd9089484a565a720675f53 (v1.5.0-rc.2) passed; CI Windows+Linux success. Level 2 DKP-QA-001: iteration 1 on rc.1 -> CHANGES_REQUIRED; findings fixed in rc.2; re-check pending. Level 3 DKP-ARCH-001 pending.
+* **Результаты проверки:** Level 1: verify.py full + CI Windows/Linux. Level 2 DKP-QA-001: iteration 1 on rc.1 -> CHANGES_REQUIRED, fixed in rc.2; coordinator reviewed the response, full re-audit not required (S-13 §3). Final check of CRITICAL/HIGH, regressions and Gate 1: docs/acceptance/PHASE_1_ACCEPTANCE.md. Founder: manual checklist done, main protection enabled. Final approval: merge of PR #1.
 * **Известные ограничения:** Annotation tools, shared toolbar, history/autosave remain in MainWindow (KL-016); Document, LaTeX and book studios are thin adapters to 1.4 tabs; Manual checklist items needing a real screen not performed (PHASE_1_REPORT §4)
 
 | Подзадача | Название | Статус |
@@ -102,9 +103,9 @@
 **Phase 2 — Code Studio and AI Hub**
 
 * **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** BLOCKED
-* **Описание:** Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. BLOCKED until Phase 1 acceptance and founder approval.
+* **Описание:** Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).
 * **Зависимости:** `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001`
-* **Критерии приёмки:** Gate 2 (S-11 §27, MASTER_ROADMAP v1.4 §4)
+* **Критерии приёмки:** Functional completion S-13 §14; Gate 2 mandatory items (S-11 §27, MASTER_ROADMAP v1.5 §4); Full independent audit of Phase 2 after functional completion
 * **Компоненты:** —
 * **Коммиты:** —
 * **Тесты:** —
@@ -286,28 +287,28 @@
 
 **Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001**
 
-* **Исполнитель:** ChatGPT · **Приоритет:** HIGH · **Статус:** ASSIGNED
+* **Исполнитель:** ChatGPT · **Приоритет:** HIGH · **Статус:** CLOSED
 * **Описание:** Level 3 acceptance of Phase 0 and Phase 1 results and of the engine research.
 * **Зависимости:** `DKP-DEV-000`, `DKP-DEV-001`, `DKP-RD-001`
 * **Критерии приёмки:** Acceptance recommendation and list of required changes
 * **Компоненты:** —
 * **Коммиты:** —
 * **Тесты:** —
-* **Результаты проверки:** —
+* **Результаты проверки:** Coordinator decision S-13 §3: prepare Phase 1 for merge into main and release v1.5.0 after the final check
 * **Известные ограничения:** —
 
 ## DKP-QA-001
 
 **Independent audit of Phase 1**
 
-* **Исполнитель:** ChatGPT · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
+* **Исполнитель:** ChatGPT · **Приоритет:** HIGH · **Статус:** CLOSED
 * **Описание:** Independent Level 2 verification of Phase 0 and Phase 1. Temporarily performed by ChatGPT (Z.ai unavailable, D-036). Iteration 1 (2026-12-01) on v1.5.0-rc.1: findings QA-001-001..005 (1 CRITICAL, 1 HIGH, 3 MEDIUM) plus KL-002/KL-003 — docs/reviews/DKP-QA-001/FINDINGS.md; developer response RESPONSE.md; candidate v1.5.0-rc.2 and package DKP-QA-001-R1.zip for re-check.
 * **Зависимости:** `DKP-DEV-001`
 * **Критерии приёмки:** Findings classified CRITICAL..INFO with reproduction
 * **Компоненты:** `docs/reviews/DKP-QA-001/`
 * **Коммиты:** —
 * **Тесты:** —
-* **Результаты проверки:** —
+* **Результаты проверки:** Iteration 1 by ChatGPT (D-036): CHANGES_REQUIRED; fixes in rc.2 reviewed by the coordinator; full re-audit not required, final check by Claude Code (S-13 §3, D-045): docs/acceptance/PHASE_1_ACCEPTANCE.md
 * **Известные ограничения:** Auditor environment lacked PySide6/pyHanko: full 377-test run not reproduced independently in iteration 1
 
 ## DKP-LIC-001
@@ -398,28 +399,28 @@
 
 **KL-002: Word OMML equations dropped on DOCX import (partially fixed)**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** ACCEPTED
 * **Описание:** Formulas shown as linear text, counted, user warned, overwrite of the source DOCX needs confirmation (D-040). Full OMML round-trip is a separate task.
 * **Зависимости:** —
 * **Критерии приёмки:** strict xfail test passes
 * **Компоненты:** `dkpreadeditor/officeio.py`
 * **Коммиты:** `0e4c67c2560fc9aa51d875ea26c124c4da205c11`
 * **Тесты:** `tests/test_kl002_kl003.py`, `tests/test_io_rich.py::test_docx_omml_equation_text_kept`
-* **Результаты проверки:** —
-* **Известные ограничения:** —
+* **Результаты проверки:** Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md
+* **Известные ограничения:** KL-002 accepted as documented limitation (S-13 §3); OMML round-trip editing — Document Studio backlog (MASTER_ROADMAP §6)
 
 ## DKP-BUG-007
 
 **KL-003: BOM-less UTF-16 Cyrillic text not detected**
 
-* **Исполнитель:** Claude Code · **Приоритет:** LOW · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** LOW · **Статус:** ACCEPTED
 * **Описание:** BOM-less UTF-16 detected via C0 high bytes + strict decode + plausibility; manual encoding choice kept (D-040).
 * **Зависимости:** —
 * **Критерии приёмки:** strict xfail test passes
 * **Компоненты:** `dkpreadeditor/officeio.py`
 * **Коммиты:** `0e4c67c2560fc9aa51d875ea26c124c4da205c11`
 * **Тесты:** `tests/test_kl002_kl003.py`, `tests/test_io_text.py::test_utf16le_without_bom_cyrillic_detected`
-* **Результаты проверки:** —
+* **Результаты проверки:** Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md
 * **Известные ограничения:** —
 
 ## DKP-INFRA-001
@@ -454,15 +455,15 @@
 
 **Server-side protection of main on GitHub; optional gh authentication**
 
-* **Исполнитель:** Founder · **Приоритет:** LOW · **Статус:** BLOCKED
+* **Исполнитель:** Founder · **Приоритет:** LOW · **Статус:** CLOSED
 * **Описание:** main is not protected on GitHub (public API, 2026-12-01). Ready-to-import rulesets are in .github/rulesets/ (no bypass actors). Only the repository owner can import them (Settings > Rules > Rulesets > Import). Optional: 'gh auth login' for PR automation. Agents must not extract tokens.
 * **Зависимости:** —
 * **Критерии приёмки:** python tools/verify.py protection reports server protection configured
 * **Компоненты:** `.github/rulesets/`
 * **Коммиты:** —
 * **Тесты:** —
-* **Результаты проверки:** —
-* **Известные ограничения:** Phase branches are merged locally with --no-ff after green tests and CI
+* **Результаты проверки:** 2026-12-02: founder imported the rulesets (verify.py protection: main protected; rules deletion, non_fast_forward, pull_request, required_status_checks) and authorised gh (account anahronic) with standing permission for standard admin operations; no bypass of protection or checks
+* **Известные ограничения:** —
 
 ## DKP-SEC-001
 
@@ -594,70 +595,70 @@
 
 **QA-001-001: unsafe predictable temporary files (core/safefile.py)**
 
-* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** CRITICAL · **Статус:** ACCEPTED
 * **Описание:** Independent audit finding (CRITICAL), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.
 * **Зависимости:** `DKP-QA-001`
 * **Критерии приёмки:** Reproduced before the fix, fixed, regression test; Re-check by the auditor (DKP-QA-001 iteration 2)
 * **Компоненты:** `dkpreadeditor/core/safefile.py`, `dkpreadeditor/core/project.py`, `dkpreadeditor/officeio.py`, `dkpreadeditor/digsig.py`, `dkpreadeditor/doctab.py`, `dkpreadeditor/studios/pdf/signing.py`
 * **Коммиты:** `ebafce7eb60a27eee5d51add5b9910bf4d04f2c1`
 * **Тесты:** `tests/core/test_qa001.py`
-* **Результаты проверки:** —
+* **Результаты проверки:** Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md
 * **Известные ограничения:** —
 
 ## DKP-BUG-010
 
 **QA-001-002: fail-open caller permissions**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** ACCEPTED
 * **Описание:** Independent audit finding (HIGH), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.
 * **Зависимости:** `DKP-QA-001`
 * **Критерии приёмки:** Reproduced before the fix, fixed, regression test; Re-check by the auditor (DKP-QA-001 iteration 2)
 * **Компоненты:** `dkpreadeditor/core/commands.py`, `dkpreadeditor/shell/commands_ui.py`, `dkpreadeditor/shell/palette.py`
 * **Коммиты:** `ebafce7eb60a27eee5d51add5b9910bf4d04f2c1`
 * **Тесты:** `tests/core/test_qa001.py`
-* **Результаты проверки:** —
+* **Результаты проверки:** Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md
 * **Известные ограничения:** —
 
 ## DKP-BUG-011
 
 **QA-001-003: project manifest integrity not mandatory**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** ACCEPTED
 * **Описание:** Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.
 * **Зависимости:** `DKP-QA-001`
 * **Критерии приёмки:** Reproduced before the fix, fixed, regression test; Re-check by the auditor (DKP-QA-001 iteration 2)
 * **Компоненты:** `dkpreadeditor/core/project.py`
 * **Коммиты:** `7662639994e67657c9f48afc81c5ae56e0b20180`
 * **Тесты:** `tests/core/test_qa001.py`
-* **Результаты проверки:** —
+* **Результаты проверки:** Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md
 * **Известные ограничения:** —
 
 ## DKP-BUG-012
 
 **QA-001-004: NaN/Infinity accepted by the schema validator**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** ACCEPTED
 * **Описание:** Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.
 * **Зависимости:** `DKP-QA-001`
 * **Критерии приёмки:** Reproduced before the fix, fixed, regression test; Re-check by the auditor (DKP-QA-001 iteration 2)
 * **Компоненты:** `dkpreadeditor/core/schema.py`
 * **Коммиты:** `7662639994e67657c9f48afc81c5ae56e0b20180`
 * **Тесты:** `tests/core/test_qa001.py`
-* **Результаты проверки:** —
+* **Результаты проверки:** Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md
 * **Известные ограничения:** —
 
 ## DKP-BUG-013
 
 **QA-001-005: shared mutable defaults and mutable command contracts**
 
-* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** ACCEPTED
 * **Описание:** Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.
 * **Зависимости:** `DKP-QA-001`
 * **Критерии приёмки:** Reproduced before the fix, fixed, regression test; Re-check by the auditor (DKP-QA-001 iteration 2)
 * **Компоненты:** `dkpreadeditor/core/schema.py`, `dkpreadeditor/core/commands.py`, `dkpreadeditor/core/permissions.py`
 * **Коммиты:** `7662639994e67657c9f48afc81c5ae56e0b20180`
 * **Тесты:** `tests/core/test_qa001.py`
-* **Результаты проверки:** —
+* **Результаты проверки:** Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md
 * **Известные ограничения:** —
 
 ## DKP-QA-002
@@ -673,3 +674,17 @@
 * **Тесты:** —
 * **Результаты проверки:** CLAUDE_R2_VERIFICATION.md: Windows 53/72 (native), 65/72 (PYTHONUTF8=1 experiment); RD-R2-001/002/003/005/006 confirmed, RD-R2-004 no leftovers; CR2-001..008
 * **Известные ограничения:** Main DKP OS code is not changed by this task
+
+## DKP-BUG-014
+
+**Autosave overwrote a DOCX with Word formulas (OMML) without confirmation**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Описание:** Found in the Phase 1 final check (S-13 §3, KL-002 condition). Autosave (on by default, every 5 s) called TextDocTab._write directly, bypassing the confirmation in TextDocTab.save: one keystroke in a DOCX with formulas replaced them with linear text in the original file. Fix: autosave skips documents with OMML formulas (the banner says so); explicit Save asks; after Save As into a new file autosave works.
+* **Зависимости:** `DKP-BUG-006`
+* **Критерии приёмки:** Reproduced before the fix (autosave_tab returned True and rewrote the file); Regression test
+* **Компоненты:** `dkpreadeditor/mainwindow.py`, `dkpreadeditor/texttab.py`
+* **Коммиты:** —
+* **Тесты:** `tests/test_kl002_kl003.py::test_kl002_autosave_never_overwrites_formulas`
+* **Результаты проверки:** —
+* **Известные ограничения:** —

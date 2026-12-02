@@ -7,7 +7,7 @@
 
 [project]
 name = "dkpreadeditor"
-version = "1.5.0rc2"
+version = "1.5.0"
 description = "DKP OS / DKPReadEditor: free universal computing environment (PDF, documents, books, LaTeX)"
 readme = "README.md"
 license = "AGPL-3.0-or-later"

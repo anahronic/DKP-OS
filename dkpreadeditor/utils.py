@@ -12,7 +12,7 @@ from . import profile
 from .core import platform
 
 APP_NAME = "DKPReadEditor"
-APP_VERSION = "1.5.0rc2"  # кандидат выпуска Phase 1 (тег v1.5.0-rc.2); стабильный — после приёмки
+APP_VERSION = "1.5.0"  # выпуск Phase 1; тег v1.5.0 — после слияния с main (ADR-0011)
 APP_LICENSE = "AGPL-3.0-or-later"  # SPDX; решение основателя 2026-12-01 (ADR-0006, D-028)
 SOURCE_URL = "https://github.com/anahronic/DKP-OS"
 LICENSE_URL = "https://www.gnu.org/licenses/agpl-3.0.html"

@@ -256,3 +256,24 @@ def test_platform_capability_skips_are_reported_but_do_not_block(tmp_path):
     assert any("пропуск" in p for p in V.verdict(0, ok, jr, False))           # обычный пропуск блокирует
     jr["skip_reasons"] = []
     assert V.verdict(0, ok, jr, False) == []                                    # платформенный — нет
+
+
+def test_ci_annotate_summary_lists_skips(tmp_path, capsys):
+    # итог в аннотации CI показывает, что пропущенные в Windows тесты выполнены на Linux (D-039)
+    sys.path.insert(0, str(ROOT / "tools"))
+    try:
+        import ci_annotate
+    finally:
+        sys.path.pop(0)
+    x = tmp_path / "j.xml"
+    x.write_text('<testsuite><testcase classname="a" name="ok"/>'
+                 '<testcase classname="a" name="sym"><skipped message="PLATFORM: symlinks"/></testcase>'
+                 '<testcase classname="a" name="xf"><skipped type="pytest.xfail" message="x"/></testcase>'
+                 '<testcase classname="a" name="bad"><failure message="boom"/></testcase></testsuite>',
+                 encoding="utf-8")
+    assert ci_annotate.main(str(x)) == 0
+    out = capsys.readouterr().out
+    assert "::error title=failure: a::bad::boom" in out
+    assert "::notice title=Test summary" in out
+    assert "4 tests, 1 passed, 1 failing, 1 xfailed, 1 skipped" in out
+    assert "a::sym: PLATFORM: symlinks" in out

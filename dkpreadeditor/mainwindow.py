@@ -1319,6 +1319,8 @@ class MainWindow(QMainWindow):
                     path = self._untitled_path(tab)
                 if tab.readonly_format or not officeio.can_write(path):
                     return False
+                if getattr(tab, "omml_formulas", 0):
+                    return False  # KL-002: формулы Word заменяются текстом только с подтверждения (tab.save)
                 if bookio.is_book(path) and bookio.book_ext(path) not in bookio.EDITABLE_BOOK_EXTS:
                     return False
                 ok = tab._write(path)

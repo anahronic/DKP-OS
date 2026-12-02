@@ -88,6 +88,29 @@ def test_kl002_confirmed_overwrite_clears_flag(main_window, tmp_path, dialogs):
     assert "(a+b)/2" in saved                            # содержимое формулы сохранено как текст
 
 
+def test_kl002_autosave_never_overwrites_formulas(main_window, tmp_path, dialogs):
+    # автосохранение (по умолчанию каждые 5 с) не должно молча заменять формулы текстом
+    path = _omml_docx(tmp_path / "f.docx", STRUCTURED[:1])
+    original = open(path, "rb").read()
+    tab = main_window.open_path(path)
+    assert "Автосохранение" in tab.banner.text()         # пользователь знает, что оно отключено
+    tab.editor.textCursor().insertText("правка ")
+    assert main_window.autosave_tab(tab) is False
+    main_window._autosave_tick()
+    assert open(path, "rb").read() == original
+    assert not any(c[0] == "question" for c in dialogs.calls)  # автосохранение ничего не спрашивает
+    # после «Сохранить как» в новый файл формул в нём нет — автосохранение снова работает
+    dialogs.answer = QMessageBox.No
+    copy = tmp_path / "copy.docx"
+    dialogs.save_path = str(copy)
+    assert main_window.save()
+    assert tab.omml_formulas == 0
+    tab.editor.textCursor().insertText("ещё ")
+    assert main_window.autosave_tab(tab)
+    assert open(path, "rb").read() == original
+    assert "ещё" in "\n".join(p.text for p in docx.Document(str(copy)).paragraphs)
+
+
 TEXTS = {
     "ru": "\n".join([S.TITLE_RU, S.SAMPLE_RU, "Ещё строка: ёжик — АБВГДЕЖЗИЙКЛМНОП"]) + "\n",
     "el": "Δικαιοσύνη (δίκη) — Ελληνικό κείμενο για τον έλεγχο.\n",

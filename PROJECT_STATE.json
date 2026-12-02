@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-01",
+  "updated_at": "2026-12-02",
   "project": {
     "name": "DKP OS",
     "application": "DKPReadEditor",
@@ -9,17 +9,20 @@
     "license": "AGPL-3.0-or-later",
     "specifications": "docs/specifications/INDEX.md"
   },
-  "project_version": "1.5.0rc2",
+  "project_version": "1.5.0",
   "active_phase": {
     "id": "phase-1",
     "title": "Phase 1 — Universal Foundation",
     "task": "DKP-DEV-001",
     "branch": "phase-1-foundation",
     "status": "UNDER_REVIEW",
-    "release_candidate": "v1.5.0-rc.2",
+    "release_candidate": "v1.5.0 (prepared on phase-1-foundation; tag after merge into main)",
     "previous_candidates": [
-      "v1.5.0-rc.1 (3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d) — CHANGES_REQUIRED by DKP-QA-001 iteration 1"
-    ]
+      "v1.5.0-rc.1 (3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d) — CHANGES_REQUIRED by DKP-QA-001 iteration 1",
+      "v1.5.0-rc.2 (09df3f46eed63f52fcd9089484a565a720675f53) — findings fixed; coordinator: no full re-audit (S-13 §3)"
+    ],
+    "final_check": "docs/acceptance/PHASE_1_ACCEPTANCE.md",
+    "awaiting": "founder final approval = merge of PR #1 into main"
   },
   "previous_phase": {
     "id": "phase-0",
@@ -63,10 +66,11 @@
       "id": "Q-004",
       "title": "ADR-0006 proposals not covered by the license decision: documentation license (CC BY-SA 4.0), contributions under DCO, trademark policy for 'DKP OS' / 'Dikenocracy'",
       "file": "docs/architecture/adr/0006-project-license.md",
-      "decides": "founder"
+      "decides": "founder",
+      "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Await DKP-QA-001 re-check of v1.5.0-rc.2 (09df3f4, package DKP-QA-001-R1.zip) and DKP-ARCH-001. Founder: import .github/rulesets (docs/acceptance/MAIN_BRANCH_PROTECTION.md), paste PR #1 description, manual checklist docs/acceptance/MANUAL_ACCEPTANCE_CHECKLIST.md, Q-004 proposal. No merge into main, no stable tag, no Phase 2/3 without founder approval.",
+  "next_action": "Founder: final approval of Phase 1 = merge PR #1 (phase-1-foundation -> main) on GitHub. Then Claude Code: tag v1.5.0 on the merge commit (verify.py release-tag --acceptance docs/acceptance/PHASE_1_ACCEPTANCE.md), local backup checkpoint, start Phase 2 with the code editor (S-13 §7). No Phase 2 code before that.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -101,7 +105,7 @@
     "baseline": "docs/specifications/MASTER_ROADMAP_GPT.md",
     "baseline_version": "1.0",
     "working_edition": "MASTER_ROADMAP.md",
-    "working_version": "1.4"
+    "working_version": "1.5"
   },
   "contours": [
     {
@@ -145,7 +149,7 @@
   "blockers": [
     {
       "id": "BLK-002",
-      "description": "Phase 2 requires founder approval after DKP-QA-001 and DKP-ARCH-001",
+      "description": "Phase 2 starts after the founder's final approval of Phase 1 (merge of PR #1 into main, S-13 §3, §6)",
       "waiting_for": "founder",
       "task": "DKP-DEV-002"
     }
@@ -174,21 +178,21 @@
     },
     {
       "id": "M-2",
-      "title": "Phase 1 complete: release candidate v1.5.0-rc.1, DKP-QA-001 package (stable v1.5.0 after acceptance)",
+      "title": "Phase 1 complete: release v1.5.0 (rc.1 -> rc.2 -> 1.5.0)",
       "status": "UNDER_REVIEW",
       "criteria": "MASTER_ROADMAP Phase 1 criteria"
     },
     {
       "id": "M-3",
       "title": "Independent audit DKP-QA-001 and architectural acceptance DKP-ARCH-001",
-      "status": "ASSIGNED",
-      "criteria": "no open CRITICAL/HIGH findings"
+      "status": "CLOSED",
+      "criteria": "no open CRITICAL/HIGH findings — final check docs/acceptance/PHASE_1_ACCEPTANCE.md"
     },
     {
       "id": "M-4",
-      "title": "Founder approval of Phase 2",
+      "title": "Founder final approval of Phase 1 (merge PR #1) and start of Phase 2",
       "status": "BLOCKED",
-      "criteria": "M-3 done"
+      "criteria": "final check done (S-13 §3)"
     }
   ],
   "tasks": [
@@ -268,7 +272,7 @@
       "tests": [
         "tests/ (377: 375 passed, 2 strict xfail)"
       ],
-      "verification": "Level 1: verify.py full on 09df3f46eed63f52fcd9089484a565a720675f53 (v1.5.0-rc.2) passed; CI Windows+Linux success. Level 2 DKP-QA-001: iteration 1 on rc.1 -> CHANGES_REQUIRED; findings fixed in rc.2; re-check pending. Level 3 DKP-ARCH-001 pending.",
+      "verification": "Level 1: verify.py full + CI Windows/Linux. Level 2 DKP-QA-001: iteration 1 on rc.1 -> CHANGES_REQUIRED, fixed in rc.2; coordinator reviewed the response, full re-audit not required (S-13 §3). Final check of CRITICAL/HIGH, regressions and Gate 1: docs/acceptance/PHASE_1_ACCEPTANCE.md. Founder: manual checklist done, main protection enabled. Final approval: merge of PR #1.",
       "limitations": [
         "Annotation tools, shared toolbar, history/autosave remain in MainWindow (KL-016)",
         "Document, LaTeX and book studios are thin adapters to 1.4 tabs",
@@ -378,14 +382,16 @@
       "assignee": "Claude Code",
       "priority": "HIGH",
       "status": "BLOCKED",
-      "description": "Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. BLOCKED until Phase 1 acceptance and founder approval.",
+      "description": "Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).",
       "depends_on": [
         "DKP-DEV-001",
         "DKP-QA-001",
         "DKP-ARCH-001"
       ],
       "acceptance": [
-        "Gate 2 (S-11 §27, MASTER_ROADMAP v1.4 §4)"
+        "Functional completion S-13 §14",
+        "Gate 2 mandatory items (S-11 §27, MASTER_ROADMAP v1.5 §4)",
+        "Full independent audit of Phase 2 after functional completion"
       ],
       "components": [],
       "commits": [],
@@ -763,7 +769,7 @@
       "title": "Architectural evaluation of Phase 0, Phase 1 and DKP-RD-001",
       "assignee": "ChatGPT",
       "priority": "HIGH",
-      "status": "ASSIGNED",
+      "status": "CLOSED",
       "description": "Level 3 acceptance of Phase 0 and Phase 1 results and of the engine research.",
       "depends_on": [
         "DKP-DEV-000",
@@ -776,7 +782,7 @@
       "components": [],
       "commits": [],
       "tests": [],
-      "verification": "",
+      "verification": "Coordinator decision S-13 §3: prepare Phase 1 for merge into main and release v1.5.0 after the final check",
       "limitations": []
     },
     {
@@ -784,7 +790,7 @@
       "title": "Independent audit of Phase 1",
       "assignee": "ChatGPT",
       "priority": "HIGH",
-      "status": "IN_PROGRESS",
+      "status": "CLOSED",
       "description": "Independent Level 2 verification of Phase 0 and Phase 1. Temporarily performed by ChatGPT (Z.ai unavailable, D-036). Iteration 1 (2026-12-01) on v1.5.0-rc.1: findings QA-001-001..005 (1 CRITICAL, 1 HIGH, 3 MEDIUM) plus KL-002/KL-003 — docs/reviews/DKP-QA-001/FINDINGS.md; developer response RESPONSE.md; candidate v1.5.0-rc.2 and package DKP-QA-001-R1.zip for re-check.",
       "depends_on": [
         "DKP-DEV-001"
@@ -797,7 +803,7 @@
       ],
       "commits": [],
       "tests": [],
-      "verification": "",
+      "verification": "Iteration 1 by ChatGPT (D-036): CHANGES_REQUIRED; fixes in rc.2 reviewed by the coordinator; full re-audit not required, final check by Claude Code (S-13 §3, D-045): docs/acceptance/PHASE_1_ACCEPTANCE.md",
       "limitations": [
         "Auditor environment lacked PySide6/pyHanko: full 377-test run not reproduced independently in iteration 1"
       ]
@@ -959,7 +965,7 @@
       "title": "KL-002: Word OMML equations dropped on DOCX import (partially fixed)",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "UNDER_REVIEW",
+      "status": "ACCEPTED",
       "description": "Formulas shown as linear text, counted, user warned, overwrite of the source DOCX needs confirmation (D-040). Full OMML round-trip is a separate task.",
       "depends_on": [],
       "acceptance": [
@@ -975,15 +981,17 @@
         "tests/test_kl002_kl003.py",
         "tests/test_io_rich.py::test_docx_omml_equation_text_kept"
       ],
-      "verification": "",
-      "limitations": []
+      "verification": "Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md",
+      "limitations": [
+        "KL-002 accepted as documented limitation (S-13 §3); OMML round-trip editing — Document Studio backlog (MASTER_ROADMAP §6)"
+      ]
     },
     {
       "id": "DKP-BUG-007",
       "title": "KL-003: BOM-less UTF-16 Cyrillic text not detected",
       "assignee": "Claude Code",
       "priority": "LOW",
-      "status": "UNDER_REVIEW",
+      "status": "ACCEPTED",
       "description": "BOM-less UTF-16 detected via C0 high bytes + strict decode + plausibility; manual encoding choice kept (D-040).",
       "depends_on": [],
       "acceptance": [
@@ -999,7 +1007,7 @@
         "tests/test_kl002_kl003.py",
         "tests/test_io_text.py::test_utf16le_without_bom_cyrillic_detected"
       ],
-      "verification": "",
+      "verification": "Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md",
       "limitations": []
     },
     {
@@ -1070,7 +1078,7 @@
       "title": "Server-side protection of main on GitHub; optional gh authentication",
       "assignee": "Founder",
       "priority": "LOW",
-      "status": "BLOCKED",
+      "status": "CLOSED",
       "description": "main is not protected on GitHub (public API, 2026-12-01). Ready-to-import rulesets are in .github/rulesets/ (no bypass actors). Only the repository owner can import them (Settings > Rules > Rulesets > Import). Optional: 'gh auth login' for PR automation. Agents must not extract tokens.",
       "depends_on": [],
       "acceptance": [
@@ -1081,10 +1089,8 @@
       ],
       "commits": [],
       "tests": [],
-      "verification": "",
-      "limitations": [
-        "Phase branches are merged locally with --no-ff after green tests and CI"
-      ]
+      "verification": "2026-12-02: founder imported the rulesets (verify.py protection: main protected; rules deletion, non_fast_forward, pull_request, required_status_checks) and authorised gh (account anahronic) with standing permission for standard admin operations; no bypass of protection or checks",
+      "limitations": []
     },
     {
       "id": "DKP-SEC-001",
@@ -1323,7 +1329,7 @@
       "title": "QA-001-001: unsafe predictable temporary files (core/safefile.py)",
       "assignee": "Claude Code",
       "priority": "CRITICAL",
-      "status": "UNDER_REVIEW",
+      "status": "ACCEPTED",
       "description": "Independent audit finding (CRITICAL), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
       "depends_on": [
         "DKP-QA-001"
@@ -1346,7 +1352,7 @@
       "tests": [
         "tests/core/test_qa001.py"
       ],
-      "verification": "",
+      "verification": "Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md",
       "limitations": []
     },
     {
@@ -1354,7 +1360,7 @@
       "title": "QA-001-002: fail-open caller permissions",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "UNDER_REVIEW",
+      "status": "ACCEPTED",
       "description": "Independent audit finding (HIGH), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
       "depends_on": [
         "DKP-QA-001"
@@ -1374,7 +1380,7 @@
       "tests": [
         "tests/core/test_qa001.py"
       ],
-      "verification": "",
+      "verification": "Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md",
       "limitations": []
     },
     {
@@ -1382,7 +1388,7 @@
       "title": "QA-001-003: project manifest integrity not mandatory",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "UNDER_REVIEW",
+      "status": "ACCEPTED",
       "description": "Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
       "depends_on": [
         "DKP-QA-001"
@@ -1400,7 +1406,7 @@
       "tests": [
         "tests/core/test_qa001.py"
       ],
-      "verification": "",
+      "verification": "Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md",
       "limitations": []
     },
     {
@@ -1408,7 +1414,7 @@
       "title": "QA-001-004: NaN/Infinity accepted by the schema validator",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "UNDER_REVIEW",
+      "status": "ACCEPTED",
       "description": "Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
       "depends_on": [
         "DKP-QA-001"
@@ -1426,7 +1432,7 @@
       "tests": [
         "tests/core/test_qa001.py"
       ],
-      "verification": "",
+      "verification": "Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md",
       "limitations": []
     },
     {
@@ -1434,7 +1440,7 @@
       "title": "QA-001-005: shared mutable defaults and mutable command contracts",
       "assignee": "Claude Code",
       "priority": "MEDIUM",
-      "status": "UNDER_REVIEW",
+      "status": "ACCEPTED",
       "description": "Independent audit finding (MEDIUM), docs/reviews/DKP-QA-001/FINDINGS.md; fix and evidence in RESPONSE.md.",
       "depends_on": [
         "DKP-QA-001"
@@ -1454,7 +1460,7 @@
       "tests": [
         "tests/core/test_qa001.py"
       ],
-      "verification": "",
+      "verification": "Coordinator reviewed RESPONSE.md (S-13 §3); final check docs/acceptance/PHASE_1_ACCEPTANCE.md",
       "limitations": []
     },
     {
@@ -1479,6 +1485,31 @@
       "limitations": [
         "Main DKP OS code is not changed by this task"
       ]
+    },
+    {
+      "id": "DKP-BUG-014",
+      "title": "Autosave overwrote a DOCX with Word formulas (OMML) without confirmation",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "IMPLEMENTED",
+      "description": "Found in the Phase 1 final check (S-13 §3, KL-002 condition). Autosave (on by default, every 5 s) called TextDocTab._write directly, bypassing the confirmation in TextDocTab.save: one keystroke in a DOCX with formulas replaced them with linear text in the original file. Fix: autosave skips documents with OMML formulas (the banner says so); explicit Save asks; after Save As into a new file autosave works.",
+      "depends_on": [
+        "DKP-BUG-006"
+      ],
+      "acceptance": [
+        "Reproduced before the fix (autosave_tab returned True and rewrote the file)",
+        "Regression test"
+      ],
+      "components": [
+        "dkpreadeditor/mainwindow.py",
+        "dkpreadeditor/texttab.py"
+      ],
+      "commits": [],
+      "tests": [
+        "tests/test_kl002_kl003.py::test_kl002_autosave_never_overwrites_formulas"
+      ],
+      "verification": "",
+      "limitations": []
     }
   ],
   "closed_questions": [

@@ -935,7 +935,8 @@ class TextDocTab(QWidget):
             if tab.omml_formulas:
                 tab.show_banner(_t(f"В документе формулы Word: {tab.omml_formulas}. Они показаны линейным текстом; "
                                    "при сохранении в DOCX формулы станут обычным текстом. Чтобы сохранить "
-                                   "исходные формулы, сохраните изменения в новый файл («Сохранить как»)."))
+                                   "исходные формулы, сохраните изменения в новый файл («Сохранить как»). "
+                                   "Автосохранение в этот файл отключено."))
             if meta.get("readonly"):
                 tab.readonly_format = True
                 tab.show_banner(_t("Старый формат Word 97–2003 (DOC) открыт только как текст, без оформления. "
@@ -1762,6 +1763,7 @@ class TextDocTab(QWidget):
         if not self._write(path):
             return False
         self.path = os.path.abspath(path)
+        self.omml_formulas = 0  # новый файл записан программой: формул OMML в нём нет, исходный не тронут
         self.readonly_format = False
         self.banner.hide()
         self.modifiedChanged.emit(self.modified)
