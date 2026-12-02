@@ -6,9 +6,10 @@
 | Проверил | Claude Code, 2026-12-02 |
 | Кандидат | `v1.5.0-rc.2` = `09df3f46eed63f52fcd9089484a565a720675f53` |
 | Выпуск | `1.5.0` — ветка `phase-1-foundation` (PR #1); код = rc.2 + исправление DKP-BUG-014 + номер версии |
-| Решение | **ACCEPTED** для выпуска **v1.5.0** при окончательном утверждении основателем |
-| Утверждение основателя | слияние PR #1 в `main` на GitHub (прямой push в `main` запрещён правилами сервера) |
-| Тег | `v1.5.0` — на коммит слияния в `main`, после утверждения: `tools/verify.py release-tag --tag v1.5.0 --acceptance docs/acceptance/PHASE_1_ACCEPTANCE.md` |
+| Решение | **ACCEPTED** — выпуск **v1.5.0** утверждён |
+| Утверждение | основатель утвердил Phase 1; координатор (главный архитектор) — [S-14](../specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md), 2026-12-02: Phase 0 и Phase 1 — ACCEPTED; DKP-QA-001 и DKP-ARCH-001 — ACCEPTED / CLOSED; выпуск v1.5.0 — AUTHORIZED; Phase 2 — APPROVED |
+| Слияние | PR #1 в `main` через GitHub с обязательными проверками (без обхода правил сервера) |
+| Тег | `v1.5.0` — на проверенный коммит слияния в `main`: `tools/verify.py release-tag --tag v1.5.0 --acceptance docs/acceptance/PHASE_1_ACCEPTANCE.md` |
 
 ## 1. Результат проверки
 | Что | Как проверено | Результат |
@@ -58,3 +59,12 @@ KL-002 принимается как документированное огра
 * KL-024…KL-026 (политика `safefile`) — описаны в KNOWN_LIMITATIONS, не блокируют выпуск.
 * Q-004 — решает основатель; не блокирует Phase 2 (S-13 §5).
 * Замечания исследования DKP-RD-001 — backlog Phase 3.
+
+## 4. Утверждение (2026-12-02)
+Основатель официально утвердил Phase 1. Координатор изучил этот документ, репозиторий, PR #1, историю
+коммитов и результаты CI ([S-14](../specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md)):
+* Phase 0 — ACCEPTED; Phase 1 — ACCEPTED;
+* DKP-QA-001 и DKP-ARCH-001 — ACCEPTED / CLOSED; повторный полный аудит Phase 1 не требуется;
+* платформенные пропуски приняты: сценарии выполнены на Linux;
+* KL-002 — документированное ограничение; редактирование и запись OMML — backlog Document Studio;
+* выпуск **v1.5.0** — AUTHORIZED; Phase 2 (DKP-DEV-002) — APPROVED.

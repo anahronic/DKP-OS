@@ -5,9 +5,9 @@
 **Обновлено:** 2026-12-02 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.4.1` (b4a6314, 2026-11-30) — Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)
 
 **Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
-Предыдущий: `DKP-DEV-000` — **UNDER_REVIEW** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
+Предыдущий: `DKP-DEV-000` — **ACCEPTED** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
 
-**Следующее действие:** Founder: final approval of Phase 1 = merge PR #1 (phase-1-foundation -> main) on GitHub. Then Claude Code: tag v1.5.0 on the merge commit (verify.py release-tag --acceptance docs/acceptance/PHASE_1_ACCEPTANCE.md), local backup checkpoint, start Phase 2 with the code editor (S-13 §7). No Phase 2 code before that.
+**Следующее действие:** Merge PR #1 into main (required checks), verify the merge commit, tag v1.5.0, GitHub Release, Stable contour, backup checkpoint; then Phase 2 (S-14 §2): Intelligent AutoSave (S-15), code editor, project tree, terminal, Claude Code, Codex, Git/LSP.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `1b4209e93ad301487ac774c1c4594860a8ccedb4`
 
@@ -22,9 +22,7 @@
 
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
-| `DKP-DEV-000` | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** |
-| `DKP-DEV-001` | Phase 1 — Universal Foundation | Claude Code | HIGH | **UNDER_REVIEW** |
-| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **BLOCKED** |
+| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **APPROVED** |
 | `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-005` | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** |
@@ -51,7 +49,6 @@
 | `DKP-DOC-003` | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-INFRA-006` | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** |
-| `DKP-BUG-014` | Autosave overwrote a DOCX with Word formulas (OMML) without confirmation | Claude Code | HIGH | **IMPLEMENTED** |
 
 ### Подзадачи `DKP-DEV-001`
 
@@ -79,7 +76,7 @@
 
 ## Блокирующие проблемы
 
-* **BLK-002** — Phase 2 starts after the founder's final approval of Phase 1 (merge of PR #1 into main, S-13 §3, §6) (ждёт: founder; задача `DKP-DEV-002`)
+* нет
 
 ## Непринятые ADR и открытые вопросы
 
@@ -101,10 +98,10 @@
 | ID | Контрольная точка | Критерий | Статус |
 |----|-------------------|----------|--------|
 | M-0 | Phase 0 handed off to coordinator | DKP-DEV-000 handoff + audit package published | IMPLEMENTED |
-| M-1 | Phase 1 core: events, commands, formats, handlers, tab protocol (DKP-DEV-001.01–.05) | all tests green, open_path uses handler registry | UNDER_REVIEW |
-| M-2 | Phase 1 complete: release v1.5.0 (rc.1 -> rc.2 -> 1.5.0) | MASTER_ROADMAP Phase 1 criteria | UNDER_REVIEW |
+| M-1 | Phase 1 core: events, commands, formats, handlers, tab protocol (DKP-DEV-001.01–.05) | all tests green, open_path uses handler registry | ACCEPTED |
+| M-2 | Phase 1 complete: release v1.5.0 (rc.1 -> rc.2 -> 1.5.0) | MASTER_ROADMAP Phase 1 criteria | ACCEPTED |
 | M-3 | Independent audit DKP-QA-001 and architectural acceptance DKP-ARCH-001 | no open CRITICAL/HIGH findings — final check docs/acceptance/PHASE_1_ACCEPTANCE.md | CLOSED |
-| M-4 | Founder final approval of Phase 1 (merge PR #1) and start of Phase 2 | final check done (S-13 §3) | BLOCKED |
+| M-4 | Founder final approval of Phase 1 (merge PR #1) and start of Phase 2 | founder approved Phase 1 and Phase 2 (S-14) | CLOSED |
 
 ## Контуры
 

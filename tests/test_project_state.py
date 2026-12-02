@@ -78,4 +78,6 @@ def test_future_phases_are_registered_but_not_started():
     for n in range(3, 11):
         t = tasks[f"DKP-DEV-{n:03d}"]
         assert t["status"] == "PROPOSED", (t["id"], t["status"])
-    assert tasks["DKP-DEV-002"]["status"] == "BLOCKED"
+    # Phase 2 начинается только после утверждения Phase 1 основателем (S-14, D-048)
+    assert tasks["DKP-DEV-001"]["status"] == "ACCEPTED"
+    assert tasks["DKP-DEV-002"]["status"] in ("APPROVED", "IN_PROGRESS")

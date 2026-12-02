@@ -6,9 +6,9 @@
 
 | ID | Задача | Исполнитель | Приоритет | Статус | Зависит от |
 |----|--------|-------------|-----------|--------|------------|
-| [`DKP-DEV-000`](#dkp-dev-000) | Phase 0 — Architecture & Audit | Claude Code | HIGH | **UNDER_REVIEW** | — |
-| [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-DEV-000` |
-| [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **BLOCKED** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
+| [`DKP-DEV-000`](#dkp-dev-000) | Phase 0 — Architecture & Audit | Claude Code | HIGH | **ACCEPTED** | — |
+| [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **ACCEPTED** | `DKP-DEV-000` |
+| [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **APPROVED** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
 | [`DKP-DEV-003`](#dkp-dev-003) | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-001`, `DKP-DEV-002` |
 | [`DKP-DEV-004`](#dkp-dev-004) | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-003`, `DKP-RD-001` |
 | [`DKP-DEV-005`](#dkp-dev-005) | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-003` |
@@ -46,13 +46,13 @@
 | [`DKP-BUG-012`](#dkp-bug-012) | QA-001-004: NaN/Infinity accepted by the schema validator | Claude Code | MEDIUM | **ACCEPTED** | `DKP-QA-001` |
 | [`DKP-BUG-013`](#dkp-bug-013) | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **ACCEPTED** | `DKP-QA-001` |
 | [`DKP-QA-002`](#dkp-qa-002) | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** | `DKP-RD-001` |
-| [`DKP-BUG-014`](#dkp-bug-014) | Autosave overwrote a DOCX with Word formulas (OMML) without confirmation | Claude Code | HIGH | **IMPLEMENTED** | `DKP-BUG-006` |
+| [`DKP-BUG-014`](#dkp-bug-014) | Autosave overwrote a DOCX with Word formulas (OMML) without confirmation | Claude Code | HIGH | **ACCEPTED** | `DKP-BUG-006` |
 
 ## DKP-DEV-000
 
 **Phase 0 — Architecture & Audit**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** ACCEPTED
 * **Описание:** Audit of DKPReadEditor 1.4, Git/GitHub setup, test infrastructure and smoke tests, dependency and license audit, architecture docs and ADRs, roadmap, agent rules, CI, Stable/Development/Testing contours, multi-agent governance infrastructure.
 * **Зависимости:** —
 * **Критерии приёмки:** Spec amendment §9 items 1–18 done; Governance amendment §4, §5, §14 infrastructure in place; Full test suite green locally and in CI; Handoff to coordinator prepared
@@ -66,14 +66,14 @@
 
 **Phase 1 — Universal Foundation**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** ACCEPTED
 * **Описание:** Modular core: event bus, command registry, format and handler registries, unified tab model, MainWindow split, contextual toolbars, command palette, platform layer, RTL/Hebrew, workspace prototype, AI-readiness (command schemas, permissions), PDF backend facade, full regression. Extended by the master roadmap v1.0: versioned resource model and project manifest, handler isolation, safe saving and state recovery (subtasks .16-.18).
 * **Зависимости:** `DKP-DEV-000`
 * **Критерии приёмки:** Gate 1 (MASTER_ROADMAP_GPT §4): existing handlers connect through the registry; a new test command/format is added without touching central dispatch; GUI uses commands; state saving and original tests verified; All 1.4.1 functions preserved (regression suite green); Release candidate and DKP-QA-001 audit package prepared; stable tag only after acceptance (ADR-0011)
 * **Компоненты:** `dkpreadeditor/core/`, `dkpreadeditor/mainwindow.py`, `dkpreadeditor/studios/`
 * **Коммиты:** `3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d`, `09df3f46eed63f52fcd9089484a565a720675f53`, `1b4209e93ad301487ac774c1c4594860a8ccedb4`
 * **Тесты:** `tests/ (377: 375 passed, 2 strict xfail)`
-* **Результаты проверки:** Level 1: verify.py full + CI Windows/Linux. Level 2 DKP-QA-001: iteration 1 on rc.1 -> CHANGES_REQUIRED, fixed in rc.2; coordinator reviewed the response, full re-audit not required (S-13 §3). Final check of CRITICAL/HIGH, regressions and Gate 1: docs/acceptance/PHASE_1_ACCEPTANCE.md. Founder: manual checklist done, main protection enabled. Final approval: merge of PR #1.
+* **Результаты проверки:** Level 1: verify.py full + CI Windows/Linux. Level 2 DKP-QA-001: iteration 1 on rc.1 -> CHANGES_REQUIRED, fixed in rc.2; coordinator reviewed the response, full re-audit not required (S-13 §3). Final check of CRITICAL/HIGH, regressions and Gate 1: docs/acceptance/PHASE_1_ACCEPTANCE.md. Founder: manual checklist done, main protection enabled. Final approval: merge of PR #1. Accepted: founder + coordinator, S-14 (docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md), D-048.
 * **Известные ограничения:** Annotation tools, shared toolbar, history/autosave remain in MainWindow (KL-016); Document, LaTeX and book studios are thin adapters to 1.4 tabs; Manual checklist items needing a real screen not performed (PHASE_1_REPORT §4)
 
 | Подзадача | Название | Статус |
@@ -102,7 +102,7 @@
 
 **Phase 2 — Code Studio and AI Hub**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** BLOCKED
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** APPROVED
 * **Описание:** Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).
 * **Зависимости:** `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001`
 * **Критерии приёмки:** Functional completion S-13 §14; Gate 2 mandatory items (S-11 §27, MASTER_ROADMAP v1.5 §4); Full independent audit of Phase 2 after functional completion
@@ -294,7 +294,7 @@
 * **Компоненты:** —
 * **Коммиты:** —
 * **Тесты:** —
-* **Результаты проверки:** Coordinator decision S-13 §3: prepare Phase 1 for merge into main and release v1.5.0 after the final check
+* **Результаты проверки:** Coordinator decision S-13 §3: prepare Phase 1 for merge into main and release v1.5.0 after the final check. Accepted: founder + coordinator, S-14 (docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md), D-048
 * **Известные ограничения:** —
 
 ## DKP-QA-001
@@ -308,7 +308,7 @@
 * **Компоненты:** `docs/reviews/DKP-QA-001/`
 * **Коммиты:** —
 * **Тесты:** —
-* **Результаты проверки:** Iteration 1 by ChatGPT (D-036): CHANGES_REQUIRED; fixes in rc.2 reviewed by the coordinator; full re-audit not required, final check by Claude Code (S-13 §3, D-045): docs/acceptance/PHASE_1_ACCEPTANCE.md
+* **Результаты проверки:** Iteration 1 by ChatGPT (D-036): CHANGES_REQUIRED; fixes in rc.2 reviewed by the coordinator; full re-audit not required, final check by Claude Code (S-13 §3, D-045): docs/acceptance/PHASE_1_ACCEPTANCE.md. Accepted: founder + coordinator, S-14 (docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md), D-048
 * **Известные ограничения:** Auditor environment lacked PySide6/pyHanko: full 377-test run not reproduced independently in iteration 1
 
 ## DKP-LIC-001
@@ -679,12 +679,12 @@
 
 **Autosave overwrote a DOCX with Word formulas (OMML) without confirmation**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** ACCEPTED
 * **Описание:** Found in the Phase 1 final check (S-13 §3, KL-002 condition). Autosave (on by default, every 5 s) called TextDocTab._write directly, bypassing the confirmation in TextDocTab.save: one keystroke in a DOCX with formulas replaced them with linear text in the original file. Fix: autosave skips documents with OMML formulas (the banner says so); explicit Save asks; after Save As into a new file autosave works.
 * **Зависимости:** `DKP-BUG-006`
 * **Критерии приёмки:** Reproduced before the fix (autosave_tab returned True and rewrote the file); Regression test
 * **Компоненты:** `dkpreadeditor/mainwindow.py`, `dkpreadeditor/texttab.py`
 * **Коммиты:** `1b4209e93ad301487ac774c1c4594860a8ccedb4`
 * **Тесты:** `tests/test_kl002_kl003.py::test_kl002_autosave_never_overwrites_formulas`
-* **Результаты проверки:** Level 1: verify.py full on 1b4209e passed; CI Windows+Linux success
+* **Результаты проверки:** Level 1: verify.py full on 1b4209e passed; CI Windows+Linux success; Accepted: founder + coordinator, S-14 (docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md), D-048
 * **Известные ограничения:** —

@@ -97,9 +97,9 @@
 **Итог (2026-12-02, [S-13](docs/specifications/2026-12-02_FUNCTIONAL-PRIORITY_PHASE-2-AUTHORIZATION.md) §3):** аудит итерации 1 (ChatGPT) → замечания исправлены в
 `v1.5.0-rc.2`; повторный полный аудит не требуется. Заключительная проверка (CRITICAL/HIGH, регрессии,
 критерии приёмки) — [PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md). Основатель провёл
-ручную проверку и включил защиту `main`. Слияние — PR #1 основателем, затем тег `v1.5.0`.
+ручную проверку и включил защиту `main`. **Phase 1 — ACCEPTED** (S-14, D-048): слияние PR #1, выпуск `v1.5.0`.
 
-## 4. Phase 2 — Code Studio and AI Hub (`DKP-DEV-002`) — начинается после утверждения Phase 1 основателем
+## 4. Phase 2 — Code Studio and AI Hub (`DKP-DEV-002`) — **APPROVED** (S-14, D-048)
 
 Спецификация — [S-11](docs/specifications/2026-12-01_PHASE-1-ACCEPTANCE_PHASE-2-SPEC.md) §14–§27. **Это требования, а не разрешение начинать:** Phase 2 начинается только
 после независимого аудита и архитектурной приёмки Phase 1 и отдельного разрешения основателя.
