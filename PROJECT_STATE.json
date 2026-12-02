@@ -38,26 +38,27 @@
     "acceptance": "Level 1 only; Level 2/3 and founder acceptance pending (ADR-0011)"
   },
   "baseline_sha": "919c38a924e8522b1c3af16be878c2cddff850f1",
-  "last_verified_sha": "09df3f46eed63f52fcd9089484a565a720675f53",
+  "last_verified_sha": "1b4209e93ad301487ac774c1c4594860a8ccedb4",
   "last_test_summary": {
-    "date": "2026-12-01",
-    "commit": "09df3f46eed63f52fcd9089484a565a720675f53",
+    "date": "2026-12-02",
+    "commit": "1b4209e93ad301487ac774c1c4594860a8ccedb4",
     "environment": "Windows 10 22H2, Python 3.12.10, PySide6 6.11.2, PyMuPDF 1.28.2 (local, full scope incl. network)",
-    "total": 455,
-    "passed": 450,
+    "total": 457,
+    "passed": 452,
     "failed": 0,
     "errors": 0,
     "xfailed": 0,
     "xpassed": 0,
     "skipped": 5,
-    "skipped_note": "all PLATFORM: symlink creation / POSIX permissions on Windows; they run on Linux CI (D-039)",
+    "skipped_note": "all PLATFORM: symlinks / POSIX permissions on Windows; executed and passed on Linux CI (job 143287725386: 456 passed, 0 skipped)",
     "warnings": 3,
     "warnings_note": "third-party DeprecationWarnings (pyhanko-certvalidator KL-019, oscrypto utcnow)",
     "ci": {
-      "commit": "09df3f4",
+      "commit": "1b4209e",
       "conclusion": "success",
       "platform": "windows-latest + ubuntu-latest",
-      "scope": "not network"
+      "scope": "not network",
+      "summary": "Linux 456/456 passed, 0 skipped; Windows 455 passed, 1 PLATFORM skip"
     }
   },
   "pending_adr": [],
@@ -267,7 +268,8 @@
       ],
       "commits": [
         "3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d",
-        "09df3f46eed63f52fcd9089484a565a720675f53"
+        "09df3f46eed63f52fcd9089484a565a720675f53",
+        "1b4209e93ad301487ac774c1c4594860a8ccedb4"
       ],
       "tests": [
         "tests/ (377: 375 passed, 2 strict xfail)"
@@ -1504,11 +1506,13 @@
         "dkpreadeditor/mainwindow.py",
         "dkpreadeditor/texttab.py"
       ],
-      "commits": [],
+      "commits": [
+        "1b4209e93ad301487ac774c1c4594860a8ccedb4"
+      ],
       "tests": [
         "tests/test_kl002_kl003.py::test_kl002_autosave_never_overwrites_formulas"
       ],
-      "verification": "",
+      "verification": "Level 1: verify.py full on 1b4209e passed; CI Windows+Linux success",
       "limitations": []
     }
   ],

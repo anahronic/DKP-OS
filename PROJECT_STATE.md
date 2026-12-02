@@ -9,14 +9,14 @@
 
 **Следующее действие:** Founder: final approval of Phase 1 = merge PR #1 (phase-1-foundation -> main) on GitHub. Then Claude Code: tag v1.5.0 on the merge commit (verify.py release-tag --acceptance docs/acceptance/PHASE_1_ACCEPTANCE.md), local backup checkpoint, start Phase 2 with the code editor (S-13 §7). No Phase 2 code before that.
 
-**Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `09df3f46eed63f52fcd9089484a565a720675f53`
+**Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `1b4209e93ad301487ac774c1c4594860a8ccedb4`
 
 Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP_GPT.md](docs/specifications/MASTER_ROADMAP_GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.5. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
 
 ## Последний прогон тестов
 
-* Локально (2026-12-01, коммит `09df3f46eed63f52fcd9089484a565a720675f53`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2, PyMuPDF 1.28.2 (local, full scope incl. network)): всего **455**, прошло **450**, упало **0**, xfail **0**, пропущено **5**.
-* CI: `success` на `09df3f4` (windows-latest + ubuntu-latest, not network).
+* Локально (2026-12-02, коммит `1b4209e93ad301487ac774c1c4594860a8ccedb4`, Windows 10 22H2, Python 3.12.10, PySide6 6.11.2, PyMuPDF 1.28.2 (local, full scope incl. network)): всего **457**, прошло **452**, упало **0**, xfail **0**, пропущено **5**.
+* CI: `success` на `1b4209e` (windows-latest + ubuntu-latest, not network).
 
 ## Активные задачи
 

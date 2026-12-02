@@ -71,7 +71,7 @@
 * **Зависимости:** `DKP-DEV-000`
 * **Критерии приёмки:** Gate 1 (MASTER_ROADMAP_GPT §4): existing handlers connect through the registry; a new test command/format is added without touching central dispatch; GUI uses commands; state saving and original tests verified; All 1.4.1 functions preserved (regression suite green); Release candidate and DKP-QA-001 audit package prepared; stable tag only after acceptance (ADR-0011)
 * **Компоненты:** `dkpreadeditor/core/`, `dkpreadeditor/mainwindow.py`, `dkpreadeditor/studios/`
-* **Коммиты:** `3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d`, `09df3f46eed63f52fcd9089484a565a720675f53`
+* **Коммиты:** `3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d`, `09df3f46eed63f52fcd9089484a565a720675f53`, `1b4209e93ad301487ac774c1c4594860a8ccedb4`
 * **Тесты:** `tests/ (377: 375 passed, 2 strict xfail)`
 * **Результаты проверки:** Level 1: verify.py full + CI Windows/Linux. Level 2 DKP-QA-001: iteration 1 on rc.1 -> CHANGES_REQUIRED, fixed in rc.2; coordinator reviewed the response, full re-audit not required (S-13 §3). Final check of CRITICAL/HIGH, regressions and Gate 1: docs/acceptance/PHASE_1_ACCEPTANCE.md. Founder: manual checklist done, main protection enabled. Final approval: merge of PR #1.
 * **Известные ограничения:** Annotation tools, shared toolbar, history/autosave remain in MainWindow (KL-016); Document, LaTeX and book studios are thin adapters to 1.4 tabs; Manual checklist items needing a real screen not performed (PHASE_1_REPORT §4)
@@ -684,7 +684,7 @@
 * **Зависимости:** `DKP-BUG-006`
 * **Критерии приёмки:** Reproduced before the fix (autosave_tab returned True and rewrote the file); Regression test
 * **Компоненты:** `dkpreadeditor/mainwindow.py`, `dkpreadeditor/texttab.py`
-* **Коммиты:** —
+* **Коммиты:** `1b4209e93ad301487ac774c1c4594860a8ccedb4`
 * **Тесты:** `tests/test_kl002_kl003.py::test_kl002_autosave_never_overwrites_formulas`
-* **Результаты проверки:** —
+* **Результаты проверки:** Level 1: verify.py full on 1b4209e passed; CI Windows+Linux success
 * **Известные ограничения:** —
