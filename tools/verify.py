@@ -240,8 +240,14 @@ def push_verified(root, remote, ref, sha, env_extra):
 
 def cmd_tests(a):
     rec, output = run_tests(a.root, a.scope, a.junit, a.allow_skips)
-    tail = "\n".join(output.strip().splitlines()[-25:])
-    print(tail)
+    lines = output.strip().splitlines()
+    crash = next((k for k, line in enumerate(lines) if line.startswith("Fatal Python error")), None)
+    if crash is not None:
+        # аварийное завершение процесса (например, SIGSEGV): верхние кадры стека указывают на тест,
+        # а хвост вывода — только на сам pytest
+        print("\n".join(lines[max(0, crash - 5):crash + 40]))
+        print("…")
+    print("\n".join(lines[-25:]))
     print("-" * 70)
     print(f"коммит {rec['sha'][:10]} · область {rec['scope']} · рабочая копия {'чистая' if rec['clean'] else 'ИЗМЕНЕНА — запись не сохранена'}")
     for s in rec["skips"]:
