@@ -41,6 +41,7 @@ from .studios.code import CodeStudio
 from .studios.terminal import TerminalStudio
 from .agents import AgentStudio
 from .studios.git import GitStudio
+from .studios.debug import DebugStudio
 from .studios.pdf.toolbars import STAMP_NAMES as STAMP_NAMES_RU
 from . import pdfengine
 
@@ -91,6 +92,7 @@ class MainWindow(QMainWindow):
         self.agents = AgentStudio(self)  # ИИ-агенты: панель «Агент» (Claude Code), агенты в терминале
         self.git = GitStudio(self)  # встроенный Git: панель, коммиты, ветки, история
         self.code.init_panels()  # панель «Проблемы» (языковые серверы) — рядом с терминалом
+        self.debug = DebugStudio(self)  # отладчик (DAP): точки останова, шаги, панель «Отладка»
         self._build_menus()
         self._build_toolbars()
         self.status = self.statusBar()
@@ -456,6 +458,7 @@ class MainWindow(QMainWindow):
                       perms={"ui", "write"}))
 
         self.code.build_menu(mb)
+        self.debug.build_menu(mb)
         self.terminal.build_menu(mb)
         self.agents.build_menu(mb)
         self.git.build_menu(mb)
@@ -646,9 +649,11 @@ class MainWindow(QMainWindow):
         info = tab_info(self.tabs.currentWidget())
         self.context_bars.sync(info["kind"] if info else None, bars_allowed=not self.act_fullscreen.isChecked())
         text_mode = self.ctab is not None
-        # Ctrl+L в редакторе занято выравниванием по левому краю
-        self.act_fullscreen.setShortcuts([QKeySequence("F11")] if text_mode
-                                         else [QKeySequence("F11"), QKeySequence("Ctrl+L")])
+        # Ctrl+L в редакторе занято выравниванием по левому краю; F11 на паузе отладки — шаг с заходом
+        keys = [] if getattr(getattr(self, "debug", None), "paused", False) else ["F11"]
+        if not text_mode:
+            keys.append("Ctrl+L")
+        self.act_fullscreen.setShortcuts([QKeySequence(k) for k in keys])
 
     def _tab_changed(self, _):
         self._sync_toolbars()
@@ -886,6 +891,7 @@ class MainWindow(QMainWindow):
         self.agents.shutdown()
         self.terminal.shutdown()
         self.code.shutdown()  # языковые серверы
+        self.debug.shutdown()  # отлаживаемая программа и адаптер
         e.accept()
 
     def save(self):

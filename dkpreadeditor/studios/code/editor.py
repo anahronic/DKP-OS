@@ -23,6 +23,9 @@ from .languages import Language
 
 BRACKET_PROP = QTextFormat.UserProperty + 41  # пометка выделений парных скобок
 DIAG_PROP = QTextFormat.UserProperty + 42     # пометка подчёркиваний диагностики LSP
+EXEC_PROP = QTextFormat.UserProperty + 43     # пометка строки, на которой остановлена отладка
+BREAKPOINT_COLOR = "#e51400"
+EXEC_COLOR = QColor(255, 196, 0, 90)
 DIAG_COLORS = {1: "#e51400", 2: "#d18616", 3: "#1a85ff", 4: "#7f7f7f"}
 SEVERITY_NAMES = {1: "Ошибка", 2: "Предупреждение", 3: "Сведения", 4: "Подсказка"}
 CLOSERS = {")": "(", "]": "[", "}": "{"}
@@ -31,7 +34,13 @@ MAX_WORDS_SCAN = 400_000
 
 
 class CodeEdit(PlainEdit):
+    gutter_marks_width = 14     # точки останова и стрелка текущей строки отладки
+
     def __init__(self, tab, parent=None):
+        self.breakpoints = set()     # строки с 0; сдвигаются вместе с текстом при правке
+        self.exec_line = None        # строка (с 0), на которой остановлена отладка
+        self._exec_sels = []
+        self._diag_sels = []
         super().__init__(parent)
         self.tab = tab
         self.language: Language | None = None
@@ -50,9 +59,10 @@ class CodeEdit(PlainEdit):
         self._completion_source = "words"
         self.lsp = None             # LspManager, пока вкладка подключена к языковому серверу
         self.diagnostics = []        # [(QTextCursor, серьёзность, сообщение, источник)]
-        self._diag_sels = []
         self._serial = 0             # номер последнего асинхронного запроса к серверу
+        self._blocks = self.document().blockCount()
         self.cursorPositionChanged.connect(self._match_brackets)
+        self.document().contentsChange.connect(self._shift_marks)
 
     def set_language(self, language: Language, indent_unit: str | None = None):
         self.language = language
@@ -163,10 +173,81 @@ class CodeEdit(PlainEdit):
 
     # ------------------------------------------------ диагностика
     def setExtraSelections(self, selections):
-        # подчёркивания диагностики сохраняются, когда другие механизмы (текущая строка, скобки,
-        # поиск) заменяют свои выделения
-        own = [s for s in selections if not s.format.hasProperty(DIAG_PROP)]
-        super().setExtraSelections(own + self._diag_sels)
+        # подчёркивания диагностики и строка отладки сохраняются, когда другие механизмы (текущая
+        # строка, скобки, поиск) заменяют свои выделения
+        own = [s for s in selections if not (s.format.hasProperty(DIAG_PROP) or s.format.hasProperty(EXEC_PROP))]
+        super().setExtraSelections(own + self._diag_sels + self._exec_sels)
+
+    # ------------------------------------------------ отладка: точки останова и строка выполнения
+    def paint_line_mark(self, p, line, top, h):
+        if line not in self.breakpoints and line != self.exec_line:
+            return
+        p.save()
+        p.setRenderHint(p.RenderHint.Antialiasing)
+        d = max(6, min(10, h - 4))
+        y = top + (h - d) // 2
+        if line in self.breakpoints:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(BREAKPOINT_COLOR))
+            p.drawEllipse(2, y, d, d)
+        if line == self.exec_line:
+            p.setPen(QColor("#b07800"))
+            p.setBrush(QColor("#ffc400"))
+            from PySide6.QtCore import QPointF
+            from PySide6.QtGui import QPolygonF
+            p.drawPolygon(QPolygonF([QPointF(2, y), QPointF(2 + d, y + d / 2), QPointF(2, y + d)]))
+        p.restore()
+
+    def gutter_clicked(self, line):
+        debug = getattr(getattr(self.tab, "main", None), "debug", None)
+        if debug is not None:
+            debug.toggle_breakpoint(self.tab, line + 1)
+
+    def set_breakpoint_lines(self, lines):
+        """Точки останова — строки с 1."""
+        self.breakpoints = {n - 1 for n in lines if n >= 1}
+        self.numbers.update()
+
+    def breakpoint_lines(self):
+        return sorted(n + 1 for n in self.breakpoints)
+
+    def _shift_marks(self, pos, _removed, _added):
+        n = self.document().blockCount()
+        delta, self._blocks = n - self._blocks, n
+        if not delta or not self.breakpoints:
+            return
+        block = self.document().findBlock(pos)
+        line = block.blockNumber()
+        at_start = delta > 0 and block.position() == pos   # вставка в начало строки сдвигает и её
+        moved = set()
+        for b in self.breakpoints:
+            if b < line or (b == line and not at_start):
+                moved.add(b)
+            elif delta < 0 and b <= line - delta:
+                continue                    # строка удалена вместе с точкой останова
+            else:
+                moved.add(b + delta)
+        self.breakpoints = {b for b in moved if 0 <= b < n}
+        self.numbers.update()
+        debug = getattr(getattr(self.tab, "main", None), "debug", None)
+        if debug is not None:
+            debug.breakpoints_edited(self.tab)
+
+    def set_exec_line(self, line):
+        """Подсветить строку (с 0), на которой остановлена отладка; ``None`` — снять."""
+        self.exec_line = line
+        self._exec_sels = []
+        if line is not None:
+            b = self.document().findBlockByNumber(line)
+            if b.isValid():
+                s = QTextEdit.ExtraSelection()
+                s.format.setBackground(EXEC_COLOR)
+                s.format.setProperty(QTextFormat.FullWidthSelection, True)
+                s.format.setProperty(EXEC_PROP, True)
+                s.cursor = QTextCursor(b)
+                self._exec_sels = [s]
+        self.setExtraSelections(self.extraSelections())
+        self.numbers.update()
 
     def set_diagnostics(self, diags):
         doc = self.document()

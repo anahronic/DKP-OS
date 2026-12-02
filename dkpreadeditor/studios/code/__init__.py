@@ -73,6 +73,9 @@ class CodeStudio:
             return None
         tab = self.win.add_text_tab(tab)
         tab.lsp_attach()
+        debug = getattr(self.win, "debug", None)
+        if debug is not None:
+            debug.apply_to(tab)  # точки останова файла и строка остановки отладки
         return tab
 
     def new_file(self, language_id=None):

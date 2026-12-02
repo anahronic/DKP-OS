@@ -158,14 +158,14 @@ dkpreadeditor/
 dkpreadeditor/
   core/         без Qt: events · commands (+schema) · formats · handlers · tabs · permissions ·
                 platform · project · safefile · autosave (сроки, S-15) · recovery (черновики) ·
-                diskstate (версия файла на диске: внешние изменения)
+                diskstate (версия файла на диске: внешние изменения) · jsonframes (кадры Content-Length для LSP и DAP)
   shell/        commands_ui (меню ↔ команды) · palette · workspace (панели, журнал, сеанс) ·
                 contextual (контекстные панели студий) · autosave_ui (счётчик, автосохранение, восстановление) ·
                 diskwatch (сверка открытых файлов с диском)
   studios/      __init__ (регистрация встроенных обработчиков) · pdf/ (files, pages, signing,
                 annotations, export, toolbars) · code/ (Code Studio: tab, editor, highlighter,
                 languages, diff, search — ADR-0013; lsp — клиент языковых серверов, problems — панель) · terminal/ (pty, vt, view, панель — ADR-0014) ·
-                git/ (repo — вызовы git без Qt, panel — панель «Git»)
+                git/ (repo — вызовы git без Qt, panel — панель «Git») · debug/ (dap — сеанс DAP, адаптер — отдельный процесс; panel — панель «Отладка»)
   agents/       ИИ-агенты (ADR-0015): events (события без поставщика) · claude (адаптер CLI) ·
                 approval_server (MCP-сервер подтверждений, отдельный процесс) · bridge (локальный мост) ·
                 run (ход агента, QProcess) · changes (предпросмотр, изменения, отмена) · panel

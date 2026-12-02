@@ -12,6 +12,7 @@ cffi==2.1.1
 click==8.5.1
 colorama==0.4.6
 cryptography==50.0.1
+debugpy==1.8.22
 docstring-to-markdown==0.17
 fonttools==4.66.1
 frozenlist==1.8.0

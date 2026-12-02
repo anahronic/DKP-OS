@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 (D-055, S-17): DAP / Python debugging (2D), MCP over the Command Registry (2H), self-development scenario (2J); real agent integration tests separated from mocks. CE/ACE category A (2M) after coordinator decision on DKP-ARCH-002.",
+  "next_action": "Phase 2 (S-19 §7): MCP over the Command Registry (2H), core contracts v1 (2M), self-development scenario (2J); real agent integration tests separated from mocks.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -418,8 +418,8 @@
         {
           "id": "DKP-DEV-002.04",
           "title": "2D Language Intelligence (LSP; DAP design; Python debugging)",
-          "status": "IN_PROGRESS",
-          "note": "LSP implemented (D-059): python-lsp-server bundled (Jedi, pyflakes), diagnostics underlines and Problems panel, hover, go to definition (F12, Ctrl+click), server completion, other languages via lsp/server/<language>; command code.diagnostics. Left: DAP (Python debugging)"
+          "status": "IMPLEMENTED",
+          "note": "LSP (D-059): python-lsp-server bundled (Jedi, pyflakes), diagnostics and Problems panel, hover, go to definition, server completion, code.diagnostics. DAP (D-060): debugpy as a separate process (EPL-1.0 pydevd never imported), breakpoints, F5/F10/F11/Shift+F11, call stack, variables, evaluate, uncaught exceptions, debug.* commands. Limits: KL-033, KL-034"
         },
         {
           "id": "DKP-DEV-002.05",

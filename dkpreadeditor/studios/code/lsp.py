@@ -24,6 +24,7 @@ import sys
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, QUrl, Signal
 
+from ...core.jsonframes import FrameReader, encode
 from ...i18n import _t
 from ...utils import settings
 
@@ -105,7 +106,7 @@ class LspClient(QObject):
         self._next = 0
         self._callbacks = {}
         self._queue = []
-        self._buf = b""
+        self._frames = FrameReader()
         self.stderr = b""
         self.closing = False
 
@@ -159,8 +160,7 @@ class LspClient(QObject):
     def _send(self, msg):
         if not self.running:
             return
-        body = json.dumps(msg, ensure_ascii=False).encode("utf-8")
-        self.proc.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+        self.proc.write(encode(msg))
 
     def _stderr(self):
         if self.proc is not None:
@@ -171,32 +171,8 @@ class LspClient(QObject):
 
     def feed(self, data):
         """Разобрать поток сервера: кадры ``Content-Length`` могут приходить частями и по нескольку."""
-        self._buf += data
-        while True:
-            head_end = self._buf.find(b"\r\n\r\n")
-            if head_end < 0:
-                return
-            length = None
-            for line in self._buf[:head_end].split(b"\r\n"):
-                name, _, value = line.partition(b":")
-                if name.strip().lower() == b"content-length":
-                    try:
-                        length = int(value.strip())
-                    except ValueError:
-                        length = None
-            if length is None or length < 0:   # повреждённый заголовок — отбросить
-                self._buf = self._buf[head_end + 4:]
-                continue
-            start = head_end + 4
-            if len(self._buf) < start + length:
-                return
-            body, self._buf = self._buf[start:start + length], self._buf[start + length:]
-            try:
-                msg = json.loads(body.decode("utf-8"))
-            except ValueError:
-                continue
-            if isinstance(msg, dict):
-                self._dispatch(msg)
+        for msg in self._frames.feed(data):
+            self._dispatch(msg)
 
     def _dispatch(self, msg):
         if "method" in msg and "id" in msg:            # запрос сервера
