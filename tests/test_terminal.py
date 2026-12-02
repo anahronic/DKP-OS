@@ -357,11 +357,15 @@ def test_real_program_sees_terminal_size(live, qtbot):
               "print('SIZE', os.get_terminal_size().columns, os.get_terminal_size().lines, flush=True)\n")
     v = live([sys.executable, "-c", script])
     qtbot.waitUntil(lambda: "READY" in screen_text(v), timeout=20000)
-    v.screen.resize(17, 61)
-    v.proc.resize(61, 17)
+    before = (v.screen.columns, v.screen.lines)
+    v.resize(520, 260)                     # окно терминала меньше: размер должен дойти до программы
+    qtbot.waitUntil(lambda: (v.screen.columns, v.screen.lines) != before, timeout=5000)
+    v._apply_size()
+    cols, rows = v.screen.columns, v.screen.lines
+    assert (v.proc.cols, v.proc.rows) == (cols, rows)
     v.send("\r")
     qtbot.waitUntil(lambda: "SIZE" in screen_text(v), timeout=20000)
-    assert "SIZE 61 17" in screen_text(v)
+    assert f"SIZE {cols} {rows}" in screen_text(v)
 
 
 def test_real_ctrl_c_interrupts_program(live, qtbot):
