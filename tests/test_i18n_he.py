@@ -42,7 +42,7 @@ def test_every_command_and_menu_title_is_translated(main_window):
 def test_hebrew_strings_are_hebrew():
     heb = __import__("re").compile("[֐-׿]")
     for k, v in lang_he.STRINGS.items():
-        if k.strip("&…. ") not in ("Word", "PDF"):
+        if k.strip("&…. ") not in ("Word", "PDF", "Git"):   # названия программ не переводятся
             assert heb.search(v), (k, v)
 
 
