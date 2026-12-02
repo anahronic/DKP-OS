@@ -118,9 +118,9 @@
 | `DKP-DEV-002.02` | 2B Code Studio MVP | IN_PROGRESS |
 | `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | IN_PROGRESS |
 | `DKP-DEV-002.04` | 2D Language Intelligence (LSP; DAP design; Python debugging) | APPROVED |
-| `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | APPROVED |
-| `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | APPROVED |
-| `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | APPROVED |
+| `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | IN_PROGRESS |
+| `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | IMPLEMENTED |
+| `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | IN_PROGRESS |
 | `DKP-DEV-002.08` | 2H MCP over the Command Registry | APPROVED |
 | `DKP-DEV-002.09` | 2I Agent security | APPROVED |
 | `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | APPROVED |

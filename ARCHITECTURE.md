@@ -164,6 +164,9 @@ dkpreadeditor/
   studios/      __init__ (регистрация встроенных обработчиков) · pdf/ (files, pages, signing,
                 annotations, export, toolbars) · code/ (Code Studio: tab, editor, highlighter,
                 languages, diff, search — ADR-0013) · terminal/ (pty, vt, view, панель — ADR-0014)
+  agents/       ИИ-агенты (ADR-0015): events (события без поставщика) · claude (адаптер CLI) ·
+                approval_server (MCP-сервер подтверждений, отдельный процесс) · bridge (локальный мост) ·
+                run (ход агента, QProcess) · changes (предпросмотр, изменения, отмена) · panel
   pdfengine.py  фасад PyMuPDF (ADR-0007)
   mainwindow.py оболочка: окно, меню, общая панель, вкладки, история/автосохранение, справка (~1600 строк)
   doctab, canvas, dialogs, digsig — вкладка и холст PDF; texttab, officeio — документы и текст;

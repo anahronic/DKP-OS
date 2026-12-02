@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2: Claude Code integration (2E+2F) over the official CLI, then Codex (2G), Git/LSP. Code Studio, terminal and external-change sync are on phase-2-code-studio.",
+  "next_action": "Phase 2: Codex adapter for the agent panel (2G), then Git (2C part 2), LSP (2D), self-development scenario (2J).",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -423,17 +423,20 @@
         {
           "id": "DKP-DEV-002.05",
           "title": "2E AI Provider Adapter (vendor-neutral)",
-          "status": "APPROVED"
+          "status": "IN_PROGRESS",
+          "note": "Provider-neutral events and run options (agents/events.py), Claude Code adapter; Codex adapter next (ADR-0015)"
         },
         {
           "id": "DKP-DEV-002.06",
           "title": "2F Claude Code integration (official CLI/Agent SDK)",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED",
+          "note": "ADR-0015: official CLI stream-json, sessions (--resume), tool stream, approval/denial with diff before applying (MCP approval server), changes list and revert, stop, model, mode, limits, project cwd; Claude Code in terminal. Limits KL-031"
         },
         {
           "id": "DKP-DEV-002.07",
           "title": "2G OpenAI Codex integration (App Server/CLI/SDK)",
-          "status": "APPROVED"
+          "status": "IN_PROGRESS",
+          "note": "Codex runs in the integrated terminal; agent panel adapter next"
         },
         {
           "id": "DKP-DEV-002.08",

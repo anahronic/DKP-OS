@@ -1,0 +1,125 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Один ход агента: процесс официального CLI (QProcess, без фоновых потоков) и разбор его вывода."""
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import sys
+
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
+
+from ..i18n import _t
+from ..studios.terminal.pty import child_env
+from .events import ERROR, RESULT, AgentEvent
+
+MAX_STDERR = 64 * 1024
+
+
+class AgentRun(QObject):
+    event = Signal(object)      # AgentEvent
+    done = Signal(object)       # {"ok", "exit_code", "result", "stderr", "stopped"}
+
+    def __init__(self, provider, exe, opts, approval=None, env=None, parent=None):
+        super().__init__(parent)
+        self.provider = provider
+        self.exe = exe
+        self.opts = opts
+        self.approval = approval
+        self.env = env if env is not None else child_env()
+        self.proc = None
+        self.result = None
+        self.stopped = False
+        self._buf = b""
+        self._err = b""
+        self._finished = False
+
+    @property
+    def running(self):
+        return self.proc is not None and self.proc.state() != QProcess.NotRunning
+
+    def start(self):
+        argv, stdin_text = self.provider.command(self.exe, self.opts, self.approval)
+        self.argv = argv
+        p = QProcess(self)
+        env = QProcessEnvironment()
+        for k, v in self.env.items():
+            env.insert(k, v)
+        p.setProcessEnvironment(env)
+        p.setProgram(argv[0])
+        p.setArguments(argv[1:])
+        p.setWorkingDirectory(self.opts.cwd)
+        p.readyReadStandardOutput.connect(self._stdout)
+        p.readyReadStandardError.connect(self._stderr)
+        p.finished.connect(self._on_finished)
+        p.errorOccurred.connect(self._on_error)
+        self.proc = p
+        p.start()
+        if not p.waitForStarted(15000):
+            return False
+        if stdin_text:
+            p.write(stdin_text.encode("utf-8"))
+        p.closeWriteChannel()
+        return True
+
+    def _emit_lines(self, final=False):
+        while b"\n" in self._buf:
+            line, self._buf = self._buf.split(b"\n", 1)
+            self._line(line)
+        if final and self._buf.strip():
+            self._line(self._buf)
+            self._buf = b""
+
+    def _line(self, raw):
+        for ev in self.provider.parse(raw.decode("utf-8", errors="replace")):
+            if ev.kind == RESULT:
+                self.result = ev.data
+            self.event.emit(ev)
+
+    def _stdout(self):
+        self._buf += bytes(self.proc.readAllStandardOutput())
+        self._emit_lines()
+
+    def _stderr(self):
+        self._err = (self._err + bytes(self.proc.readAllStandardError()))[-MAX_STDERR:]
+
+    def _on_error(self, err):
+        if err == QProcess.FailedToStart:
+            self.event.emit(AgentEvent(ERROR, _t("Не удалось запустить: ") + " ".join(self.argv[:1])))
+            self._finish(-1)
+
+    def _on_finished(self, code, _status):
+        self._stdout()
+        self._emit_lines(final=True)
+        self._finish(code)
+
+    def _finish(self, code):
+        if self._finished:
+            return
+        self._finished = True
+        stderr = self._err.decode("utf-8", errors="replace").strip()
+        ok = bool(self.result and self.result.get("ok")) and not self.stopped
+        if not self.result and not self.stopped and stderr:
+            self.event.emit(AgentEvent(ERROR, stderr[-2000:]))
+        self.done.emit({"ok": ok, "exit_code": code, "result": self.result, "stderr": stderr,
+                        "stopped": self.stopped})
+
+    def stop(self):
+        """Остановить ход. Разговор сохраняется в Claude Code, следующий ход его продолжит."""
+        if not self.running:
+            return False
+        self.stopped = True
+        pid = self.proc.processId()
+        if sys.platform == "win32":
+            # дерево процессов по PID: CLI, его команды и MCP-сервер подтверждений
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        else:
+            try:
+                os.kill(pid, signal.SIGINT)  # CLI завершает ход и записывает его
+            except OSError:
+                pass
+            QTimer.singleShot(3000, lambda: self.running and self.proc.terminate())
+            QTimer.singleShot(6000, lambda: self.running and self.proc.kill())
+        return True

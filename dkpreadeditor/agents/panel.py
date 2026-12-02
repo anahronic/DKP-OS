@@ -1,0 +1,585 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Панель «Агент»: задание, ответы и ход работы ИИ-агента, подтверждения, изменения файлов, остановка."""
+from __future__ import annotations
+
+import html
+import json
+import os
+from urllib.parse import quote, unquote
+
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QFont, QKeySequence, QShortcut, QTextBlockFormat, QTextCharFormat, QTextCursor
+from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFrame, QHBoxLayout,
+                               QLabel, QLineEdit, QListWidget, QMessageBox, QPlainTextEdit, QPushButton, QSplitter,
+                               QTextBrowser, QVBoxLayout, QWidget)
+
+from ..i18n import _t
+from ..utils import APP_NAME, settings
+from . import claude
+from .bridge import ApprovalBridge
+from .changes import ChangeTracker, preview, preview_diff
+from .events import DENIED, ERROR, INFO, LIMITS, RESULT, RETRY, SESSION, TEXT, TOOL, TOOL_RESULT, RunOptions
+from .run import AgentRun
+
+PROVIDERS = {claude.ID: claude}
+FILE_SCHEME = "dkp-file"
+
+
+def _mono():
+    f = QFont("Consolas", 9)
+    f.setStyleHint(QFont.TypeWriter)
+    return f
+
+
+def _file_link(path):
+    return f'<a href="{FILE_SCHEME}:{quote(path)}">{html.escape(os.path.basename(path) or path)}</a>'
+
+
+class ApprovalCard(QFrame):
+    """Запрос разрешения: что агент хочет сделать, различия до применения, решение пользователя."""
+
+    def __init__(self, panel, req):
+        super().__init__()
+        self.panel, self.req = panel, req
+        self.setFrameShape(QFrame.StyledPanel)
+        self.setStyleSheet("ApprovalCard { border: 2px solid #e0a000; border-radius: 4px; }")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(6, 6, 6, 6)
+        title = QLabel(f"<b>{html.escape(panel.provider.NAME)} {_t('просит разрешение')}:</b> "
+                       f"{html.escape(claude.describe_tool(req.tool_name, req.input))}")
+        title.setWordWrap(True)
+        lay.addWidget(title)
+        self.detail = QPlainTextEdit()
+        self.detail.setReadOnly(True)
+        self.detail.setFont(_mono())
+        self.detail.setLineWrapMode(QPlainTextEdit.NoWrap)
+        diff = preview_diff(req.tool_name, req.input)
+        if diff:
+            self.detail.setPlainText(diff)
+            from ..studios.code.highlighter import CodeHighlighter
+            from ..studios.code.languages import BY_ID
+            self.hl = CodeHighlighter(self.detail.document(), BY_ID["diff"])
+            self.hl.rehighlight()
+        elif req.tool_name in ("Bash", "PowerShell"):
+            cmd = str(req.input.get("command", ""))
+            desc = str(req.input.get("description", "") or "")
+            self.detail.setPlainText(cmd + (f"\n\n# {desc}" if desc else ""))
+        else:
+            self.detail.setPlainText(json.dumps(req.input, ensure_ascii=False, indent=2)[:20000])
+        self.detail.setMaximumHeight(220 if diff else 110)
+        lay.addWidget(self.detail)
+        self.reason = QLineEdit()
+        self.reason.setPlaceholderText(_t("Причина отказа или указание агенту (необязательно)"))
+        lay.addWidget(self.reason)
+        row = QHBoxLayout()
+        self.allow_btn = QPushButton(_t("Разрешить"))
+        self.allow_btn.setDefault(True)
+        self.always_btn = QPushButton(panel.rule_title(req))
+        self.deny_btn = QPushButton(_t("Отклонить"))
+        self.allow_btn.clicked.connect(lambda: panel.approve(req))
+        self.always_btn.clicked.connect(lambda: panel.approve(req, remember=True))
+        self.deny_btn.clicked.connect(lambda: panel.deny(req, self.reason.text().strip()))
+        for b in (self.allow_btn, self.always_btn, self.deny_btn):
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
+
+
+class ChangesDialog(QDialog):
+    """Файлы, изменённые агентом в этом разговоре: различия, открыть, отменить изменения."""
+
+    def __init__(self, panel):
+        super().__init__(panel)
+        self.panel = panel
+        self.setWindowTitle(_t("Изменения агента"))
+        self.resize(1000, 640)
+        lay = QVBoxLayout(self)
+        split = QSplitter(Qt.Horizontal)
+        self.list = QListWidget()
+        self.list.currentRowChanged.connect(self._show)
+        split.addWidget(self.list)
+        self.view = QPlainTextEdit()
+        self.view.setReadOnly(True)
+        self.view.setFont(_mono())
+        self.view.setLineWrapMode(QPlainTextEdit.NoWrap)
+        from ..studios.code.highlighter import CodeHighlighter
+        from ..studios.code.languages import BY_ID
+        self.hl = CodeHighlighter(self.view.document(), BY_ID["diff"])
+        split.addWidget(self.view)
+        split.setSizes([280, 720])
+        lay.addWidget(split, 1)
+        self.summary = QLabel()
+        lay.addWidget(self.summary)
+        row = QHBoxLayout()
+        self.open_btn = QPushButton(_t("Открыть файл"))
+        self.open_btn.clicked.connect(self._open)
+        self.revert_btn = QPushButton(_t("Отменить изменения файла…"))
+        self.revert_btn.clicked.connect(self._revert)
+        row.addWidget(self.open_btn)
+        row.addWidget(self.revert_btn)
+        row.addStretch(1)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.rejected.connect(self.reject)
+        row.addWidget(bb)
+        lay.addLayout(row)
+        self.refresh()
+
+    def refresh(self):
+        tracker = self.panel.tracker
+        self.files = tracker.files() if tracker else []
+        self.list.clear()
+        base = tracker.git_root or tracker.root if tracker else ""
+        for p in self.files:
+            self.list.addItem(os.path.relpath(p, base) if base else p)
+        self.summary.setText(_t(f"Изменено файлов: {len(self.files)}") if self.files else
+                             _t("Агент пока не изменил ни одного файла."))
+        if self.files:
+            self.list.setCurrentRow(0)
+        else:
+            self.view.clear()
+        self._sync_buttons()
+
+    def _current(self):
+        k = self.list.currentRow()
+        return self.files[k] if 0 <= k < len(self.files) else None
+
+    def _sync_buttons(self):
+        p = self._current()
+        self.open_btn.setEnabled(p is not None and os.path.isfile(p))
+        self.revert_btn.setEnabled(p is not None and self.panel.tracker.can_revert(p))
+
+    def _show(self, _row):
+        p = self._current()
+        if p is None:
+            self.view.clear()
+        else:
+            text, added, removed = self.panel.tracker.diff(p)
+            if not self.panel.tracker.can_revert(p):
+                text = _t("Исходная версия файла неизвестна: правка прошла без подтверждения, а папка не в "
+                          "репозитории Git. Отменить её здесь нельзя.")
+            self.view.setPlainText(text or _t("Различий нет."))
+            self.hl.rehighlight()
+        self._sync_buttons()
+
+    def _open(self):
+        p = self._current()
+        if p:
+            self.panel.open_file(p)
+
+    def _revert(self):
+        p = self._current()
+        if p is None:
+            return False
+        if QMessageBox.question(self, APP_NAME, _t(f"Вернуть файл к состоянию до правок агента?\n{p}")) != QMessageBox.Yes:
+            return False
+        ok = self.panel.revert(p)
+        self.refresh()
+        return ok
+
+
+class AgentPanel(QDockWidget):
+    def __init__(self, studio):
+        super().__init__(_t("Агент"), studio.win)
+        self.studio = studio
+        self.setObjectName("dock.agent")
+        self.provider = claude
+        self.bridge = None
+        self.run = None
+        self.session_id = None
+        self.tracker = None
+        self.rules = set()
+        self.cost = 0.0
+        self.limits = ""
+        self.version = ""
+        self.cards = {}
+
+        body = QWidget()
+        lay = QVBoxLayout(body)
+        lay.setContentsMargins(4, 4, 4, 4)
+        row = QHBoxLayout()
+        self.provider_combo = QComboBox()
+        for pid, mod in PROVIDERS.items():
+            self.provider_combo.addItem(mod.NAME, pid)
+        self.mode_combo = QComboBox()
+        for mid, title in self.provider.MODES:
+            self.mode_combo.addItem(_t(title), mid)
+        k = self.mode_combo.findData(settings().value("agents/mode", "default"))
+        self.mode_combo.setCurrentIndex(max(k, 0))
+        self.mode_combo.currentIndexChanged.connect(lambda _: settings().setValue("agents/mode", self.mode))
+        self.model_combo = QComboBox()
+        self.model_combo.setEditable(True)
+        for alias, title in self.provider.MODELS:
+            self.model_combo.addItem(_t(title), alias)
+        saved = settings().value("agents/model", "")
+        k = self.model_combo.findData(saved)
+        if k >= 0:
+            self.model_combo.setCurrentIndex(k)
+        elif saved:
+            self.model_combo.setEditText(saved)
+        self.model_combo.currentIndexChanged.connect(lambda _: settings().setValue("agents/model", self.model))
+        for w in (self.provider_combo, self.mode_combo, self.model_combo):
+            row.addWidget(w)
+        lay.addLayout(row)
+        row = QHBoxLayout()
+        self.folder_label = QLabel()
+        self.folder_label.setWordWrap(True)
+        row.addWidget(self.folder_label, 1)
+        b = QPushButton(_t("Папка…"))
+        b.setToolTip(_t("Папка проекта, в которой работает агент"))
+        b.clicked.connect(lambda: studio.choose_folder())
+        row.addWidget(b)
+        lay.addLayout(row)
+        self.log = QTextBrowser()
+        self.log.setOpenLinks(False)
+        self.log.anchorClicked.connect(self._link)
+        lay.addWidget(self.log, 1)
+        self.cards_box = QWidget()
+        self.cards_lay = QVBoxLayout(self.cards_box)
+        self.cards_lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(self.cards_box)
+        row = QHBoxLayout()
+        self.changes_btn = QPushButton(_t("Изменения"))
+        self.changes_btn.clicked.connect(self.show_changes)
+        self.new_btn = QPushButton(_t("Новый разговор"))
+        self.new_btn.clicked.connect(self.new_conversation)
+        self.resume_btn = QPushButton(_t("Продолжить прошлый"))
+        self.resume_btn.setToolTip(_t("Продолжить последний разговор в этой папке"))
+        self.resume_btn.clicked.connect(self.resume_previous)
+        for w in (self.changes_btn, self.new_btn, self.resume_btn):
+            row.addWidget(w)
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.input = QPlainTextEdit()
+        self.input.setPlaceholderText(_t("Задание для агента… (Ctrl+Enter — отправить)"))
+        self.input.setMaximumHeight(110)
+        lay.addWidget(self.input)
+        QShortcut(QKeySequence("Ctrl+Return"), self.input, activated=lambda: self.send())
+        row = QHBoxLayout()
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        row.addWidget(self.status, 1)
+        self.send_btn = QPushButton(_t("Отправить"))
+        self.send_btn.clicked.connect(lambda: self.send())
+        self.stop_btn = QPushButton(_t("Остановить"))
+        self.stop_btn.clicked.connect(self.stop)
+        row.addWidget(self.send_btn)
+        row.addWidget(self.stop_btn)
+        lay.addLayout(row)
+        self.setWidget(body)
+        self.refresh_state()
+
+    # ------------------------------------------------------------------ свойства
+    @property
+    def mode(self):
+        return self.mode_combo.currentData() or "default"
+
+    @property
+    def model(self):
+        data = self.model_combo.currentData()
+        text = self.model_combo.currentText().strip()
+        if data is not None and self.model_combo.itemText(self.model_combo.currentIndex()) == text:
+            return data
+        return text
+
+    @property
+    def running(self):
+        return self.run is not None and self.run.running
+
+    def cwd(self):
+        return self.studio.cwd()
+
+    def _session_key(self):
+        return "agents/session/" + quote(os.path.normcase(self.cwd()), safe="")
+
+    def refresh_state(self):
+        cwd = self.cwd()
+        self.folder_label.setText(_t("Папка: ") + cwd)
+        self.send_btn.setEnabled(not self.running)
+        self.stop_btn.setEnabled(self.running)
+        self.resume_btn.setVisible(self.session_id is None and bool(settings().value(self._session_key(), "")))
+        parts = []
+        if self.version:
+            parts.append(self.version)
+        if self.session_id:
+            parts.append(_t("разговор ") + self.session_id[:8])
+        if self.cost:
+            parts.append(f"${self.cost:.4f}")
+        if self.limits:
+            parts.append(self.limits)
+        if self.running:
+            parts.insert(0, "⏳ " + _t("работает…"))
+        self.status.setText(" · ".join(parts))
+        n = len(self.tracker.touched) if self.tracker else 0
+        self.changes_btn.setText(_t("Изменения") + (f" ({n})" if n else ""))
+
+    # ------------------------------------------------------------------ журнал
+    def _new_block(self):
+        """Курсор в новом блоке журнала с чистым оформлением (оформление прошлой записи не наследуется)."""
+        c = self.log.textCursor()
+        c.movePosition(QTextCursor.End)
+        if self.log.document().isEmpty():
+            c.setBlockFormat(QTextBlockFormat())
+            c.setCharFormat(QTextCharFormat())
+        else:
+            c.insertBlock(QTextBlockFormat(), QTextCharFormat())
+        return c
+
+    def _append_html(self, text):
+        c = self._new_block()
+        c.insertHtml(text)
+        self.log.setTextCursor(c)
+        self.log.ensureCursorVisible()
+
+    def _append_markdown(self, text):
+        c = self._new_block()
+        c.insertMarkdown(text)
+        self.log.setTextCursor(c)
+        self.log.ensureCursorVisible()
+
+    def note(self, text, color="#808080"):
+        self._append_html(f'<span style="color:{color}">{text}</span>')
+
+    def log_text(self):
+        return self.log.toPlainText()
+
+    def _link(self, url: QUrl):
+        s = url.toString()
+        if s.startswith(FILE_SCHEME + ":"):
+            self.open_file(unquote(s[len(FILE_SCHEME) + 1:]))
+
+    def open_file(self, path):
+        code = getattr(self.studio.win, "code", None)
+        if code is not None and os.path.isfile(path):
+            return code.open_file(path)
+        return None
+
+    # ------------------------------------------------------------------ разговор
+    def send(self, prompt=None):
+        prompt = (self.input.toPlainText() if prompt is None else prompt).strip()
+        if not prompt or self.running:
+            return False
+        exe = self.provider.find_executable()
+        if not exe:
+            self.note(html.escape(_t(f"{self.provider.NAME} не найден. Установите его и войдите в учётную запись "
+                                     "(в терминале: claude), затем повторите.")), "#e53935")
+            return False
+        if not self.version:
+            self.version = self.provider.version(exe)
+        cwd = self.cwd()
+        if self.tracker is None or os.path.normcase(self.tracker.root) != os.path.normcase(os.path.abspath(cwd)):
+            self.tracker = ChangeTracker(cwd)
+            self.tracker.start()
+        if self.bridge is None:
+            self.bridge = ApprovalBridge(self)
+            self.bridge.requested.connect(self._on_request)
+            self.bridge.cancelled.connect(self._drop_card)
+            self.bridge.resolved.connect(self._drop_card)
+        opts = RunOptions(prompt=prompt, cwd=cwd, mode=self.mode, model=self.model, resume=self.session_id or "",
+                          max_turns=settings().value("agents/max_turns", 0, type=int),
+                          max_budget_usd=settings().value("agents/max_budget_usd", 0.0, type=float),
+                          user_mcp=settings().value("agents/user_mcp", False, type=bool))
+        self.run = AgentRun(self.provider, exe, opts, approval=self.bridge.endpoint(), parent=self)
+        self.run.event.connect(self._on_event)
+        self.run.done.connect(self._on_done)
+        self._append_html("<br>" if not self.log.document().isEmpty() else "")
+        self._append_html(f'<b style="color:#4f8fd6">▶ {_t("Задание")}:</b> '
+                          f'{html.escape(prompt).replace(chr(10), "<br>")}')
+        self.input.clear()
+        started = self.run.start()
+        if not started:
+            self.note(html.escape(_t("Не удалось запустить ") + self.provider.NAME), "#e53935")
+            self.run = None
+        self.refresh_state()
+        return started
+
+    def stop(self):
+        if not self.running:
+            return False
+        if self.bridge is not None:
+            self.bridge.deny_all(_t("Остановлено пользователем."))
+        self.run.stop()
+        self.note(_t("Остановлено пользователем. Разговор можно продолжить следующим заданием."), "#e0a000")
+        self.refresh_state()
+        return True
+
+    def new_conversation(self):
+        if self.running:
+            self.stop()
+        self.session_id = None
+        self.tracker = None
+        self.rules.clear()
+        self.cost = 0.0
+        self._append_html("<hr>")
+        self.note(_t("Новый разговор."))
+        self.refresh_state()
+
+    def resume_previous(self):
+        sid = settings().value(self._session_key(), "")
+        if sid and not self.running:
+            self.session_id = sid
+            self.note(_t("Продолжение разговора ") + html.escape(sid[:8]) + _t(": следующее задание его продолжит."))
+        self.refresh_state()
+
+    # ------------------------------------------------------------------ события агента
+    def _on_event(self, ev):
+        pad = "&nbsp;&nbsp;&nbsp;&nbsp;" if ev.nested else ""
+        if ev.kind == SESSION:
+            sid = ev.data.get("session_id")
+            if sid and sid != self.session_id:
+                self.session_id = sid
+                self.note(pad + html.escape(_t(f"Разговор {sid[:8]} · модель {ev.data.get('model') or '—'} · "
+                                               f"режим {ev.data.get('mode') or self.mode}")))
+        elif ev.kind == TEXT:
+            if ev.nested:
+                self.note(pad + html.escape(ev.text[:500]))
+            else:
+                self._append_markdown(ev.text)
+        elif ev.kind == TOOL:
+            name, inp = ev.data.get("name"), ev.data.get("input") or {}
+            path = inp.get("file_path") or inp.get("notebook_path")
+            if name in claude.FILE_TOOLS and path and self.tracker is not None:
+                self.tracker.touch(path)
+            text = html.escape(ev.text)
+            if path:
+                text = html.escape(ev.text.replace(os.path.basename(path), "")) + _file_link(path)
+            self.note(pad + "▸ " + text, "#4f8fd6")
+        elif ev.kind == TOOL_RESULT:
+            if ev.data.get("error"):
+                first = "\n".join(ev.text.splitlines()[:4])
+                self.note(pad + "✖ " + html.escape(first).replace("\n", "<br>"), "#e53935")
+        elif ev.kind == LIMITS:
+            util = ev.data.get("utilization")
+            kind = {"five_hour": _t("5 ч"), "seven_day": _t("7 дн")}.get(ev.data.get("rateLimitType"), "")
+            if isinstance(util, (int, float)):
+                self.limits = _t("лимит ") + (kind + " " if kind else "") + f"{util * 100:.0f}%"
+        elif ev.kind == RETRY:
+            self.note(pad + html.escape(_t(f"Повтор запроса {ev.data.get('attempt')}/{ev.data.get('max_retries')}: "
+                                           f"{ev.data.get('error')}")), "#e0a000")
+        elif ev.kind == DENIED:
+            self.note(pad + "⛔ " + html.escape(_t("Действие отклонено: ") + str(ev.data.get("tool_name") or "")),
+                      "#e0a000")
+        elif ev.kind == RESULT:
+            self._result(ev)
+        elif ev.kind == ERROR:
+            self.note(html.escape(ev.text).replace("\n", "<br>"), "#e53935")
+        elif ev.kind == INFO and ev.text:
+            self.note(html.escape(ev.text))
+        self.refresh_state()
+
+    def _result(self, ev):
+        d = ev.data
+        if d.get("session_id"):
+            self.session_id = d["session_id"]
+            settings().setValue(self._session_key(), self.session_id)
+        if isinstance(d.get("cost"), (int, float)):
+            self.cost = float(d["cost"])
+        secs = (d.get("duration_ms") or 0) / 1000
+        if d.get("ok"):
+            msg = _t(f"Готово · ходов: {d.get('turns') or 0} · {secs:.0f} с")
+            self.note("✔ " + html.escape(msg), "#43a047")
+        else:
+            reason = {"error_max_turns": _t("достигнут предел ходов"),
+                      "error_max_budget_usd": _t("достигнут предел расходов"),
+                      "error_during_execution": _t("ошибка во время работы")}.get(d.get("subtype"), d.get("subtype") or "")
+            self.note("✖ " + html.escape(_t("Ход завершён с ошибкой: ") + str(reason)), "#e53935")
+            for err in d.get("errors") or []:
+                self.note(html.escape(str(err))[:500], "#e53935")
+        denials = d.get("denials") or []
+        if denials:
+            names = ", ".join(sorted({str(x.get("tool_name")) for x in denials if isinstance(x, dict)}))
+            self.note("⛔ " + html.escape(_t(f"Отклонено действий: {len(denials)} ({names})")), "#e0a000")
+
+    def _on_done(self, info):
+        self.run = None
+        if self.bridge is not None:
+            self.bridge.deny_all(_t("Ход агента завершён."))
+        for req in list(self.cards):
+            self._drop_card(req)
+        if info.get("exit_code") not in (0, None) and not info.get("result") and not info.get("stopped"):
+            self.note(html.escape(_t(f"{self.provider.NAME} завершился с кодом {info.get('exit_code')}.")), "#e53935")
+        watch = getattr(self.studio.win, "diskwatch", None)
+        if watch is not None:
+            watch.check_all()  # открытые файлы, которые изменил агент, — сразу
+        self.refresh_state()
+
+    # ------------------------------------------------------------------ подтверждения
+    def rule_key(self, req):
+        if req.tool_name in claude.FILE_TOOLS:
+            return ("edit",)
+        if req.tool_name in ("Bash", "PowerShell"):
+            return ("cmd", str(req.input.get("command", "")))
+        return ("tool", req.tool_name)
+
+    def rule_title(self, req):
+        key = self.rule_key(req)
+        if key[0] == "edit":
+            return _t("Разрешать правки файлов в этом разговоре")
+        if key[0] == "cmd":
+            return _t("Разрешать эту команду в этом разговоре")
+        return _t("Разрешать этот инструмент в этом разговоре")
+
+    def _on_request(self, req):
+        if self.rule_key(req) in self.rules:
+            self.approve(req)
+            return
+        card = ApprovalCard(self, req)
+        self.cards[req] = card
+        self.cards_lay.addWidget(card)
+        self.show()
+        self.raise_()
+        QApplication.alert(self.studio.win)
+        card.allow_btn.setFocus()
+
+    def approve(self, req, remember=False):
+        p = preview(req.tool_name, req.input)
+        path = p[0] if p else req.input.get("notebook_path")
+        if path and self.tracker is not None:
+            self.tracker.capture(path)   # исходная версия — до записи агентом
+            self.tracker.touch(path)
+        if remember:
+            self.rules.add(self.rule_key(req))
+        ok = req.allow()
+        self.refresh_state()
+        return ok
+
+    def deny(self, req, reason=""):
+        return req.deny(reason or _t("Пользователь отклонил это действие."))
+
+    def _drop_card(self, req):
+        card = self.cards.pop(req, None)
+        if card is not None:
+            card.setParent(None)
+            card.deleteLater()
+
+    # ------------------------------------------------------------------ изменения
+    def show_changes(self):
+        if self.tracker is None:
+            self.tracker = ChangeTracker(self.cwd())
+            self.tracker.start()
+        dlg = ChangesDialog(self)
+        dlg.setAttribute(Qt.WA_DeleteOnClose)
+        dlg.show()
+        self._changes = dlg
+        return dlg
+
+    def revert(self, path):
+        from PySide6.QtCore import QFile
+
+        def remove(p):
+            ok = QFile.moveToTrash(p)
+            return ok[0] if isinstance(ok, tuple) else ok
+
+        ok = self.tracker.revert(path, remove=remove)
+        watch = getattr(self.studio.win, "diskwatch", None)
+        if watch is not None:
+            watch.check_all()
+        if ok:
+            self.note(html.escape(_t("Изменения агента отменены: ")) + _file_link(path))
+        return ok
+
+    def shutdown(self):
+        if self.running:
+            self.run.stop()
+        if self.bridge is not None:
+            self.bridge.close()

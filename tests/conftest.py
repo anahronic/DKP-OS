@@ -121,6 +121,7 @@ def main_window(app, qtbot, dialogs):
     for i in reversed(range(w.tabs.count())):
         w.close_tab(i)
     w.autosaver.shutdown()  # черновики сеанса окна не должны выглядеть аварийными для следующих тестов
+    w.agents.shutdown()  # процессы агента, запущенные тестом
     w.terminal.shutdown()  # процессы терминалов, открытых тестом
     w.diskwatch.stop()
     # исключения в обработчиках команд не теряются: реестр оборачивает их в CommandError("failed")

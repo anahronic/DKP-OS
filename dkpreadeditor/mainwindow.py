@@ -39,6 +39,7 @@ from .studios import register_builtin
 from .studios.pdf import PdfStudio
 from .studios.code import CodeStudio
 from .studios.terminal import TerminalStudio
+from .agents import AgentStudio
 from .studios.pdf.toolbars import STAMP_NAMES as STAMP_NAMES_RU
 from . import pdfengine
 
@@ -86,6 +87,7 @@ class MainWindow(QMainWindow):
         self._build_actions()
         self.workspace = Workspace(self)  # док-панели и сеанс (DKP-DEV-001.12)
         self.terminal = TerminalStudio(self)  # встроенный терминал: панель до восстановления раскладки
+        self.agents = AgentStudio(self)  # ИИ-агенты: панель «Агент» (Claude Code), агенты в терминале
         self._build_menus()
         self._build_toolbars()
         self.status = self.statusBar()
@@ -452,6 +454,7 @@ class MainWindow(QMainWindow):
 
         self.code.build_menu(mb)
         self.terminal.build_menu(mb)
+        self.agents.build_menu(mb)
 
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
         self.tools_menu.aboutToShow.connect(self._fill_tools_menu)
@@ -865,7 +868,7 @@ class MainWindow(QMainWindow):
         return True
 
     def closeEvent(self, e):
-        if not self.terminal.confirm_quit():  # в терминале работает агент или другая запущенная программа
+        if not self.agents.confirm_quit() or not self.terminal.confirm_quit():  # агент или программа работает
             e.ignore()
             return
         self.workspace.save()  # вкладки сеанса и раскладка панелей — до закрытия вкладок
@@ -876,6 +879,7 @@ class MainWindow(QMainWindow):
         settings().setValue("geometry", self.saveGeometry())
         self.autosaver.shutdown()  # нормальный выход: черновики восстановления больше не нужны
         self.diskwatch.stop()
+        self.agents.shutdown()
         self.terminal.shutdown()
         e.accept()
 

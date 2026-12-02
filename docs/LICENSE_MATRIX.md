@@ -26,6 +26,8 @@
 | pyte | 0.8.2 | LGPL-3.0 | импорт (модель экрана терминала, ADR-0014) | да | да, по LGPL: модуль заменяем |
 | wcwidth | 0.9.5 | MIT | импорт (ширина символов терминала) | да | да |
 | pywinpty (содержит ConPTY/OpenConsole из Windows Terminal и winpty) | 3.1.2 | MIT (все части) | импорт и процесс-посредник ConPTY; только Windows | да | да |
+| Claude Code CLI (Anthropic) | ставит пользователь | проприетарная (условия Anthropic) | отдельный процесс (ADR-0015); **не распространяется** проектом | — (агрегат не образуется: не поставляется) | — |
+| Codex CLI (OpenAI) | ставит пользователь | Apache-2.0 | отдельный процесс; не распространяется проектом | да | да |
 | Pillow | 12.3.0 | MIT-CMU (HPND) | импорт | да | да |
 | cryptography | 50.0.1 | Apache-2.0 / BSD-3-Clause | импорт | да | да |
 | Транзитивные: asn1crypto, oscrypto, attrs, tzlocal, uritools, python-barcode, fonttools, cffi, pycparser, idna | — | MIT / MIT-0 / BSD | импорт | да | да |
