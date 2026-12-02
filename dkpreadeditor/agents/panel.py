@@ -637,6 +637,9 @@ class AgentPanel(QDockWidget):
         watch = getattr(self.studio.win, "diskwatch", None)
         if watch is not None:
             watch.check_all()  # открытые файлы, которые изменил агент, — сразу
+        git = getattr(self.studio.win, "git", None)
+        if git is not None and git.panel.isVisible():
+            git.panel.refresh()
         self.refresh_state()
 
     # ------------------------------------------------------------------ подтверждения

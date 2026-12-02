@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 (D-055): Git (2C part 2), LSP (2D), DAP, MCP over the Command Registry (2H), self-development scenario (2J); real agent integration tests separated from mocks.",
+  "next_action": "Phase 2 (D-055): LSP (2D), DAP, MCP over the Command Registry (2H), self-development scenario (2J); real agent integration tests separated from mocks.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -412,8 +412,8 @@
         {
           "id": "DKP-DEV-002.03",
           "title": "2C Terminal (ConPTY/PTY) and Git",
-          "status": "IN_PROGRESS",
-          "note": "Part 1 done (ADR-0014): terminal panel, ConPTY/PTY, xterm emulation (colors, alternate screen, resize, Ctrl+C, bracketed paste, mouse, scrollback, file links); official Claude Code and Codex CLIs run in it. Left: Git (part 2)"
+          "status": "IMPLEMENTED",
+          "note": "Terminal (ADR-0014) and Git panel: status, diff, stage/unstage, discard with snapshot, commit/amend with hooks, branches, history, fetch/pull --ff-only/push (verify.py pre-push hook), conflicts; git.* registry commands. Limits KL-029, KL-032"
         },
         {
           "id": "DKP-DEV-002.04",

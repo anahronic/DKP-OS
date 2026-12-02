@@ -40,6 +40,7 @@ from .studios.pdf import PdfStudio
 from .studios.code import CodeStudio
 from .studios.terminal import TerminalStudio
 from .agents import AgentStudio
+from .studios.git import GitStudio
 from .studios.pdf.toolbars import STAMP_NAMES as STAMP_NAMES_RU
 from . import pdfengine
 
@@ -88,6 +89,7 @@ class MainWindow(QMainWindow):
         self.workspace = Workspace(self)  # док-панели и сеанс (DKP-DEV-001.12)
         self.terminal = TerminalStudio(self)  # встроенный терминал: панель до восстановления раскладки
         self.agents = AgentStudio(self)  # ИИ-агенты: панель «Агент» (Claude Code), агенты в терминале
+        self.git = GitStudio(self)  # встроенный Git: панель, коммиты, ветки, история
         self._build_menus()
         self._build_toolbars()
         self.status = self.statusBar()
@@ -455,6 +457,7 @@ class MainWindow(QMainWindow):
         self.code.build_menu(mb)
         self.terminal.build_menu(mb)
         self.agents.build_menu(mb)
+        self.git.build_menu(mb)
 
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
         self.tools_menu.aboutToShow.connect(self._fill_tools_menu)
