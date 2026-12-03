@@ -18,6 +18,8 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from . import platform as P
+
 _TRANSLIT = str.maketrans({
     "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e", "ж": "zh", "з": "z", "и": "i",
     "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t",
@@ -88,13 +90,7 @@ def test_argv(python: str, paths=(), timeout: int = 300) -> list[str]:
     return [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--timeout={int(timeout)}", *paths]
 
 
-# переменные, которые получают тесты задачи (безопасный промежуточный режим, S-23 §4): только системные и
-# языковые; секреты, токены, сокеты агентов SSH, учётные данные облаков и Git в окружение тестов не попадают
-ENV_ALLOW = {"PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "OS", "NUMBER_OF_PROCESSORS",
-             "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER", "PROCESSOR_LEVEL", "PROCESSOR_REVISION",
-             "LANG", "LANGUAGE", "LC_ALL", "LC_CTYPE", "TZ", "SHELL", "TERM", "DISPLAY", "WAYLAND_DISPLAY",
-             "XDG_RUNTIME_DIR", "QT_QPA_PLATFORM", "QT_QPA_FONTDIR", "PYTHONUTF8", "PYTHONIOENCODING",
-             "VIRTUAL_ENV", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE"}
+ENV_ALLOW = P.CHILD_ENV_ALLOW      # белый список переменных — в слое платформы (KL-009)
 SECRETISH = re.compile(r"(?i)(token|secret|password|passwd|api[_-]?key|credential|auth|cookie|session|private)")
 
 
@@ -107,8 +103,7 @@ def test_env(base: dict | None = None, home: str | None = None) -> dict:
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     if home:
-        for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
-                  "XDG_CACHE_HOME", "XDG_STATE_HOME", "TEMP", "TMP", "TMPDIR"):
+        for k in P.HOME_ENV_VARS:
             env[k] = home
     return env
 

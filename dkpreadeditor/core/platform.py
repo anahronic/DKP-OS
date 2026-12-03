@@ -499,6 +499,20 @@ def posix_child_setup(memory_mb: int | None = None, nice: int = 0, die_with_pare
     return setup
 
 
+# ---------------------------------------------------------------------- окружение дочерних процессов (2J)
+# переменные, которые получают тесты задачи разработки (безопасный промежуточный режим, S-23 §4): только
+# системные и языковые; секреты, токены, сокеты агентов SSH, учётные данные облаков и Git не передаются
+CHILD_ENV_ALLOW = frozenset({"PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "OS",
+                             "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER",
+                             "PROCESSOR_LEVEL", "PROCESSOR_REVISION", "LANG", "LANGUAGE", "LC_ALL", "LC_CTYPE", "TZ",
+                             "SHELL", "TERM", "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "QT_QPA_PLATFORM",
+                             "QT_QPA_FONTDIR", "PYTHONUTF8", "PYTHONIOENCODING", "VIRTUAL_ENV", "SSL_CERT_FILE",
+                             "REQUESTS_CA_BUNDLE"})
+# домашний каталог, данные приложений и временные файлы — перенаправляются в каталог прогона
+HOME_ENV_VARS = ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+                 "XDG_CACHE_HOME", "XDG_STATE_HOME", "TEMP", "TMP", "TMPDIR")
+
+
 # ---------------------------------------------------------------------- хранилище учётных данных ОС (2I)
 # Windows Credential Manager: общие учётные данные (CRED_TYPE_GENERIC) пользователя, хранятся
 # зашифрованными средствами ОС (DPAPI). Значение — байты; размер не больше CRED_MAX_CREDENTIAL_BLOB_SIZE.
