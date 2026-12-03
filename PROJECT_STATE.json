@@ -412,8 +412,8 @@
         {
           "id": "DKP-DEV-002.02",
           "title": "2B Code Studio MVP",
-          "status": "IN_PROGRESS",
-          "note": "MVP done: code tab, highlighting, indent, brackets, comments, completion, encodings/EOL, project folder tree, find in project, diff with saved, autosave/recovery. Left: folding, multi-cursor, LSP-based completion (2D)"
+          "status": "IMPLEMENTED",
+          "note": "Code Studio: highlighting, indent, brackets, comments, completion (words and LSP), encodings/EOL, project tree, find in project, diff with saved, autosave/recovery; S-23 §2: block folding (brackets, indentation, Markdown headings; nested; text unchanged) and multi-cursor / multiple selection (Alt+click, Ctrl+Alt+Up/Down, Ctrl+D, Ctrl+Shift+L; one undo step per edit of all cursors), compatible with autosave, LSP and highlighting (tests/test_code_editing.py). Limits: KL-028"
         },
         {
           "id": "DKP-DEV-002.03",

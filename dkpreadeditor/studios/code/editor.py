@@ -6,19 +6,22 @@
 
 С языковым сервером (``lsp.LspManager`` ставит ``editor.lsp``): подчёркивание ошибок и
 предупреждений, подсказка при наведении, переход к определению (F12, Ctrl + щелчок), дополнение
-от сервера (Ctrl + Пробел и символы-триггеры, например точка в Python)."""
+от сервера (Ctrl + Пробел и символы-триггеры, например точка в Python).
+
+Сворачивание блоков и мультикурсор — ``editing.FoldingMixin`` и ``editing.MultiCursorMixin`` (2B)."""
 from __future__ import annotations
 
 import os
 import re
 
 from PySide6.QtCore import QEvent, QStringListModel, Qt
-from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor, QTextFormat
+from PySide6.QtGui import QColor, QPainter, QTextCharFormat, QTextCursor, QTextFormat
 from PySide6.QtWidgets import QCompleter, QPlainTextEdit, QTextEdit, QToolTip
 
 from ... import theme
 from ...i18n import _t
 from ...texttab import PlainEdit
+from .editing import MULTI_PROP, FoldingMixin, MultiCursorMixin
 from .languages import Language
 
 BRACKET_PROP = QTextFormat.UserProperty + 41  # пометка выделений парных скобок
@@ -33,7 +36,7 @@ WORD = re.compile(r"[A-Za-z_À-ɏЀ-ӿ֐-׿][\w]{2,}")
 MAX_WORDS_SCAN = 400_000
 
 
-class CodeEdit(PlainEdit):
+class CodeEdit(FoldingMixin, MultiCursorMixin, PlainEdit):
     gutter_marks_width = 14     # точки останова и стрелка текущей строки отладки
 
     def __init__(self, tab, parent=None):
@@ -41,6 +44,7 @@ class CodeEdit(PlainEdit):
         self.exec_line = None        # строка (с 0), на которой остановлена отладка
         self._exec_sels = []
         self._diag_sels = []
+        self._cursors, self._multi_sels, self._folds = [], [], []
         super().__init__(parent)
         self.tab = tab
         self.language: Language | None = None
@@ -63,6 +67,13 @@ class CodeEdit(PlainEdit):
         self._blocks = self.document().blockCount()
         self.cursorPositionChanged.connect(self._match_brackets)
         self.document().contentsChange.connect(self._shift_marks)
+        self._init_multi()
+        self._init_folding()
+
+    def setPlainText(self, text):
+        # новый текст документа: свёрнутые области и дополнительные курсоры прежнего текста недействительны
+        self._folds, self._cursors, self._multi_sels = [], [], []
+        super().setPlainText(text)
 
     def set_language(self, language: Language, indent_unit: str | None = None):
         self.language = language
@@ -175,8 +186,9 @@ class CodeEdit(PlainEdit):
     def setExtraSelections(self, selections):
         # подчёркивания диагностики и строка отладки сохраняются, когда другие механизмы (текущая
         # строка, скобки, поиск) заменяют свои выделения
-        own = [s for s in selections if not (s.format.hasProperty(DIAG_PROP) or s.format.hasProperty(EXEC_PROP))]
-        super().setExtraSelections(own + self._diag_sels + self._exec_sels)
+        own = [s for s in selections if not (s.format.hasProperty(DIAG_PROP) or s.format.hasProperty(EXEC_PROP)
+                                             or s.format.hasProperty(MULTI_PROP))]
+        super().setExtraSelections(own + self._diag_sels + self._exec_sels + self._multi_sels)
 
     # ------------------------------------------------ отладка: точки останова и строка выполнения
     def paint_line_mark(self, p, line, top, h):
@@ -197,6 +209,13 @@ class CodeEdit(PlainEdit):
             from PySide6.QtGui import QPolygonF
             p.drawPolygon(QPolygonF([QPointF(2, y), QPointF(2 + d, y + d / 2), QPointF(2, y + d)]))
         p.restore()
+
+    def gutter_pressed(self, line, x):
+        """Справа от номера — значок сворачивания, слева — точка останова."""
+        if x >= self.numbers.width() - self.gutter_fold_width - 2 and line in self.fold_regions():
+            self.toggle_fold(line)
+            return
+        self.gutter_clicked(line)
 
     def gutter_clicked(self, line):
         debug = getattr(getattr(self.tab, "main", None), "debug", None)
@@ -290,6 +309,22 @@ class CodeEdit(PlainEdit):
         self._serial += 1
         return self._serial
 
+    def event(self, e):
+        # сочетания мультикурсора (Ctrl+D, Ctrl+Shift+L, Ctrl+Alt+↑/↓, Esc) — у редактора, пока он в фокусе
+        if e.type() == QEvent.ShortcutOverride and (
+                self.is_multi_shortcut(e) or (self._cursors and e.key() == Qt.Key_Escape)):
+            e.accept()
+            return True
+        return super().event(e)
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self._folds or self._cursors:
+            p = QPainter(self.viewport())
+            self.paint_folded_hints(p)
+            self.paint_extra_carets(p)
+            p.end()
+
     def viewportEvent(self, e):
         if e.type() == QEvent.ToolTip:      # подсказка приходит в область просмотра
             self._tooltip(e.pos(), e.globalPos())
@@ -362,6 +397,11 @@ class CodeEdit(PlainEdit):
             bar.showMessage(text, 6000)
 
     def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton and e.modifiers() & Qt.AltModifier:
+            self.toggle_cursor_at(self.cursorForPosition(e.position().toPoint()).position())   # Alt + щелчок
+            return
+        if e.button() == Qt.LeftButton and self._cursors:
+            self.clear_cursors()
         if e.button() == Qt.LeftButton and e.modifiers() & Qt.ControlModifier and self.lsp is not None:
             c = self.cursorForPosition(e.position().toPoint())
             self.setTextCursor(c)
@@ -505,6 +545,16 @@ class CodeEdit(PlainEdit):
 
     # ------------------------------------------------ клавиатура
     def keyPressEvent(self, e):
+        if not self.completer.popup().isVisible() and self.handle_multi_key(e):
+            return
+        # стрелки перескакивают свёрнутые области (FoldingMixin._fold_cursor_moved)
+        self._nav = {Qt.Key_Up: -1, Qt.Key_PageUp: -1, Qt.Key_Down: 1, Qt.Key_PageDown: 1}.get(e.key(), 0)
+        try:
+            self._key_press(e)
+        finally:
+            self._nav = 0
+
+    def _key_press(self, e):
         popup = self.completer.popup()
         if popup.isVisible() and e.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Tab, Qt.Key_Escape, Qt.Key_Backtab):
             if e.key() == Qt.Key_Escape:

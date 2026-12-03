@@ -592,7 +592,7 @@ class _LineNumbers(QWidget):
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
             c = self.editor.cursorForPosition(QPoint(0, int(e.position().y())))
-            self.editor.gutter_clicked(c.blockNumber())
+            self.editor.gutter_pressed(c.blockNumber(), int(e.position().x()))
             return
         super().mousePressEvent(e)
 
@@ -615,18 +615,27 @@ class PlainEdit(QPlainTextEdit):
         self._update_width()
 
     gutter_marks_width = 0  # место слева от номеров для отметок (точки останова в редакторе кода)
+    gutter_fold_width = 0   # место справа от номеров для значков сворачивания (редактор кода)
 
     def number_width(self):
         if not self.show_numbers:
             return 0
         digits = len(str(max(1, self.blockCount())))
-        return 12 + self.gutter_marks_width + self.fontMetrics().horizontalAdvance("9") * max(3, digits)
+        return (12 + self.gutter_marks_width + self.gutter_fold_width
+                + self.fontMetrics().horizontalAdvance("9") * max(3, digits))
 
     def paint_line_mark(self, painter, line, top, height):
         """Отметка строки ``line`` (с 0) в колонке номеров; в простом тексте отметок нет."""
 
+    def paint_fold_mark(self, painter, line, top, height):
+        """Значок сворачивания строки ``line`` (с 0) справа от номера; в простом тексте его нет."""
+
     def gutter_clicked(self, line):
         """Щелчок по колонке номеров строк (строка с 0)."""
+
+    def gutter_pressed(self, line, x):
+        """Щелчок по колонке номеров с координатой ``x`` (значки сворачивания — справа)."""
+        self.gutter_clicked(line)
 
     def _update_width(self, *_):
         self.setViewportMargins(self.number_width(), 0, 0, 0)
@@ -656,8 +665,9 @@ class PlainEdit(QPlainTextEdit):
         while block.isValid() and top <= e.rect().bottom():
             if block.isVisible() and bottom >= e.rect().top():
                 p.setPen(theme.qcolor("gutter_cur") if num == cur else theme.qcolor("gutter_fg"))
-                p.drawText(0, top, self.numbers.width() - 6, h, Qt.AlignRight, str(num + 1))
+                p.drawText(0, top, self.numbers.width() - 6 - self.gutter_fold_width, h, Qt.AlignRight, str(num + 1))
                 self.paint_line_mark(p, num, top, h)
+                self.paint_fold_mark(p, num, top, h)
             block = block.next()
             top = bottom
             bottom = top + round(self.blockBoundingRect(block).height())

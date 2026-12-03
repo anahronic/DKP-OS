@@ -205,6 +205,26 @@ class CodeStudio:
                                 perms={"ui", "read"}, run=lambda mw, p: mw.code.go_to_definition())
         self.act_problems = A(_t("Панель «Проблемы»"), None, "Ctrl+Alt+M", cmd="code.problems", perms={"ui"},
                               run=lambda mw, p: mw.code.toggle_problems())
+        E = lambda mw: mw.ctab.editor   # noqa: E731 — редактор активной вкладки кода
+        self.act_fold = A(_t("Свернуть блок"), None, "Ctrl+Shift+[", cmd="code.fold", context=C, perms={"ui"},
+                          run=lambda mw, p: E(mw).fold())
+        self.act_unfold = A(_t("Развернуть блок"), None, "Ctrl+Shift+]", cmd="code.unfold", context=C, perms={"ui"},
+                            run=lambda mw, p: E(mw).unfold())
+        self.act_fold_all = A(_t("Свернуть все блоки"), None, cmd="code.fold_all", context=C, perms={"ui"},
+                              run=lambda mw, p: E(mw).fold_all() >= 0)
+        self.act_unfold_all = A(_t("Развернуть все блоки"), None, cmd="code.unfold_all", context=C, perms={"ui"},
+                                run=lambda mw, p: E(mw).unfold_all() >= 0)
+        # сочетания мультикурсора обрабатывает сам редактор (в фокусе он забирает их у меню)
+        self.act_cursor_up = A(_t("Добавить курсор выше (Ctrl+Alt+↑)"), None, cmd="code.add_cursor_above", context=C,
+                               perms={"ui"}, run=lambda mw, p: E(mw).add_cursor_vertical(-1))
+        self.act_cursor_down = A(_t("Добавить курсор ниже (Ctrl+Alt+↓)"), None, cmd="code.add_cursor_below",
+                                 context=C, perms={"ui"}, run=lambda mw, p: E(mw).add_cursor_vertical(1))
+        self.act_next_occ = A(_t("Выделить следующее вхождение (Ctrl+D)"), None, cmd="code.add_next_occurrence",
+                              context=C, perms={"ui"}, run=lambda mw, p: E(mw).add_next_occurrence())
+        self.act_all_occ = A(_t("Выделить все вхождения (Ctrl+Shift+L)"), None, cmd="code.select_all_occurrences",
+                             context=C, perms={"ui"}, run=lambda mw, p: E(mw).select_all_occurrences() > 0)
+        self.act_clear_cursors = A(_t("Снять дополнительные курсоры (Esc)"), None, cmd="code.clear_cursors", context=C,
+                                   perms={"ui"}, run=lambda mw, p: E(mw).clear_cursors() or True)
         self.act_lsp = A(_t("Языковые серверы (LSP)"), None, checkable=True, cmd="code.lsp_enabled", perms={"ui"},
                          run=lambda mw, p: mw.code.set_lsp_enabled(p["on"]))
         self.act_lsp.setChecked(self.lsp.enabled)
@@ -221,6 +241,10 @@ class CodeStudio:
                   self.act_diff, self.act_goto, self.act_comment, None, self.act_definition, self.act_problems,
                   self.act_lsp, self.act_lsp_restart):
             m.addSeparator() if a is None else m.addAction(a)
+        sub = m.addMenu(_t("Сворачивание и курсоры"))
+        for a in (self.act_fold, self.act_unfold, self.act_fold_all, self.act_unfold_all, None, self.act_cursor_up,
+                  self.act_cursor_down, self.act_next_occ, self.act_all_occ, self.act_clear_cursors):
+            sub.addSeparator() if a is None else sub.addAction(a)
         return m
 
     # ------------------------------------------------ контекстное меню панели «Файлы»

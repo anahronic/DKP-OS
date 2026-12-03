@@ -4,7 +4,7 @@
 
 Все действия платформы выполняются через реестр команд (ADR-0003). Вызов: `REGISTRY.execute(id, params, caller)`. Разрешения: `read` — читает документы и файлы, `write` — изменяет документы или файлы, `exec` — запускает внешние процессы, `net` — обращается к сети, `ui` — открывает окна и диалоги (нужен пользователь), `dangerous` — необратимое или опасное действие (требует подтверждения). Для ИИ-агентов команды фильтруются политикой (`core/permissions.py`): по умолчанию агенту не видна ни одна.
 
-Всего команд: **146**.
+Всего команд: **155**.
 
 ## Code
 
@@ -62,9 +62,15 @@
 
 | Идентификатор | Название | Контекст | Разрешения | Клавиши | Параметры |
 |---|---|---|---|---|---|
+| `code.add_cursor_above` | Добавить курсор выше (Ctrl+Alt+↑) | tab.code | ui | — | — |
+| `code.add_cursor_below` | Добавить курсор ниже (Ctrl+Alt+↓) | tab.code | ui | — | — |
+| `code.add_next_occurrence` | Выделить следующее вхождение (Ctrl+D) | tab.code | ui | — | — |
+| `code.clear_cursors` | Снять дополнительные курсоры (Esc) | tab.code | ui | — | — |
 | `code.close_folder` | Закрыть папку проекта | — | ui | — | — |
 | `code.diff_saved` | Сравнить с сохранённым | tab.code | read, ui | Ctrl+Alt+D | — |
 | `code.find_in_project` | Найти в проекте… | — | read, ui | Ctrl+Shift+F | — |
+| `code.fold` | Свернуть блок | tab.code | ui | Ctrl+Shift+[ | — |
+| `code.fold_all` | Свернуть все блоки | tab.code | ui | — | — |
 | `code.go_to_definition` | Перейти к определению | tab.code | read, ui | F12 | — |
 | `code.go_to_line` | Перейти к строке… | tab.code | ui | — | — |
 | `code.lsp_enabled` | Языковые серверы (LSP) | — | ui | — | `on` |
@@ -73,7 +79,10 @@
 | `code.open_as_code` | Открыть как код | tab.document | read, ui | — | — |
 | `code.open_folder` | Открыть папку проекта… | — | read, ui | Ctrl+K | — |
 | `code.problems` | Панель «Проблемы» | — | ui | Ctrl+Alt+M | — |
+| `code.select_all_occurrences` | Выделить все вхождения (Ctrl+Shift+L) | tab.code | ui | — | — |
 | `code.toggle_comment` | Закомментировать строки | tab.code | write | — | — |
+| `code.unfold` | Развернуть блок | tab.code | ui | Ctrl+Shift+] | — |
+| `code.unfold_all` | Развернуть все блоки | tab.code | ui | — | — |
 
 ## debug
 

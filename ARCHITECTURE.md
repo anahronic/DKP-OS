@@ -171,7 +171,8 @@ dkpreadeditor/
                 интерфейса, аудит, рабочие области, учёт процессов QProcess)
   studios/      __init__ (регистрация встроенных обработчиков) · pdf/ (files, pages, signing,
                 annotations, export, toolbars) · code/ (Code Studio: tab, editor, highlighter,
-                languages, diff, search — ADR-0013; lsp — клиент языковых серверов, problems — панель) · terminal/ (pty, vt, view, панель — ADR-0014) ·
+                languages, diff, search — ADR-0013; lsp — клиент языковых серверов, problems — панель; folding и editing —
+                сворачивание блоков и мультикурсор) · terminal/ (pty, vt, view, панель — ADR-0014) ·
                 git/ (repo — совместимость, служба перенесена в core/git.py; panel — панель «Git») · debug/ (dap — сеанс DAP, адаптер — отдельный процесс; panel — панель «Отладка») ·
                 devtask/ (задача разработки в отдельной рабочей копии — 2J, docs/SELF_DEVELOPMENT.md;
                 panel — панель управления разработкой, 2K)
