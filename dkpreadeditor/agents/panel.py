@@ -30,6 +30,10 @@ PROVIDERS = {claude.ID: claude, codex_app.ID: codex_app}
 FILE_SCHEME = "dkp-file"
 
 
+APP_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+"""Каталог работающей DKP OS (её исполняемые файлы агент не меняет в обычной работе, 2J)."""
+
+
 def _mono():
     f = QFont("Consolas", 9)
     f.setStyleHint(QFont.TypeWriter)
@@ -673,7 +677,7 @@ class AgentPanel(QDockWidget):
 
     def assess(self, req):
         own = getattr(req, "risk", None)        # инструмент DKP OS оценивает риск сам (права команды)
-        return own if own is not None else policy.assess(req.tool_name, req.input, self.cwd())
+        return own if own is not None else policy.assess(req.tool_name, req.input, self.cwd(), protected=(APP_ROOT,))
 
     def unsaved_tabs(self, req):
         """Вкладки с несохранёнными правками файлов, которые меняет запрос."""

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-02",
+  "updated_at": "2026-12-03",
   "project": {
     "name": "DKP OS",
     "application": "DKPReadEditor",
@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 (S-22 §5): self-development scenario (2J) -> real Claude Code and Codex integration tests (incl. Codex MCP, KL-036) -> full Phase 2 acceptance package. Founder: approve D-060.",
+  "next_action": "Phase 2 (S-22 §5): real integration trials with Claude Code and Codex (tests/real, incl. Codex MCP, KL-036) -> remaining S-22 §4 checks -> full Phase 2 acceptance package. Founder: approve D-060.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -454,7 +454,8 @@
         {
           "id": "DKP-DEV-002.10",
           "title": "2J Self-development: Stable edits Development",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED",
+          "note": "Self-development (D-066, docs/SELF_DEVELOPMENT.md): development task = git worktree on dev/<name> in data_dir(workspaces); agent brief (AGENTS.md, PROJECT_STATE.json); task tests in the shared scheduler (dev.run_tests for agents, confirmed); built-in Git commit; finish keeps the branch, cancel removes copy and branch; running DKP OS files protected. Reproducible scenario tests/test_selfdev.py (fake CLI); real agents tests/real (DKP_REAL_AGENTS=1). Limits: KL-038"
         },
         {
           "id": "DKP-DEV-002.11",

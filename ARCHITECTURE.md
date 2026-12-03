@@ -163,7 +163,8 @@ dkpreadeditor/
                 audit (журнал аудита с цепочкой хешей) · grants (гранты: ресурс, срок, отзыв) · tasks (планировщик
                 задач) · processes (деревья дочерних процессов, восстановление после аварии) · git (служба Git,
                 worktree) · workspaces (рабочие области) · plugins (манифест модуля) · host (HostServices) ·
-                redaction (скрытие секретов и содержимого)
+                redaction (скрытие секретов и содержимого) · devtask (задача разработки: ветка, задание агенту,
+                тесты — 2J)
   shell/        commands_ui (меню ↔ команды) · palette · workspace (панели, журнал, сеанс) ·
                 contextual (контекстные панели студий) · autosave_ui (счётчик, автосохранение, восстановление) ·
                 diskwatch (сверка открытых файлов с диском) · host (подключение служб ядра: диспетчер в поток
@@ -171,7 +172,8 @@ dkpreadeditor/
   studios/      __init__ (регистрация встроенных обработчиков) · pdf/ (files, pages, signing,
                 annotations, export, toolbars) · code/ (Code Studio: tab, editor, highlighter,
                 languages, diff, search — ADR-0013; lsp — клиент языковых серверов, problems — панель) · terminal/ (pty, vt, view, панель — ADR-0014) ·
-                git/ (repo — совместимость, служба перенесена в core/git.py; panel — панель «Git») · debug/ (dap — сеанс DAP, адаптер — отдельный процесс; panel — панель «Отладка»)
+                git/ (repo — совместимость, служба перенесена в core/git.py; panel — панель «Git») · debug/ (dap — сеанс DAP, адаптер — отдельный процесс; panel — панель «Отладка») ·
+                devtask/ (задача разработки в отдельной рабочей копии — 2J, docs/SELF_DEVELOPMENT.md)
   agents/       ИИ-агенты (ADR-0015): events (события без поставщика) · claude (адаптер CLI) ·
                 approval_server (MCP-сервер подтверждений, отдельный процесс) · bridge (локальный мост) ·
                 run (ход агента, QProcess) · changes (предпросмотр, изменения, отмена) · panel · mcp_server (MCP-сервер инструментов DKP OS, отдельный процесс) · tools (исполнение инструментов: права, подтверждение, аудит — ADR-0016)

@@ -90,10 +90,12 @@ class CommandPalette(QDialog):
     def run_item(self, item):
         cmd_id = item.data(Qt.UserRole)
         self.accept()
-        try:
-            REGISTRY.execute(cmd_id, caller=PALETTE)
-        except CommandError as e:
+
+        def done(ok, e):
+            if ok or not isinstance(e, CommandError):
+                return
             self.last_error = e
             parent = self.parent()
             if parent is not None and hasattr(parent, "statusBar"):
                 parent.statusBar().showMessage(_t(f"Ошибка: {e.message}"), 8000)
+        REGISTRY.submit(cmd_id, caller=PALETTE, on_done=done)   # длительная часть — в фоне

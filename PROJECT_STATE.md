@@ -2,12 +2,12 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-12-02 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
+**Обновлено:** 2026-12-03 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
 
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Phase 2 (S-22 §5): self-development scenario (2J) -> real Claude Code and Codex integration tests (incl. Codex MCP, KL-036) -> full Phase 2 acceptance package. Founder: approve D-060.
+**Следующее действие:** Phase 2 (S-22 §5): real integration trials with Claude Code and Codex (tests/real, incl. Codex MCP, KL-036) -> remaining S-22 §4 checks -> full Phase 2 acceptance package. Founder: approve D-060.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -63,7 +63,7 @@
 | `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | IMPLEMENTED |
 | `DKP-DEV-002.08` | 2H MCP over the Command Registry | IMPLEMENTED |
 | `DKP-DEV-002.09` | 2I Agent security | IN_PROGRESS |
-| `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | APPROVED |
+| `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | IMPLEMENTED |
 | `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | APPROVED |
 | `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | APPROVED |
 | `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |

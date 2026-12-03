@@ -47,7 +47,7 @@ from ..utils import settings
 from . import policy as risk_policy
 
 LEVELS = ("off", "read", "full")
-ALLOW = ("code.diagnostics", "debug.*", "git.*", "terminal.run")
+ALLOW = ("code.diagnostics", "debug.*", "dev.*", "git.*", "terminal.run")
 DENY = ("agent.*",)
 GRANTS = {"off": frozenset(), "read": frozenset({"read"}),
           "full": frozenset({"read", "write", "exec", "net", "dangerous"})}

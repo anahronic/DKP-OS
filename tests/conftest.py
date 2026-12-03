@@ -32,6 +32,11 @@ import pytest  # noqa: E402
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox  # noqa: E402
 
 
+# реальные испытания с настоящими агентами (tests/real) — только по явному запросу: нужны учётные записи,
+# сеть и лимиты поставщиков; в обычном прогоне они не собираются (а не пропускаются)
+collect_ignore = [] if os.environ.get("DKP_REAL_AGENTS") == "1" else ["real"]
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "allow_errors: тест ожидает окно ошибки (QMessageBox.critical)")
 

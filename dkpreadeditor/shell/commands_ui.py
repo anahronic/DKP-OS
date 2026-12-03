@@ -67,16 +67,17 @@ def bind(action: QAction, cmd_id: str, on_error=None):
     """Срабатывание действия → выполнение команды через реестр."""
     action.setProperty(PROPERTY, cmd_id)
 
+    def done(ok, value):
+        if ok or not isinstance(value, CommandError) or value.code == "context_unavailable":
+            return
+        log.error("Команда %s: %s", cmd_id, value)
+        if on_error is not None:
+            on_error(value)
+
     def trigger(checked=False):
         params = {"on": bool(checked)} if action.isCheckable() else {}
-        try:
-            REGISTRY.execute(cmd_id, params, caller=UI)
-        except CommandError as e:
-            if e.code == "context_unavailable":
-                return
-            log.error("Команда %s: %s", cmd_id, e)
-            if on_error is not None:
-                on_error(e)
+        # submit: обычная команда выполняется сразу, длительная часть (Work) — в фоне, окно не ждёт
+        REGISTRY.submit(cmd_id, params, caller=UI, on_done=done)
 
     action.triggered.connect(trigger)
     return action

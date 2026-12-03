@@ -44,6 +44,7 @@ from .studios.terminal import TerminalStudio
 from .agents import AgentStudio
 from .studios.git import GitStudio
 from .studios.debug import DebugStudio
+from .studios.devtask import DevTaskStudio
 from .studios.pdf.toolbars import STAMP_NAMES as STAMP_NAMES_RU
 from . import pdfengine
 
@@ -96,6 +97,7 @@ class MainWindow(QMainWindow):
         self.git = GitStudio(self)  # встроенный Git: панель, коммиты, ветки, история
         self.code.init_panels()  # панель «Проблемы» (языковые серверы) — рядом с терминалом
         self.debug = DebugStudio(self)  # отладчик (DAP): точки останова, шаги, панель «Отладка»
+        self.devtask = DevTaskStudio(self)  # задача разработки в отдельной рабочей копии (2J)
         self._build_menus()
         self._build_toolbars()
         self.status = self.statusBar()
@@ -460,7 +462,7 @@ class MainWindow(QMainWindow):
         m.addAction(A(_t("Удалить страницы…"), self.pdf.delete_pages_dialog, cmd="pdf.pages.delete", context=("tab.pdf",),
                       perms={"ui", "write"}))
 
-        self.code.build_menu(mb)
+        self.devtask.build_menu(self.code.build_menu(mb))
         self.debug.build_menu(mb)
         self.terminal.build_menu(mb)
         self.agents.build_menu(mb)

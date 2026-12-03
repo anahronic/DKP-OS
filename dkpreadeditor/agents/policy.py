@@ -107,15 +107,46 @@ def outside_paths(paths, workspace):
     return out
 
 
+_QUOTED_PATH = re.compile(r"""(["'])((?:[A-Za-z]:[\\/]|\\\\|~[\\/]|/)[^"'\n]*)\1""")
+
+
 def command_paths(command):
-    """Абсолютные пути, упомянутые в команде (эвристика)."""
-    return [m.group(1).rstrip(".,") for m in _ABS_PATH.finditer(command or "") if len(m.group(1)) > 1]
+    """Абсолютные пути, упомянутые в команде (эвристика): в кавычках (в том числе с пробелами) и без."""
+    command = command or ""
+    quoted = [m.group(2) for m in _QUOTED_PATH.finditer(command) if len(m.group(2)) > 1]
+    bare = [m.group(1).rstrip(".,") for m in _ABS_PATH.finditer(_QUOTED_PATH.sub(" ", command))
+            if len(m.group(1)) > 1]
+    return quoted + bare
 
 
-def assess(tool_name, tool_input, workspace):
-    """Риск запроса агента: ``tool_name`` и ``tool_input`` — как в запросе разрешения."""
+def protected_hits(paths, workspace, protected):
+    """Пути внутри защищённых каталогов (файлы работающей DKP OS), если папка проекта — не в них."""
+    hits = []
+    for root in protected or ():
+        if not root or inside(workspace, root):
+            continue   # пользователь сам открыл папку работающей программы — правка ожидаема
+        for p in paths:
+            if not p or p.startswith(_IGNORED_PREFIXES):
+                continue
+            full = p if os.path.isabs(os.path.expanduser(p)) else os.path.join(workspace, p)
+            if inside(full, root):
+                hits.append(p)
+    return hits
+
+
+def assess(tool_name, tool_input, workspace, protected=()):
+    """Риск запроса агента: ``tool_name`` и ``tool_input`` — как в запросе разрешения. ``protected`` —
+    каталоги, которые агент не должен менять в обычной работе (файлы работающей DKP OS, 2J)."""
     inp = tool_input if isinstance(tool_input, dict) else {}
     risk = Risk()
+    if protected:
+        cand = [inp.get(k) for k in ("file_path", "notebook_path", "path", "cwd") if inp.get(k)]
+        cand += [c.get("path") for c in inp.get("changes") or [] if isinstance(c, dict)]
+        cand += command_paths(str(inp.get("command", "")))
+        hits = protected_hits(cand, workspace, protected)
+        if hits:
+            risk.dangerous = True
+            risk.reasons.append("затрагивает файлы работающей DKP OS: " + ", ".join(hits[:3]))
     if tool_name in ("Bash", "PowerShell"):
         cmd = str(inp.get("command", ""))
         reasons = command_risks(cmd)
