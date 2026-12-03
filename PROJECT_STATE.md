@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Phase 2 (S-22 §5): real integration trials with Claude Code and Codex (tests/real, incl. Codex MCP, KL-036) -> remaining S-22 §4 checks -> full Phase 2 acceptance package. Founder: approve D-060.
+**Следующее действие:** Coordinator: Phase 2 acceptance on the DKP-DEV-002 handoff package (Gate 2 and S-22 §4 evidence; open: 2B folding/multi-cursor, 2I OS secret store, KL-035, KL-036). Founder: approve D-060; after acceptance - merge to main and release candidate 1.6.0-rc.1. Stable 1.5.0 unchanged.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -22,7 +22,7 @@
 
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
-| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **IN_PROGRESS** |
+| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-005` | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** |
@@ -85,6 +85,7 @@
 * `DKP-QA-001 iteration 1 response (R1)` — [docs/reviews/DKP-QA-001/HANDOFF.md](docs/reviews/DKP-QA-001/HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-QA-001-R1.zip (local, not in git; built from the handoff commit)
 * `DKP-PRE-PHASE-2` — [docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md](docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-PRE-PHASE-2.zip (local, not in git)
 * `Release v1.5.0` — [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md), проверенный коммит `e2c9c29acc`; пакет: https://github.com/anahronic/DKP-OS/releases/tag/v1.5.0
+* `DKP-DEV-002` — [docs/handoffs/DKP-DEV-002_HANDOFF.md](docs/handoffs/DKP-DEV-002_HANDOFF.md), проверенный коммит `b24245ab42`; пакет: dist/DKP-DEV-002.zip (local, not in git)
 
 ## Ожидаемые результаты исследований
 

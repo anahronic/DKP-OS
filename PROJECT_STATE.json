@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 (S-22 §5): real integration trials with Claude Code and Codex (tests/real, incl. Codex MCP, KL-036) -> remaining S-22 §4 checks -> full Phase 2 acceptance package. Founder: approve D-060.",
+  "next_action": "Coordinator: Phase 2 acceptance on the DKP-DEV-002 handoff package (Gate 2 and S-22 §4 evidence; open: 2B folding/multi-cursor, 2I OS secret store, KL-035, KL-036). Founder: approve D-060; after acceptance - merge to main and release candidate 1.6.0-rc.1. Stable 1.5.0 unchanged.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -103,6 +103,12 @@
       "file": "docs/acceptance/PHASE_1_ACCEPTANCE.md",
       "sha": "e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4",
       "package": "https://github.com/anahronic/DKP-OS/releases/tag/v1.5.0"
+    },
+    {
+      "task": "DKP-DEV-002",
+      "file": "docs/handoffs/DKP-DEV-002_HANDOFF.md",
+      "sha": "b24245ab423464a9082e532aecef437bef77ca07",
+      "package": "dist/DKP-DEV-002.zip (local, not in git)"
     }
   ],
   "roadmap": {
@@ -379,7 +385,7 @@
       "title": "Phase 2 — Code Studio and AI Hub",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "IN_PROGRESS",
+      "status": "UNDER_REVIEW",
       "description": "Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).",
       "depends_on": [
         "DKP-DEV-001",

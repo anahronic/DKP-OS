@@ -80,4 +80,5 @@ def test_future_phases_are_registered_but_not_started():
         assert t["status"] == "PROPOSED", (t["id"], t["status"])
     # Phase 2 начинается только после утверждения Phase 1 основателем (S-14, D-048)
     assert tasks["DKP-DEV-001"]["status"] == "ACCEPTED"
-    assert tasks["DKP-DEV-002"]["status"] in ("APPROVED", "IN_PROGRESS")
+    # далее Phase 2 проходит реализацию и приёмку; ACCEPTED — только решением координатора и основателя
+    assert tasks["DKP-DEV-002"]["status"] in ("APPROVED", "IN_PROGRESS", "IMPLEMENTED", "UNDER_REVIEW")
