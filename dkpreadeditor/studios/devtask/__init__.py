@@ -17,10 +17,12 @@ import html
 import json
 import os
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from ...core.audit import utc_now
 from ...core.commands import Work
+from ...core import devstate
 from ...core.devtask import DevTask, agent_prompt, branch_name, find_python, parse_pytest, test_argv, test_env
 from ...core.events import BUS, new_id
 from ...core.git import GitRepo, find_root
@@ -29,6 +31,7 @@ from ...core.tasks import Budget
 from ...i18n import _t
 from ...shell.commands_ui import ensure_command
 from ...utils import APP_NAME, settings
+from .panel import DevPanel
 
 SETTING = "dev/task"
 TEST_BUDGET = Budget(wall_seconds=1800)
@@ -37,6 +40,9 @@ TEST_BUDGET = Budget(wall_seconds=1800)
 class DevTaskStudio:
     def __init__(self, window):
         self.win = window
+        self.panel = DevPanel(self)   # панель управления разработкой (2K)
+        window.addDockWidget(Qt.RightDockWidgetArea, self.panel)
+        self.panel.hide()
 
     # ------------------------------------------------------------------ состояние
     @property
@@ -212,6 +218,22 @@ class DevTaskStudio:
                     w.editor.document().setModified(False)
                 self.win.close_tab(k)
 
+    def toggle_panel(self, on=None):
+        on = self.panel.isHidden() if on is None else on
+        self.panel.setVisible(on)
+        if on:
+            self.panel.raise_()
+            self.panel.refresh()
+        return on
+
+    def project_state(self) -> dict:
+        """Сводка состояния разработки (задачи, следующий шаг, проверка) — для агента и сценариев."""
+        root = self.panel.project_root()
+        if not root:
+            return {"root": "", "has_state": False}
+        head = GitRepo(root).run("rev-parse", "HEAD", check=False).strip()
+        return devstate.summary(root, head)
+
     # ------------------------------------------------------------------ меню и команды
     def _ui(self, fn, *a):
         """Действие меню: понятное сообщение вместо ошибки команды."""
@@ -232,6 +254,8 @@ class DevTaskStudio:
 
     def build_menu(self, code_menu):
         A = self.win._act
+        self.act_panel = A(_t("Панель разработки"), None, cmd="dev.panel", perms={"ui"},
+                           run=lambda mw, p: mw.devtask.toggle_panel())
         self.act_start = A(_t("Начать задачу разработки…"), None, cmd="dev.start_task", perms={"ui", "write"},
                            run=lambda mw, p: mw.devtask.start_ui())
         self.act_tests = A(_t("Запустить тесты задачи"), None, cmd="dev.task_tests", perms={"ui", "exec"},
@@ -246,6 +270,10 @@ class DevTaskStudio:
         ensure_command("dev.task_status", _t("Состояние задачи разработки"), lambda mw, p: mw.devtask.status(),
                        permissions={"read"}, category=_t("Разработка"), result={"type": "object"},
                        description=_t("Ветка, папка, изменённые файлы, коммиты и последний прогон тестов задачи"))
+        ensure_command("dev.project_state", _t("Состояние разработки проекта"),
+                       lambda mw, p: mw.devtask.project_state(), permissions={"read"}, category=_t("Разработка"),
+                       result={"type": "object"},
+                       description=_t("Задачи и статусы из PROJECT_STATE.json, следующий шаг, последняя проверка"))
         ensure_command("dev.run_tests", _t("Запустить тесты задачи разработки"),
                        lambda mw, p: mw.devtask.run_tests(p.get("paths") or ()), permissions={"exec"},
                        category=_t("Разработка"), result={"type": "object"},
@@ -253,6 +281,6 @@ class DevTaskStudio:
                        description=_t("pytest в рабочей копии задачи; итог: пройдено, провалено, список ошибок"),
                        params=object_schema({"paths": {"type": "array", "items": {"type": "string"}}}))
         sub = code_menu.addMenu(_t("Задача разработки"))
-        for a in (self.act_start, None, self.act_tests, self.act_changes, None, self.act_finish, self.act_cancel):
+        for a in (self.act_panel, None, self.act_start, None, self.act_tests, self.act_changes, None, self.act_finish, self.act_cancel):
             sub.addSeparator() if a is None else sub.addAction(a)
         return sub

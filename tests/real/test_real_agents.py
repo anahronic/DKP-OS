@@ -61,6 +61,10 @@ def run_turn(qtbot, panel, prompt, approve=True):
             (card.allow_btn if approve else card.deny_btn).click()
         return panel.run is None
     qtbot.waitUntil(step, timeout=TIMEOUT)
+    calls = [(e.get("agent"), e.get("tool"), e.get("ok"), e.get("decision")) for e in panel.journal.read()
+             if e.get("kind") == "tool_call"]
+    print()
+    print(f"[real] {panel.provider.ID}: {panel.status.text()} | tool calls: {calls}")
 
 
 def tool_calls(panel, agent):

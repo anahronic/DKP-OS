@@ -460,7 +460,8 @@
         {
           "id": "DKP-DEV-002.11",
           "title": "2K Development coordination panel (PROJECT_STATE)",
-          "status": "APPROVED"
+          "status": "IMPLEMENTED",
+          "note": "Development panel (D-067): tasks, subtasks, statuses, assignees, dependencies and next action from PROJECT_STATE.json; ADRs and handoffs (open on double click); verify.py record for HEAD and task tests; PRs and CI via gh in the background; workspaces (task worktrees), AI processes and background tasks; dev.project_state for agents. Read-only (KL-039). Tests: tests/test_devpanel.py"
         },
         {
           "id": "DKP-DEV-002.12",

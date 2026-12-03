@@ -146,9 +146,14 @@ def test_finish_keeps_branch_and_agent_change_can_be_reverted(studio, project, q
     panel = w.agents.panel
     t = w.devtask.start("Обратимая задача")
     root = Path(t["root"])
-    agent_turn(qtbot, panel, "write notes.txt draft")
-    assert panel.revert(str(root / "notes.txt"))                 # отмена изменения агента до коммита
-    assert not (root / "notes.txt").exists()
+    calc = root / "pkg" / "calc.py"
+    original = calc.read_bytes()
+    agent_turn(qtbot, panel, "write pkg/calc.py def add(a, b): return a - b")
+    assert calc.read_bytes() != original
+    # отмена изменения агента до коммита: прежнее содержимое восстановлено (новые файлы агента уходят в
+    # корзину ОС — на серверах CI без корзины это не проверяется)
+    assert panel.revert(str(calc))
+    assert calc.read_bytes() == original
     agent_turn(qtbot, panel, "write CHANGES.md documented")      # обновление документации
     with pytest.raises(ValueError):
         w.devtask.finish()                                       # незафиксированное — не теряется молча
