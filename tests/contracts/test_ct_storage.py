@@ -41,7 +41,7 @@ def test_ct_sto_002_write_outside_namespace_is_rejected(tmp_path):
     ce = st.scoped("ce")
     p = ce.write_atomic("sub/file.bin", b"x")
     assert Path(p).read_bytes() == b"x" and Path(st.data_dir("ce")) in Path(p).parents
-    for bad in ("../agents/x", "..", "/etc/passwd", "C:/Windows/x", "sub/../../x", ""):
+    for bad in ("../agents/x", "..", "/etc/passwd", "C:/Windows/x", "sub/../../x", "", "a.txt:stream"):
         with pytest.raises(ContractError) as e:
             ce.write_atomic(bad, b"y")
         assert e.value.code in ("permission_denied", "invalid_params")

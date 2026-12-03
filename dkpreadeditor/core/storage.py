@@ -64,7 +64,9 @@ def inside(root: Path, rel: str) -> Path:
     if not isinstance(rel, str) or not rel or "\0" in rel:
         raise ContractError("invalid_params", "пустой или недопустимый путь")
     p = Path(rel)
-    if p.is_absolute() or p.drive or any(part == ".." for part in p.parts):
+    # «:» запрещено на всех ОС: диск Windows («C:/…» на Linux — относительный путь) и альтернативные
+    # потоки NTFS («файл:поток»)
+    if p.is_absolute() or p.drive or ":" in rel or any(part == ".." for part in p.parts):
         raise ContractError("permission_denied", f"путь вне пространства: {rel!r}")
     target = root / p
     real_root = Path(os.path.realpath(root))
