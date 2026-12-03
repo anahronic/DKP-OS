@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 conditional functional acceptance (S-23): finish 2B (folding, multi-cursor) -> 2I (OS secret store) -> full Codex end-to-end trial -> 2J threat analysis -> KL-035 investigation -> contracts package -> full tests and CI -> updated DKP-DEV-002 package -> DKP-QA audit package. Founder: D-060.",
+  "next_action": "Phase 2 conditional functional acceptance (S-23): finish 2B (folding, multi-cursor) -> 2I (OS secret store) -> full Codex end-to-end trial -> 2J threat analysis -> KL-035 investigation -> contracts package -> full tests and CI -> updated DKP-DEV-002 package -> DKP-QA audit package.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -425,7 +425,7 @@
           "id": "DKP-DEV-002.04",
           "title": "2D Language Intelligence (LSP; DAP design; Python debugging)",
           "status": "IMPLEMENTED",
-          "note": "LSP (D-059): python-lsp-server bundled (Jedi, pyflakes), diagnostics and Problems panel, hover, go to definition, server completion, code.diagnostics. DAP (D-060): debugpy as a separate process (EPL-1.0 pydevd never imported), breakpoints, F5/F10/F11/Shift+F11, call stack, variables, evaluate, uncaught exceptions, debug.* commands. Limits: KL-033, KL-034. Preliminarily accepted by the coordinator (S-21 §1, CI ff9d0f4 Windows+Linux); unexplained Linux SIGSEGV tracked as KL-035"
+          "note": "LSP (D-059): python-lsp-server bundled (Jedi, pyflakes), diagnostics and Problems panel, hover, go to definition, server completion, code.diagnostics. DAP (D-060): debugpy as a separate process (EPL-1.0 pydevd never imported), breakpoints, F5/F10/F11/Shift+F11, call stack, variables, evaluate, uncaught exceptions, debug.* commands. Limits: KL-033, KL-034. Preliminarily accepted by the coordinator (S-21 §1, CI ff9d0f4 Windows+Linux); unexplained Linux SIGSEGV tracked as KL-035; D-060 (debugpy as a separate-process component) approved by the owner 2026-12-03 (D-069)"
         },
         {
           "id": "DKP-DEV-002.05",
