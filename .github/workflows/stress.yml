@@ -1,0 +1,71 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# KL-035: повторные стрессовые прогоны на Linux — тесты с наибольшим числом объектов Qt, дочерних процессов,
+# фоновых потоков и закрытий окон. При аварии faulthandler печатает стеки всех потоков; журналы — в артефакте.
+name: stress-linux
+
+on:
+  push:
+    branches: ["stress/**"]    # запуск отправкой в ветку stress/… (workflow_dispatch — только с основной ветки)
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: "Число повторов"
+        default: "15"
+  schedule:
+    - cron: "17 3 * * 1"   # еженедельно
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
+      PYTHONFAULTHANDLER: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: System libraries for Qt offscreen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 \
+            libdbus-1-3 libglib2.0-0 fonts-dejavu-core fonts-liberation
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt -c constraints.txt
+      - name: Repeated runs
+        shell: bash
+        run: |
+          rounds="${{ github.event.inputs.rounds || '15' }}"
+          mkdir -p stress-logs
+          crashes=0; failures=0
+          for i in $(seq 1 "$rounds"); do
+            set +e
+            python -X faulthandler -m pytest -q -p no:cacheprovider --timeout=300 \
+              tests/test_debug.py tests/test_lsp.py tests/test_terminal.py tests/test_agents.py tests/test_mcp.py \
+              tests/test_selfdev.py tests/test_code_editing.py tests/test_devpanel.py tests/contracts/test_ct_tasks.py \
+              > "stress-logs/round-$i.log" 2>&1
+            rc=$?
+            set -e
+            tail -1 "stress-logs/round-$i.log"
+            if [ $rc -lt 0 ] || [ $rc -gt 128 ] || grep -q "Fatal Python error" "stress-logs/round-$i.log"; then
+              crashes=$((crashes+1)); echo "::error::round $i: crash (rc=$rc)"
+              grep -A 60 "Fatal Python error" "stress-logs/round-$i.log" | head -80
+            elif [ $rc -ne 0 ]; then
+              failures=$((failures+1)); echo "::warning::round $i: tests failed (rc=$rc)"
+            fi
+          done
+          echo "rounds=$rounds crashes=$crashes failures=$failures" | tee stress-logs/summary.txt
+          [ "$crashes" -eq 0 ] && [ "$failures" -eq 0 ]
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: stress-logs
+          path: stress-logs

@@ -58,8 +58,8 @@ def main():
     if files:
         w.open_files(files)
     code = app.exec()
-    from dkpreadeditor.core.tasks import TASKS
-    TASKS.shutdown(timeout=5)  # фоновые задачи и их процессы
+    from dkpreadeditor.shell.host import shutdown_core_services
+    shutdown_core_services(timeout=5)  # фоновые задачи и их процессы — до разрушения Qt (KL-035)
     sys.exit(code)
 
 

@@ -19,6 +19,7 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+import shiboken6
 from PySide6.QtCore import QCoreApplication, QObject, QProcess, Qt, Signal, Slot
 
 from .. import utils
@@ -44,7 +45,14 @@ class UiDispatcher(QObject):
         self._posted.connect(self._run, Qt.QueuedConnection)
 
     def post(self, fn):
-        self._posted.emit(fn)
+        # KL-035: фоновый поток может закончить работу, когда приложение уже закрывается; сигнал удалённому
+        # объекту Qt — аварийное завершение, поэтому доставка в этом случае отбрасывается
+        try:
+            if not shiboken6.isValid(self) or QCoreApplication.instance() is None:
+                return
+            self._posted.emit(fn)
+        except RuntimeError:
+            pass
 
     @Slot(object)
     def _run(self, fn):
@@ -108,6 +116,14 @@ def init_core_services() -> CoreServices:
                              permissions=MANAGER, secrets=secrets)
     _SERVICES = CoreServices(root, storage, audit, workspaces, recovered, secrets)
     return _SERVICES
+
+
+def shutdown_core_services(timeout: float = 5.0):
+    """Перед разрушением Qt (выход из программы, конец тестов): остановить фоновые задачи и снять
+    диспетчеры, чтобы фоновые потоки не обращались к удалённым объектам Qt (KL-035)."""
+    TASKS.shutdown(timeout=timeout)
+    TASKS.dispatcher = None
+    BUS.set_dispatcher(None)
 
 
 def new_session(proc: QProcess) -> bool:

@@ -114,7 +114,10 @@ def app(qapp):
     qapp.setStyle("Fusion")
     theme.apply_theme(qapp)
     theme.apply_font(qapp)
-    return qapp
+    yield qapp
+    # KL-035: фоновые задачи и диспетчеры — до разрушения Qt в конце сеанса тестов
+    from dkpreadeditor.shell.host import shutdown_core_services
+    shutdown_core_services(timeout=10)
 
 
 @pytest.fixture
@@ -139,6 +142,12 @@ def main_window(app, qtbot, dialogs):
     w.code.shutdown()  # языковые серверы, запущенные тестом
     w.debug.shutdown()  # отлаживаемые программы
     w.diskwatch.stop()
+    # фоновые задачи теста (с их процессами) завершаются до закрытия окна: следующий тест начинает с чистого
+    # планировщика, а поздние доставки не приходят в удалённое окно (KL-035)
+    from dkpreadeditor.core.tasks import TASKS
+    for tid in TASKS.cancel_where(lambda st: True):
+        TASKS.wait(tid, 10)
+    qtbot.wait(10)   # доставить уже поставленные в очередь результаты, пока окно живо
     # исключения в обработчиках команд не теряются: реестр оборачивает их в CommandError("failed")
     failed = [e for e in list(REGISTRY.journal)[start:] if e.code in ("failed", "invalid_result")]
     if failed:

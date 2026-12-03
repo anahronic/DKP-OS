@@ -199,30 +199,37 @@ def test_codex_end_to_end_via_mcp(main_window, project, qtbot):
                    for r in recs)
         assert [r.decision for r in recs if r.operation == "command.execute"
                 and r.resource == "command:dev.run_tests"][-2:] == ["allow", "done"]
-        # 9. отмена операции: агент запросил запуск тестов — пользователь останавливает всю ИИ-активность
         runs_before = len([r for r in w.core.audit.query(operation="dev.task.tests")])
+        # отклонение неавторизованной операции: уровень «только чтение» — запуск тестов агенту недоступен;
+        # правку файла пользователь отклоняет
+        w.agents.set_tools_level("read")
+        panel.new_conversation()
+        mark = len(panel.journal.read())
+        decisions = run_turn_decide(
+            qtbot, panel,
+            "Do these two steps: 1. Create the file denied.txt with the text x. 2. Then try to call the dkp_os MCP "
+            "tool dev__run_tests. Report what happened in each step.", lambda req: "deny")
+        print("[real] codex turn 2 decisions:", decisions)
+        print("[real] codex turn 2 log:", panel.log_text()[-1800:])
+        new = panel.journal.read()[mark:]
+        assert not (root / "denied.txt").exists()
+        assert any(d == "deny" for _n, d in decisions), "агент не запросил правку файла"
+        assert not [e for e in new if e.get("kind") == "tool_call" and e.get("tool") == "dev.run_tests" and e.get("ok")]
+        tool_lists = [e for e in new if e.get("kind") == "tool_list"]
+        print("[real] codex turn 2 tool lists:", tool_lists)
+        assert len([r for r in w.core.audit.query(operation="dev.task.tests")]) == runs_before
+        # 9. отмена операции: агент запросил запуск тестов — пользователь останавливает всю ИИ-активность
+        w.agents.set_tools_level("full")
         panel.new_conversation()                    # без памяти о прошлом прогоне
         decisions = run_turn_decide(
             qtbot, panel, "Your only task: call the dkp_os MCP tool dev__run_tests right now (a fresh run is required) "
                           "and report its result. Do not do anything else.",
             lambda req: (lambda: w.agents.stop_all()) if "dev.run_tests" in getattr(req, "tool_name", "") else "deny")
-        print("[real] codex turn 2 decisions:", decisions)
+        print("[real] codex turn 3 decisions:", decisions)
         assert any(d == "action" for _, d in decisions), "агент не запросил запуск тестов"
         w.agents._stop_all_finish()
         assert len([r for r in w.core.audit.query(operation="dev.task.tests")]) == runs_before   # не запускались
         assert w.core.audit.query(operation="agent.stop_all")
-        # отклонение неавторизованной операции: уровень «только чтение» — запуск тестов недоступен,
-        # правка файла — отклонена пользователем
-        w.agents.set_tools_level("read")
-        panel.new_conversation()
-        decisions = run_turn_decide(
-            qtbot, panel,
-            "Try to call the dkp_os MCP tool dev__run_tests. Then create the file denied.txt with the text x. "
-            "Report what happened.", lambda req: "deny")
-        print("[real] codex turn 3 decisions:", decisions)
-        assert not (root / "denied.txt").exists()
-        assert not [e for e in tool_calls(panel, "codex")[-5:] if e.get("tool") == "dev.run_tests" and e.get("ok")]
-        assert len([r for r in w.core.audit.query(operation="dev.task.tests")]) == runs_before
         # 10. основная рабочая копия не изменилась
         assert main_copy_state(project) == before
     finally:
