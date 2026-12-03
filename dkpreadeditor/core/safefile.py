@@ -152,3 +152,40 @@ def write_text(path, text: str, encoding: str = "utf-8", newline: str | None = N
         with open(tmp, "x", encoding=encoding, newline=newline) as f:
             f.write(text)
     return write_atomic(path, w, **kw)
+
+
+def is_link(path) -> bool:
+    """Символическая ссылка или точка соединения Windows (junction)."""
+    p = os.fspath(path)
+    if os.path.islink(p):
+        return True
+    isjunction = getattr(os.path, "isjunction", None)
+    return bool(isjunction and isjunction(p))
+
+
+def remove_links_inside(root) -> int:
+    """Удалить все символические ссылки и точки соединения внутри ``root``, **не заходя по ним**.
+
+    Вызывается перед удалением каталога внешними программами: ``git worktree remove --force`` проходит
+    по точке соединения и удаляет содержимое её цели (S-23 §4, анализ угроз 2J). Цели ссылок не меняются.
+    Возвращает число удалённых ссылок."""
+    n = 0
+    root = os.fspath(root)
+    if is_link(root):
+        return 0   # сам корень — ссылка: его удаляет вызывающий как ссылку, внутрь не заходим
+    for dirpath, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
+        for name in list(dirnames):
+            full = os.path.join(dirpath, name)
+            if is_link(full):
+                try:
+                    os.rmdir(full)          # ссылка на каталог и точка соединения удаляются без цели
+                except OSError:
+                    os.unlink(full)
+                dirnames.remove(name)
+                n += 1
+        for name in filenames:
+            full = os.path.join(dirpath, name)
+            if is_link(full):
+                os.unlink(full)
+                n += 1
+    return n

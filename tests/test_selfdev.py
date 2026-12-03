@@ -220,3 +220,76 @@ def test_agent_sees_dev_tools_via_mcp_levels():
     assert "dev.task_status" in read and "dev.run_tests" not in read
     assert "dev.run_tests" in full
     assert not {"dev.start_task", "dev.cancel_task", "dev.finish_task"} & full   # только пользователь
+
+
+# ---------------------------------------------------------------------- безопасный промежуточный режим (S-23 §4)
+def _link_dir(link, target):
+    import os
+    try:
+        os.symlink(target, link, target_is_directory=True)
+    except OSError:
+        if sys.platform != "win32":
+            raise
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True)
+        if r.returncode != 0:
+            pytest.skip("PLATFORM: ни символическая ссылка, ни точка соединения не создаются")
+
+
+def task_denials(panel):
+    return [e for e in panel.journal.read() if e.get("decision") == "task_denied"]
+
+
+def test_strict_mode_denies_writes_outside_the_task_copy(studio, project, qtbot):
+    w = studio
+    panel = w.agents.panel
+    t = w.devtask.start("Строгий режим")
+    root = Path(t["root"])
+    _link_dir(root / "mainlink", project)                 # ссылка из копии задачи на основную копию
+    assert panel.send("write ../escape.txt x\nwrite mainlink/evil.txt x")
+    qtbot.waitUntil(lambda: panel.run is None, timeout=30000)
+    assert not panel.cards                                 # пользователя не спрашивали — отказ сразу
+    assert not (root.parent / "escape.txt").exists() and not (project / "evil.txt").exists()
+    reasons = [e["reason"] for e in task_denials(panel)]
+    assert len(reasons) == 2 and all("вне копии задачи" in r for r in reasons)
+    denied = [r for r in w.core.audit.query(operation="agent.tool_request") if r.decision == "deny"]
+    assert len(denied) >= 2
+    assert "Отклонено (задача разработки)" in panel.log_text()
+
+
+def test_strict_mode_denies_shell_access_to_the_main_copy(studio, project, qtbot):
+    w = studio
+    panel = w.agents.panel
+    w.devtask.start("Команда наружу")
+    target = project / "pkg" / "calc.py"
+    assert panel.send(f'bash type "{target}"')
+    qtbot.waitUntil(lambda: panel.run is None, timeout=30000)
+    assert not panel.cards and task_denials(panel) and "вне копии задачи" in task_denials(panel)[-1]["reason"]
+
+
+def test_modes_without_confirmation_are_refused_during_a_task(studio):
+    w = studio
+    panel = w.agents.panel
+    w.devtask.start("Режимы")
+    k = panel.mode_combo.findData("acceptEdits")
+    panel.mode_combo.setCurrentIndex(k)
+    assert panel.send("write a.txt x") is False
+    assert "только в режиме с подтверждением" in panel.log_text()
+    panel.mode_combo.setCurrentIndex(panel.mode_combo.findData("default"))
+
+
+def test_task_tests_run_with_sanitized_environment(studio, project, qtbot, monkeypatch):
+    w = studio
+    monkeypatch.setenv("DKP_FAKE_API_TOKEN", "should-not-leak")
+    monkeypatch.setenv("GITHUB_TOKEN", "should-not-leak")
+    monkeypatch.setenv("SSH_AUTH_SOCK", "/tmp/agent.sock")
+    t = w.devtask.start("Окружение тестов")
+    real_home = str(Path.home())
+    (Path(t["root"]) / "tests" / "test_env.py").write_text(
+        "import os\n\n\ndef test_env():\n"
+        "    assert 'DKP_FAKE_API_TOKEN' not in os.environ and 'GITHUB_TOKEN' not in os.environ\n"
+        "    assert 'SSH_AUTH_SOCK' not in os.environ and 'DKP_PROFILE_DIR' not in os.environ\n"
+        f"    assert os.path.expanduser('~') != {real_home!r}\n"
+        "    assert os.environ.get('APPDATA', os.environ['HOME']) == os.path.expanduser('~')\n",
+        encoding="utf-8")
+    res = run_cmd(qtbot, "dev.run_tests")
+    assert res["ok"] and res["passed"] == 2, res.get("output_tail")

@@ -30,6 +30,8 @@ PROVIDERS = {claude.ID: claude, codex_app.ID: codex_app}
 FILE_SCHEME = "dkp-file"
 
 
+TASK_UNSAFE_MODES = {"claude": ("acceptEdits", "bypassPermissions"), "codex": ("workspace-write", "danger-full-access")}
+"""Режимы, в которых агент меняет файлы без подтверждения каждой правки (во время задачи разработки запрещены)."""
 APP_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 """Каталог работающей DKP OS (её исполняемые файлы агент не меняет в обычной работе, 2J)."""
 
@@ -460,6 +462,10 @@ class AgentPanel(QDockWidget):
         prompt = (self.input.toPlainText() if prompt is None else prompt).strip()
         if not prompt or self.running:
             return False
+        problem = self._task_mode_problem()
+        if problem:
+            self.note(html.escape(problem), "#e53935")
+            return False
         exe = self.provider.find_executable()
         if not exe:
             login = "claude" if self.provider is claude else "codex login"
@@ -702,7 +708,39 @@ class AgentPanel(QDockWidget):
                 if getattr(v, "important", False) and v.running and v.cwd
                 and os.path.normcase(os.path.abspath(v.cwd)) == key]
 
+    def _task_root(self):
+        """Корень активной задачи разработки (строгий режим) или None."""
+        dev = getattr(self.studio.win, "devtask", None)
+        t = dev.task() if dev is not None else None
+        return t.root if t is not None else None
+
+    def _task_mode_problem(self):
+        """Режимы агента без подтверждения каждой правки недопустимы во время задачи разработки."""
+        if self._task_root() is None:
+            return ""
+        if self.mode in TASK_UNSAFE_MODES.get(self.provider.ID, ()):
+            return _t("Во время задачи разработки агент работает только в режиме с подтверждением каждой правки "
+                      "(«Спрашивать разрешение») или только для чтения: смените режим в панели агента.")
+        return ""
+
     def _on_request(self, req):
+        root = self._task_root()
+        if root is not None and not str(req.tool_name).startswith(TOOLS_PREFIX):
+            reason = policy.task_violation(req.tool_name, req.input, root, protected=(APP_ROOT,))
+            if reason:
+                # строгий режим задачи разработки: отказ без вопроса, с записью в журнал и аудит
+                self.journal.write("approval", provider=self.provider.ID, tool=req.tool_name, decision="task_denied",
+                                   reason=reason)
+                audit = getattr(getattr(self.studio.win, "core", None), "audit", None)
+                if audit is not None:
+                    try:
+                        audit.record(f"agent:{self.provider.ID}", "agent.tool_request", f"tool:{req.tool_name}",
+                                     "deny", reason=reason)
+                    except Exception:
+                        pass
+                self.note(html.escape(_t("Отклонено (задача разработки): ") + reason), "#e53935")
+                req.deny(_t("Отклонено DKP OS: ") + reason)
+                return
         if str(req.tool_name).startswith(TOOLS_PREFIX):
             # инструмент DKP OS: решение принимает сама DKP OS при исполнении (agents/tools.py) —
             # права, подтверждение операций с побочными эффектами, аудит; двойной вопрос не нужен

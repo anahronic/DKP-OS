@@ -134,6 +134,37 @@ def protected_hits(paths, workspace, protected):
     return hits
 
 
+WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit", "Patch", "Delete")
+
+
+def task_violation(tool_name, tool_input, task_root, protected=()):
+    """Строгий режим задачи разработки (2J, S-23 §4): причина отказа или пустая строка.
+
+    Правка файла вне копии задачи (с учётом символических ссылок и точек соединения — путь сравнивается
+    после ``realpath``) и в файлах работающей DKP OS отклоняется **без вопроса пользователю**; команда
+    оболочки, упоминающая существующие пути вне копии задачи, — тоже. Это техническая граница уровня
+    подтверждений DKP OS, а не песочница: она действует для запросов, которые агент передаёт DKP OS."""
+    inp = tool_input if isinstance(tool_input, dict) else {}
+    paths = [inp.get(k) for k in ("file_path", "notebook_path", "path") if inp.get(k)]
+    paths += [c.get("path") for c in inp.get("changes") or [] if isinstance(c, dict) and c.get("path")]
+    if tool_name in WRITE_TOOLS or paths:
+        far = outside_paths(paths, task_root)
+        if far:
+            return "правка вне копии задачи разработки: " + ", ".join(far[:3])
+        hits = protected_hits(paths, task_root, protected)
+        if hits:
+            return "правка файлов работающей DKP OS: " + ", ".join(hits[:3])
+    if tool_name in ("Bash", "PowerShell"):
+        cmd = str(inp.get("command", ""))
+        far = outside_paths([p for p in command_paths(cmd) if os.path.exists(os.path.expanduser(p))], task_root)
+        cwd = inp.get("cwd")
+        if cwd and not inside(cwd, task_root):
+            far.append(cwd)
+        if far:
+            return "команда обращается к путям вне копии задачи разработки: " + ", ".join(far[:3])
+    return ""
+
+
 def assess(tool_name, tool_input, workspace, protected=()):
     """Риск запроса агента: ``tool_name`` и ``tool_input`` — как в запросе разрешения. ``protected`` —
     каталоги, которые агент не должен менять в обычной работе (файлы работающей DKP OS, 2J)."""

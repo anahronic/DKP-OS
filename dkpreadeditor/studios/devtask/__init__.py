@@ -34,12 +34,13 @@ from ...utils import APP_NAME, settings
 from .panel import DevPanel
 
 SETTING = "dev/task"
-TEST_BUDGET = Budget(wall_seconds=1800)
+TEST_BUDGET = Budget(wall_seconds=1800, memory_mb=8192)
 
 
 class DevTaskStudio:
     def __init__(self, window):
         self.win = window
+        self.last_tests = None   # полный итог последнего прогона тестов (с хвостом вывода) — для диагностики
         self.panel = DevPanel(self)   # панель управления разработкой (2K)
         window.addDockWidget(Qt.RightDockWidgetArea, self.panel)
         self.panel.hide()
@@ -130,15 +131,23 @@ class DevTaskStudio:
         """Тесты в копии задачи: длительная часть — в общем планировщике (окно не ждёт)."""
         t = self._need()
         argv = test_argv(find_python(t.repo), list(paths or ()))
-        env = test_env()
         root = t.root
 
         def run(ctx):
-            r = ctx.run_process(argv, cwd=root, env=env)
+            # безопасный промежуточный режим (S-23 §4): окружение из белого списка, отдельный домашний каталог
+            # прогона, пределы времени и памяти, всё дерево процессов завершается; это не песочница
+            import shutil
+            import tempfile
+            home = tempfile.mkdtemp(prefix="dkp-task-home-")
+            try:
+                r = ctx.run_process(argv, cwd=root, env=test_env(home=home))
+            finally:
+                shutil.rmtree(home, ignore_errors=True)
             out = (r.stdout + b"\n" + r.stderr).decode("utf-8", errors="replace")
             return parse_pytest(out, r.returncode)
 
         def then(res):
+            self.last_tests = res
             cur = self.task()
             if cur is not None and cur.ws_id == t.ws_id:
                 cur.tests = {k: res[k] for k in ("ok", "exit_code", "passed", "failed", "errors", "skipped", "summary")}

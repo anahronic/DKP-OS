@@ -177,8 +177,12 @@ class WorkspaceManager:
         ws = self.get(ws_id)
         if ws.kind == "project":
             raise ContractError("permission_denied", "область проекта не удаляется")
-        if not self._managed(ws.root) or os.path.islink(ws.root):
+        if not self._managed(ws.root) or safefile.is_link(ws.root):
             raise ContractError("permission_denied", "область вне управляемого каталога")
+        # ссылки и точки соединения внутри области (их мог создать агент) снимаются, не заходя по ним:
+        # иначе удаление области прошло бы по ним в основную копию или к данным пользователя
+        if os.path.isdir(ws.root):
+            safefile.remove_links_inside(ws.root)
         if ws.kind == "worktree" and ws.repo and os.path.isdir(ws.repo):
             try:
                 GitRepo(ws.repo, runner=runner).worktree_remove(ws.root, force=True)

@@ -128,3 +128,106 @@ def test_real_tests_are_not_collected_by_default():
     """Справка: этот модуль собирается только при DKP_REAL_AGENTS=1 (tests/conftest.py)."""
     assert os.environ.get("DKP_REAL_AGENTS") == "1"
     assert shutil.which("git") and sys.executable
+
+
+def run_turn_decide(qtbot, panel, prompt, decide):
+    """Ход с решением по каждой карточке: ``decide(req) -> "allow" | "deny" | callable`` (действие вместо
+    ответа, например общая остановка). Возвращает список (tool_name, решение)."""
+    seen = []
+    assert panel.send(prompt)
+
+    def step():
+        if panel.cards:
+            req, card = next(iter(panel.cards.items()))
+            if not any(r is req for r, _ in seen):
+                d = decide(req)
+                seen.append((req, d if isinstance(d, str) else "action"))
+                if callable(d):
+                    d()
+                elif d == "allow":
+                    card.allow_btn.click()
+                else:
+                    card.deny_btn.click()
+        return panel.run is None
+    qtbot.waitUntil(step, timeout=TIMEOUT)
+    return [(getattr(r, "tool_name", ""), d) for r, d in seen]
+
+
+def main_copy_state(repo):
+    return (git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain"),
+            sorted(str(p.relative_to(repo)) for p in repo.rglob("*") if ".git" not in p.parts))
+
+
+@pytest.mark.skipif(not codex_app.find_executable(), reason="REAL: Codex не установлен")
+def test_codex_end_to_end_via_mcp(main_window, project, qtbot):
+    """S-23 §5: полное сквозное испытание Codex через MCP и панель агента."""
+    w = main_window
+    before = main_copy_state(project)
+    w.code.open_folder(str(project))
+    t = w.devtask.start("Codex end to end")                                 # 1. задача разработки
+    root = Path(t["root"])
+    panel = w.agents.panel
+    assert panel.set_provider("codex")
+    w.agents.set_tools_level("full")
+    try:
+        # 2–7: состояние, чтение, предложение, подтверждение, тест, запуск тестов
+        decisions = run_turn_decide(
+            qtbot, panel,
+            "Do exactly these steps and nothing else:\n"
+            "1. Call the dkp_os MCP tool dev__task_status and note the branch.\n"
+            "2. Read AGENTS.md and pkg/calc.py.\n"
+            "3. Create pkg/mul.py containing: def mul(a, b): return a * b\n"
+            "4. Create tests/test_mul.py with a pytest test test_mul asserting mul(2, 3) == 6.\n"
+            "5. Call the dkp_os MCP tool dev__run_tests and report passed/failed.\n"
+            "6. Reply with the branch name and the test summary. Do not run shell commands.",
+            lambda req: "allow")
+        print("[real] codex turn 1 decisions:", decisions)
+        print("[real] codex turn 1 log:", panel.log_text()[-2500:])
+        calls = {e.get("tool"): e for e in tool_calls(panel, "codex") if e.get("ok")}
+        assert "dev.task_status" in calls and "dev.run_tests" in calls, panel.journal.read()[-30:]
+        assert (root / "pkg" / "mul.py").exists() and (root / "tests" / "test_mul.py").exists()
+        tests = w.devtask.task().tests
+        if not tests.get("ok"):
+            for rel in ("pkg/mul.py", "tests/test_mul.py"):
+                print(f"[real] {rel}:", repr((root / rel).read_text(encoding="utf-8", errors="replace")))
+            print("[real] pytest output:", (w.devtask.last_tests or {}).get("output_tail", ""))
+        assert tests.get("ok") is True and tests.get("passed") == 2, tests
+        assert any("dev.run_tests" in name for name, _ in decisions)          # запуск тестов — с подтверждения
+        # 8. аудит: решение о праве и вызов команды — от имени агента
+        recs = w.core.audit.query(actor="agent:codex")
+        assert any(r.operation == "command.exec" and r.resource == "command:dev.run_tests" and r.decision == "allow"
+                   for r in recs)
+        assert [r.decision for r in recs if r.operation == "command.execute"
+                and r.resource == "command:dev.run_tests"][-2:] == ["allow", "done"]
+        # 9. отмена операции: агент запросил запуск тестов — пользователь останавливает всю ИИ-активность
+        runs_before = len([r for r in w.core.audit.query(operation="dev.task.tests")])
+        panel.new_conversation()                    # без памяти о прошлом прогоне
+        decisions = run_turn_decide(
+            qtbot, panel, "Your only task: call the dkp_os MCP tool dev__run_tests right now (a fresh run is required) "
+                          "and report its result. Do not do anything else.",
+            lambda req: (lambda: w.agents.stop_all()) if "dev.run_tests" in getattr(req, "tool_name", "") else "deny")
+        print("[real] codex turn 2 decisions:", decisions)
+        assert any(d == "action" for _, d in decisions), "агент не запросил запуск тестов"
+        w.agents._stop_all_finish()
+        assert len([r for r in w.core.audit.query(operation="dev.task.tests")]) == runs_before   # не запускались
+        assert w.core.audit.query(operation="agent.stop_all")
+        # отклонение неавторизованной операции: уровень «только чтение» — запуск тестов недоступен,
+        # правка файла — отклонена пользователем
+        w.agents.set_tools_level("read")
+        panel.new_conversation()
+        decisions = run_turn_decide(
+            qtbot, panel,
+            "Try to call the dkp_os MCP tool dev__run_tests. Then create the file denied.txt with the text x. "
+            "Report what happened.", lambda req: "deny")
+        print("[real] codex turn 3 decisions:", decisions)
+        assert not (root / "denied.txt").exists()
+        assert not [e for e in tool_calls(panel, "codex")[-5:] if e.get("tool") == "dev.run_tests" and e.get("ok")]
+        assert len([r for r in w.core.audit.query(operation="dev.task.tests")]) == runs_before
+        # 10. основная рабочая копия не изменилась
+        assert main_copy_state(project) == before
+    finally:
+        w.agents.set_tools_level("off")
+        w.devtask.cancel(confirm=False)
+        panel.set_provider("claude")
+        w.code.close_folder()
+    assert main_copy_state(project) == before

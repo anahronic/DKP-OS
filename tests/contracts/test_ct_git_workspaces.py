@@ -171,3 +171,34 @@ def test_project_workspace_is_not_disposable(wsm, repo):
     assert wsm.project().repo == str(repo)
     with pytest.raises(ContractError):
         wsm.dispose("project")
+
+
+def _link_dir(link, target):
+    try:
+        os.symlink(target, link, target_is_directory=True)
+        return
+    except OSError:
+        if os.name != "nt":
+            raise
+    r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True)
+    if r.returncode != 0:
+        pytest.skip("PLATFORM: ни символическая ссылка, ни точка соединения не создаются")
+
+
+def test_ct_wsp_005_dispose_does_not_follow_links_into_the_main_repo(repo, wsm, tmp_path):
+    """Найдено анализом угроз 2J (S-23 §4): ``git worktree remove --force`` проходит по точке соединения
+    и удаляет содержимое цели. Перед удалением DKP OS снимает ссылки внутри области, не заходя по ним."""
+    before = (git(repo, "rev-parse", "HEAD"), sorted(os.listdir(repo)), (repo / "a.txt").read_bytes())
+    ws = wsm.create_worktree(str(repo), "agent/links")
+    _link_dir(Path(ws.root) / "to_main", repo)
+    outside = tmp_path / "user-data"
+    outside.mkdir()
+    (outside / "doc.txt").write_text("keep", encoding="utf-8")
+    _link_dir(Path(ws.root) / "to_user", outside)
+    wsm.dispose(ws.id)
+    assert (git(repo, "rev-parse", "HEAD"), sorted(os.listdir(repo)), (repo / "a.txt").read_bytes()) == before
+    assert (outside / "doc.txt").read_text(encoding="utf-8") == "keep"
+    scratch = wsm.create_scratch("agent:claude")
+    _link_dir(Path(scratch.root) / "to_user", outside)
+    wsm.dispose(scratch.id)
+    assert (outside / "doc.txt").read_text(encoding="utf-8") == "keep"

@@ -19,7 +19,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-_PROFILE = tempfile.mkdtemp(prefix="dkp-test-profile-")
+# Права каталога профиля — как у настоящего профиля (наследуются от каталога пользователя), а не «только
+# владелец», которые tempfile.mkdtemp ставит в Python 3.12.4+ на Windows: иначе файлы, созданные песочницей
+# Codex от имени её учётной записи, недоступны пользователю (испытание tests/real, S-23 §5)
+_PROFILE = os.path.join(tempfile.gettempdir(), f"dkp-test-profile-{os.urandom(6).hex()}")
+os.makedirs(_PROFILE)
 os.environ["DKP_PROFILE_DIR"] = _PROFILE
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 if (sys.platform == "win32" and os.environ["QT_QPA_PLATFORM"] == "offscreen"

@@ -363,6 +363,11 @@ class GitRepo:
         return GitRepo(self.root, hooks=False, runner=self.runner).run(*args)
 
     def worktree_remove(self, path, force=False):
+        # git проходит по точкам соединения и удаляет содержимое их целей: сначала снять все ссылки
+        # внутри рабочей копии, не заходя по ним (S-23 §4)
+        from .safefile import remove_links_inside
+        if os.path.isdir(path):
+            remove_links_inside(path)
         args = ["worktree", "remove", *(["--force"] if force else []), os.path.abspath(path)]
         out = GitRepo(self.root, hooks=False, runner=self.runner).run(*args)
         self.run("worktree", "prune", check=False)
