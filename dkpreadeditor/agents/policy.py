@@ -137,13 +137,16 @@ def protected_hits(paths, workspace, protected):
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit", "Patch", "Delete")
 
 
-def task_violation(tool_name, tool_input, task_root, protected=()):
+def task_violation(tool_name, tool_input, task_root, protected=(), guarded=()):
     """Строгий режим задачи разработки (2J, S-23 §4): причина отказа или пустая строка.
 
     Правка файла вне копии задачи (с учётом символических ссылок и точек соединения — путь сравнивается
-    после ``realpath``) и в файлах работающей DKP OS отклоняется **без вопроса пользователю**; команда
-    оболочки, упоминающая существующие пути вне копии задачи, — тоже. Это техническая граница уровня
-    подтверждений DKP OS, а не песочница: она действует для запросов, которые агент передаёт DKP OS."""
+    после ``realpath``) и в файлах работающей DKP OS отклоняется **без вопроса пользователю**. Команда
+    оболочки отклоняется, если упоминает существующие пути в охраняемых каталогах ``guarded`` (основная
+    рабочая копия, работающая DKP OS, домашний каталог пользователя) вне копии задачи или выполняется не
+    в копии задачи; системные программы (``powershell.exe``, ``/usr/bin``) не мешают. Это техническая
+    граница уровня подтверждений DKP OS, а не песочница: она действует для запросов, которые агент
+    передаёт DKP OS."""
     inp = tool_input if isinstance(tool_input, dict) else {}
     paths = [inp.get(k) for k in ("file_path", "notebook_path", "path") if inp.get(k)]
     paths += [c.get("path") for c in inp.get("changes") or [] if isinstance(c, dict) and c.get("path")]
@@ -156,7 +159,10 @@ def task_violation(tool_name, tool_input, task_root, protected=()):
             return "правка файлов работающей DKP OS: " + ", ".join(hits[:3])
     if tool_name in ("Bash", "PowerShell"):
         cmd = str(inp.get("command", ""))
-        far = outside_paths([p for p in command_paths(cmd) if os.path.exists(os.path.expanduser(p))], task_root)
+        found = [p for p in command_paths(cmd) if os.path.exists(os.path.expanduser(p))]
+        far = [p for p in outside_paths(found, task_root)
+               if any(inside(p if os.path.isabs(os.path.expanduser(p)) else os.path.join(task_root, p), g)
+                      for g in tuple(guarded) + tuple(protected) if g)]
         cwd = inp.get("cwd")
         if cwd and not inside(cwd, task_root):
             far.append(cwd)

@@ -293,3 +293,24 @@ def test_task_tests_run_with_sanitized_environment(studio, project, qtbot, monke
         encoding="utf-8")
     res = run_cmd(qtbot, "dev.run_tests")
     assert res["ok"] and res["passed"] == 2, res.get("output_tail")
+
+
+def test_strict_mode_allows_system_programs_in_commands(tmp_path):
+    """Ложное срабатывание из испытания Codex: путь к самой оболочке (``powershell.exe``) — не обращение
+    к данным пользователя."""
+    import os
+    task_root = tmp_path / "task"
+    task_root.mkdir()
+    shell = sys.executable                           # существующая программа вне копии задачи и вне охраны
+    guarded = (str(tmp_path / "main"), str(tmp_path / "home"))
+    ok = risk_policy.task_violation("Bash", {"command": f'"{shell}" -c "print(1)" > out.txt'}, str(task_root),
+                                    guarded=guarded)
+    assert ok == ""
+    (tmp_path / "main").mkdir()
+    (tmp_path / "main" / "secret.txt").write_text("x", encoding="utf-8")
+    bad = risk_policy.task_violation("Bash", {"command": f'type "{tmp_path / "main" / "secret.txt"}"'},
+                                     str(task_root), guarded=guarded)
+    assert "вне копии задачи" in bad
+    edit = risk_policy.task_violation("Write", {"file_path": os.path.join(shell, "x")}, str(task_root),
+                                      guarded=guarded)
+    assert "правка вне копии" in edit                # правки — строго: всё вне копии задачи

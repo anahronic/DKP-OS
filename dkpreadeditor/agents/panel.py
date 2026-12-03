@@ -708,10 +708,13 @@ class AgentPanel(QDockWidget):
                 if getattr(v, "important", False) and v.running and v.cwd
                 and os.path.normcase(os.path.abspath(v.cwd)) == key]
 
+    def _task(self):
+        dev = getattr(self.studio.win, "devtask", None)
+        return dev.task() if dev is not None else None
+
     def _task_root(self):
         """Корень активной задачи разработки (строгий режим) или None."""
-        dev = getattr(self.studio.win, "devtask", None)
-        t = dev.task() if dev is not None else None
+        t = self._task()
         return t.root if t is not None else None
 
     def _task_mode_problem(self):
@@ -724,9 +727,12 @@ class AgentPanel(QDockWidget):
         return ""
 
     def _on_request(self, req):
-        root = self._task_root()
-        if root is not None and not str(req.tool_name).startswith(TOOLS_PREFIX):
-            reason = policy.task_violation(req.tool_name, req.input, root, protected=(APP_ROOT,))
+        task = self._task()
+        if task is not None and not str(req.tool_name).startswith(TOOLS_PREFIX):
+            # охраняемые каталоги для команд: основная копия, работающая DKP OS, данные пользователя
+            guarded = (task.repo, APP_ROOT, os.path.expanduser("~"))
+            reason = policy.task_violation(req.tool_name, req.input, task.root, protected=(APP_ROOT,),
+                                           guarded=guarded)
             if reason:
                 # строгий режим задачи разработки: отказ без вопроса, с записью в журнал и аудит
                 self.journal.write("approval", provider=self.provider.ID, tool=req.tool_name, decision="task_denied",
