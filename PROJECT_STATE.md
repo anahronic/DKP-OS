@@ -22,7 +22,7 @@
 
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
-| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **IN_PROGRESS** |
+| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-005` | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** |
@@ -85,7 +85,7 @@
 * `DKP-QA-001 iteration 1 response (R1)` — [docs/reviews/DKP-QA-001/HANDOFF.md](docs/reviews/DKP-QA-001/HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-QA-001-R1.zip (local, not in git; built from the handoff commit)
 * `DKP-PRE-PHASE-2` — [docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md](docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-PRE-PHASE-2.zip (local, not in git)
 * `Release v1.5.0` — [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md), проверенный коммит `e2c9c29acc`; пакет: https://github.com/anahronic/DKP-OS/releases/tag/v1.5.0
-* `DKP-DEV-002` — [docs/handoffs/DKP-DEV-002_HANDOFF.md](docs/handoffs/DKP-DEV-002_HANDOFF.md), проверенный коммит `b24245ab42`; пакет: dist/DKP-DEV-002.zip (local, not in git)
+* `DKP-DEV-002` — [docs/handoffs/DKP-DEV-002_HANDOFF.md](docs/handoffs/DKP-DEV-002_HANDOFF.md), проверенный коммит `a282ffad80`; пакет: dist/DKP-DEV-002.zip, dist/DKP-QA-002*.zip, dist/DKP-QA-002.bundle, dist/DKP-CONTRACTS-1.0.zip (local, not in git)
 
 ## Ожидаемые результаты исследований
 
