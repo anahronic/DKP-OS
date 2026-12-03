@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Coordinator: Phase 2 acceptance on the DKP-DEV-002 handoff package (Gate 2 and S-22 §4 evidence; open: 2B folding/multi-cursor, 2I OS secret store, KL-035, KL-036). Founder: approve D-060; after acceptance - merge to main and release candidate 1.6.0-rc.1. Stable 1.5.0 unchanged.
+**Следующее действие:** Phase 2 conditional functional acceptance (S-23): finish 2B (folding, multi-cursor) -> 2I (OS secret store) -> full Codex end-to-end trial -> 2J threat analysis -> KL-035 investigation -> contracts package -> full tests and CI -> updated DKP-DEV-002 package -> DKP-QA audit package. Founder: D-060.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -22,7 +22,7 @@
 
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
-| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **UNDER_REVIEW** |
+| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **IN_PROGRESS** |
 | `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-005` | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** |

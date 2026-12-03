@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Coordinator: Phase 2 acceptance on the DKP-DEV-002 handoff package (Gate 2 and S-22 §4 evidence; open: 2B folding/multi-cursor, 2I OS secret store, KL-035, KL-036). Founder: approve D-060; after acceptance - merge to main and release candidate 1.6.0-rc.1. Stable 1.5.0 unchanged.",
+  "next_action": "Phase 2 conditional functional acceptance (S-23): finish 2B (folding, multi-cursor) -> 2I (OS secret store) -> full Codex end-to-end trial -> 2J threat analysis -> KL-035 investigation -> contracts package -> full tests and CI -> updated DKP-DEV-002 package -> DKP-QA audit package. Founder: D-060.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -385,7 +385,7 @@
       "title": "Phase 2 — Code Studio and AI Hub",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "UNDER_REVIEW",
+      "status": "IN_PROGRESS",
       "description": "Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).",
       "depends_on": [
         "DKP-DEV-001",
@@ -461,13 +461,13 @@
           "id": "DKP-DEV-002.10",
           "title": "2J Self-development: Stable edits Development",
           "status": "IMPLEMENTED",
-          "note": "Self-development (D-066, docs/SELF_DEVELOPMENT.md): development task = git worktree on dev/<name> in data_dir(workspaces); agent brief (AGENTS.md, PROJECT_STATE.json); task tests in the shared scheduler (dev.run_tests for agents, confirmed); built-in Git commit; finish keeps the branch, cancel removes copy and branch; running DKP OS files protected. Reproducible scenario tests/test_selfdev.py (fake CLI); real agents tests/real (DKP_REAL_AGENTS=1). Limits: KL-038"
+          "note": "Self-development (D-066, docs/SELF_DEVELOPMENT.md): development task = git worktree on dev/<name> in data_dir(workspaces); agent brief (AGENTS.md, PROJECT_STATE.json); task tests in the shared scheduler (dev.run_tests for agents, confirmed); built-in Git commit; finish keeps the branch, cancel removes copy and branch; running DKP OS files protected. Reproducible scenario tests/test_selfdev.py (fake CLI); real agents tests/real (DKP_REAL_AGENTS=1). Limits: KL-038; S-23: preliminarily accepted by the coordinator"
         },
         {
           "id": "DKP-DEV-002.11",
           "title": "2K Development coordination panel (PROJECT_STATE)",
           "status": "IMPLEMENTED",
-          "note": "Development panel (D-067): tasks, subtasks, statuses, assignees, dependencies and next action from PROJECT_STATE.json; ADRs and handoffs (open on double click); verify.py record for HEAD and task tests; PRs and CI via gh in the background; workspaces (task worktrees), AI processes and background tasks; dev.project_state for agents. Read-only (KL-039). Tests: tests/test_devpanel.py"
+          "note": "Development panel (D-067): tasks, subtasks, statuses, assignees, dependencies and next action from PROJECT_STATE.json; ADRs and handoffs (open on double click); verify.py record for HEAD and task tests; PRs and CI via gh in the background; workspaces (task worktrees), AI processes and background tasks; dev.project_state for agents. Read-only (KL-039). Tests: tests/test_devpanel.py; S-23: preliminarily accepted by the coordinator"
         },
         {
           "id": "DKP-DEV-002.12",
@@ -489,7 +489,7 @@
           "id": "DKP-DEV-002.15",
           "title": "2M Core contracts v1 (A1-A9, HostServices)",
           "status": "IMPLEMENTED",
-          "note": "Core contracts v1 (ADR-0017, D-065): core/api (versions, signature snapshot), storage (namespaces), events 1.1 (correlation_id, cross-thread delivery), audit (SHA-256 chain, fail-closed, crash recovery), grants (resource/expiry/revocation), git + workspaces (worktree without hooks), tasks + processes (Job Objects / process groups, memory and CPU limits, crash recovery ledger), agent.stop_all, plugin manifest, HostServices per module. MCP runs through the shared scheduler (S-22 §2). Contract tests tests/contracts/ (CT-2/7/8/9/10/12/17, CT-HST, CT-PRM, CT-AGT-003/006). Limits: KL-037"
+          "note": "Core contracts v1 (ADR-0017, D-065): core/api (versions, signature snapshot), storage (namespaces), events 1.1 (correlation_id, cross-thread delivery), audit (SHA-256 chain, fail-closed, crash recovery), grants (resource/expiry/revocation), git + workspaces (worktree without hooks), tasks + processes (Job Objects / process groups, memory and CPU limits, crash recovery ledger), agent.stop_all, plugin manifest, HostServices per module. MCP runs through the shared scheduler (S-22 §2). Contract tests tests/contracts/ (CT-2/7/8/9/10/12/17, CT-HST, CT-PRM, CT-AGT-003/006). Limits: KL-037; S-23: preliminarily accepted by the coordinator"
         }
       ]
     },
