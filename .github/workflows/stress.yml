@@ -11,7 +11,7 @@ on:
     inputs:
       rounds:
         description: "Число повторов"
-        default: "15"
+        default: "40"
   schedule:
     - cron: "17 3 * * 1"   # еженедельно
 
@@ -43,7 +43,7 @@ jobs:
       - name: Repeated runs
         shell: bash
         run: |
-          rounds="${{ github.event.inputs.rounds || '15' }}"
+          rounds="${{ github.event.inputs.rounds || '40' }}"
           mkdir -p stress-logs
           crashes=0; failures=0
           for i in $(seq 1 "$rounds"); do

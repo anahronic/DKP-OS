@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Phase 2 conditional functional acceptance (S-23): finish 2B (folding, multi-cursor) -> 2I (OS secret store) -> full Codex end-to-end trial -> 2J threat analysis -> KL-035 investigation -> contracts package -> full tests and CI -> updated DKP-DEV-002 package -> DKP-QA audit package.
+**Следующее действие:** S-23 done: 2B, 2I, full Codex trial, 2J threat analysis, KL-035 investigation (open), contracts package, DKP-QA-002 audit package. Coordinator: review the updated DKP-DEV-002 package and permit the DKP-QA-002 audit; then 1.6.0-rc.1 and the owner's permission to merge and release. Stable 1.5.0 unchanged.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 

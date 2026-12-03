@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 conditional functional acceptance (S-23): finish 2B (folding, multi-cursor) -> 2I (OS secret store) -> full Codex end-to-end trial -> 2J threat analysis -> KL-035 investigation -> contracts package -> full tests and CI -> updated DKP-DEV-002 package -> DKP-QA audit package.",
+  "next_action": "S-23 done: 2B, 2I, full Codex trial, 2J threat analysis, KL-035 investigation (open), contracts package, DKP-QA-002 audit package. Coordinator: review the updated DKP-DEV-002 package and permit the DKP-QA-002 audit; then 1.6.0-rc.1 and the owner's permission to merge and release. Stable 1.5.0 unchanged.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
