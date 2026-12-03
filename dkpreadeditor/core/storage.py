@@ -35,7 +35,7 @@ from .api import ContractError
 CONTRACT_VERSION = "1.0"
 NAMESPACE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 HOST_NAMESPACES = frozenset({"agents", "audit", "workspaces", "tasks", "history", "recovery", "theme", "tools",
-                             "signatures", "certificates"})
+                             "signatures", "certificates", "secrets"})
 PRIMITIVES = (str, int, float, bool, type(None))
 SETTINGS_FILE = "settings.json"
 MAX_SETTINGS_BYTES = 256 * 1024

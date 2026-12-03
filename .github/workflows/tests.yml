@@ -54,6 +54,17 @@ jobs:
         if: always()
         run: python tools/ci_annotate.py test-results.xml
 
+      - name: Secret store with a real Secret Service (Linux)
+        # 2I: системное хранилище секретов проверяется настоящим GNOME Keyring (libsecret, secret-tool);
+        # DKP_REQUIRE_SECRET_BACKEND — без хранилища тесты падают, а не пропускаются
+        if: runner.os == 'Linux'
+        env:
+          DKP_REQUIRE_SECRET_BACKEND: "1"
+        run: |
+          sudo apt-get install -y --no-install-recommends gnome-keyring libsecret-tools dbus-x11
+          dbus-run-session -- sh -c 'printf "ci-keyring" | gnome-keyring-daemon --unlock --components=secrets >/dev/null; \
+            python -m pytest tests/contracts/test_ct_secrets.py -q -p no:cacheprovider -k "real_os_backend"'
+
       - name: License inventory
         if: always() && runner.os == 'Windows'
         run: python -m piplicenses --format=markdown --with-urls --order=license --output-file=licenses.md

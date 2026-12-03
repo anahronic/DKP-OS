@@ -497,3 +497,94 @@ def posix_child_setup(memory_mb: int | None = None, nice: int = 0, die_with_pare
         if nice:
             os.nice(nice)
     return setup
+
+
+# ---------------------------------------------------------------------- хранилище учётных данных ОС (2I)
+# Windows Credential Manager: общие учётные данные (CRED_TYPE_GENERIC) пользователя, хранятся
+# зашифрованными средствами ОС (DPAPI). Значение — байты; размер не больше CRED_MAX_CREDENTIAL_BLOB_SIZE.
+
+WIN_CRED_MAX_BLOB = 5 * 512
+
+
+def _advapi():
+    import ctypes
+    from ctypes import wintypes
+
+    class FILETIME(ctypes.Structure):
+        _fields_ = [("dwLowDateTime", wintypes.DWORD), ("dwHighDateTime", wintypes.DWORD)]
+
+    class CREDENTIALW(ctypes.Structure):
+        _fields_ = [("Flags", wintypes.DWORD), ("Type", wintypes.DWORD), ("TargetName", wintypes.LPWSTR),
+                    ("Comment", wintypes.LPWSTR), ("LastWritten", FILETIME),
+                    ("CredentialBlobSize", wintypes.DWORD), ("CredentialBlob", ctypes.POINTER(ctypes.c_ubyte)),
+                    ("Persist", wintypes.DWORD), ("AttributeCount", wintypes.DWORD), ("Attributes", ctypes.c_void_p),
+                    ("TargetAlias", wintypes.LPWSTR), ("UserName", wintypes.LPWSTR)]
+
+    a = ctypes.WinDLL("advapi32", use_last_error=True)
+    P = ctypes.POINTER(CREDENTIALW)
+    a.CredWriteW.argtypes = (P, wintypes.DWORD)
+    a.CredReadW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(P))
+    a.CredDeleteW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD)
+    a.CredEnumerateW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+                                 ctypes.POINTER(ctypes.POINTER(P)))
+    a.CredFree.argtypes = (ctypes.c_void_p,)
+    a.CredFree.restype = None
+    return a, CREDENTIALW
+
+
+def win_cred_write(target: str, blob: bytes, comment: str = "") -> bool:
+    if os_name() != "windows" or len(blob) > WIN_CRED_MAX_BLOB:
+        return False
+    import ctypes
+    a, CREDENTIALW = _advapi()
+    buf = (ctypes.c_ubyte * len(blob)).from_buffer_copy(blob) if blob else (ctypes.c_ubyte * 1)()
+    cred = CREDENTIALW()
+    cred.Type = 1                           # CRED_TYPE_GENERIC
+    cred.TargetName = target
+    cred.Comment = comment or None
+    cred.CredentialBlobSize = len(blob)
+    cred.CredentialBlob = ctypes.cast(buf, ctypes.POINTER(ctypes.c_ubyte))
+    cred.Persist = 2                        # CRED_PERSIST_LOCAL_MACHINE: этот пользователь, без роуминга
+    cred.UserName = "dkp-os"
+    ok = bool(a.CredWriteW(ctypes.byref(cred), 0))
+    ctypes.memset(buf, 0, len(blob) or 1)   # копия значения в памяти процесса не остаётся
+    return ok
+
+
+def win_cred_read(target: str) -> bytes | None:
+    if os_name() != "windows":
+        return None
+    import ctypes
+    a, CREDENTIALW = _advapi()
+    p = ctypes.POINTER(CREDENTIALW)()
+    if not a.CredReadW(target, 1, 0, ctypes.byref(p)):
+        return None
+    try:
+        c = p.contents
+        return bytes(ctypes.string_at(c.CredentialBlob, c.CredentialBlobSize)) if c.CredentialBlobSize else b""
+    finally:
+        a.CredFree(p)
+
+
+def win_cred_delete(target: str) -> bool:
+    if os_name() != "windows":
+        return False
+    a, _ = _advapi()
+    return bool(a.CredDeleteW(target, 1, 0))
+
+
+def win_cred_list(prefix: str) -> list[str]:
+    """Имена учётных данных, начинающиеся с ``prefix`` (без значений)."""
+    if os_name() != "windows":
+        return []
+    import ctypes
+    from ctypes import wintypes
+    a, CREDENTIALW = _advapi()
+    count = wintypes.DWORD()
+    arr = ctypes.POINTER(ctypes.POINTER(CREDENTIALW))()
+    if not a.CredEnumerateW(prefix + "*", 0, ctypes.byref(count), ctypes.byref(arr)):
+        return []
+    try:
+        return [arr[i].contents.TargetName for i in range(count.value)]
+    finally:
+        a.CredFree(arr)

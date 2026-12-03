@@ -28,7 +28,7 @@ from typing import Any
 from .api import API, ApiInfo, ContractError, version_matches
 from .commands import ALL_PERMISSIONS, Caller, Command, CommandRegistry
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "1.1"
 SERVICES = ("commands", "events", "capabilities", "permissions", "agents", "sandbox", "workspaces", "tasks", "git",
             "storage", "identity", "audit", "network", "ui")
 
@@ -242,10 +242,11 @@ class PluginHandle:
 
 
 def build_host_services(manifest: dict, *, registry=None, bus=None, storage=None, permissions=None, audit=None,
-                        tasks=None, workspaces=None, workspace_ids=(), granted=(), api: ApiInfo | None = None
-                        ) -> PluginHandle:
+                        tasks=None, workspaces=None, workspace_ids=(), granted=(), api: ApiInfo | None = None,
+                        secrets=None) -> PluginHandle:
     """Собрать фасад для модуля по его манифесту. ``granted`` — права из ``manifest.permissions``,
-    одобренные пользователем; ``workspace_ids`` — выданные рабочие области."""
+    одобренные пользователем; ``workspace_ids`` — выданные рабочие области; ``secrets`` — хранилище секретов
+    (порт ``identity``: только секреты своего пространства и только при одобренном ``secret.read``)."""
     api = api or API
     mid = manifest["id"]
     principal = f"plugin:{mid}"
@@ -278,6 +279,11 @@ def build_host_services(manifest: dict, *, registry=None, bus=None, storage=None
         svc["workspaces"] = ScopedWorkspaces(workspaces, workspace_ids)
         if allowed("git"):
             svc["git"] = ScopedGit(svc["workspaces"])
+    if (allowed("identity") and secrets is not None and ns.get("data")
+            and any(p.split(":", 1)[0] in ("secret.read", "secret.write") for p in approved)):
+        port = secrets.scoped(ns["data"])
+        port.actor = principal
+        svc["identity"] = port
     ports = list(svc.values())
     services = HostServices(api=api, module_id=mid, **svc)
     return PluginHandle(mid, services, principal, ports, permissions)

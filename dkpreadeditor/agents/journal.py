@@ -14,13 +14,16 @@ import os
 import threading
 import time
 
+from ..core.redaction import scrub
+
 KEEP_DAYS = 90
 MAX_FIELD = 4000   # длинные значения (тексты команд, вывод) сокращаются
 
 
 def _cut(value):
-    if isinstance(value, str) and len(value) > MAX_FIELD:
-        return value[:MAX_FIELD] + "…"
+    if isinstance(value, str):
+        value = scrub(value)                  # значения секретов из хранилища — «***»
+        return value[:MAX_FIELD] + "…" if len(value) > MAX_FIELD else value
     if isinstance(value, dict):
         return {k: _cut(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):

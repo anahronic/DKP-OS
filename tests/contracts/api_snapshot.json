@@ -60,7 +60,21 @@
   "signatures": {
    "host:HostServices": "(api: ApiInfo, module_id: str, commands: Any, events: Any, capabilities: Any, permissions: Any, agents: Any, sandbox: Any, workspaces: Any, tasks: Any, git: Any, storage: Any, identity: Any, audit: Any, network: Any, ui: Any)",
    "host:HostServices.require": "(self, name: str, min_version: str) -> Any",
-   "host:build_host_services": "(manifest: dict, *, registry = None, bus = None, storage = None, permissions = None, audit = None, tasks = None, workspaces = None, workspace_ids = [], granted = [], api: ApiInfo | None = None) -> PluginHandle"
+   "host:build_host_services": "(manifest: dict, *, registry = None, bus = None, storage = None, permissions = None, audit = None, tasks = None, workspaces = None, workspace_ids = [], granted = [], api: ApiInfo | None = None, secrets = None) -> PluginHandle"
+  },
+  "version": "1.1"
+ },
+ "identity": {
+  "signatures": {
+   "secrets:ScopedSecrets.get": "(self, name: str)",
+   "secrets:ScopedSecrets.set": "(self, name: str, value: str)",
+   "secrets:SecretStore.delete": "(self, key: str, *, actor: str = 'user') -> bool",
+   "secrets:SecretStore.get": "(self, key: str, *, actor: str = 'user') -> str | None",
+   "secrets:SecretStore.list": "(self, namespace: str | None = None) -> list[dict]",
+   "secrets:SecretStore.revoke": "(self, key: str, reason: str = '', *, actor: str = 'user') -> bool",
+   "secrets:SecretStore.rotate": "(self, key: str, new_value: str, *, actor: str = 'user') -> dict",
+   "secrets:SecretStore.scoped": "(self, namespace: str) -> 'ScopedSecrets'",
+   "secrets:SecretStore.set": "(self, key: str, value: str, *, actor: str = 'user') -> dict"
   },
   "version": "1.0"
  },

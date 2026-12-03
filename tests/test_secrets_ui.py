@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Окно «Секреты DKP OS» (2I): ключи без значений, добавление, ротация, отзыв, удаление; недоступное
+системное хранилище — сообщение и отключённые действия."""
+import pytest
+
+from dkpreadeditor.core import redaction
+from dkpreadeditor.core.commands import REGISTRY
+from dkpreadeditor.core.secrets import Backend, MemoryBackend, SecretStore
+from dkpreadeditor.shell import secrets_ui
+
+
+@pytest.fixture
+def mem_store(main_window, tmp_path, monkeypatch):
+    s = SecretStore(tmp_path / "data" / "secrets", backend=MemoryBackend(), audit=main_window.core.audit)
+    monkeypatch.setattr(main_window.core, "secrets", s)
+    yield s
+    redaction.forget_secrets()
+
+
+def table_rows(dlg):
+    return [[dlg.table.item(r, c).text() for c in range(4)] for r in range(dlg.table.rowCount())]
+
+
+def test_dialog_add_rotate_revoke_delete(main_window, mem_store, monkeypatch, dialogs):
+    monkeypatch.setattr(secrets_ui, "ask_key", lambda parent: "github.token")
+    values = iter(["first-secret-value", "second-secret-value"])
+    monkeypatch.setattr(secrets_ui, "ask_value", lambda parent, title, label: next(values))
+    REGISTRY.execute("secrets.manage")
+    dlg = main_window._secrets_dlg
+    dlg.add()
+    rows = table_rows(dlg)
+    assert rows[0][0] == "github.token" and rows[0][1] == "1" and rows[0][3] == "действует"
+    assert all("first-secret-value" not in cell for row in rows for cell in row)   # значения не показываются
+    dlg.table.selectRow(0)
+    dlg.rotate()
+    assert table_rows(dlg)[0][1] == "2" and mem_store.get("github.token") == "second-secret-value"
+    dialogs.answer = __import__("PySide6.QtWidgets", fromlist=["QMessageBox"]).QMessageBox.Yes
+    dlg.table.selectRow(0)
+    dlg.revoke()
+    assert table_rows(dlg)[0][3] == "отозван" and mem_store.get("github.token") is None
+    dlg.table.selectRow(0)
+    dlg.delete()
+    assert dlg.table.rowCount() == 0
+    dlg.close()
+
+
+def test_dialog_when_os_store_is_unavailable(main_window, tmp_path, monkeypatch):
+    s = SecretStore(tmp_path / "data" / "secrets", backend=Backend())
+    monkeypatch.setattr(main_window.core, "secrets", s)
+    dlg = main_window.show_secrets()
+    assert "недоступно" in dlg.info.text() and not dlg.buttons["add"].isEnabled()
+    dlg.close()
+
+
+def test_real_store_is_configured_without_file_fallback(main_window):
+    s = main_window.core.secrets
+    assert s.backend.name != "memory (tests only)"
+    assert "secrets" in str(s.dir)

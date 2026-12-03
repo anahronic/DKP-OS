@@ -33,6 +33,7 @@ CONTRACT_MODULES: dict[str, str] = {
     "git": "dkpreadeditor.core.git",
     "plugins": "dkpreadeditor.core.plugins",
     "host": "dkpreadeditor.core.host",
+    "identity": "dkpreadeditor.core.secrets",
 }
 
 CONTRACTS: dict[str, str] = {
@@ -45,7 +46,8 @@ CONTRACTS: dict[str, str] = {
     "workspaces": "1.0",
     "git": "1.1",           # 1.1: worktree без хуков
     "plugins": "1.0",
-    "host": "1.0",
+    "host": "1.1",          # 1.1: порт identity (секреты), параметр secrets
+    "identity": "1.0",      # только секреты (2I); учётные записи и субъекты — позже
     "api": "1.0",
 }
 
@@ -81,6 +83,9 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
             "git:GitRepo.worktree_remove", "git:find_root"),
     "plugins": ("plugins:load_manifest", "plugins:check_manifest", "plugins:compatible"),
     "host": ("host:HostServices", "host:HostServices.require", "host:build_host_services"),
+    "identity": ("secrets:SecretStore.set", "secrets:SecretStore.get", "secrets:SecretStore.delete",
+                 "secrets:SecretStore.revoke", "secrets:SecretStore.rotate", "secrets:SecretStore.list",
+                 "secrets:SecretStore.scoped", "secrets:ScopedSecrets.get", "secrets:ScopedSecrets.set"),
     "api": ("api:ApiInfo.supports", "api:ContractError"),
 }
 

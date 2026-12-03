@@ -28,6 +28,7 @@ from ..core.events import BUS
 from ..core.grants import MANAGER
 from ..core.processes import REGISTRY as PROCESSES
 from ..core.processes import ProcessRegistry
+from ..core.secrets import SecretStore
 from ..core.storage import StorageService
 from ..core.tasks import TASKS
 from ..core.workspaces import WorkspaceManager
@@ -70,6 +71,7 @@ class CoreServices:
     audit: AuditService
     workspaces: WorkspaceManager
     recovered: list
+    secrets: SecretStore
 
 
 _SERVICES: CoreServices | None = None
@@ -83,6 +85,7 @@ def init_core_services() -> CoreServices:
     storage = StorageService(root)
     audit = AuditService(storage.data_dir("audit"))
     workspaces = WorkspaceManager(storage.data_dir("workspaces"))
+    secrets = SecretStore(storage.data_dir("secrets"), audit=audit)   # только системное хранилище ОС
     MANAGER.audit, MANAGER.workspaces = audit, workspaces
     REGISTRY.audit = audit
     disp = ui_dispatcher()
@@ -102,8 +105,8 @@ def init_core_services() -> CoreServices:
         except Exception:
             pass
     REGISTRY.services.update(storage=storage, audit=audit, workspaces=workspaces, tasks=TASKS, processes=PROCESSES,
-                             permissions=MANAGER)
-    _SERVICES = CoreServices(root, storage, audit, workspaces, recovered)
+                             permissions=MANAGER, secrets=secrets)
+    _SERVICES = CoreServices(root, storage, audit, workspaces, recovered, secrets)
     return _SERVICES
 
 

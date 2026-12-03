@@ -454,8 +454,8 @@
         {
           "id": "DKP-DEV-002.09",
           "title": "2I Agent security",
-          "status": "IN_PROGRESS",
-          "note": "Workspace snapshots before every agent turn (rollback without Git), agent operations journal, dangerous command and outside-workspace detection (explicit approval only), unsaved-editor and concurrent-agent warnings (SECURITY_MODEL). Left: MCP permissions (2H), secrets in OS store"
+          "status": "IMPLEMENTED",
+          "note": "Workspace snapshots before every agent turn (rollback without Git), agent operations journal, dangerous command and outside-workspace detection (explicit approval only), unsaved-editor and concurrent-agent warnings (SECURITY_MODEL). MCP permissions (2H, 2M grants). S-23 §3: OS secret store (D-070): Windows Credential Manager, Secret Service, Keychain, no plaintext fallback, store/get/delete/revoke/rotate, provider and profile isolation, audit without values, scrubbing; HostServices identity port. 2J threat analysis: docs/SELF_DEVELOPMENT_THREATS.md. Limits: KL-040"
         },
         {
           "id": "DKP-DEV-002.10",

@@ -468,6 +468,8 @@ class MainWindow(QMainWindow):
         self.agents.build_menu(mb)
         self.git.build_menu(mb)
 
+        self.act_secrets = self._act(_t("Секреты DKP OS…"), None, cmd="secrets.manage", perms={"ui"},
+                                     run=lambda mw, p: mw.show_secrets() is not None)
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
         self.tools_menu.aboutToShow.connect(self._fill_tools_menu)
 
@@ -1554,7 +1556,16 @@ class MainWindow(QMainWindow):
         m.addAction(_t("Настроить панели инструментов…"), lambda: self.open_settings(2))
         m.addAction(_t("Показать все инструменты"), REGISTRY.reset)
         m.addSeparator()
+        m.addAction(self.act_secrets)
         m.addAction(_t("Настройки…"), self.open_settings)
+
+    def show_secrets(self):
+        """Секреты DKP OS: ключи без значений; значения — только в системном хранилище (2I)."""
+        from .shell.secrets_ui import SecretsDialog
+        dlg = SecretsDialog(self, self.core.secrets)
+        dlg.show()
+        self._secrets_dlg = dlg
+        return dlg
 
     def refresh_theme(self):
         """Обновляет элементы с цветами, заданными явно (после смены темы)."""

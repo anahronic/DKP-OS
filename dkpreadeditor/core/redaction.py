@@ -8,11 +8,15 @@
   ``text``, ``prompt``…) заменяется описанием типа и длины, секреты скрываются, глубина и размер
   ограничены (контракт 12, CT-AUD-002).
 
+Значения секретов из хранилища (``core/secrets``) регистрируются ``register_secret`` и заменяются на
+``***`` везде, где проходят ``redact`` и ``minimal`` (журналы, аудит, ответы агентам, диагностика).
+
 Модуль не импортирует Qt.
 """
 from __future__ import annotations
 
 import re
+import threading
 
 SECRET_KEY = re.compile(r"(?i)(token|secret|password|passphrase|passwd|api[_-]?key|authorization|cookie|"
                         r"private[_-]?key|credential)")
@@ -22,6 +26,33 @@ CONTENT_KEY = re.compile(r"(?i)^(content|text|body|data|prompt|message|input|out
 MAX_STR = 256
 MAX_ITEMS = 32
 MAX_DEPTH = 3
+MIN_SECRET = 4                     # короче — не регистрируется (иначе скрывались бы обычные слова)
+_SECRETS: set[str] = set()
+_LOCK = threading.Lock()
+
+
+def register_secret(value: str) -> None:
+    if isinstance(value, str) and len(value) >= MIN_SECRET:
+        with _LOCK:
+            _SECRETS.add(value)
+
+
+def forget_secrets() -> None:
+    with _LOCK:
+        _SECRETS.clear()
+
+
+def scrub(text: str) -> str:
+    """Заменить зарегистрированные значения секретов и закрытые ключи PEM на ``***``."""
+    if not isinstance(text, str):
+        return text
+    text = PRIVATE_KEY.sub("***", text)
+    with _LOCK:
+        known = sorted(_SECRETS, key=len, reverse=True)
+    for s in known:
+        if s in text:
+            text = text.replace(s, "***")
+    return text
 
 
 def redact(value, depth=0):
@@ -34,7 +65,7 @@ def redact(value, depth=0):
     if isinstance(value, (list, tuple)):
         return [redact(v, depth + 1) for v in value]
     if isinstance(value, str):
-        return PRIVATE_KEY.sub("***", value)
+        return scrub(value)
     return value
 
 
@@ -67,7 +98,7 @@ def minimal(value, depth=0):
             items.append(f"+{len(value) - MAX_ITEMS}")
         return items
     if isinstance(value, str):
-        value = PRIVATE_KEY.sub("***", value)
+        value = scrub(value)
         return value if len(value) <= MAX_STR else value[:MAX_STR] + "…"
     if isinstance(value, (bool, int, float)) or value is None:
         return value
