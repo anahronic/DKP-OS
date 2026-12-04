@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-03",
+  "updated_at": "2026-12-04",
   "project": {
     "name": "DKP OS",
     "application": "DKPReadEditor",
@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "S-23 done: 2B, 2I, full Codex trial, 2J threat analysis, KL-035 investigation (open), contracts package, DKP-QA-002 audit package. Coordinator: review the updated DKP-DEV-002 package and permit the DKP-QA-002 audit; then 1.6.0-rc.1 and the owner's permission to merge and release. Stable 1.5.0 unchanged.",
+  "next_action": "S-24: fix QA-002-001 (re-check grant after confirm) and QA-002-002 (secret store deletion and revocation, macOS) -> re-run checks and CI -> final DKP-QA-002 report and updated package -> coordinator's final confirmation -> 1.6.0-rc.1, acceptance, backup, PR to main, release 1.6.0. Cleanup of interim materials; Z.ai developments compatibility report after Phase 2.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -385,7 +385,7 @@
       "title": "Phase 2 — Code Studio and AI Hub",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "UNDER_REVIEW",
+      "status": "IN_PROGRESS",
       "description": "Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).",
       "depends_on": [
         "DKP-DEV-001",

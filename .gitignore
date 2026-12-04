@@ -62,6 +62,9 @@ tests/_out/
 # --- Local-only material (founder decision 2026-12-01, D-035) -----------------
 # Outdated files and redundant local copies; never published.
 /Старое/
+# Developments by Z.ai (DKP-ACE, DKP-CE, DKP Court) dropped in by the founder: untrusted third-party
+# code, static analysis only, never committed (S-24, founder 2026-12-04; D4: no integration)
+/Z.ai DKP-OS дополнения/
 # Founder's raw specification / roadmap drafts dropped into the root. The canonical, checked copy
 # of every specification lives in docs/specifications/ (INDEX.md).
 /DKP OS*

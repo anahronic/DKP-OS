@@ -2,12 +2,12 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-12-03 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
+**Обновлено:** 2026-12-04 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
 
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** S-23 done: 2B, 2I, full Codex trial, 2J threat analysis, KL-035 investigation (open), contracts package, DKP-QA-002 audit package. Coordinator: review the updated DKP-DEV-002 package and permit the DKP-QA-002 audit; then 1.6.0-rc.1 and the owner's permission to merge and release. Stable 1.5.0 unchanged.
+**Следующее действие:** S-24: fix QA-002-001 (re-check grant after confirm) and QA-002-002 (secret store deletion and revocation, macOS) -> re-run checks and CI -> final DKP-QA-002 report and updated package -> coordinator's final confirmation -> 1.6.0-rc.1, acceptance, backup, PR to main, release 1.6.0. Cleanup of interim materials; Z.ai developments compatibility report after Phase 2.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -22,7 +22,7 @@
 
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
-| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **UNDER_REVIEW** |
+| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **IN_PROGRESS** |
 | `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-005` | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** |

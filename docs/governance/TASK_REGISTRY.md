@@ -8,7 +8,7 @@
 |----|--------|-------------|-----------|--------|------------|
 | [`DKP-DEV-000`](#dkp-dev-000) | Phase 0 — Architecture & Audit | Claude Code | HIGH | **ACCEPTED** | — |
 | [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **ACCEPTED** | `DKP-DEV-000` |
-| [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
+| [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **IN_PROGRESS** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
 | [`DKP-DEV-003`](#dkp-dev-003) | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-001`, `DKP-DEV-002` |
 | [`DKP-DEV-004`](#dkp-dev-004) | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-003`, `DKP-RD-001` |
 | [`DKP-DEV-005`](#dkp-dev-005) | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-003` |
@@ -104,7 +104,7 @@
 
 **Phase 2 — Code Studio and AI Hub**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
 * **Описание:** Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).
 * **Зависимости:** `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001`
 * **Критерии приёмки:** Functional completion S-13 §14; Gate 2 mandatory items (S-11 §27, MASTER_ROADMAP v1.5 §4); Full independent audit of Phase 2 after functional completion
