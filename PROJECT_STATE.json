@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "S-24: fix QA-002-001 (re-check grant after confirm) and QA-002-002 (secret store deletion and revocation, macOS) -> re-run checks and CI -> final DKP-QA-002 report and updated package -> coordinator's final confirmation -> 1.6.0-rc.1, acceptance, backup, PR to main, release 1.6.0. Cleanup of interim materials; Z.ai developments compatibility report after Phase 2.",
+  "next_action": "S-24 done: QA-002-001 and QA-002-002 fixed, checks re-run (CI 47318520152 green on Windows and Linux), final DKP-QA-002 report and package v3 (docs/reviews/DKP-QA-002/FINAL_REPORT.md) -> coordinator's final confirmation -> 1.6.0-rc.1, acceptance tests, backup/restore check, protected PR to main, release 1.6.0 (ADR-0011), update Stable. No merge, no Stable change, no Phase 3 before that. Z.ai compatibility report written (outside git).",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -107,8 +107,8 @@
     {
       "task": "DKP-DEV-002",
       "file": "docs/handoffs/DKP-DEV-002_HANDOFF.md",
-      "sha": "a282ffad809b07059345d03bf840e92e7b1cff35",
-      "package": "dist/DKP-DEV-002.zip, dist/DKP-QA-002*.zip, dist/DKP-QA-002.bundle, dist/DKP-CONTRACTS-1.0.zip (local, not in git)"
+      "sha": "858d6a57729282e316484ea33259565aff8366c1",
+      "package": "dist/DKP-DEV-002.zip, dist/DKP-QA-002-R1*.zip, dist/DKP-QA-002-R1.bundle, dist/DKP-QA-002-R1-fixes.diff, dist/DKP-CONTRACTS-1.1.zip (local, not in git)"
     }
   ],
   "roadmap": {
@@ -385,7 +385,7 @@
       "title": "Phase 2 — Code Studio and AI Hub",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "IN_PROGRESS",
+      "status": "UNDER_REVIEW",
       "description": "Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).",
       "depends_on": [
         "DKP-DEV-001",

@@ -3,7 +3,7 @@
 | Поле | Значение |
 |------|----------|
 | Для кого | разработчики подсистем и приложений вне основного репозитория: DKP-ACE (Z.ai, DKP-ACE-DEV-001), DKP-CE, будущие приложения экосистемы (например, DKP Court) |
-| Основание | [S-23](../specifications/2026-12-03_DKP-ARCH-006_PHASE-2-CONDITIONAL-ACCEPTANCE.md) §9, D-072 |
+| Основание | [S-23](../specifications/2026-12-03_DKP-ARCH-006_PHASE-2-CONDITIONAL-ACCEPTANCE.md) §9, D-072; обновление 1.1 — S-24 (commands 1.2, identity 1.1) |
 | Источник истины | код `dkpreadeditor/core/` и таблица версий `core/api.py`; описание — [DKP_CORE_CONTRACTS](../architecture/integration/DKP_CORE_CONTRACTS.md); изменения — [CONTRACT_COMPATIBILITY_LOG](../architecture/integration/CONTRACT_COMPATIBILITY_LOG.md) |
 | Состояние | контракты одобрены как основа (S-21 §4), **не заморожены** до приёмки Phase 2 и независимого аудита |
 
@@ -26,7 +26,7 @@
 
 | Контракт | Версия | Модуль | Состояние |
 |----------|--------|--------|-----------|
-| 1 Command Registry | 1.1 | `core/commands.py` | **реализован** |
+| 1 Command Registry | 1.2 | `core/commands.py` | **реализован** (1.2: `submit(..., guard=)` — проверка прав перед стартом фоновой части) |
 | 2 Event Bus | 1.1 | `core/events.py` | **реализован** |
 | 4 Permission Manager | 1.0 | `core/grants.py` | **реализован** |
 | 7 Workspace Manager | 1.0 | `core/workspaces.py` | **реализован** |
@@ -36,7 +36,7 @@
 | 12 Audit Service | 1.0 | `core/audit.py` | **реализован** |
 | 17 API Versioning | 1.0 | `core/api.py` | **реализован** |
 | 0.2 `HostServices` | 1.1 | `core/host.py` | **реализован** (порты: commands, events, storage, permissions, audit, tasks, workspaces, git, identity) |
-| 11 Identity Service | 1.0 | `core/secrets.py` | **частично**: только секреты; учётные записи и субъекты — нет |
+| 11 Identity Service | 1.1 | `core/secrets.py` | **частично**: только секреты (1.1: удаление подтверждается проверкой, раздельный итог отзыва, `retry_cleanup`, `reconcile`; на macOS не используется); учётные записи и субъекты — нет |
 | 14 Plugin Lifecycle | 1.0 | `core/plugins.py`, `core/host.py` | **частично**: манифест, совместимость, сборка фасада, отключение; загрузки внешних пакетов, подписи и изоляции нет |
 | 5 Agent Manager | — | `agents/` | **частично**: поставщики «сеанс» (Claude Code, Codex), `agent.stop_all`; стиль «задание» и реестр поставщиков — нет; модулю не выдаётся |
 | 3 Capability Registry | — | — | **запланирован**; модулю — `None` |
@@ -62,6 +62,8 @@
 | модуль получает только объявленные и совместимые службы; остальные — `None` | CT-HST-001 |
 | хранилище модуля видит только своё пространство; `..`, абсолютные пути, `:` и ссылки наружу отклоняются | CT-HST-002, CT-STO-002 |
 | права: запрещено по умолчанию, срок, отзыв со следующего вызова, опасное — всегда с подтверждением | CT-PRM-001…006, CT-HST-003 |
+| грант перепроверяется после подтверждения; фоновая часть операции перед стартом проверяет права ещё раз (QA-002-001) | `test_qa_002_001_*` |
+| удаление и отзыв секрета не сообщают успех без проверки хранилища; отзыв у поставщика не заявляется (QA-002-002) | `test_qa_002_002_*` |
 | без записи в аудит разрешение не выдаётся; подделка журнала обнаруживается | CT-PRM-003, CT-AUD-001…003 |
 | публикация событий — только в своём пространстве имён | CT-EVT-002 |
 | после `deactivate()` порты отвечают `unavailable`, команды и подписки сняты, задачи отменены, права отозваны | CT-HST-004, CT-PLG-003 |
@@ -86,6 +88,18 @@
 1. Объявить манифест по `dkp-plugin.schema.json` (пространства имён `commands`, `events`, `data` не должны
    совпадать с пространствами хоста; `default_enabled: false`).
 2. Писать модуль только через `HostServices` (пример — `examples/example_module.py`): `require()` до
-   использования, обработка `None` и `ContractError("unavailable")`.
+   использования, обработка `None` и `ContractError("unavailable")`. Частые ошибки (найдены при проверке
+   DKP-ACE v0.2.0, 2026-12-04):
+   * `require("commands", "1.0")` принимает **минимальную версию**, а не диапазон. Диапазоны — только в
+     манифесте, хост проверяет их до активации;
+   * аудит — `services.audit.record(operation, resource, decision, **meta)`. Актора ставит хост, метода
+     `append` нет;
+   * события — `services.events.publish(name, data, correlation_id=..., schema=...)` без `source`.
+     Источник ставит хост;
+   * права — только через `services.permissions.check(...)`. Собственная политика модуля может права лишь
+     сужать, но не выдавать;
+   * команды — тип `Command` хоста (`core/commands.py`), обработчик `handler(ctx, params)`, права из
+     набора `read`, `write`, `exec`, `net`, `ui`, `dangerous`;
+   * права в манифесте — строки `операция.действие[:ресурс]` без пояснений; пояснения — в `description`.
 3. Длительную работу оформлять как `Work` или задачу планировщика; Qt из фоновых потоков не вызывать.
 4. Сверять совместимость: `ApiInfo.supports()` и журнал совместимости при каждом обновлении DKP OS.

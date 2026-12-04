@@ -214,6 +214,8 @@ Backlog — [PHASE_3_BACKLOG.md](docs/research/DKP-RD-001/PHASE_3_BACKLOG.md) (P
   утверждения владельцем — [DKP_ACE_INTEGRATION_PLAN](docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md).
   В основном репозитории ACE не реализуется и не интегрируется; изменения переданных контрактов
   ведутся в [журнале совместимости](docs/architecture/integration/CONTRACT_COMPATIBILITY_LOG.md).
+  Артефакты v0.1.0/v0.2.0, проверка совместимости v0.2.0 (S-24; в нынешнем виде не подключается) и
+  открытые задачи ACE — [DKP_ACE_OPEN_ISSUES](docs/architecture/integration/DKP_ACE_OPEN_ISSUES.md).
 * До этого разрабатываются только общие архитектурные контракты, нужные самой DKP-OS и будущим
   подсистемам (2M).
 

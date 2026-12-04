@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** S-24: fix QA-002-001 (re-check grant after confirm) and QA-002-002 (secret store deletion and revocation, macOS) -> re-run checks and CI -> final DKP-QA-002 report and updated package -> coordinator's final confirmation -> 1.6.0-rc.1, acceptance, backup, PR to main, release 1.6.0. Cleanup of interim materials; Z.ai developments compatibility report after Phase 2.
+**Следующее действие:** S-24 done: QA-002-001 and QA-002-002 fixed, checks re-run (CI 47318520152 green on Windows and Linux), final DKP-QA-002 report and package v3 (docs/reviews/DKP-QA-002/FINAL_REPORT.md) -> coordinator's final confirmation -> 1.6.0-rc.1, acceptance tests, backup/restore check, protected PR to main, release 1.6.0 (ADR-0011), update Stable. No merge, no Stable change, no Phase 3 before that. Z.ai compatibility report written (outside git).
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -22,7 +22,7 @@
 
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
-| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **IN_PROGRESS** |
+| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-005` | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** |
@@ -85,7 +85,7 @@
 * `DKP-QA-001 iteration 1 response (R1)` — [docs/reviews/DKP-QA-001/HANDOFF.md](docs/reviews/DKP-QA-001/HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-QA-001-R1.zip (local, not in git; built from the handoff commit)
 * `DKP-PRE-PHASE-2` — [docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md](docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-PRE-PHASE-2.zip (local, not in git)
 * `Release v1.5.0` — [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md), проверенный коммит `e2c9c29acc`; пакет: https://github.com/anahronic/DKP-OS/releases/tag/v1.5.0
-* `DKP-DEV-002` — [docs/handoffs/DKP-DEV-002_HANDOFF.md](docs/handoffs/DKP-DEV-002_HANDOFF.md), проверенный коммит `a282ffad80`; пакет: dist/DKP-DEV-002.zip, dist/DKP-QA-002*.zip, dist/DKP-QA-002.bundle, dist/DKP-CONTRACTS-1.0.zip (local, not in git)
+* `DKP-DEV-002` — [docs/handoffs/DKP-DEV-002_HANDOFF.md](docs/handoffs/DKP-DEV-002_HANDOFF.md), проверенный коммит `858d6a5772`; пакет: dist/DKP-DEV-002.zip, dist/DKP-QA-002-R1*.zip, dist/DKP-QA-002-R1.bundle, dist/DKP-QA-002-R1-fixes.diff, dist/DKP-CONTRACTS-1.1.zip (local, not in git)
 
 ## Ожидаемые результаты исследований
 
