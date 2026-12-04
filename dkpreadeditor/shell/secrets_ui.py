@@ -44,7 +44,8 @@ class SecretsDialog(QDialog):
         row = QHBoxLayout()
         self.buttons = {}
         for key, title, fn in (("add", _t("Добавить…"), self.add), ("rotate", _t("Заменить значение…"), self.rotate),
-                               ("revoke", _t("Отозвать"), self.revoke), ("delete", _t("Удалить"), self.delete)):
+                               ("revoke", _t("Отозвать"), self.revoke), ("delete", _t("Удалить"), self.delete),
+                               ("cleanup", _t("Сверить с хранилищем"), self.cleanup)):
             b = QPushButton(title)
             b.clicked.connect(fn)
             row.addWidget(b)
@@ -58,15 +59,19 @@ class SecretsDialog(QDialog):
 
     def refresh(self):
         ok = self.store.available
-        self.info.setText((_t("Хранилище: ") + self.store.backend.name) if ok else
+        self.info.setText((_t("Хранилище: ") + self.store.backend.name + ". " +
+                           _t("Защищает от других пользователей и копирования диска, не от программ, запущенных от "
+                              "вашего имени.")) if ok else
                           _t("Системное хранилище учётных данных недоступно. DKP OS не сохраняет секреты "
                              "в файлах: функции, которым нужен секрет, отключены."))
         for b in self.buttons.values():
             b.setEnabled(ok)
         items = self.store.list()
         self.table.setRowCount(len(items))
+        states = {"delete_failed": _t(" (значение осталось в хранилище — повторите)"),
+                  "missing": _t(" (значения нет в хранилище)")}
         for r, it in enumerate(items):
-            state = _t("отозван") if it["revoked"] else _t("действует")
+            state = (_t("отозван") if it["revoked"] else _t("действует")) + states.get(it.get("os_value"), "")
             for c, v in enumerate((it["key"], str(it["version"]), it["updated"] or it["created"], state)):
                 self.table.setItem(r, c, QTableWidgetItem(v))
         self.table.resizeColumnsToContents()
@@ -101,9 +106,26 @@ class SecretsDialog(QDialog):
 
     def revoke(self):
         key = self.current_key()
-        if key and QMessageBox.question(self, APP_NAME, _t(f"Отозвать секрет {key}? Значение будет удалено из "
-                                                           "хранилища.")) == QMessageBox.Yes:
-            self._run(self.store.revoke, key, "user")
+        if not key or QMessageBox.question(self, APP_NAME, _t(f"Отозвать секрет {key}? DKP OS перестанет его "
+                                                               "выдавать и удалит значение из хранилища.")) != QMessageBox.Yes:
+            return
+        try:
+            res = self.store.revoke(key, "user")
+        except ContractError as e:
+            QMessageBox.warning(self, APP_NAME, e.message or e.code)
+            self.refresh()
+            return
+        msg = _t("Секрет отозван в DKP OS.") + " "
+        msg += (_t("Значение удалено из системного хранилища.") if res["os_value_deleted"] else
+                _t("Системное хранилище НЕ удалило значение — повторите очистку."))
+        msg += " " + _t("Ключ у поставщика (сервиса) DKP OS не отзывает — отзовите его в учётной записи поставщика.")
+        QMessageBox.information(self, APP_NAME, msg)
+        self.refresh()
+
+    def cleanup(self):
+        """Повторить удаление значений, которые хранилище не удалило, и сверить записи с хранилищем."""
+        self._run(self.store.retry_cleanup)
+        self._run(self.store.reconcile)
 
     def delete(self):
         key = self.current_key()

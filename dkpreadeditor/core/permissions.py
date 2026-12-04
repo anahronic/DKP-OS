@@ -124,7 +124,7 @@ def execute_for_agent(registry: CommandRegistry, policy: AgentPolicy, tool_or_id
 
 def submit_for_agent(registry: CommandRegistry, policy: AgentPolicy, tool_or_id: str, params: dict | None = None, *,
                      on_done: Callable[[bool, object], None], confirm: Callable[[Command, dict], bool] | None = None,
-                     token=None, correlation_id: str = "", budget=None):
+                     token=None, correlation_id: str = "", budget=None, guard=None):
     """Неблокирующий вариант ``execute_for_agent`` (S-22 §2): те же проверки, длительная часть команды —
     в общем планировщике задач. Итог — ``on_done(ok, результат | CommandError)``."""
     cid = command_id(tool_or_id)
@@ -137,4 +137,4 @@ def submit_for_agent(registry: CommandRegistry, policy: AgentPolicy, tool_or_id:
         on_done(False, CommandError("permission_denied", "пользователь не подтвердил действие", cid))
         return None
     return registry.submit(cid, params, caller=policy.caller(), on_done=on_done, token=token,
-                           correlation_id=correlation_id, budget=budget)
+                           correlation_id=correlation_id, budget=budget, guard=guard)

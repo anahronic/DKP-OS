@@ -41,7 +41,7 @@ from typing import Any, Callable
 from .events import BUS, EventBus, correlation, current_correlation
 from .schema import SchemaError, check_schema, freeze, object_schema, thaw, validate
 
-CONTRACT_VERSION = "1.1"
+CONTRACT_VERSION = "1.2"
 COMMAND_ID = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 
 PERMISSIONS = {
@@ -385,9 +385,11 @@ class CommandRegistry:
 
     def submit(self, id: str, params: dict | None = None, caller: Caller = USER, *,
                on_done: Callable[[bool, Any], None], token: CancelToken | None = None, correlation_id: str = "",
-               budget=None, priority=None, scheduler=None) -> str | None:
+               budget=None, priority=None, scheduler=None, guard: Callable[[], str] | None = None) -> str | None:
         """Неблокирующее выполнение (1.1). Проверки и быстрая часть — сразу, в текущем потоке; ``Work`` —
         в общем планировщике задач. Итог — ``on_done(ok, результат | CommandError)`` в потоке интерфейса.
+        ``guard`` (1.2, QA-002-001) — проверка непосредственно перед стартом фоновой части (например, что
+        разрешение ещё действует): непустая строка — причина отказа, фоновая часть не запускается.
         Возвращает идентификатор задачи или None (команда завершилась сразу)."""
         t0 = time.perf_counter()
         params = dict(params or {})
@@ -438,7 +440,12 @@ class CommandRegistry:
                     self._succeed(id, caller, params, t0)
                     on_done(True, out)
             try:
-                return sched.submit(spec, work.run, on_done=done, token=token)
+                def guarded(tctx, _run=work.run):
+                    reason = guard()
+                    if reason:   # разрешение изменилось, пока задача ждала очереди
+                        raise CommandError("permission_denied", reason, id)
+                    return _run(tctx)
+                return sched.submit(spec, guarded if guard is not None else work.run, on_done=done, token=token)
             except Exception as e:
                 err = CommandError("failed", f"{type(e).__name__}: {e}", id)
                 self._fail(id, caller, params, err, t0)

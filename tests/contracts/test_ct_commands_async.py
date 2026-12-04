@@ -163,3 +163,57 @@ def test_parallel_agents_calls_are_independent(env):
     assert pump(until=lambda: len(done) == 3, timeout=10)
     assert done == {"claude": "claude", "codex": "codex", "claude2": "claude2"}
     assert time.monotonic() - t0 < 1.5      # выполнялись параллельно (по 0.3 с; 2 потока)
+
+
+# ---------------------------------------------------------------------- QA-002-001: граница «проверено → начато»
+def test_qa_002_001_revoked_before_background_start_does_not_run(tmp_path):
+    bus = EventBus()
+    posted = []
+    sched = TaskScheduler(workers=1, reserve=0, bus=bus, dispatcher=posted.append)
+    reg = CommandRegistry(bus)
+    reg.scheduler = sched
+    release = threading.Event()
+    ran = []
+    reg.register(Command("test.block", "Block", lambda c, p: Work(lambda t: release.wait(10))))
+    reg.register(Command("test.guarded", "Guarded", lambda c, p: Work(lambda t: ran.append(1) or "ran")))
+    allowed = {"ok": True}
+    done = []
+    try:
+        reg.submit("test.block", on_done=lambda ok, v: None)                      # занимает единственный поток
+        tid = reg.submit("test.guarded", on_done=lambda ok, v: done.append((ok, v)),
+                         guard=lambda: "" if allowed["ok"] else "разрешение отозвано")
+        assert sched.status(tid).state == "queued"
+        allowed["ok"] = False                                                      # отзыв, пока задача в очереди
+        release.set()
+        sched.wait(tid, 10)
+        deadline = time.monotonic() + 10
+        while not done and time.monotonic() < deadline:
+            for fn in list(posted):
+                posted.remove(fn)
+                fn()
+            time.sleep(0.01)
+        assert ran == [] and done[0][0] is False and done[0][1].code == "permission_denied"
+    finally:
+        sched.shutdown()
+
+
+def test_qa_002_001_cancel_pending_operation(tmp_path):
+    bus = EventBus()
+    sched = TaskScheduler(workers=1, reserve=0, bus=bus)
+    reg = CommandRegistry(bus)
+    reg.scheduler = sched
+    release = threading.Event()
+    ran = []
+    reg.register(Command("test.block", "Block", lambda c, p: Work(lambda t: release.wait(10))))
+    reg.register(Command("test.later", "Later", lambda c, p: Work(lambda t: ran.append(1))))
+    done = []
+    try:
+        reg.submit("test.block", on_done=lambda ok, v: None)
+        tid = reg.submit("test.later", on_done=lambda ok, v: done.append((ok, v)))
+        assert sched.cancel(tid) and sched.status(tid).state == "cancelled"
+        release.set()
+        time.sleep(0.2)
+        sched.drain()
+        assert ran == [] and done and done[0][1].code == "cancelled"
+    finally:
+        sched.shutdown()

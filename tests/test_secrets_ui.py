@@ -57,3 +57,30 @@ def test_real_store_is_configured_without_file_fallback(main_window):
     s = main_window.core.secrets
     assert s.backend.name != "memory (tests only)"
     assert "secrets" in str(s.dir)
+
+
+def test_dialog_reports_unconfirmed_deletion_and_cleanup(main_window, tmp_path, monkeypatch, dialogs):
+    """QA-002-002: окно не сообщает об успехе, если хранилище не удалило значение."""
+    from PySide6.QtWidgets import QMessageBox
+
+    class Stuck(MemoryBackend):
+        broken = True
+
+        def delete(self, target):
+            return True if self.broken else super().delete(target)
+    s = SecretStore(tmp_path / "data" / "secrets", backend=Stuck())
+    monkeypatch.setattr(main_window.core, "secrets", s)
+    s.set("github.token", "stuck-secret-value")
+    dlg = main_window.show_secrets()
+    dialogs.answer = QMessageBox.Yes
+    dlg.table.selectRow(0)
+    dlg.revoke()
+    info = dialogs.kinds("information")[-1]
+    assert "НЕ удалило" in info and "поставщик" in info
+    assert "повторите" in table_rows(dlg)[0][3]
+    s.backend.broken = False
+    dlg.cleanup()
+    assert table_rows(dlg)[0][3] == "отозван"
+    assert "не от программ" in dlg.info.text()
+    dlg.close()
+    redaction.forget_secrets()

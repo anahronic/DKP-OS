@@ -43,10 +43,12 @@ def test_store_get_delete_and_metadata_without_values(store, tmp_path):
     rec = s.set("github.token", SECRET)
     assert rec["version"] == 1 and s.get("github.token") == SECRET
     assert s.list() == [{"key": "github.token", "version": 1, "created": rec["created"], "updated": rec["updated"],
-                         "revoked": None, "reason": ""}]
+                         "revoked": None, "reason": "", "os_value": "present"}]
     assert files_contain(tmp_path, SECRET) == []                   # CT-IDN-001: значения нет в файлах профиля
     assert SECRET not in (tmp_path / "data" / "secrets" / "index.json").read_text(encoding="utf-8")
-    assert s.delete("github.token") and s.get("github.token") is None and s.list() == []
+    res = s.delete("github.token")
+    assert res == {"key": "github.token", "os_value": "deleted", "metadata_removed": True}
+    assert s.get("github.token") is None and s.list() == []
 
 
 def test_revoke_and_rotate(store):
@@ -157,3 +159,75 @@ def test_real_os_backend(tmp_path):
         s.delete(key)
         redaction.forget_secrets()
     assert backend.read(s.target(key)) is None
+
+
+# ---------------------------------------------------------------------- QA-002-002: отказ хранилища, повтор, согласованность
+class StuckBackend(MemoryBackend):
+    """Хранилище ОС, которое «соглашается» удалить, но значение остаётся (или отказывает)."""
+
+    def __init__(self):
+        super().__init__()
+        self.broken = True
+
+    def delete(self, target):
+        if self.broken:
+            return True            # ложный успех: значение не удалено
+        return super().delete(target)
+
+
+def test_qa_002_002_delete_failure_is_reported_and_metadata_kept(tmp_path):
+    s = SecretStore(tmp_path / "data" / "secrets", backend=StuckBackend())
+    s.set("github.token", SECRET)
+    with pytest.raises(ContractError) as e:
+        s.delete("github.token")
+    assert e.value.code == "failed"
+    assert [x["os_value"] for x in s.list()] == ["delete_failed"]      # запись не потеряна
+    s.backend.broken = False
+    assert s.retry_cleanup() == [{"key": "github.token", "os_value": "deleted"}]
+    assert s.list() == [] and s.backend.read(s.target("github.token")) is None
+    redaction.forget_secrets()
+
+
+def test_qa_002_002_revoke_separates_logical_os_and_provider(tmp_path):
+    s = SecretStore(tmp_path / "data" / "secrets", backend=StuckBackend())
+    s.set("openai.key", SECRET)
+    res = s.revoke("openai.key", "rotated at provider")
+    assert res["revoked_in_dkp_os"] is True and res["os_value_deleted"] is False and res["provider_revoked"] is False
+    assert "поставщик" in res["note"]
+    assert s.get("openai.key") is None                                   # логический отзыв действует
+    assert s.list()[0]["os_value"] == "delete_failed"
+    s.backend.broken = False
+    assert s.retry_cleanup()[0]["os_value"] == "deleted"
+    assert s.list()[0]["revoked"] and s.list()[0]["os_value"] == "deleted"
+    redaction.forget_secrets()
+
+
+def test_qa_002_002_repeated_delete_is_idempotent(store):
+    s, _ = store
+    s.set("github.token", SECRET)
+    assert s.delete("github.token")["os_value"] == "deleted"
+    assert s.delete("github.token")["os_value"] == "absent"              # повтор: значения уже нет — не ошибка
+
+
+def test_qa_002_002_reconcile_restores_metadata_consistency(store):
+    s, _ = store
+    s.set("a.one", SECRET)
+    s.set("b.two", SECRET + "x")
+    s.revoke("b.two")
+    s.backend.data.pop(s.target("a.one"))                               # значение удалено вне DKP OS
+    s.backend.write(s.target("b.two"), b"left behind")                  # значение отозванного вернулось
+    rep = s.reconcile()
+    assert rep == {"missing": ["a.one"], "cleaned": ["b.two"]}
+    states = {x["key"]: x["os_value"] for x in s.list()}
+    assert states == {"a.one": "missing", "b.two": "deleted"}
+    assert s.backend.read(s.target("b.two")) is None
+
+
+def test_qa_002_002_macos_keychain_is_not_used(monkeypatch):
+    """macOS: ``security`` получает значение аргументом — бэкенд не выбирается автоматически."""
+    import dkpreadeditor.core.secrets as sec
+    monkeypatch.setattr(sec.sys, "platform", "darwin")
+    monkeypatch.setattr(sec.P, "os_name", lambda plat=None: "macos")
+    monkeypatch.setattr(sec.shutil, "which", lambda name: "/usr/bin/" + name)
+    b = sec.detect_backend()
+    assert not isinstance(b, sec.MacKeychainBackend) and not b.available()

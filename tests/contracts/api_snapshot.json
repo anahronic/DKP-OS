@@ -26,11 +26,11 @@
    "commands:CommandRegistry.execute": "(self, id: str, params: dict | None = None, caller: Caller = Caller(kind='ui', name='user', permissions={'dangerous', 'exec', 'net', 'read', 'ui', 'write'}), token: CancelToken | None = None, *, correlation_id: str = '') -> Any",
    "commands:CommandRegistry.get": "(self, id: str) -> Command | None",
    "commands:CommandRegistry.register": "(self, cmd: Command) -> Command",
-   "commands:CommandRegistry.submit": "(self, id: str, params: dict | None = None, caller: Caller = Caller(kind='ui', name='user', permissions={'dangerous', 'exec', 'net', 'read', 'ui', 'write'}), *, on_done: Callable[[bool, Any], None], token: CancelToken | None = None, correlation_id: str = '', budget = None, priority = None, scheduler = None) -> str | None",
+   "commands:CommandRegistry.submit": "(self, id: str, params: dict | None = None, caller: Caller = Caller(kind='ui', name='user', permissions={'dangerous', 'exec', 'net', 'read', 'ui', 'write'}), *, on_done: Callable[[bool, Any], None], token: CancelToken | None = None, correlation_id: str = '', budget = None, priority = None, scheduler = None, guard: Callable[[], str] | None = None) -> str | None",
    "commands:CommandRegistry.unregister": "(self, id: str)",
    "commands:Work": "(run: Callable[[Any], Any], then: Callable[[Any], Any] | None, title: str, budget: Any)"
   },
-  "version": "1.1"
+  "version": "1.2"
  },
  "events": {
   "signatures": {
@@ -68,15 +68,15 @@
   "signatures": {
    "secrets:ScopedSecrets.get": "(self, name: str)",
    "secrets:ScopedSecrets.set": "(self, name: str, value: str)",
-   "secrets:SecretStore.delete": "(self, key: str, *, actor: str = 'user') -> bool",
+   "secrets:SecretStore.delete": "(self, key: str, *, actor: str = 'user') -> dict",
    "secrets:SecretStore.get": "(self, key: str, *, actor: str = 'user') -> str | None",
    "secrets:SecretStore.list": "(self, namespace: str | None = None) -> list[dict]",
-   "secrets:SecretStore.revoke": "(self, key: str, reason: str = '', *, actor: str = 'user') -> bool",
+   "secrets:SecretStore.revoke": "(self, key: str, reason: str = '', *, actor: str = 'user') -> dict",
    "secrets:SecretStore.rotate": "(self, key: str, new_value: str, *, actor: str = 'user') -> dict",
    "secrets:SecretStore.scoped": "(self, namespace: str) -> 'ScopedSecrets'",
    "secrets:SecretStore.set": "(self, key: str, value: str, *, actor: str = 'user') -> dict"
   },
-  "version": "1.0"
+  "version": "1.1"
  },
  "permissions": {
   "signatures": {

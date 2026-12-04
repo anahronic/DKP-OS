@@ -174,7 +174,10 @@ class PermissionManager:
 
     def authorize(self, principal: str, operation: str, resource: str, *, correlation_id: str = "",
                   confirm: Callable[[str], bool] | None = None) -> Decision:
-        """Окончательное решение непосредственно перед действием: грант, подтверждение, аудит."""
+        """Окончательное решение непосредственно перед действием: грант, подтверждение, аудит.
+
+        QA-002-001: подтверждение может длиться сколько угодно (пользователь думает), поэтому после
+        ``confirm()`` грант проверяется **заново**: отозванный или истёкший за это время грант даёт отказ."""
         d = self.check(principal, operation, resource)
         if d.allowed and d.needs_confirmation:
             ok = False
@@ -185,6 +188,12 @@ class PermissionManager:
                     ok = False
             if not ok:
                 d = Decision(False, "пользователь не подтвердил действие", d.grant_id, True)
+            else:
+                again = self.check(principal, operation, resource)
+                if not again.allowed:
+                    d = Decision(False, "разрешение отозвано или истекло во время подтверждения", d.grant_id, True)
+                else:
+                    d = Decision(True, again.reason, again.grant_id, True)
         cid = correlation_id or current_correlation()
         if self.audit is None:
             return Decision(False, "журнал аудита не настроен", d.grant_id) if d.allowed else d

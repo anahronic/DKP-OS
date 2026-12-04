@@ -246,6 +246,7 @@ class AgentStudio:
             return False
         settings().setValue("agents/dkp_tools", lvl)
         sync_grants(lvl)   # прежние гранты отзываются сразу
+        self.panel.tools.revalidate(f"level={lvl}")   # выполняемые вызовы без прав — отменить (QA-002-001)
         self.act_tools[lvl].setChecked(True)
         self.panel.journal.write("tools_level", actor="user", level=lvl)
         self.panel.note(html.escape(_t("Инструменты DKP OS для агента: ") + self.act_tools[lvl].text() +

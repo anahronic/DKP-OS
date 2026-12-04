@@ -37,7 +37,7 @@ CONTRACT_MODULES: dict[str, str] = {
 }
 
 CONTRACTS: dict[str, str] = {
-    "commands": "1.1",      # 1.1: correlation_id, submit() и Work — неблокирующее исполнение
+    "commands": "1.2",      # 1.1: correlation_id, submit() и Work; 1.2: guard перед стартом фоновой части
     "events": "1.1",        # 1.1: конверт id / correlation_id / schema, области публикации
     "storage": "1.0",
     "audit": "1.0",
@@ -47,7 +47,7 @@ CONTRACTS: dict[str, str] = {
     "git": "1.1",           # 1.1: worktree без хуков
     "plugins": "1.0",
     "host": "1.1",          # 1.1: порт identity (секреты), параметр secrets
-    "identity": "1.0",      # только секреты (2I); учётные записи и субъекты — позже
+    "identity": "1.1",      # только секреты (2I); 1.1: delete/revoke возвращают подробный итог (QA-002-002)
     "api": "1.0",
 }
 

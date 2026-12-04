@@ -217,11 +217,18 @@ class ToolHost(QObject):
                           decision=decision, chars=len(text), truncated=truncated, correlation_id=corr,
                           ms=round((time.perf_counter() - t0) * 1000, 1))
             call.reply({"ok": True, "text": text, "structured": structured, "truncated": truncated})
+        def still_allowed(principal=principal, ops=_ops(cmd), res=f"command:{cmd.id}"):
+            # перед стартом фоновой части: разрешение могли отозвать, пока задача ждала очереди
+            for op in ops:
+                d = MANAGER.check(principal, op, res)
+                if not d.allowed:
+                    return "разрешение отозвано до начала выполнения: " + d.reason
+            return ""
         task_id = submit_for_agent(REGISTRY, policy_for(call.agent), cmd.id, params, on_done=done,
                                    confirm=lambda _c, _p: confirmed, token=token, correlation_id=corr,
-                                   budget=MCP_BUDGET)
+                                   budget=MCP_BUDGET, guard=still_allowed)
         if task_id and call.request_id in self.running:
-            self.running[call.request_id][1] = task_id
+            self.running[call.request_id][1:] = [task_id, principal, cmd]
 
     def _reply_error(self, call, cid, err, decision=""):
         self.waiting.pop(call.request_id, None)
@@ -241,11 +248,26 @@ class ToolHost(QObject):
         self._journal("tool_cancel", agent=agent, request_id=request_id,
                       state="waiting" if req else ("running" if run else "unknown"))
 
+    def revalidate(self, reason="") -> int:
+        """После смены прав (уровень доступа): отменить выполняемые вызовы, которым права больше не хватает.
+        Уже начатая синхронная часть команды не прерывается; фоновая часть отменяется вместе с процессами."""
+        n = 0
+        for rid, run in list(self.running.items()):
+            if len(run) < 4:
+                continue
+            principal, cmd = run[2], run[3]
+            if not all(MANAGER.check(principal, op, f"command:{cmd.id}").allowed for op in _ops(cmd)):
+                self._stop_running(run)
+                self._journal("tool_cancel", agent=principal.split(":", 1)[-1], request_id=rid, state="revoked",
+                              reason=reason)
+                n += 1
+        return n
+
     @staticmethod
     def _stop_running(run):
         if run is None:
             return
-        token, task_id = run
+        token, task_id = run[0], run[1]
         token.cancel()
         if task_id:
             TASKS.cancel(task_id)   # завершает и процессы задачи

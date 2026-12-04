@@ -317,8 +317,37 @@ def test_two_agents_work_in_parallel(mcp, slow_tool, qtbot):
         b = other.send("tools/call", {"name": "git__test_slow", "arguments": {"seconds": 1.2}})
         ra, rb = client.wait(a)["result"], other.wait(b)["result"]
         assert not ra["isError"] and not rb["isError"]
-        assert time.monotonic() - t0 < 2.3          # выполнялись одновременно
-        owners = {e.get("agent") for e in panel.journal.read() if e.get("tool") == "git.test_slow"}
-        assert owners == {"claude", "codex"}
+        elapsed = time.monotonic() - t0
+        calls = [e for e in panel.journal.read() if e.get("tool") == "git.test_slow" and e.get("ok")]
+        assert {e.get("agent") for e in calls} == {"claude", "codex"}
+        # выполнялись одновременно: общее время заметно меньше суммы длительностей вызовов (устойчиво к нагрузке)
+        total = sum(e["ms"] for e in calls[-2:]) / 1000
+        assert elapsed < total - 0.4, (elapsed, total)
     finally:
         other.close()
+
+
+def test_qa_002_001_lowering_level_cancels_running_full_level_call(mcp, tmp_path, qtbot):
+    """Изменение разрешений во время выполнения: вызов уровня «чтение и изменения» уже идёт — понижение
+    уровня отменяет его фоновую часть вместе с процессом."""
+    from dkpreadeditor.core import platform as P
+    w, panel, client = mcp
+    pidfile = tmp_path / "exec.txt"
+
+    def handler(ctx, p):
+        return Work(lambda t: t.run_process([sys.executable, TREE, str(pidfile), "0", "60"]).returncode)
+    REGISTRY.register(Command("git.test_exec", "Exec test", handler, permissions={"exec"}))
+    try:
+        w.agents.set_tools_level("full")
+        mid = client.send("tools/call", {"name": "git__test_exec", "arguments": {}})
+        qtbot.waitUntil(lambda: any(isinstance(r, tools.ToolCallRequest) for r in panel.cards), timeout=WAIT)
+        panel.approve(next(r for r in panel.cards if isinstance(r, tools.ToolCallRequest)))
+        qtbot.waitUntil(lambda: len(_pids(pidfile)) == 1, timeout=WAIT)
+        w.agents.set_tools_level("read")                 # права отозваны во время выполнения
+        r = client.wait(mid)["result"]
+        assert r["isError"] and r["content"][0]["text"].startswith("cancelled")
+        pid = _pids(pidfile)[0]
+        qtbot.waitUntil(lambda: P.process_start_time(pid) is None, timeout=10000)
+        assert any(e.get("state") == "revoked" for e in panel.journal.read() if e.get("kind") == "tool_cancel")
+    finally:
+        REGISTRY.unregister("git.test_exec")

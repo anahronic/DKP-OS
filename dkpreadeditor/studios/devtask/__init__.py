@@ -34,6 +34,8 @@ from ...utils import APP_NAME, settings
 from .panel import DevPanel
 
 SETTING = "dev/task"
+LIMITS_NOTE = _t("Задача разработки — для доверенного кода под вашим контролем. Агент и тесты работают с вашими "
+                 "правами: это не песочница и не защита от недоверенного кода (docs/SELF_DEVELOPMENT_THREATS.md).")
 TEST_BUDGET = Budget(wall_seconds=1800, memory_mb=8192)
 
 
@@ -113,6 +115,8 @@ class DevTaskStudio:
             panel.input.setPlainText(agent_prompt(t))
         panel.refresh_state()
         self.win.agents.toggle(True)
+        # S-24 §5: ограничение — в интерфейсе, а не только в документах
+        panel.note(html.escape(LIMITS_NOTE), "#e0a000")
         self._record("dev.task.started", t, title=title)
         self.win.status.showMessage(_t(f"Задача разработки: ветка {t.branch}, папка {t.root}"), 10000)
         return t.to_dict()

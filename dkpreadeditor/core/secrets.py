@@ -12,9 +12,14 @@ libsecret), связка ключей macOS (``security``). **Незашифро
   ``ce``). Подсистема получает ``scoped(namespace)`` — только свои ключи; чужие недоступны
   (CT-IDN-003). Профили контуров (Stable, Development, Testing) разделены: в имя записи ОС входит
   идентификатор профиля.
-* Операции: хранение, получение, удаление, **отзыв** (значение удаляется, запись помечается
-  отозванной: чтение возвращает ``None`` до новой записи), **ротация** (новое значение заменяет
-  прежнее, номер версии растёт).
+* Операции: хранение, получение, удаление, **отзыв**, **ротация** (новое значение заменяет прежнее,
+  номер версии растёт). QA-002-002 — три разных действия, о каждом сообщается отдельно и только по
+  факту:
+  - **логический отзыв в DKP OS** (запись помечается отозванной — DKP OS значение больше не выдаёт);
+  - **фактическое удаление из хранилища ОС** (подтверждается повторным чтением; если значение осталось —
+    отказ, а не «успех»; ``retry_cleanup`` повторяет удаление, ``reconcile`` сверяет записи с хранилищем);
+  - **отзыв ключа у внешнего поставщика** DKP OS не выполняет и никогда не заявляет — его делает
+    пользователь в учётной записи поставщика.
 * Сведения о ключах без значений (версия, даты, отзыв) — ``data_dir("secrets")/index.json``.
 * Каждая операция — в журнал аудита (ключ и действие, **без значения**). Прочитанные и записанные
   значения регистрируются в ``core.redaction``: журналы, аудит, ответы агентам и диагностика их скрывают.
@@ -39,7 +44,7 @@ from . import platform as P
 from . import redaction, safefile
 from .api import ContractError
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "1.1"
 NAMESPACE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 NAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
 MAX_VALUE = 2048
@@ -128,7 +133,11 @@ class SecretToolBackend(Backend):
 
 
 class MacKeychainBackend(Backend):
-    name = "macOS Keychain"
+    """macOS: ``security`` принимает значение только аргументом (``-w``) — на время вызова его видно в
+    списке процессов. Поэтому бэкенд **не выбирается автоматически** (QA-002-002): на macOS секреты не
+    сохраняются, пока не появится реализация через Security framework без передачи значения в аргументах."""
+    name = "macOS Keychain (не используется: значение передаётся аргументом процесса)"
+    SAFE = False
 
     def available(self):
         return sys.platform == "darwin" and shutil.which("security") is not None
@@ -172,7 +181,8 @@ class MemoryBackend(Backend):
 
 
 def detect_backend() -> Backend:
-    for b in (WindowsBackend(), SecretToolBackend(), MacKeychainBackend()):
+    # MacKeychainBackend сюда не входит: небезопасная передача значения (QA-002-002)
+    for b in (WindowsBackend(), SecretToolBackend()):
         try:
             if b.available():
                 return b
@@ -246,7 +256,8 @@ class SecretStore:
                 raise ContractError("failed", "системное хранилище отклонило запись")
             idx = self._index()
             rec = idx.get(key) or {"created": _now(), "version": 0}
-            rec.update(version=int(rec.get("version", 0)) + 1, updated=_now(), revoked=None, reason="")
+            rec.update(version=int(rec.get("version", 0)) + 1, updated=_now(), revoked=None, reason="",
+                       os_value="present")
             idx[key] = rec
             self._save_index(idx)
         redaction.register_secret(value)
@@ -268,30 +279,106 @@ class SecretStore:
         redaction.register_secret(value)
         return value
 
-    def delete(self, key: str, *, actor: str = "user") -> bool:
-        split_key(key)
-        self._need()
-        with self._lock:
-            ok = self.backend.delete(self.target(key))
-            idx = self._index()
-            existed = idx.pop(key, None) is not None
-            self._save_index(idx)
-        self._audit(actor, "secret.delete", key)
-        return ok or existed
+    def _remove_value(self, key: str) -> str:
+        """Удалить значение из хранилища ОС и проверить чтением: ``deleted`` (удалено сейчас),
+        ``absent`` (его уже не было) или ``delete_failed`` (значение осталось)."""
+        target = self.target(key)
+        had = self.backend.read(target) is not None
+        try:
+            self.backend.delete(target)
+        except Exception:
+            pass
+        still = self.backend.read(target) is not None
+        if still:
+            return "delete_failed"
+        return "deleted" if had else "absent"
 
-    def revoke(self, key: str, reason: str = "", *, actor: str = "user") -> bool:
-        """Отозвать: значение удаляется из хранилища ОС, запись помечается отозванной."""
+    def delete(self, key: str, *, actor: str = "user") -> dict:
+        """Удалить секрет: значение из хранилища ОС (с проверкой) и запись о нём. Если хранилище не удалило
+        значение — ``ContractError("failed")``, запись остаётся с пометкой ``delete_failed``."""
         split_key(key)
         self._need()
         with self._lock:
-            self.backend.delete(self.target(key))
+            os_state = self._remove_value(key)
+            idx = self._index()
+            if os_state == "delete_failed":
+                rec = idx.get(key) or {"created": _now(), "version": 0}
+                rec.update(os_value="delete_failed", updated=_now())
+                idx[key] = rec
+                self._save_index(idx)
+            else:
+                idx.pop(key, None)
+                self._save_index(idx)
+        self._audit(actor, "secret.delete", key, "failed" if os_state == "delete_failed" else "done", os_value=os_state)
+        if os_state == "delete_failed":
+            raise ContractError("failed", "системное хранилище не удалило значение секрета; запись сохранена, "
+                                          "повторите удаление")
+        return {"key": key, "os_value": os_state, "metadata_removed": True}
+
+    def revoke(self, key: str, reason: str = "", *, actor: str = "user") -> dict:
+        """Отозвать секрет. Логический отзыв в DKP OS выполняется всегда (значение больше не выдаётся);
+        фактическое удаление из хранилища ОС — с проверкой; отзыв у поставщика — не выполняется."""
+        split_key(key)
+        self._need()
+        with self._lock:
+            os_state = self._remove_value(key)
             idx = self._index()
             rec = idx.get(key) or {"created": _now(), "version": 0}
-            rec.update(revoked=_now(), reason=redaction.minimal(reason or "")[:200])
+            rec.update(revoked=_now(), reason=redaction.minimal(reason or "")[:200],
+                       os_value="delete_failed" if os_state == "delete_failed" else "deleted")
             idx[key] = rec
             self._save_index(idx)
-        self._audit(actor, "secret.revoke", key, reason=reason[:200])
-        return True
+        self._audit(actor, "secret.revoke", key, "done" if os_state != "delete_failed" else "failed",
+                    reason=reason[:200], os_value=os_state)
+        return {"key": key, "revoked_in_dkp_os": True,
+                "os_value_deleted": os_state != "delete_failed", "os_value": os_state,
+                "provider_revoked": False,
+                "note": "ключ у поставщика не отозван: отзовите его в учётной записи поставщика"}
+
+    def retry_cleanup(self, *, actor: str = "user") -> list[dict]:
+        """Повторить удаление значений, которые хранилище ОС не удалило раньше (``delete_failed``)."""
+        out = []
+        with self._lock:
+            idx = self._index()
+            for key, rec in list(idx.items()):
+                if rec.get("os_value") != "delete_failed":
+                    continue
+                state = self._remove_value(key)
+                if state == "delete_failed":
+                    out.append({"key": key, "os_value": "delete_failed"})
+                    continue
+                if rec.get("revoked"):
+                    rec["os_value"] = "deleted"
+                else:
+                    idx.pop(key, None)        # это было удаление: теперь завершено
+                out.append({"key": key, "os_value": "deleted"})
+            self._save_index(idx)
+        for r in out:
+            self._audit(actor, "secret.cleanup", r["key"], "done" if r["os_value"] == "deleted" else "failed")
+        return out
+
+    def reconcile(self, *, actor: str = "user") -> dict:
+        """Сверить записи с хранилищем ОС: действующий ключ без значения помечается ``missing``; значение
+        отозванного ключа, оставшееся в хранилище, удаляется повторно."""
+        self._need()
+        missing, cleaned = [], []
+        with self._lock:
+            idx = self._index()
+            for key, rec in idx.items():
+                present = self.backend.read(self.target(key)) is not None
+                if rec.get("revoked"):
+                    if present:
+                        state = self._remove_value(key)
+                        rec["os_value"] = "delete_failed" if state == "delete_failed" else "deleted"
+                        cleaned.append(key)
+                elif not present:
+                    rec["os_value"] = "missing"
+                    missing.append(key)
+                else:
+                    rec["os_value"] = "present"
+            self._save_index(idx)
+        self._audit(actor, "secret.reconcile", "secrets", "done", missing=len(missing), cleaned=len(cleaned))
+        return {"missing": missing, "cleaned": cleaned}
 
     def rotate(self, key: str, new_value: str, *, actor: str = "user") -> dict:
         """Ротация: новое значение заменяет прежнее, версия растёт, отзыв снимается."""
@@ -305,7 +392,7 @@ class SecretStore:
             if namespace is None or key.split(".", 1)[0] == namespace:
                 out.append({"key": key, "version": rec.get("version", 0), "created": rec.get("created", ""),
                             "updated": rec.get("updated", ""), "revoked": rec.get("revoked"),
-                            "reason": rec.get("reason", "")})
+                            "reason": rec.get("reason", ""), "os_value": rec.get("os_value", "present")})
         return out
 
     def scoped(self, namespace: str) -> "ScopedSecrets":

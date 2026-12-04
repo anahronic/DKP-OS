@@ -135,3 +135,34 @@ def test_workspace_isolation_between_agents(env):
     assert pm.check("agent:claude", "fs.write", f"fs:{mine.id}/a/b.txt").allowed
     assert not pm.check("agent:claude", "fs.write", f"fs:{other.id}/a/b.txt").allowed
     assert not pm.check("agent:codex", "fs.write", f"fs:{mine.id}/a/b.txt").allowed
+
+
+# ---------------------------------------------------------------------- QA-002-001: изменения во время подтверждения
+def test_qa_002_001_revoked_during_confirmation_is_denied(env):
+    pm, audit, _ = env
+    g = pm.grant("agent:claude", ["command.write"], ["command:*"], confirm=True)
+
+    def confirm(_text):
+        pm.revoke(g.grant_id)            # пока пользователь думал, право отозвано
+        return True
+    d = pm.authorize("agent:claude", "command.write", "command:git.commit", confirm=confirm)
+    assert not d.allowed and "отозвано" in d.reason
+    assert audit.query(operation="command.write")[-1].decision == "deny"
+
+
+def test_qa_002_001_expired_during_confirmation_is_denied(tmp_path):
+    now = [datetime(2026, 12, 4, 9, 0, tzinfo=timezone.utc)]
+    pm = PermissionManager(audit=AuditService(tmp_path, fsync=False), clock=lambda: now[0])
+    pm.grant("agent:claude", ["command.write"], ["command:*"], ttl_seconds=30, confirm=True)
+
+    def confirm(_text):
+        now[0] += timedelta(seconds=31)  # срок истёк, пока ждали ответа
+        return True
+    assert not pm.authorize("agent:claude", "command.write", "command:a.b", confirm=confirm).allowed
+
+
+def test_qa_002_001_confirmation_with_still_valid_grant_is_allowed(env):
+    pm, _, _ = env
+    pm.grant("agent:claude", ["command.write"], ["command:*"], confirm=True)
+    d = pm.authorize("agent:claude", "command.write", "command:a.b", confirm=lambda _t: True)
+    assert d.allowed and d.needs_confirmation
