@@ -36,6 +36,9 @@ def no_hooks_dir() -> str:
     global _NO_HOOKS_DIR
     if _NO_HOOKS_DIR is None or not os.path.isdir(_NO_HOOKS_DIR) or os.listdir(_NO_HOOKS_DIR):
         _NO_HOOKS_DIR = tempfile.mkdtemp(prefix="dkp-no-hooks-")
+        import atexit
+        import shutil
+        atexit.register(shutil.rmtree, _NO_HOOKS_DIR, True)   # пустой каталог процесса — убрать при выходе
     return _NO_HOOKS_DIR
 
 

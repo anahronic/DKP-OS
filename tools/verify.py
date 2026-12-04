@@ -36,6 +36,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -139,7 +140,8 @@ def verdict(rc: int, summary: dict, junit: dict, allow_skips: bool) -> list[str]
 
 def run_tests(root, scope, junit_out=None, allow_skips=False, extra=()):
     root = Path(root)
-    junit = Path(junit_out) if junit_out else Path(tempfile.mkdtemp(prefix="dkp-verify-")) / "junit.xml"
+    tmpdir = None if junit_out else tempfile.mkdtemp(prefix="dkp-verify-")
+    junit = Path(junit_out) if junit_out else Path(tmpdir) / "junit.xml"
     cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rfEX", f"--junitxml={junit}",
            *SCOPES[scope], *extra]
     clean_before, sha = tracked_clean(root), head_sha(root)
@@ -148,6 +150,8 @@ def run_tests(root, scope, junit_out=None, allow_skips=False, extra=()):
     summary = parse_summary(output)
     jr = parse_junit(junit) if junit.exists() else {"tests": 0, "failures": 0, "errors": 1, "skipped": 0,
                                                      "skip_reasons": [], "missing": True}
+    if tmpdir is not None:   # временный отчёт JUnit больше не нужен (не копить каталоги во временной папке)
+        shutil.rmtree(tmpdir, ignore_errors=True)
     problems = verdict(r.returncode, summary, jr, allow_skips)
     if jr.get("missing"):
         problems.append("нет отчёта JUnit")
