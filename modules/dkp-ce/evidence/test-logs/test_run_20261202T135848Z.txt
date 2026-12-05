@@ -1,0 +1,57 @@
+============================= test session starts ==============================
+collected 220 items
+
+tests/contract/test_contracts.py ............                            [  5%]
+tests/e2e/test_scenarios.py ...............                              [ 12%]
+tests/e2e/test_service_flows.py ...................                      [ 20%]
+tests/integration/test_catalog_sync_extra.py ..............              [ 27%]
+tests/integration/test_git_adapter.py .............                      [ 33%]
+tests/integration/test_hub_server.py ...........                         [ 38%]
+tests/integration/test_sandbox_ace.py ..............                     [ 44%]
+tests/integration/test_services.py ...........                           [ 49%]
+tests/integration/test_storage.py ...........                            [ 54%]
+tests/security/test_security.py ...............                          [ 61%]
+tests/ui/test_ui.py ..............                                       [ 67%]
+tests/unit/test_cp.py ...........                                        [ 72%]
+tests/unit/test_domain_model.py ......................                   [ 82%]
+tests/unit/test_i18n_architecture.py ..........                          [ 87%]
+tests/unit/test_lifecycle.py ............                                [ 92%]
+tests/unit/test_policy_gate.py ................                          [100%]
+
+=============================== warnings summary ===============================
+tests/e2e/test_service_flows.py::TestSyncWithLiveHub::test_outbox_flow_with_real_http
+  /home/z/.venv/lib/python3.12/site-packages/websockets/legacy/__init__.py:6: DeprecationWarning: websockets.legacy is deprecated; see https://websockets.readthedocs.io/en/stable/howto/upgrade.html for upgrade instructions
+    warnings.warn(  # deprecated in 14.0 - 2024-11-09
+
+tests/e2e/test_service_flows.py::TestSyncWithLiveHub::test_outbox_flow_with_real_http
+  /home/z/.venv/lib/python3.12/site-packages/uvicorn/protocols/websockets/websockets_impl.py:17: DeprecationWarning: websockets.server.WebSocketServerProtocol is deprecated
+    from websockets.server import WebSocketServerProtocol
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.16-final-0 _______________
+
+Name                                         Stmts   Miss  Cover   Missing
+--------------------------------------------------------------------------
+src/dkp_ce/application/context.py               93     17    82%   37-38, 90-95, 99-108, 131, 136, 152
+src/dkp_ce/application/ideas.py                133      4    97%   60, 146, 229, 237
+src/dkp_ce/application/portfolio.py             51      7    86%   31, 61, 84, 87, 119-121
+src/dkp_ce/application/review_service.py        84      7    92%   37, 43, 111-114, 161, 168
+src/dkp_ce/application/settings_service.py      76      8    89%   43, 65-66, 79, 92, 112-114
+src/dkp_ce/application/skills.py               140     34    76%   66, 71, 74-75, 79, 85-86, 134, 138-165, 174, 182-184, 188, 248, 261-278
+src/dkp_ce/application/sync.py                 103     26    75%   62-67, 96, 113, 129-136, 141-143, 151-154, 164-174
+src/dkp_ce/application/workspace.py            131     13    90%   41, 49, 79, 85, 88, 90, 118, 148-150, 232, 237, 258
+src/dkp_ce/domain/cp.py                         60      6    90%   63, 66, 68, 103-105
+src/dkp_ce/domain/errors.py                     64      2    97%   131, 146
+src/dkp_ce/domain/events.py                     54      1    98%   26
+src/dkp_ce/domain/lifecycle.py                 105      4    96%   101, 233, 246, 248
+src/dkp_ce/domain/model.py                     521     95    82%   37, 44, 50, 156, 158, 160, 162, 223, 225, 227, 229, 236-237, 239, 254, 332, 335, 337, 339, 354-360, 385-386, 414, 416-419, 421, 453-454, 474, 476, 478, 483, 495-506, 522-525, 528, 532, 559, 561, 565, 571-572, 574, 576, 659-660, 693, 695, 699, 701, 729-730, 762, 764, 766, 768, 770, 772, 808-809, 838, 840, 842, 887-888, 915-918, 921, 926, 946-953, 956, 970-983
+src/dkp_ce/policy/gate.py                      137      8    94%   72, 118, 123, 126, 141-142, 158, 222
+--------------------------------------------------------------------------
+TOTAL                                         1752    232    87%
+Coverage JSON written to file evidence/coverage/coverage.json
+======================= 220 passed, 2 warnings in 10.81s =======================
+# DKP-CE test run 20261202T135848Z
+# command: /home/z/.venv/bin/python3 -m pytest tests --no-header -v -rs --cov=dkp_ce.domain --cov=dkp_ce.application --cov=dkp_ce.policy --cov-report=term-missing:skip-covered --cov-report=json:evidence/coverage/coverage.json
+# python: 3.12.16
+

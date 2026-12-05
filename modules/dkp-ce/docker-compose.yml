@@ -1,0 +1,47 @@
+# DKP-CE Community Hub — локальный пилот (ТЗ §7: Docker Compose для пилота).
+# production: TLS-терминация и OIDC — см. docs/USER_GUIDE.md §Развёртывание.
+services:
+  hub-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ce_hub
+      POSTGRES_PASSWORD: ce_hub_pw
+      POSTGRES_DB: ce_hub
+    volumes:
+      - hub-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ce_hub -d ce_hub"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  hub:
+    build:
+      context: .
+      dockerfile: Dockerfile.hub
+    environment:
+      DKP_CE_HUB_ENV: development
+      DKP_CE_HUB_DB_URL: postgresql+psycopg://ce_hub:ce_hub_pw@hub-db:5432/ce_hub
+      DKP_CE_HUB_JWT_SECRET: ${DKP_CE_HUB_JWT_SECRET:-dev-demo-secret}
+      DKP_CE_HUB_ANON_READ: "0"
+      # бэкапы (DEV-002 §2): POST /api/v1/admin/backup пишет снапшоты сюда;
+      # восстановление по умолчанию ВЫКЛЮЧЕНО — включать осознанно:
+      # DKP_CE_HUB_ALLOW_RESTORE: "1"
+      DKP_CE_HUB_BACKUP_DIR: /var/lib/hub-backups
+    volumes:
+      - hub-backups:/var/lib/hub-backups
+    ports:
+      - "8080:8000"
+    depends_on:
+      hub-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  hub-db-data:
+  hub-backups:

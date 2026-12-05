@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dkp-os.github.io/dkp-ce/contracts/v1/taskspec.schema.json",
+  "title": "DKP-CE TaskSpec v1",
+  "description": "Спецификация задачи каталога Community Engine (ТЗ §4)",
+  "type": "object",
+  "required": ["task_id", "module", "base_commit", "objective", "title"],
+  "additionalProperties": false,
+  "properties": {
+    "task_id": {"type": "string", "maxLength": 64},
+    "module": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$"},
+    "base_commit": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"},
+    "objective": {"type": "string", "minLength": 1, "maxLength": 20000},
+    "title": {"type": "string", "minLength": 1, "maxLength": 200},
+    "acceptance": {
+      "type": "array",
+      "items": {"$ref": "#/definitions/criterion"}
+    },
+    "risk_class": {"enum": ["low", "medium", "critical"]},
+    "prerequisites": {"type": "array", "items": {"type": "string"}},
+    "license": {"type": "string"},
+    "state": {"enum": ["draft", "published", "deprecated", "archived"]},
+    "language": {"enum": ["ru", "en", "he"]},
+    "claimed_skills": {"type": "array", "items": {"type": "string"}},
+    "estimated_minutes": {"type": "integer", "minimum": 1, "maximum": 10000},
+    "contribution_type": {
+      "enum": ["bug_report", "test", "feature_idea", "translation", "accessibility",
+               "design", "documentation", "media_preset", "code_patch", "review",
+               "architecture"]
+    },
+    "version": {"type": "integer", "minimum": 1},
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"}
+  },
+  "definitions": {
+    "criterion": {
+      "type": "object",
+      "required": ["criterion_id", "description", "evidence_requirement"],
+      "additionalProperties": false,
+      "properties": {
+        "criterion_id": {"type": "string", "maxLength": 64},
+        "description": {"type": "string", "minLength": 1},
+        "evidence_requirement": {"type": "string", "minLength": 1},
+        "mandatory": {"type": "boolean", "default": true},
+        "verification_method": {
+          "enum": ["sandbox_test", "manual_check", "external_evidence"],
+          "default": "sandbox_test"
+        }
+      }
+    }
+  }
+}

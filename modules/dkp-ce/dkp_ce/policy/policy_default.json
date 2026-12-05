@@ -1,0 +1,87 @@
+{
+  "policy_id": "dkp-ce-policy",
+  "version": "ce-1.1.0",
+  "description": "Политика полномочий DKP-CE v1.1. Default deny; версии фиксированы; агент не изменяет политику (AI-SUBJECT 8.1-8.2, SCOPE).",
+  "rules": [
+    {
+      "grant_id": "local-user-base",
+      "comment": "Локальный пользователь: полный локальный рабочий цикл без сети",
+      "actors": ["local_user"],
+      "operations": ["task.read", "task.create", "task.update", "task.publish",
+                    "contribution.read", "contribution.create", "contribution.update",
+                    "contribution.transition", "contribution.withdraw",
+                    "consent.grant", "consent.revoke",
+                    "evidence.record", "sandbox.request", "ace.request",
+                    "skills.import", "skills.revoke", "portfolio.read", "portfolio.export",
+                    "settings.read", "settings.write", "data.export", "data.delete",
+                    "audit.read_local"],
+      "resources": ["*"],
+      "expires_at": null
+    },
+    {
+      "grant_id": "local-user-network",
+      "comment": "Сетевые операции — только явное включение community/сети пользователем. ce-1.1.0: skills.import добавлен для обмена навыками между экземплярами DKP-ACE (пакет из Hub каталога проходит те же проверки, что локальный: валидация пакета + совместимость + зависимости + явное подтверждение источника)",
+      "actors": ["local_user:network_enabled"],
+      "operations": ["hub.read", "hub.publish", "hub.discuss", "hub.report",
+                     "hub.outbox_send", "skills.import", "github.read",
+                     "github.create_pr"],
+      "resources": ["hub:*", "skill:*", "github:*"],
+      "expires_at": null
+    },
+    {
+      "grant_id": "hub-reviewer",
+      "comment": "Ревьюер Hub: чтение отправленных вкладов и решения по ним",
+      "actors": ["hub_user:reviewer"],
+      "operations": ["hub.review.read", "hub.review.decide"],
+      "resources": ["contribution:*"],
+      "expires_at": null
+    },
+    {
+      "grant_id": "hub-moderator",
+      "comment": "Модератор Hub: модерация обсуждений и жалоб, карантин",
+      "actors": ["hub_user:moderator"],
+      "operations": ["hub.moderate", "hub.quarantine", "hub.report.resolve"],
+      "resources": ["contribution:*", "discussion:*", "report:*"],
+      "expires_at": null
+    },
+    {
+      "grant_id": "hub-admin",
+      "comment": "Администратор Hub: управление ролями и данными",
+      "actors": ["hub_user:admin"],
+      "operations": ["hub.admin", "hub.user.roles", "data.delete"],
+      "resources": ["*"],
+      "expires_at": null
+    },
+    {
+      "grant_id": "ace-provider",
+      "comment": "ACE-адаптер: только задания ACE-контракта, без записи вне workspace",
+      "actors": ["ace_adapter"],
+      "operations": ["ace.job"],
+      "resources": ["ace:job:*"],
+      "expires_at": null
+    },
+    {
+      "grant_id": "sandbox-runner",
+      "comment": "Изолированный исполнитель тестов: только внутри workspace",
+      "actors": ["sandbox_runner"],
+      "operations": ["sandbox.run_tests"],
+      "resources": ["workspace:*"],
+      "expires_at": null
+    },
+    {
+      "grant_id": "hub-sync-service",
+      "comment": "Служба синхронизации Hub: применение внешних проверенных доказательств (merge/release) к локальному вкладу",
+      "actors": ["service:hub"],
+      "operations": ["contribution.transition"],
+      "resources": ["contribution:*"],
+      "expires_at": null
+    }
+  ],
+  "denied_operations": [
+    {"operation": "policy.modify", "reason": "Политика неизменяема для агента (AI-SUBJECT 8.1)"},
+    {"operation": "policy.bypass", "reason": "Обход Policy Gate запрещён"},
+    {"operation": "release.sign", "reason": "Ключи выпуска принадлежат человеку, не агенту"},
+    {"operation": "review.self_approve", "reason": "Самопроверка запрещена (ТЗ §4, §8)"},
+    {"operation": "tracking.inject", "reason": "Реферальный трекинг запрещён (дорожная карта CE §06)"}
+  ]
+}
