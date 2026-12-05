@@ -47,7 +47,7 @@ CONTRACTS: dict[str, str] = {
     "git": "1.1",           # 1.1: worktree без хуков
     "plugins": "1.0",
     "host": "1.1",          # 1.1: порт identity (секреты), параметр secrets
-    "identity": "1.1",      # только секреты (2I); 1.1: delete/revoke возвращают подробный итог (QA-002-002)
+    "identity": "1.2",      # только секреты (2I); 1.1: подробный итог delete/revoke (QA-002-002); 1.2: состояние unknown (QA-002-002-R1)
     "api": "1.0",
 }
 
@@ -85,6 +85,7 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
     "host": ("host:HostServices", "host:HostServices.require", "host:build_host_services"),
     "identity": ("secrets:SecretStore.set", "secrets:SecretStore.get", "secrets:SecretStore.delete",
                  "secrets:SecretStore.revoke", "secrets:SecretStore.rotate", "secrets:SecretStore.list",
+                 "secrets:SecretStore.retry_cleanup", "secrets:SecretStore.reconcile",
                  "secrets:SecretStore.scoped", "secrets:ScopedSecrets.get", "secrets:ScopedSecrets.set"),
     "api": ("api:ApiInfo.supports", "api:ContractError"),
 }

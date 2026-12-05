@@ -940,6 +940,12 @@ TERMINAL = {  # встроенный терминал и внешние изме
     'Системное хранилище НЕ удалило значение — повторите очистку.': 'The system store did NOT delete the value — retry the cleanup.',
     'Ключ у поставщика (сервиса) DKP OS не отзывает — отзовите его в учётной записи поставщика.': 'DKP OS does not revoke the key at the provider (service) — revoke it in the provider account.',
     ' (значение осталось в хранилище — повторите)': ' (value still in the store — retry)',
+    ' (состояние хранилища неизвестно — удаление не подтверждено, повторите сверку)':
+        ' (store state unknown — deletion not confirmed, reconcile again)',
+    'удаляется, не выдаётся': 'being deleted, not issued',
+    'Состояние системного хранилища неизвестно — удаление значения НЕ подтверждено; повторите сверку, когда '
+    'хранилище станет доступно.': 'The system store state is unknown — deletion of the value is NOT confirmed; '
+                                  'reconcile again when the store is available.',
     ' (значения нет в хранилище)': ' (no value in the store)',
     'Защищает от других пользователей и копирования диска, не от программ, запущенных от вашего имени.': 'Protects against other users and disk copies, not against programs running under your account.',
     'Секреты DKP OS…': 'DKP OS secrets…',

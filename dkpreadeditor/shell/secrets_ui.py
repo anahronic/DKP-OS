@@ -69,9 +69,12 @@ class SecretsDialog(QDialog):
         items = self.store.list()
         self.table.setRowCount(len(items))
         states = {"delete_failed": _t(" (значение осталось в хранилище — повторите)"),
-                  "missing": _t(" (значения нет в хранилище)")}
+                  "missing": _t(" (значения нет в хранилище)"),
+                  "unknown": _t(" (состояние хранилища неизвестно — удаление не подтверждено, повторите сверку)")}
         for r, it in enumerate(items):
-            state = (_t("отозван") if it["revoked"] else _t("действует")) + states.get(it.get("os_value"), "")
+            base = (_t("отозван") if it["revoked"] else _t("удаляется, не выдаётся") if it.get("pending_delete")
+                    else _t("действует"))
+            state = base + states.get(it.get("os_value"), "")
             for c, v in enumerate((it["key"], str(it["version"]), it["updated"] or it["created"], state)):
                 self.table.setItem(r, c, QTableWidgetItem(v))
         self.table.resizeColumnsToContents()
@@ -116,8 +119,13 @@ class SecretsDialog(QDialog):
             self.refresh()
             return
         msg = _t("Секрет отозван в DKP OS.") + " "
-        msg += (_t("Значение удалено из системного хранилища.") if res["os_value_deleted"] else
-                _t("Системное хранилище НЕ удалило значение — повторите очистку."))
+        if res["os_value_deleted"]:
+            msg += _t("Значение удалено из системного хранилища.")
+        elif res.get("os_value") == "unknown":
+            msg += _t("Состояние системного хранилища неизвестно — удаление значения НЕ подтверждено; "
+                      "повторите сверку, когда хранилище станет доступно.")
+        else:
+            msg += _t("Системное хранилище НЕ удалило значение — повторите очистку.")
         msg += " " + _t("Ключ у поставщика (сервиса) DKP OS не отзывает — отзовите его в учётной записи поставщика.")
         QMessageBox.information(self, APP_NAME, msg)
         self.refresh()

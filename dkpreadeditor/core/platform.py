@@ -565,19 +565,45 @@ def win_cred_write(target: str, blob: bytes, comment: str = "") -> bool:
     return ok
 
 
-def win_cred_read(target: str) -> bytes | None:
+WIN_ERROR_NOT_FOUND = 1168      # ERROR_NOT_FOUND: учётных данных с таким именем нет
+
+
+def cred_read_state(ok: bool, last_error: int) -> str:
+    """Итог ``CredReadW`` (QA-002-002-R1): ``present``; ``absent`` — только при ``ERROR_NOT_FOUND``;
+    любая другая ошибка (нет сеанса входа, отказ доступа, сбой службы) — ``unknown``, а не «отсутствует»."""
+    if ok:
+        return "present"
+    return "absent" if last_error == WIN_ERROR_NOT_FOUND else "unknown"
+
+
+def win_cred_lookup(target: str) -> tuple[str, bytes | None, str]:
+    """Состояние учётных данных: ``(present, значение, "")``, ``(absent, None, "")`` или
+    ``(unknown, None, причина)``. Недоступность хранилища не выдаётся за отсутствие записи."""
     if os_name() != "windows":
-        return None
+        return "unknown", None, "не Windows"
     import ctypes
-    a, CREDENTIALW = _advapi()
-    p = ctypes.POINTER(CREDENTIALW)()
-    if not a.CredReadW(target, 1, 0, ctypes.byref(p)):
-        return None
+    try:
+        a, CREDENTIALW = _advapi()
+        p = ctypes.POINTER(CREDENTIALW)()
+        ok = bool(a.CredReadW(target, 1, 0, ctypes.byref(p)))
+        err = 0 if ok else ctypes.get_last_error()
+    except (OSError, AttributeError) as e:
+        return "unknown", None, type(e).__name__
+    state = cred_read_state(ok, err)
+    if state != "present":
+        return state, None, "" if state == "absent" else f"CredReadW: ошибка {err}"
     try:
         c = p.contents
-        return bytes(ctypes.string_at(c.CredentialBlob, c.CredentialBlobSize)) if c.CredentialBlobSize else b""
+        blob = bytes(ctypes.string_at(c.CredentialBlob, c.CredentialBlobSize)) if c.CredentialBlobSize else b""
     finally:
         a.CredFree(p)
+    return "present", blob, ""
+
+
+def win_cred_read(target: str) -> bytes | None:
+    """Значение учётных данных или ``None``, если их нет или состояние неизвестно (см. ``win_cred_lookup``)."""
+    state, blob, _ = win_cred_lookup(target)
+    return blob if state == "present" else None
 
 
 def win_cred_delete(target: str) -> bool:

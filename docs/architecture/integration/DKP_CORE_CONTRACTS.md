@@ -457,7 +457,7 @@ class StorageServicePort(Protocol):        # версия 1.0
 **Граница.** Кто действует: локальный субъект профиля, псевдонимы, внешние учётные записи (Hub,
 GitHub, OIDC) и их секреты в хранилище ОС. Не хранит пароли в файлах.
 
-**Состояние DKP-OS:** PARTIAL, версия 1.0 (2I) — секреты: `core/secrets.py` (`SecretStore`, `ScopedSecrets`; Windows Credential Manager, Secret Service, Keychain; без незашифрованного запасного хранилища; отзыв, ротация, аудит без значений, скрытие значений); порт `identity` фасада `HostServices`. Учётные записи и субъекты (`local_subject`, `accounts`) — позже. Учётные записи Claude Code и Codex остаются у самих CLI. Тесты: `tests/contracts/test_ct_secrets.py`.
+**Состояние DKP-OS:** PARTIAL, версия 1.2 (2I) — секреты: `core/secrets.py` (`SecretStore`, `ScopedSecrets`; Windows Credential Manager, Secret Service; Keychain macOS не используется; без незашифрованного запасного хранилища; отзыв, ротация, аудит без значений, скрытие значений; удаление с проверкой и три состояния значения — есть, нет, неизвестно: недоступность хранилища не считается отсутствием, QA-002-002/-R1); порт `identity` фасада `HostServices`. Учётные записи и субъекты (`local_subject`, `accounts`) — позже. Учётные записи Claude Code и Codex остаются у самих CLI. Тесты: `tests/contracts/test_ct_secrets.py`.
 
 ```python
 class IdentityServicePort(Protocol):       # версия 1.0

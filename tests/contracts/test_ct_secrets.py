@@ -43,7 +43,7 @@ def test_store_get_delete_and_metadata_without_values(store, tmp_path):
     rec = s.set("github.token", SECRET)
     assert rec["version"] == 1 and s.get("github.token") == SECRET
     assert s.list() == [{"key": "github.token", "version": 1, "created": rec["created"], "updated": rec["updated"],
-                         "revoked": None, "reason": "", "os_value": "present"}]
+                         "revoked": None, "reason": "", "os_value": "present", "pending_delete": False}]
     assert files_contain(tmp_path, SECRET) == []                   # CT-IDN-001: значения нет в файлах профиля
     assert SECRET not in (tmp_path / "data" / "secrets" / "index.json").read_text(encoding="utf-8")
     res = s.delete("github.token")
@@ -217,7 +217,7 @@ def test_qa_002_002_reconcile_restores_metadata_consistency(store):
     s.backend.data.pop(s.target("a.one"))                               # значение удалено вне DKP OS
     s.backend.write(s.target("b.two"), b"left behind")                  # значение отозванного вернулось
     rep = s.reconcile()
-    assert rep == {"missing": ["a.one"], "cleaned": ["b.two"]}
+    assert rep == {"missing": ["a.one"], "cleaned": ["b.two"], "unknown": []}
     states = {x["key"]: x["os_value"] for x in s.list()}
     assert states == {"a.one": "missing", "b.two": "deleted"}
     assert s.backend.read(s.target("b.two")) is None
@@ -231,3 +231,141 @@ def test_qa_002_002_macos_keychain_is_not_used(monkeypatch):
     monkeypatch.setattr(sec.shutil, "which", lambda name: "/usr/bin/" + name)
     b = sec.detect_backend()
     assert not isinstance(b, sec.MacKeychainBackend) and not b.available()
+
+
+# ---------------------------------------------------------------------- QA-002-002-R1: три состояния хранилища
+class FlakyBackend(MemoryBackend):
+    """Хранилище ОС, которое временно недоступно: состояние значения неизвестно, удаление не выполняется."""
+
+    def __init__(self):
+        super().__init__()
+        self.down = False
+
+    def lookup(self, target):
+        if self.down:
+            return "unknown", None, "служба недоступна"
+        return super().lookup(target)
+
+    def delete(self, target):
+        if self.down:
+            raise OSError("служба недоступна")
+        return super().delete(target)
+
+
+def _decisions(audit, op):
+    """Решение и состояние значения: неподтверждённое удаление — ``failed`` с ``os_value=unknown``."""
+    return [f"{r.decision}:{r.metadata.get('os_value', '')}" for r in audit.query() if r.operation == op]
+
+
+def test_qa_002_002_r1_delete_with_unknown_state_is_not_confirmed(tmp_path):
+    audit = AuditService(tmp_path / "data" / "audit", fsync=False)
+    s = SecretStore(tmp_path / "data" / "secrets", backend=FlakyBackend(), audit=audit)
+    s.set("github.token", SECRET)
+    s.backend.down = True
+    with pytest.raises(ContractError) as e:
+        s.delete("github.token")
+    assert e.value.code == "unavailable"                                 # не «успех» и не «значения нет»
+    [rec] = s.list()
+    assert rec["os_value"] == "unknown" and rec["pending_delete"] is True   # метаданные сохранены
+    s.backend.down = False
+    assert s.get("github.token") is None                                 # выдача заблокирована до подтверждения
+    assert s.backend.read(s.target("github.token")) == SECRET.encode()   # значение действительно осталось
+    assert s.retry_cleanup() == [{"key": "github.token", "os_value": "deleted"}]
+    assert s.list() == [] and s.backend.read(s.target("github.token")) is None
+    assert "failed:unknown" in _decisions(audit, "secret.delete") and "deny:" in _decisions(audit, "secret.read")
+    assert "done:deleted" in _decisions(audit, "secret.cleanup")
+    assert SECRET not in json.dumps([r.to_dict() for r in audit.query()], ensure_ascii=False)  # аудит — без значения
+    redaction.forget_secrets()
+
+
+def test_qa_002_002_r1_revoke_with_unknown_state_blocks_and_reconciles(tmp_path):
+    s = SecretStore(tmp_path / "data" / "secrets", backend=FlakyBackend())
+    s.set("openai.key", SECRET)
+    s.backend.down = True
+    res = s.revoke("openai.key", "leaked")
+    assert res["revoked_in_dkp_os"] is True and res["os_value"] == "unknown" and res["os_value_deleted"] is False
+    assert res["provider_revoked"] is False
+    assert s.get("openai.key") is None                                   # логический отзыв действует сразу
+    rep = s.reconcile()
+    assert rep == {"missing": [], "cleaned": [], "unknown": ["openai.key"]}
+    assert s.list()[0]["os_value"] == "unknown"                          # не «deleted» и не «missing»
+    s.backend.down = False
+    assert s.reconcile() == {"missing": [], "cleaned": ["openai.key"], "unknown": []}
+    assert s.list()[0]["os_value"] == "deleted" and s.backend.read(s.target("openai.key")) is None
+    redaction.forget_secrets()
+
+
+def test_qa_002_002_r1_unknown_state_is_not_reported_as_absent(tmp_path):
+    s = SecretStore(tmp_path / "data" / "secrets", backend=FlakyBackend())
+    s.set("a.one", SECRET)
+    s.backend.down = True
+    with pytest.raises(ContractError) as e:
+        s.get("a.one")                                                   # не None: отсутствие не доказано
+    assert e.value.code == "unavailable"
+    assert s.reconcile() == {"missing": [], "cleaned": [], "unknown": ["a.one"]}
+    assert s.list()[0]["os_value"] == "present"                          # действующая запись не тронута
+    assert s.retry_cleanup() == []
+    s.backend.down = False
+    assert s.get("a.one") == SECRET
+    redaction.forget_secrets()
+
+
+def test_qa_002_002_r1_retry_cleanup_keeps_unknown_until_confirmed(tmp_path):
+    s = SecretStore(tmp_path / "data" / "secrets", backend=FlakyBackend())
+    s.set("b.two", SECRET)
+    s.backend.down = True
+    with pytest.raises(ContractError):
+        s.delete("b.two")
+    assert s.retry_cleanup() == [{"key": "b.two", "os_value": "unknown"}]   # всё ещё неизвестно
+    assert s.list()[0]["pending_delete"] is True
+    s.set("b.two", SECRET + "-new")                                      # новое значение снимает удаление
+    assert s.list()[0]["pending_delete"] is False
+    s.backend.down = False
+    assert s.get("b.two") == SECRET + "-new"
+    redaction.forget_secrets()
+
+
+def test_qa_002_002_r1_windows_cred_read_error_mapping():
+    from dkpreadeditor.core import platform as P
+    assert P.cred_read_state(True, 0) == "present"
+    assert P.cred_read_state(False, P.WIN_ERROR_NOT_FOUND) == "absent"
+    for err in (5, 1312, 1004, 0):          # отказ доступа, нет сеанса входа, неверные флаги, нет кода
+        assert P.cred_read_state(False, err) == "unknown"
+
+
+def test_qa_002_002_r1_windows_missing_credential_is_absent():
+    from dkpreadeditor.core import platform as P
+    if P.os_name() != "windows":
+        pytest.skip("PLATFORM: Windows Credential Manager только в Windows")
+    state, value, detail = P.win_cred_lookup(f"DKP OS/test/{uuid.uuid4().hex}/missing")
+    assert (state, value, detail) == ("absent", None, "")
+
+
+def test_qa_002_002_r1_secret_tool_distinguishes_absent_from_unavailable():
+    import subprocess
+    from dkpreadeditor.core.secrets import SecretToolBackend
+
+    class Fake(SecretToolBackend):
+        def __init__(self, lookup, alive=True):
+            super().__init__(exe="secret-tool")
+            self.lookup_result, self.alive = lookup, alive
+
+        def _run(self, args, value=None, timeout=15):
+            if args[0] == "lookup" and args[-1] == "dkp-os-probe":
+                return subprocess.CompletedProcess(args, 0 if self.alive else 1, b"1" if self.alive else b"", b"")
+            if args[0] in ("store", "clear"):
+                return subprocess.CompletedProcess(args, 0 if self.alive else 1, b"", b"")
+            if isinstance(self.lookup_result, Exception):
+                raise self.lookup_result
+            rc, out, err = self.lookup_result
+            return subprocess.CompletedProcess(args, rc, out, err)
+
+    assert Fake((0, b"v", b"")).lookup("t")[:2] == ("present", b"v")
+    assert Fake((1, b"", b"")).lookup("t")[:2] == ("absent", None)               # молчит, служба жива
+    assert Fake((1, b"", b"")).read("t") is None
+    assert Fake((1, b"", b""), alive=False).lookup("t")[0] == "unknown"          # молчит, но служба мертва
+    st, _, detail = Fake((1, b"", b"Cannot autolaunch D-Bus without X11 $DISPLAY")).lookup("t")
+    assert st == "unknown" and "D-Bus" in detail                                 # ошибка службы
+    assert Fake(OSError("no exe")).lookup("t")[0] == "unknown"
+    assert Fake(subprocess.TimeoutExpired("secret-tool", 15)).lookup("t")[0] == "unknown"
+

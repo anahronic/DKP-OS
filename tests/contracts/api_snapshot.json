@@ -71,12 +71,14 @@
    "secrets:SecretStore.delete": "(self, key: str, *, actor: str = 'user') -> dict",
    "secrets:SecretStore.get": "(self, key: str, *, actor: str = 'user') -> str | None",
    "secrets:SecretStore.list": "(self, namespace: str | None = None) -> list[dict]",
+   "secrets:SecretStore.reconcile": "(self, *, actor: str = 'user') -> dict",
+   "secrets:SecretStore.retry_cleanup": "(self, *, actor: str = 'user') -> list[dict]",
    "secrets:SecretStore.revoke": "(self, key: str, reason: str = '', *, actor: str = 'user') -> dict",
    "secrets:SecretStore.rotate": "(self, key: str, new_value: str, *, actor: str = 'user') -> dict",
    "secrets:SecretStore.scoped": "(self, namespace: str) -> 'ScopedSecrets'",
    "secrets:SecretStore.set": "(self, key: str, value: str, *, actor: str = 'user') -> dict"
   },
-  "version": "1.1"
+  "version": "1.2"
  },
  "permissions": {
   "signatures": {

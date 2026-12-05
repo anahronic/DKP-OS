@@ -20,6 +20,12 @@ libsecret), связка ключей macOS (``security``). **Незашифро
     отказ, а не «успех»; ``retry_cleanup`` повторяет удаление, ``reconcile`` сверяет записи с хранилищем);
   - **отзыв ключа у внешнего поставщика** DKP OS не выполняет и никогда не заявляет — его делает
     пользователь в учётной записи поставщика.
+* QA-002-002-R1 — **три состояния значения** в хранилище ОС: есть (``present``), нет (``absent``), неизвестно
+  (``unknown``: хранилище недоступно или ответило ошибкой). Недоступность — не доказательство отсутствия:
+  Windows засчитывает отсутствие только по ``ERROR_NOT_FOUND`` после ``CredReadW``, Linux — только если
+  ``secret-tool`` не сообщил об ошибке и служба проверенно доступна. При неизвестном состоянии физическое
+  удаление не подтверждается, запись сохраняется для повторной очистки, выдача отозванного или удаляемого
+  секрета заблокирована, итог записывается в аудит без значения; ``get`` отвечает ``unavailable``.
 * Сведения о ключах без значений (версия, даты, отзыв) — ``data_dir("secrets")/index.json``.
 * Каждая операция — в журнал аудита (ключ и действие, **без значения**). Прочитанные и записанные
   значения регистрируются в ``core.redaction``: журналы, аудит, ответы агентам и диагностика их скрывают.
@@ -44,7 +50,7 @@ from . import platform as P
 from . import redaction, safefile
 from .api import ContractError
 
-CONTRACT_VERSION = "1.1"
+CONTRACT_VERSION = "1.2"
 NAMESPACE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 NAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
 MAX_VALUE = 2048
@@ -63,6 +69,10 @@ def split_key(key: str) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------- системные хранилища
+# Состояние значения в хранилище ОС (QA-002-002-R1). Недоступность хранилища — не доказательство отсутствия.
+PRESENT, ABSENT, UNKNOWN = "present", "absent", "unknown"
+
+
 class Backend:
     name = "none"
 
@@ -78,6 +88,15 @@ class Backend:
     def delete(self, target: str) -> bool:
         raise NotImplementedError
 
+    def lookup(self, target: str) -> tuple[str, bytes | None, str]:
+        """``(PRESENT, значение, "")``, ``(ABSENT, None, "")`` или ``(UNKNOWN, None, причина)``. По умолчанию —
+        через ``read``: исключение — UNKNOWN. Бэкенды ОС переопределяют и отличают отсутствие от сбоя."""
+        try:
+            raw = self.read(target)
+        except Exception as e:      # noqa: BLE001 — сбой хранилища: состояние неизвестно
+            return UNKNOWN, None, type(e).__name__
+        return (ABSENT, None, "") if raw is None else (PRESENT, raw, "")
+
 
 class WindowsBackend(Backend):
     name = "Windows Credential Manager"
@@ -90,6 +109,9 @@ class WindowsBackend(Backend):
 
     def read(self, target):
         return P.win_cred_read(target)
+
+    def lookup(self, target):
+        return P.win_cred_lookup(target)      # ERROR_NOT_FOUND — отсутствие; другие ошибки — UNKNOWN
 
     def delete(self, target):
         return P.win_cred_delete(target)
@@ -107,26 +129,44 @@ class SecretToolBackend(Backend):
         return subprocess.run([self.exe, *args], input=value, capture_output=True, timeout=timeout)
 
     def available(self):
-        if self._ok is None:
-            ok = False
-            if self.exe and P.os_name() == "linux":
-                try:   # пробная запись и чтение: служба есть и связка ключей открыта
-                    probe = "dkp-os-probe"
-                    r = self._run(["store", "--label=DKP OS probe", "service", SERVICE, "key", probe], b"1")
-                    ok = r.returncode == 0 and self._run(["lookup", "service", SERVICE, "key", probe]).stdout == b"1"
-                    self._run(["clear", "service", SERVICE, "key", probe])
-                except (OSError, subprocess.TimeoutExpired):
-                    ok = False
-            self._ok = ok
+        if self._ok is None:   # пробная запись и чтение: служба есть и связка ключей открыта
+            self._ok = bool(self.exe) and P.os_name() == "linux" and self._alive()
         return self._ok
 
     def write(self, target, value):
         r = self._run(["store", f"--label={target}", "service", SERVICE, "key", target], value)
         return r.returncode == 0
 
+    def _alive(self) -> bool:
+        """Свежая пробная запись и чтение: служба доступна и связка ключей открыта прямо сейчас."""
+        probe = "dkp-os-probe"
+        try:
+            r = self._run(["store", "--label=DKP OS probe", "service", SERVICE, "key", probe], b"1")
+            ok = r.returncode == 0 and self._run(["lookup", "service", SERVICE, "key", probe]).stdout == b"1"
+            self._run(["clear", "service", SERVICE, "key", probe])
+            return ok
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+
+    def lookup(self, target):
+        """``secret-tool lookup`` возвращает ненулевой код и при отсутствии записи, и при недоступности службы.
+        Отсутствие засчитывается, только если сообщения об ошибке нет и служба проверенно доступна."""
+        try:
+            r = self._run(["lookup", "service", SERVICE, "key", target])
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return UNKNOWN, None, type(e).__name__
+        if r.returncode == 0 and r.stdout:
+            return PRESENT, r.stdout, ""
+        err = (r.stderr or b"").decode("utf-8", "replace").strip()
+        if err:
+            return UNKNOWN, None, f"secret-tool: {err[:200]}"
+        if not self._alive():
+            return UNKNOWN, None, "Secret Service недоступна"
+        return ABSENT, None, ""
+
     def read(self, target):
-        r = self._run(["lookup", "service", SERVICE, "key", target])
-        return r.stdout if r.returncode == 0 and r.stdout else None
+        state, raw, _ = self.lookup(target)
+        return raw if state == PRESENT else None
 
     def delete(self, target):
         return self._run(["clear", "service", SERVICE, "key", target]).returncode == 0
@@ -258,127 +298,173 @@ class SecretStore:
             rec = idx.get(key) or {"created": _now(), "version": 0}
             rec.update(version=int(rec.get("version", 0)) + 1, updated=_now(), revoked=None, reason="",
                        os_value="present")
+            rec.pop("pending_delete", None)      # новое значение записано: незавершённое удаление снято
             idx[key] = rec
             self._save_index(idx)
         redaction.register_secret(value)
         self._audit(actor, "secret.write", key, version=rec["version"])
         return {"key": key, **rec}
 
+    @staticmethod
+    def _blocked(rec: dict | None) -> str:
+        """Причина, по которой DKP OS не выдаёт значение: логический отзыв или незавершённое удаление."""
+        if rec is None:
+            return ""
+        if rec.get("revoked"):
+            return "revoked"
+        if rec.get("pending_delete"):
+            return "pending_delete"
+        return ""
+
     def get(self, key: str, *, actor: str = "user") -> str | None:
+        """Значение, ``None`` — если его нет, или ``ContractError("unavailable")``, если состояние хранилища
+        неизвестно (QA-002-002-R1: недоступность не выдаётся за отсутствие). Отозванный секрет и секрет с
+        незавершённым удалением не выдаются, хранилище ОС при этом не читается."""
         split_key(key)
         self._need()
-        rec = self._index().get(key)
-        if rec is not None and rec.get("revoked"):
-            self._audit(actor, "secret.read", key, "deny", reason="revoked")
+        why = self._blocked(self._index().get(key))
+        if why:
+            self._audit(actor, "secret.read", key, "deny", reason=why)
             return None
         self._audit(actor, "secret.read", key, "allow")
-        raw = self.backend.read(self.target(key))
-        if raw is None:
+        state, raw, detail = self.backend.lookup(self.target(key))
+        if state == UNKNOWN:
+            try:
+                self._audit(actor, "secret.read", key, "failed", os_value=UNKNOWN, detail=detail[:200])
+            except ContractError:
+                pass
+            raise ContractError("unavailable", "состояние системного хранилища неизвестно — секрет не прочитан")
+        if state == ABSENT or raw is None:
             return None
         value = raw.decode("utf-8")
         redaction.register_secret(value)
         return value
 
-    def _remove_value(self, key: str) -> str:
-        """Удалить значение из хранилища ОС и проверить чтением: ``deleted`` (удалено сейчас),
-        ``absent`` (его уже не было) или ``delete_failed`` (значение осталось)."""
+    def _remove_value(self, key: str) -> tuple[str, str]:
+        """Удалить значение из хранилища ОС и проверить: ``deleted`` (теперь значения нет), ``absent`` (его не
+        было и нет), ``delete_failed`` (значение осталось) или ``unknown`` (состояние после удаления
+        неизвестно — физическое удаление **не** подтверждается). Второй элемент — причина неизвестности."""
         target = self.target(key)
-        had = self.backend.read(target) is not None
+        before, _, _ = self.backend.lookup(target)
         try:
             self.backend.delete(target)
-        except Exception:
+        except Exception:       # noqa: BLE001 — итог определяет повторная проверка
             pass
-        still = self.backend.read(target) is not None
-        if still:
-            return "delete_failed"
-        return "deleted" if had else "absent"
+        after, _, detail = self.backend.lookup(target)
+        if after == PRESENT:
+            return "delete_failed", ""
+        if after == UNKNOWN:
+            return UNKNOWN, detail
+        return ("absent", "") if before == ABSENT else ("deleted", "")
 
     def delete(self, key: str, *, actor: str = "user") -> dict:
-        """Удалить секрет: значение из хранилища ОС (с проверкой) и запись о нём. Если хранилище не удалило
-        значение — ``ContractError("failed")``, запись остаётся с пометкой ``delete_failed``."""
+        """Удалить секрет: значение из хранилища ОС (с проверкой) и запись о нём. Не подтверждено —
+        запись остаётся, выдача секрета блокируется: ``delete_failed`` → ``ContractError("failed")``,
+        неизвестное состояние → ``ContractError("unavailable")``; повтор — ``retry_cleanup``."""
         split_key(key)
         self._need()
         with self._lock:
-            os_state = self._remove_value(key)
+            os_state, detail = self._remove_value(key)
             idx = self._index()
-            if os_state == "delete_failed":
+            if os_state in ("delete_failed", UNKNOWN):
                 rec = idx.get(key) or {"created": _now(), "version": 0}
-                rec.update(os_value="delete_failed", updated=_now())
+                rec.update(os_value=os_state, updated=_now(), pending_delete=rec.get("pending_delete") or _now())
                 idx[key] = rec
-                self._save_index(idx)
             else:
                 idx.pop(key, None)
-                self._save_index(idx)
-        self._audit(actor, "secret.delete", key, "failed" if os_state == "delete_failed" else "done", os_value=os_state)
+            self._save_index(idx)
+        decision = "done" if os_state in ("deleted", "absent") else "failed"   # подробности — в os_value
+        self._audit(actor, "secret.delete", key, decision, os_value=os_state, detail=detail[:200])
         if os_state == "delete_failed":
             raise ContractError("failed", "системное хранилище не удалило значение секрета; запись сохранена, "
-                                          "повторите удаление")
+                                          "выдача секрета заблокирована — повторите удаление")
+        if os_state == UNKNOWN:
+            raise ContractError("unavailable", "состояние системного хранилища неизвестно — удаление не "
+                                               "подтверждено; запись сохранена, выдача секрета заблокирована, "
+                                               "повторите очистку")
         return {"key": key, "os_value": os_state, "metadata_removed": True}
 
     def revoke(self, key: str, reason: str = "", *, actor: str = "user") -> dict:
         """Отозвать секрет. Логический отзыв в DKP OS выполняется всегда (значение больше не выдаётся);
-        фактическое удаление из хранилища ОС — с проверкой; отзыв у поставщика — не выполняется."""
+        фактическое удаление из хранилища ОС — с проверкой (``deleted``, ``absent``, ``delete_failed`` или
+        ``unknown``); отзыв у поставщика — не выполняется."""
         split_key(key)
         self._need()
         with self._lock:
-            os_state = self._remove_value(key)
+            os_state, detail = self._remove_value(key)
             idx = self._index()
             rec = idx.get(key) or {"created": _now(), "version": 0}
             rec.update(revoked=_now(), reason=redaction.minimal(reason or "")[:200],
-                       os_value="delete_failed" if os_state == "delete_failed" else "deleted")
+                       os_value=os_state if os_state in ("delete_failed", UNKNOWN) else "deleted")
             idx[key] = rec
             self._save_index(idx)
-        self._audit(actor, "secret.revoke", key, "done" if os_state != "delete_failed" else "failed",
-                    reason=reason[:200], os_value=os_state)
+        decision = "done" if os_state in ("deleted", "absent") else "failed"
+        self._audit(actor, "secret.revoke", key, decision, reason=reason[:200], os_value=os_state, detail=detail[:200])
         return {"key": key, "revoked_in_dkp_os": True,
-                "os_value_deleted": os_state != "delete_failed", "os_value": os_state,
+                "os_value_deleted": os_state in ("deleted", "absent"), "os_value": os_state,
                 "provider_revoked": False,
                 "note": "ключ у поставщика не отозван: отзовите его в учётной записи поставщика"}
 
     def retry_cleanup(self, *, actor: str = "user") -> list[dict]:
-        """Повторить удаление значений, которые хранилище ОС не удалило раньше (``delete_failed``)."""
+        """Повторить удаление значений, удаление которых не подтверждено (``delete_failed``, ``unknown``)."""
         out = []
         with self._lock:
             idx = self._index()
             for key, rec in list(idx.items()):
-                if rec.get("os_value") != "delete_failed":
+                if rec.get("os_value") not in ("delete_failed", UNKNOWN):
                     continue
-                state = self._remove_value(key)
-                if state == "delete_failed":
-                    out.append({"key": key, "os_value": "delete_failed"})
+                state, _ = self._remove_value(key)
+                if state in ("delete_failed", UNKNOWN):
+                    rec["os_value"] = state
+                    out.append({"key": key, "os_value": state})
                     continue
                 if rec.get("revoked"):
                     rec["os_value"] = "deleted"
+                    rec.pop("pending_delete", None)
                 else:
-                    idx.pop(key, None)        # это было удаление: теперь завершено
+                    idx.pop(key, None)        # это было удаление: теперь подтверждено
                 out.append({"key": key, "os_value": "deleted"})
             self._save_index(idx)
         for r in out:
-            self._audit(actor, "secret.cleanup", r["key"], "done" if r["os_value"] == "deleted" else "failed")
+            self._audit(actor, "secret.cleanup", r["key"],
+                        "done" if r["os_value"] == "deleted" else "failed", os_value=r["os_value"])
         return out
 
     def reconcile(self, *, actor: str = "user") -> dict:
-        """Сверить записи с хранилищем ОС: действующий ключ без значения помечается ``missing``; значение
-        отозванного ключа, оставшееся в хранилище, удаляется повторно."""
+        """Сверить записи с хранилищем ОС: действующий ключ без значения — ``missing``; значение отозванного
+        или удаляемого ключа, оставшееся в хранилище, удаляется повторно; при неизвестном состоянии записи не
+        меняются (``unknown``) — недоступность хранилища не выдаётся за отсутствие значения."""
         self._need()
-        missing, cleaned = [], []
+        missing, cleaned, unknown = [], [], []
         with self._lock:
             idx = self._index()
-            for key, rec in idx.items():
-                present = self.backend.read(self.target(key)) is not None
-                if rec.get("revoked"):
-                    if present:
-                        state = self._remove_value(key)
-                        rec["os_value"] = "delete_failed" if state == "delete_failed" else "deleted"
+            for key, rec in list(idx.items()):
+                state, _, _ = self.backend.lookup(self.target(key))
+                if state == UNKNOWN:
+                    if self._blocked(rec):
+                        rec["os_value"] = UNKNOWN     # удаление по-прежнему не подтверждено
+                    unknown.append(key)
+                    continue
+                if self._blocked(rec):
+                    if state == PRESENT:
+                        state, _ = self._remove_value(key)
                         cleaned.append(key)
-                elif not present:
+                    if state in ("delete_failed", UNKNOWN):
+                        rec["os_value"] = state
+                    elif rec.get("revoked"):
+                        rec["os_value"] = "deleted"
+                        rec.pop("pending_delete", None)
+                    else:
+                        idx.pop(key, None)            # удаление подтверждено
+                elif state == ABSENT:
                     rec["os_value"] = "missing"
                     missing.append(key)
                 else:
                     rec["os_value"] = "present"
             self._save_index(idx)
-        self._audit(actor, "secret.reconcile", "secrets", "done", missing=len(missing), cleaned=len(cleaned))
-        return {"missing": missing, "cleaned": cleaned}
+        self._audit(actor, "secret.reconcile", "secrets", "done", missing=len(missing), cleaned=len(cleaned),
+                    unknown=len(unknown))
+        return {"missing": missing, "cleaned": cleaned, "unknown": unknown}
 
     def rotate(self, key: str, new_value: str, *, actor: str = "user") -> dict:
         """Ротация: новое значение заменяет прежнее, версия растёт, отзыв снимается."""
@@ -392,7 +478,8 @@ class SecretStore:
             if namespace is None or key.split(".", 1)[0] == namespace:
                 out.append({"key": key, "version": rec.get("version", 0), "created": rec.get("created", ""),
                             "updated": rec.get("updated", ""), "revoked": rec.get("revoked"),
-                            "reason": rec.get("reason", ""), "os_value": rec.get("os_value", "present")})
+                            "reason": rec.get("reason", ""), "os_value": rec.get("os_value", "present"),
+                            "pending_delete": bool(rec.get("pending_delete"))})
         return out
 
     def scoped(self, namespace: str) -> "ScopedSecrets":

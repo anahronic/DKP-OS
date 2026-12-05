@@ -84,3 +84,35 @@ def test_dialog_reports_unconfirmed_deletion_and_cleanup(main_window, tmp_path, 
     assert "не от программ" in dlg.info.text()
     dlg.close()
     redaction.forget_secrets()
+
+
+def test_dialog_reports_unknown_store_state(main_window, tmp_path, monkeypatch, dialogs):
+    """QA-002-002-R1: при недоступном хранилище окно не сообщает ни об удалении, ни об отсутствии значения."""
+    from PySide6.QtWidgets import QMessageBox
+
+    class Flaky(MemoryBackend):
+        down = False
+
+        def lookup(self, target):
+            return ("unknown", None, "down") if self.down else super().lookup(target)
+
+        def delete(self, target):
+            if self.down:
+                raise OSError("down")
+            return super().delete(target)
+    s = SecretStore(tmp_path / "data" / "secrets", backend=Flaky())
+    monkeypatch.setattr(main_window.core, "secrets", s)
+    s.set("github.token", "flaky-secret-value")
+    dlg = main_window.show_secrets()
+    dialogs.answer = QMessageBox.Yes
+    dlg.table.selectRow(0)
+    s.backend.down = True
+    dlg.revoke()
+    info = dialogs.kinds("information")[-1]
+    assert "неизвестно" in info and "НЕ подтверждено" in info and "удалено из системного" not in info
+    assert "неизвестно" in table_rows(dlg)[0][3]
+    s.backend.down = False
+    dlg.cleanup()
+    assert table_rows(dlg)[0][3] == "отозван"
+    dlg.close()
+    redaction.forget_secrets()
