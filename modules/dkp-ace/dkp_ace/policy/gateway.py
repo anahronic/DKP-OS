@@ -122,10 +122,11 @@ class PolicyGate:
                              "allow" if decision.allowed else "deny",
                              self._version, correlation_id)
         except Exception as exc:  # noqa: BLE001 — отказ аудита = отказ действия
-            return PolicyDecision(False,
-                                  f"Аудит недоступен — действие закрыто "
-                                  f"(fail-closed): {type(exc).__name__}",
-                                  policy_version=self._version)
+            # DKP OS (ACE-S01): исключение, а не возвращённое решение — вызывающие службы его не проверяют,
+            # и при сбое аудита действие выполнялось бы без журнала (fail-open)
+            raise Error(ErrorCode.POLICY_DENIED,
+                        f"Аудит недоступен — действие закрыто (fail-closed): {type(exc).__name__}",
+                        {"policy_version": self._version}) from None
         if not decision.allowed:
             raise Error(ErrorCode.POLICY_DENIED, decision.reason,
                         {"policy_version": self._version})
@@ -165,6 +166,40 @@ class PolicyGate:
         if deadline.tzinfo is None:
             deadline = deadline.replace(tzinfo=timezone.utc)
         return datetime.now(timezone.utc) <= deadline
+
+
+class HostPolicyGate(PolicyGate):
+    """DKP OS (ACE-C04): во встроенном режиме источник прав — Permission Manager хоста.
+
+    Разрешено, только если разрешают **и** локальная политика ACE (она может лишь сужать: запрещённые
+    операции, бюджеты), **и** хост (``services.permissions``: гранты, одобренные пользователем при включении
+    модуля). Нет порта прав — отказ: при недоступности Permission Manager чувствительные операции
+    блокируются."""
+
+    host_permissions: object = None
+
+    @classmethod
+    def for_host(cls, audit: PolicyAuditSink, host_permissions) -> "HostPolicyGate":
+        gate = cls.from_default(audit)
+        gate.host_permissions = host_permissions
+        return gate
+
+    def check(self, principal: str, operation: str, resource: str) -> PolicyDecision:
+        local = super().check(principal, operation, resource)
+        if not local.allowed:
+            return local
+        if self.host_permissions is None:
+            return PolicyDecision(False, "Permission Manager хоста недоступен — действие закрыто",
+                                  policy_version=self._version)
+        try:
+            host = self.host_permissions.check(operation, resource)
+        except Exception as exc:  # noqa: BLE001 — сбой проверки = отказ
+            return PolicyDecision(False, f"проверка прав хоста не удалась: {type(exc).__name__}",
+                                  policy_version=self._version)
+        if not host.allowed:
+            return PolicyDecision(False, f"хост: {host.reason}", policy_version=self._version)
+        return PolicyDecision(True, f"разрешено хостом ({host.grant_id}) и политикой ACE",
+                              grant_id=str(host.grant_id or ""), policy_version=self._version)
 
 
 class NullAuditSink(PolicyAuditSink):

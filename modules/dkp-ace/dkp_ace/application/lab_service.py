@@ -61,9 +61,9 @@ ANALYSIS_MIN_MEASURABLE_TERMS = 1    # измеримый критерий в п
 class LabService:
     def __init__(self, ctx):
         self._ctx = ctx
+        # DKP OS: рабочая копия модуля — modules/dkp-ace/{dkp_ace, lab_candidates} (без каталога src/)
         self._candidates_dir = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.dirname(
-                os.path.dirname(os.path.abspath(__file__))))),
+            os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
             "lab_candidates")
 
     # -- реестр кандидатов ----------------------------------------------------------

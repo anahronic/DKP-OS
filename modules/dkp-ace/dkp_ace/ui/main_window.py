@@ -53,15 +53,19 @@ SCREEN_FACTORIES = {
 class ACEWindow(QWidget):
     """Встраиваемое окно ACE: те же сервисы, что в CLI и API."""
 
-    def __init__(self, services: Services, parent: Optional[QWidget] = None):
+    def __init__(self, services: Services, parent: Optional[QWidget] = None, *, language: Optional[str] = None,
+                 host_theme: bool = False):
         super().__init__(parent)
         self._svc = services
         self.setObjectName("dkp_ace_root")
 
-        language = services.ctx.storage.setting_get("language", "ru")
+        # DKP OS (ACE-U01): во встроенном режиме — язык хоста и тема хоста (своя таблица стилей не ставится)
+        language = language or services.ctx.storage.setting_get("language", "ru")
         set_language(language)
-        theme = services.ctx.storage.setting_get("theme", "light")
-        apply_theme(self, theme)
+        self._host_theme = host_theme
+        if not host_theme:
+            theme = services.ctx.storage.setting_get("theme", "light")
+            apply_theme(self, theme)
 
         root = QHBoxLayout(self)
         self._nav = QListWidget()
@@ -78,8 +82,8 @@ class ACEWindow(QWidget):
         for screen_id, key in NAV_ITEMS:
             if screen_id == "settings":
                 screen = SettingsScreen(services,
-                                        on_theme_change=lambda t: apply_theme(
-                                            self, t))
+                                        on_theme_change=lambda t: None if self._host_theme
+                                        else apply_theme(self, t))   # DKP OS: тема хоста
             else:
                 factory = SCREEN_FACTORIES[screen_id]
                 screen = factory(services)
@@ -117,8 +121,5 @@ class ACEWindow(QWidget):
 
 def create_embedded_widget(host, parent: Optional[QWidget] = None):
     """Фабрика для хоста (dkp-plugin.json → adapters.host_embedded)."""
-    from dkp_ace.adapters.host_embedded import EmbeddedHostAdapter
-    from dkp_ace.application.context import build_services
-    adapter = EmbeddedHostAdapter(host)
-    services = build_services(embedded=adapter)
-    return ACEWindow(services, parent=parent)
+    from dkp_ace.adapters.host_embedded import create_embedded_widget as factory
+    return factory(host, parent)

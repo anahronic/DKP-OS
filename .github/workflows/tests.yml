@@ -49,6 +49,10 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt -c constraints.txt
 
+      - name: Optional learning engine (torch CPU) for DKP-ACE
+        # нейротренер DKP-ACE (S-25 §6.4); без torch обучение отключено, тесты требуют его в CI
+        run: python -m pip install -r requirements-learning.txt --index-url https://download.pytorch.org/whl/cpu
+
       - name: Run tests (без сетевых)
         # успех = код pytest 0 + отчёт без failures/errors/xpassed/пропусков (DKP-INFRA-005)
         run: python tools/verify.py tests --scope ci --junit test-results.xml

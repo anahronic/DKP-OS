@@ -127,7 +127,8 @@ def _build_embedded_context(adapter) -> AppContext:
     data_dir = host.storage.data_dir("ace")
     # host storage может быть файловым; ACE использует свой файл БД
     storage = Storage(os.path.join(data_dir, "ace.sqlite"))
-    gate = PolicyGate.from_default(host_audit_sink(host))
+    from dkp_ace.policy.gateway import HostPolicyGate
+    gate = HostPolicyGate.for_host(host_audit_sink(host), getattr(host, "permissions", None))   # ACE-C04
     bus = global_event_bus()
     return AppContext(data_dir, storage, bus, gate, host,
                       HardwareMonitor())
@@ -143,11 +144,11 @@ def host_audit_sink(host):
     class HostAuditSink(PolicyAuditSink):
         def write(self, actor, operation, resource, decision,
                   policy_version="", correlation_id="") -> None:
-            audit.append(AuditRecord(
-                id=uuid4_hex(), ts=to_iso(utc_now()), actor=actor,
-                operation=operation, resource=resource, decision=decision,
-                policy_version=policy_version,
-                correlation_id=correlation_id))
+            # DKP OS (ACE-C03): audit.record хоста; актора ставит хост (подмена невозможна)
+            if audit is None:
+                raise RuntimeError("служба аудита хоста не выдана")
+            audit.record(operation, resource, decision, policy_version=policy_version,
+                         correlation_id=correlation_id, ace_actor=actor)
 
     return HostAuditSink()
 

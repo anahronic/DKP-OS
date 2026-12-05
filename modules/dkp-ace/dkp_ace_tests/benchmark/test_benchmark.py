@@ -26,7 +26,8 @@ class TestBenchmarkRunnerV2:
         import os
         if not (os.path.isfile("/tmp/llamabuild/build/bin/llama-server")
                 and os.path.isfile("/tmp/ace_model.gguf")):
-            pytest.skip("llama-server/модель недоступны в этой среде")
+            pytest.skip("PLATFORM: llama-server и модель недоступны в этой среде (аппаратная и модельная возможность; "
+                        "испытание — на целевой машине владельца)")
         from dkp_ace.application import Services, build_context
         ctx = build_context()
         svc = Services(ctx)
@@ -53,6 +54,7 @@ class TestBenchmarkRunnerV2:
         assert result["status"] == "BLOCKED"
 
     def test_e3_neural_measured(self, services):
+        pytest.importorskip("torch")   # DKP OS: нейротренер — необязательная зависимость (torch)
         """Реальный нейротренер: улучшение новой задачи и измеренное
         забывание старой; тексты выборок не идентичны (разные числа)."""
         result = run_experiment("e3", services)

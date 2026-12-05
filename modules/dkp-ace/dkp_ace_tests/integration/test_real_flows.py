@@ -171,7 +171,7 @@ class TestLearningIntegration:
     """AT-06: реальное обучение адаптера с фактическими метриками."""
 
     def test_train_adapter_improves_holdout(self, services):
-        from tests.conftest import CORPUS_TEXTS
+        from dkp_ace_tests.conftest import CORPUS_TEXTS
         dataset = services.learning.register_dataset("corpus",
                                                      CORPUS_TEXTS)
         adapter = services.learning.train_ngram_adapter(dataset.dataset_id)
@@ -179,7 +179,7 @@ class TestLearningIntegration:
         assert adapter.enabled is False   # никогда автоматически
 
     def test_enable_disable_adapter(self, services):
-        from tests.conftest import CORPUS_TEXTS
+        from dkp_ace_tests.conftest import CORPUS_TEXTS
         dataset = services.learning.register_dataset("corpus2",
                                                       CORPUS_TEXTS)
         adapter = services.learning.train_ngram_adapter(dataset.dataset_id)
@@ -189,7 +189,7 @@ class TestLearningIntegration:
         assert disabled >= 1
 
     def test_dataset_split_no_leakage(self, services):
-        from tests.conftest import CORPUS_TEXTS
+        from dkp_ace_tests.conftest import CORPUS_TEXTS
         dataset = services.learning.register_dataset("split",
                                                       CORPUS_TEXTS,
                                                       holdout_ratio=0.25)
@@ -199,6 +199,7 @@ class TestLearningIntegration:
         assert len(splits["holdout"]) >= 1
 
     def test_lora_status_and_activation_gate(self, services):
+        pytest.importorskip("torch")   # DKP OS: нейротренер — необязательная зависимость (torch)
         """v0.2.0: настоящий тренер доступен (torch CPU); включение
         адаптера — только человек; train_lora перенаправляет на
         train_neural_* (никакой автоактивации)."""

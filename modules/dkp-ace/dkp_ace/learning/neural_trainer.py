@@ -229,7 +229,8 @@ class CompactLM:
         if not os.path.isfile(path):
             raise Error(ErrorCode.MODEL_NOT_FOUND,
                         f"Базовая модель не найдена: {path}")
-        data = torch.load(path, weights_only=False)
+        # DKP OS: weights_only=True — без pickle с произвольным кодом (файл может прийти извне)
+        data = torch.load(path, weights_only=True)
         config = TrainConfig(**data["config"])
         tokenizer = Tokenizer.load(path + ".tok.json")
         model = cls(config, data["vocab_size"])
@@ -595,7 +596,10 @@ def train_lora(base: CompactLM, tokenizer: Tokenizer,
 def qlora_status() -> dict:
     """Честный статус QLoRA: требует CUDA-сборку torch (квантованная
     база); на CPU-only — BLOCKED с причиной (не «почти работает»)."""
-    torch = _require_torch()
+    try:
+        torch = _require_torch()
+    except Error as exc:      # DKP OS: без torch — честный статус, а не исключение в интерфейсе
+        return {"available": False, "backend": "none", "reason": str(exc)}
     cuda_available = torch.cuda.is_available()
     status = {
         "available": cuda_available,

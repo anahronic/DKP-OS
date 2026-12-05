@@ -1,0 +1,4 @@
+# Необязательный нейротренер DKP-ACE (Learning Engine, LoRA; S-25 §6.4). Без него ACE работает, обучение
+# нейросетевых адаптеров честно отключено. Сборка только для CPU (без CUDA), лицензия BSD-3-Clause.
+# Установка: pip install -r requirements-learning.txt --index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0

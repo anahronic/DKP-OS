@@ -18,8 +18,8 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("uvicorn")
 
-# DKP-CE v0.2.0 (соседний проект, только чтение — не изменяется)
-CE_SRC = Path("/home/z/my-project/dkp_ce/src")
+# DKP-CE — соседняя рабочая копия модуля в DKP OS (modules/dkp-ce), только чтение
+CE_SRC = Path(__file__).resolve().parents[3] / "dkp-ce"
 if not (CE_SRC / "dkp_ce" / "adapters" / "ace.py").exists():
     pytest.skip("DKP-CE v0.2.0 недоступен для interop-теста",
                 allow_module_level=True)
@@ -27,14 +27,14 @@ sys.path.insert(0, str(CE_SRC))
 
 from dkp_ce.adapters.ace import HTTPACEProvider  # noqa: E402
 
-from tests.conftest import CORPUS_TEXTS  # noqa: E402
+from dkp_ace_tests.conftest import CORPUS_TEXTS  # noqa: E402
 
 
 @pytest.fixture()
 def live_server(trained_services):
     from dkp_ace.api.server import create_app
     import uvicorn
-    app = create_app(trained_services, token="interop-token-1",
+    app = create_app(trained_services, token="interop-token-1",  # dkp-scan: allow — тестовое значение, не секрет
                      bind_note=False)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -70,7 +70,7 @@ class TestCEInterop:
 
     def test_capabilities_and_submit_and_result(self, trained_services,
                                                 live_server):
-        provider = HTTPACEProvider(live_server, token="interop-token-1",
+        provider = HTTPACEProvider(live_server, token="interop-token-1",  # dkp-scan: allow — тестовое значение, не секрет
                                    timeout_seconds=10)
         caps = provider.capabilities()
         assert caps["available"] is True
@@ -97,7 +97,7 @@ class TestCEInterop:
         assert "применение" in result.provenance.get("note", "")
 
     def test_all_seven_job_types_routed(self, trained_services, live_server):
-        provider = HTTPACEProvider(live_server, token="interop-token-1",
+        provider = HTTPACEProvider(live_server, token="interop-token-1",  # dkp-scan: allow — тестовое значение, не секрет
                                    timeout_seconds=10)
         from dkp_ce.ports import ACEJobRequest
         routed = []
@@ -124,7 +124,7 @@ class TestCEInterop:
     def test_candidate_skill_without_consent_rejected(self,
                                                       trained_services,
                                                       live_server):
-        provider = HTTPACEProvider(live_server, token="interop-token-1",
+        provider = HTTPACEProvider(live_server, token="interop-token-1",  # dkp-scan: allow — тестовое значение, не секрет
                                    timeout_seconds=10)
         from dkp_ce.ports import ACEJobRequest
         request = ACEJobRequest(
@@ -136,7 +136,7 @@ class TestCEInterop:
         assert status.status == "rejected"
 
     def test_cancel(self, trained_services, live_server):
-        provider = HTTPACEProvider(live_server, token="interop-token-1",
+        provider = HTTPACEProvider(live_server, token="interop-token-1",  # dkp-scan: allow — тестовое значение, не секрет
                                    timeout_seconds=10)
         from dkp_ce.ports import ACEJobRequest
         request = ACEJobRequest(
@@ -150,7 +150,7 @@ class TestCEInterop:
 
     def test_unknown_job(self, trained_services, live_server):
         """Незнакомое задание — честная ошибка клиента CE."""
-        provider = HTTPACEProvider(live_server, token="interop-token-1",
+        provider = HTTPACEProvider(live_server, token="interop-token-1",  # dkp-scan: allow — тестовое значение, не секрет
                                    timeout_seconds=10)
         from dkp_ce.ports import ACEJobRequest
         from dkp_ce.domain.errors import Error

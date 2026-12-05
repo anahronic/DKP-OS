@@ -102,12 +102,26 @@ class TestFailClosed:
         assert err.value.code == ErrorCode.POLICY_DENIED
 
     def test_failing_audit_denies_allowed_operation(self):
+        # DKP OS (ACE-S01): отказ аудита — исключение. Прежде authorize() возвращал решение «запрещено»,
+        # а службы ACE его не проверяли — действие выполнялось без записи в журнал (fail-open)
         gate = PolicyGate.from_file(DEFAULT_POLICY_PATH, FailingAudit())
-        decision = gate.authorize("user", "memory.read", "*")
-        # разрешающее решение НЕ выдано при отказе аудита
-        assert not decision.allowed
-        assert "fail-closed" in decision.reason
+        with pytest.raises(Error) as err:
+            gate.authorize("user", "memory.read", "*")
+        assert err.value.code == ErrorCode.POLICY_DENIED and "fail-closed" in str(err.value)
 
     def test_null_audit_sink_fails_closed(self):
         gate = PolicyGate.from_file(DEFAULT_POLICY_PATH, NullAuditSink())
-        assert not gate.authorize("user", "memory.read", "*").allowed
+        with pytest.raises(Error):
+            gate.authorize("user", "memory.read", "*")
+
+    def test_service_action_is_not_performed_when_audit_fails(self, profile):
+        """ACE-S01 на уровне служб: при отказе аудита запись в память не выполняется."""
+        from dkp_ace.application import Services, build_context
+        svc = Services(build_context(str(profile)))
+        space = svc.ctx.user_space
+        before = len(svc.memory.list_records(space))
+        svc.ctx.gate.audit = FailingAudit()
+        with pytest.raises(Error):
+            svc.memory.observe(space, "должно не записаться")
+        svc.ctx.gate.audit = ListAudit()
+        assert len(svc.memory.list_records(space)) == before

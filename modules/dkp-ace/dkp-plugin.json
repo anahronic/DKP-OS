@@ -1,0 +1,67 @@
+{
+  "id": "dkp-ace",
+  "name": "DKP Adaptive Compute Engine",
+  "version": "0.2.0+dkp1",
+  "license": "AGPL-3.0-or-later",
+  "description": "Локальная вычислительная и обучающаяся среда: инференс, память, сон, навыки, эксперименты (исходная реализация Z.ai, доработка и интеграция — DKP OS)",
+  "requires": {
+    "python": ">=3.12",
+    "dkp_api": {
+      "commands": ">=1.0,<2",
+      "events": ">=1.1,<2",
+      "storage": ">=1.0,<2",
+      "audit": ">=1.0,<2",
+      "permissions": ">=1.0,<2"
+    }
+  },
+  "optional": {
+    "tasks": ">=1.0,<2",
+    "sandbox": ">=1.0,<2",
+    "identity": ">=1.0,<2",
+    "ui": ">=1.0,<2"
+  },
+  "entry": "dkp_ace.adapters.host_embedded:activate",
+  "entry_widget": "dkp_ace.adapters.host_embedded:create_embedded_widget",
+  "namespaces": {
+    "commands": "ace",
+    "events": "ace",
+    "data": "ace"
+  },
+  "permissions": [
+    "command.read",
+    "command.exec",
+    "inference.generate",
+    "models.register",
+    "models.remove",
+    "memory.read",
+    "memory.write",
+    "memory.delete",
+    "memory.export",
+    "skills.read",
+    "skills.import",
+    "skills.export",
+    "skills.revoke",
+    "sleep.start",
+    "sleep.cancel",
+    "learning.train",
+    "learning.evaluate",
+    "lab.run",
+    "lab.report",
+    "jobs.submit",
+    "jobs.cancel",
+    "jobs.stop_all",
+    "settings.read",
+    "settings.write",
+    "data.export",
+    "data.restore",
+    "audit.read_local",
+    "benchmark.run",
+    "backend.health",
+    "backend.start",
+    "backend.stop",
+    "net.connect:127.0.0.1",
+    "sandbox.run:isolated"
+  ],
+  "isolation": "in-process-ui",
+  "default_enabled": false
+}

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT / "src"))
+sys.path.insert(0, str(PROJECT_ROOT))   # DKP OS: пакет dkp_ace — в корне рабочей копии модуля
 sys.path.insert(0, str(PROJECT_ROOT / "lab_candidates"))
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

@@ -274,6 +274,12 @@ def build_host_services(manifest: dict, *, registry=None, bus=None, storage=None
         svc["storage"] = storage.scoped(ns["data"])
     if allowed("permissions") and permissions is not None:
         svc["permissions"] = permissions.scoped(principal)
+        # одобренные пользователем права манифеста — гранты модуля (``операция.действие[:ресурс]``; без ресурса —
+        # любой ресурс этой операции в пространстве модуля). Отзываются в PluginHandle.deactivate()
+        for perm in approved:
+            op, _, res = perm.partition(":")
+            permissions.grant(principal, [op], [res or "*"], confirm=False, issued_by="user",
+                              note=f"одобрено при включении модуля {mid}")
     if allowed("audit") and audit is not None:
         svc["audit"] = ScopedAudit(audit, principal)
     if allowed("tasks") and tasks is not None:

@@ -31,7 +31,7 @@ def load_schema(name: str) -> dict:
 def trained(tmp_path_factory):
     """Сервисы с обученным движком (модульные, для скорости)."""
     from dkp_ace.application import Services, build_context
-    from tests.conftest import CORPUS_TEXTS
+    from dkp_ace_tests.conftest import CORPUS_TEXTS
     profile_dir = tmp_path_factory.mktemp("contract_profile")
     ctx = build_context(str(profile_dir))
     svc = Services(ctx)
@@ -42,9 +42,10 @@ def trained(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def app(trained):
+    pytest.importorskip("fastapi")   # DKP OS: HTTP-адаптер — необязательная зависимость
     from fastapi.testclient import TestClient
     from dkp_ace.api.server import create_app
-    application = create_app(trained, token="contract-token",
+    application = create_app(trained, token="contract-token",  # dkp-scan: allow — тестовое значение, не секрет
                              bind_note=False)
     return TestClient(application)
 

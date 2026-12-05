@@ -99,7 +99,7 @@ class _FakeProc:
 @pytest.fixture(scope="module")
 def stub_server():
     server = ThreadingHTTPServer(("127.0.0.1", 0), _StubColibriHandler)
-    server.api_key = "stub-colibri-key"
+    server.api_key = "stub-colibri-key"  # dkp-scan: allow — тестовое значение, не секрет
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield server
@@ -198,7 +198,7 @@ class TestModelDiscovery:
         (tmp_path / "glm52_i4" / "model.safetensors").write_bytes(
             b"x" * (2 << 20))
         (tmp_path / "partial").mkdir()
-        (tmp_path / "partial" / "notes.txt").write_text("частичная")
+        (tmp_path / "partial" / "notes.txt").write_text("частичная", encoding="utf-8")
         models = discover_models(str(tmp_path))
         by_name = {m["name"]: m for m in models}
         assert by_name["glm52_i4"]["status"] == "installed"

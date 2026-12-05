@@ -30,5 +30,22 @@
 
 ## Изменения DKP OS
 
-Все правки относительно поставщика видны в истории Git (`git log -- modules/dkp-ace`). Сводка — ниже, по мере
-доработки.
+Все правки относительно поставщика видны в истории Git (`git log -- modules/dkp-ace`). Сводка:
+
+| № | Что | Где | Почему |
+|---|-----|-----|--------|
+| 1 | `require("commands", "1.0")` вместо диапазона | `adapters/host_embedded.py` | ACE-C01: активация обрывалась |
+| 2 | `global_event_bus()` вместо обращения к функции | `adapters/host_embedded.py` | ACE-C02: активация обрывалась |
+| 3 | отказ аудита — исключение `POLICY_DENIED` | `policy/gateway.py` | ACE-S01: действие выполнялось без журнала (fail-open) |
+| 4 | аудит через `audit.record` хоста | `application/context.py` | ACE-C03: `append` у хоста нет, актора ставит хост |
+| 5 | `HostPolicyGate`: разрешено только если разрешают и хост, и политика ACE | `policy/gateway.py`, `application/context.py` | ACE-C04: ACE выдавал права сам себе |
+| 6 | события без `source` | `adapters/host_embedded.py` | ACE-C05: события молча терялись |
+| 7 | команды — тип `Command` хоста; `ace.status`, `ace.stop_all` | `adapters/host_embedded.py` | ACE-C06: команды не регистрировались |
+| 8 | манифест DKP OS `dkp-plugin.json` (права в формате хоста) | корень модуля | ACE-C07 |
+| 9 | окно: службы активированного модуля, язык и тема хоста; исправлен `NameError` фабрики | `adapters/host_embedded.py`, `ui/main_window.py` | ACE-U01; встроенное окно не открывалось |
+| 10 | `torch.load(..., weights_only=True)` | `learning/neural_trainer.py` | загрузка контрольной точки не исполняет код (pickle) |
+| 11 | статус QLoRA без torch — честное «недоступно» | `learning/neural_trainer.py` | экран обучения падал без torch |
+| 12 | каталог лаборатории без `src/` | `application/lab_service.py` | раскладка рабочей копии |
+| 13 | тесты: импорт `dkp_ace_tests.conftest`, кодировка UTF-8, пропуск без необязательных пакетов, путь к DKP-CE, llama-server — пропуск `PLATFORM:`, проверка fail-closed на уровне служб | `dkp_ace_tests/` | общий прогон DKP OS, Windows |
+
+Зависимости: `psutil`, `numpy` (у поставщика не была указана, хотя используется), `fastapi`/`uvicorn` (HTTP-адаптер), необязательный `torch` (CPU, `requirements-learning.txt`).

@@ -35,6 +35,16 @@
 | debugpy (Microsoft) | 1.8.22 | MIT; вложенный **pydevd — EPL-1.0** (несовместима с GPL при связывании) | **только отдельный процесс** (адаптер отладки `python -m debugpy.adapter`, ADR-0013, D-060); в процесс DKP OS не импортируется — проверяется тестом `test_debugpy_is_never_imported_into_dkp_os`; pydevd загружается в процесс отлаживаемой программы пользователя | да как агрегат (GPLv3 §5); текст EPL-1.0 и указание на исходный код — `ThirdPartyNotices.txt` пакета | да |
 | Claude Code CLI (Anthropic) | ставит пользователь | проприетарная (условия Anthropic) | отдельный процесс (ADR-0015); **не распространяется** проектом | — (агрегат не образуется: не поставляется) | — |
 | Codex CLI (OpenAI) | ставит пользователь | Apache-2.0 | отдельный процесс; не распространяется проектом | да | да |
+| psutil | 7.2.2 | BSD-3-Clause | импорт (DKP-ACE: оборудование и ресурсы, 2O) | да | да |
+| numpy | 2.5.5 | BSD-3-Clause (вложенные: 0BSD, MIT, Zlib, CC0-1.0) | импорт (DKP-ACE: локальные эмбеддинги памяти, 2O) | да | да |
+| fastapi | 0.165.2 | MIT | импорт (HTTP-интерфейсы DKP-ACE и DKP Court, 2O–2Q) | да | да |
+| uvicorn | 0.55.0 | BSD-3-Clause | импорт (локальный сервер DKP Court, только loopback, 2Q) | да | да |
+| pydantic, pydantic-core | 2.14.4 / 2.50.5 | MIT | импорт (схемы FastAPI, DKP Court) | да | да |
+| Транзитивные FastAPI: starlette, anyio, h11, annotated-types, annotated-doc, typing-inspection | — | BSD-3-Clause / MIT | импорт | да | да |
+| opentelemetry-api | 1.46.1 | Apache-2.0 | транзитивная зависимость fastapi | да (Apache-2.0 → GPLv3 односторонне) | да |
+| httpx, httpcore | 0.29.0 / 1.0.9 | BSD-3-Clause | только тесты (TestClient FastAPI) | да | да |
+| jsonschema, jsonschema-specifications, referencing, rpds-py | 4.26.0 / 2025.9.1 / 0.37.0 / 2026.9.1 | MIT | только тесты (проверка схем протоколов DKP-ACE и DKP-CE) | да | да |
+| torch (PyTorch, сборка CPU) | 2.15.0 | BSD-3-Clause (вложенные: Apache-2.0, Apache-2.0 WITH LLVM-exception, BSD-2-Clause, BSL-1.0, MIT и др.) | **необязательно** (`requirements-learning.txt`): нейротренер DKP-ACE (LoRA, 2O); без него обучение отключено | да | да |
 | bubblewrap (bwrap) | системный пакет | LGPL-2.0-or-later | отдельный процесс (песочница Linux, 2N, ADR-0018); ставит пользователь или дистрибутив, **не распространяется** проектом | да | да |
 | icacls, AppContainer API (Windows) | компонент Windows | лицензия Windows | системная программа и API ОС (песочница Windows, 2N) | — (часть ОС) | — |
 | Pillow | 12.3.0 | MIT-CMU (HPND) | импорт | да | да |

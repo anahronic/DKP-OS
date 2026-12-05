@@ -60,10 +60,14 @@ class EmbeddedHostAdapter:
 
     def register_command(self, command_id: str, title: str, handler,
                          description: str = "", params: dict | None = None,
-                         category: str = "") -> None:
-        command = hs.Command(id=command_id, title=title, handler=handler,
-                             description=description,
-                             params=params or {}, category=category)
+                         category: str = "", permissions=("read",)) -> None:
+        """DKP OS (ACE-C06): команда — тип ``Command`` хоста (контракт 1), обработчик ``(ctx, params)``,
+        права из словаря хоста (read, write, exec, net, ui, dangerous)."""
+        from dkpreadeditor.core.commands import Command
+        from dkpreadeditor.core.schema import object_schema
+        command = Command(command_id, title, lambda ctx, p: handler(p or {}), description=description,
+                          params=params or object_schema({}), permissions=frozenset(permissions),
+                          category=category or "DKP-ACE")
         self._host.commands.register(command)
         self._registered_commands.append(command_id)
 
@@ -72,17 +76,18 @@ class EmbeddedHostAdapter:
         наружу — только идентификаторы и метаданные)."""
 
         def forward(event):
-            try:
+            try:   # DKP OS (ACE-C05): источник события ставит хост — параметра source нет
                 self._host.events.publish(event.name, event.data,
-                                          source="ace",
                                           correlation_id=event.correlation_id,
                                           schema=event.schema)
             except Exception:  # noqa: BLE001 — сбой моста не ломает шину
                 pass
 
+        if getattr(self._host, "events", None) is None:
+            return
         from dkp_ace.application.context import global_event_bus
-        self._unsubscribers.append(
-            global_event_bus.subscribe("ace.*", forward))
+        self._unsubscribers.append(            # DKP OS (ACE-C02): global_event_bus — функция
+            global_event_bus().subscribe("ace.*", forward))
 
     def _dispose(self) -> None:
         """Снятие: команды, подписки (контракт 14)."""
@@ -121,13 +126,39 @@ def activate(services: hs.HostServices) -> PluginHandle:
     """Точка входа плагина (dkp-plugin.json → entry). Никаких прав
     сверх хостовых; сбой активации не должен мешать хосту."""
     adapter = EmbeddedHostAdapter(services)
-    adapter.require("commands", ">=1.0,<2")
-    adapter.require("storage", ">=1.0,<2")
+    # DKP OS (ACE-C01): require() принимает минимальную версию; диапазоны проверяет хост по манифесту
+    adapter.require("commands", "1.0")
+    adapter.require("storage", "1.0")
     # отложенная сборка сервисов: application.build_services(adapter)
     from dkp_ace.application.context import build_services
     app_services = build_services(embedded=adapter)
     adapter._bridge_events()
+    adapter.register_command("ace.status", "Состояние DKP-ACE", lambda p: status(app_services),
+                             description="Ресурсы, модель, память, сон, задания DKP-ACE (без содержимого)")
+    adapter.register_command("ace.stop_all", "Остановить всю активность DKP-ACE",
+                             lambda p: app_services.stop_all("host"), permissions=("exec",),
+                             description="Задания, сон, переоценка ресурсов, локальные LLM-серверы")
+    _ACTIVE["services"] = app_services
     return PluginHandle(adapter, app_services)
+
+
+_ACTIVE: dict = {}
+
+
+def status(services) -> dict:
+    """Сводка состояния ACE для хоста и агентов: только метаданные, без содержимого памяти и диалогов."""
+    fields = {"engine": lambda: services.models.active_engine(),
+              "models": lambda: len(services.models.models()),
+              "resource_profile": lambda: services.resources.current_profile(),
+              "sleep_phase": lambda: str(getattr(services.sleep.phase(), "value", services.sleep.phase())),
+              "memory_index": lambda: services.memory.memory_index_status()}
+    out = {}
+    for key, fn in fields.items():
+        try:
+            out[key] = fn()
+        except Exception as exc:  # noqa: BLE001 — сводка не падает из-за одной службы
+            out[key] = f"недоступно: {type(exc).__name__}"
+    return out
 
 
 def create_embedded_widget(host: hs.HostServices,
@@ -138,6 +169,12 @@ def create_embedded_widget(host: hs.HostServices,
     event loop. Возврат — QWidget главного окна ACE.
     """
     from dkp_ace.ui.main_window import ACEWindow
-    adapter = EmbeddedHostAdapter(host)
-    services = build_services(embedded=adapter)
-    return ACEWindow(services, parent=parent)
+    # DKP OS: окно работает с уже активированными службами модуля (а не со вторым экземпляром); у поставщика
+    # здесь был NameError (build_services не импортирован) — встроенное окно не открывалось
+    services = _ACTIVE.get("services")
+    if services is None:
+        from dkp_ace.application.context import build_services
+        services = build_services(embedded=EmbeddedHostAdapter(host))
+    ui = getattr(host, "ui", None)
+    language = ui.locale() if ui is not None else None
+    return ACEWindow(services, parent=parent, language=language, host_theme=True)

@@ -24,7 +24,7 @@ def qapp():
 def window(qapp, profile):
     ctx = build_context()
     svc = Services(ctx)
-    from tests.conftest import CORPUS_TEXTS
+    from dkp_ace_tests.conftest import CORPUS_TEXTS
     svc.models.register_corpus(CORPUS_TEXTS)
     w = ACEWindow(svc)
     yield w, svc
