@@ -1,0 +1,53 @@
+{
+ "status": "OK",
+ "engine": "llamacpp",
+ "plans": [
+  {
+   "plan_threads": 1,
+   "applied": true,
+   "applied_by_boundary_reevaluation": false,
+   "pid": 3494,
+   "cmdline_proof": "/tmp/llamabuild/build/bin/llama-server -m /tmp/ace_model.gguf --host 127.0.0.1 --port 59173 -c 2048 -t 1 -ngl 0 ",
+   "flags_verified": true,
+   "tokens_per_s": 18.67,
+   "runs_tokens_per_s": [
+    10.4,
+    18.67,
+    19.48
+   ]
+  },
+  {
+   "plan_threads": 2,
+   "applied": false,
+   "applied_by_boundary_reevaluation": true,
+   "pid": 3509,
+   "cmdline_proof": "/tmp/llamabuild/build/bin/llama-server -m /tmp/ace_model.gguf --host 127.0.0.1 --port 35011 -c 2048 -t 2 -ngl 0 ",
+   "flags_verified": true,
+   "tokens_per_s": 19.24,
+   "runs_tokens_per_s": [
+    19.62,
+    19.24,
+    17.81
+   ]
+  }
+ ],
+ "flags_proven": true,
+ "runtime_requested_profile": "balanced",
+ "runtime_applied_plan": {
+  "engine": "llamacpp",
+  "device": "cpu",
+  "threads": 2,
+  "gpu_layers": 0,
+  "ctx_size": 2048,
+  "ram_budget_gb": 2.0,
+  "priority": "normal",
+  "reason": "applied by backend start",
+  "applied": true,
+  "applied_at": "",
+  "guards": {}
+ },
+ "note": "флаги движка доказаны аргументами процесса ОС; скорость различается между планами по факту",
+ "experiment": "E1",
+ "wall_seconds": 9.312,
+ "ts": "2026-12-02T23:01:33.371007Z"
+}

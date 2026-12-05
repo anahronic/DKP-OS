@@ -1,0 +1,36 @@
+{
+ "protocol": {
+  "facts": 50,
+  "conflicts": 20,
+  "queries": 50,
+  "isolation_projects": 1,
+  "engine": "ngram (одинаков во всех измерениях)"
+ },
+ "before_sleep": {
+  "queries": 50,
+  "recall_at_5": 0.66,
+  "false_facts": 0,
+  "median_latency_ms": 0.302,
+  "project_isolation_ok": true
+ },
+ "after_sleep": {
+  "queries": 50,
+  "recall_at_5": 0.66,
+  "false_facts": 0,
+  "median_latency_ms": 0.276,
+  "project_isolation_ok": true
+ },
+ "sleep_stats": {
+  "dedup_removed": 0,
+  "ttl_removed": 0,
+  "contradictions": 37,
+  "hypotheses": 0,
+  "reindexed": 71,
+  "status": "completed"
+ },
+ "memory_volume_records": 70,
+ "note": "Precision/recall — по известной синтетической истине; «ложный факт» — противоречивая запись в выдаче verified-поиска (по построению contradicted НЕ возвращается)",
+ "experiment": "E2",
+ "wall_seconds": 0.181,
+ "ts": "2026-12-02T20:25:48.782559Z"
+}

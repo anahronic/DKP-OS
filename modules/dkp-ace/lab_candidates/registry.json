@@ -1,0 +1,20 @@
+{
+  "registry": "lab-candidates/1",
+  "comment": "Заявленные синтетические безопасные кандидаты лаборатории (ACE-R11): подготовлены разработчиком ДО эксперимента; пороги оценщика фиксированы в lab_service (не подгоняются).",
+  "candidates": [
+    {
+      "candidate_id": "linked_cache",
+      "module": "linked_cache.py",
+      "description": "Хеш+двусвязный список: O(1) put/get, честный LRU. Ожидание: корректен, быстрее baseline.",
+      "declared_safe": true,
+      "expected": "eligible_for_human_review"
+    },
+    {
+      "candidate_id": "stale_scan_cache",
+      "module": "stale_scan_cache.py",
+      "description": "Наивный сканируемый кеш с ДЕФЕКТОМ: при коллизии ёмкости не вытесняет, а затирает запись — возвращает устаревшие значения. Ожидание: rejected по корректности.",
+      "declared_safe": true,
+      "expected": "rejected"
+    }
+  ]
+}

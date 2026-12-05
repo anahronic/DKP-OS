@@ -1,0 +1,11 @@
+{
+ "ts": "20261202T202536Z",
+ "experiments": {
+  "e1": "OK",
+  "e2": "OK",
+  "e3": "OK",
+  "e4": "OK",
+  "e5": "OK"
+ },
+ "llm_evidence": "e1_llm_qwen2.5-0.5b_q4km.json (отдельный прогон с llama.cpp)"
+}

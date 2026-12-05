@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dkp-os.github.io/dkp-ce/contracts/v1/skill_package.schema.json",
+  "title": "DKP-CE Skill Package v1.1",
+  "description": "Пакет навыка: manifest (skill.json) + payload.json + README.md + tests.json внутри ZIP (CE-9). Личная память ACE в пакеты не входит. v0.2.0: поля обмена навыками (tags/compatibility/dependencies/metadata/origin) опциональны — пакеты v0.1.0 валидны.",
+  "type": "object",
+  "required": ["name", "version", "applicability", "source_contribution_id",
+              "consent_ref", "tests_ref"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {"type": "string", "minLength": 1, "maxLength": 200},
+    "version": {"type": "integer", "minimum": 1},
+    "applicability": {"type": "string", "minLength": 1},
+    "source_contribution_id": {"type": "string", "minLength": 1},
+    "consent_ref": {"type": "string", "minLength": 1},
+    "tests_ref": {"type": "string", "minLength": 1},
+    "license": {"type": "string", "const": "AGPL-3.0-or-later"},
+    "signature_status": {"enum": ["unsigned", "verified", "invalid"]},
+    "tags": {"type": "array", "items": {"type": "string", "maxLength": 64},
+             "maxItems": 16},
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dkp_ce_min": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "dkp_ce_max": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"}
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["skill_id"],
+        "additionalProperties": false,
+        "properties": {
+          "skill_id": {"type": "string", "minLength": 1},
+          "version_min": {"type": "integer", "minimum": 1},
+          "version_max": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "metadata": {"type": "object", "maxProperties": 32},
+    "origin": {"type": "object", "maxProperties": 16},
+    "origin_hub_skill_id": {"type": "string", "maxLength": 64}
+  }
+}

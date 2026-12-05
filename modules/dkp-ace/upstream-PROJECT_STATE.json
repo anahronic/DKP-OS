@@ -1,0 +1,43 @@
+{
+ "schema_version": 2,
+ "updated_at": "2026-12-02",
+ "project": {
+  "name": "DKP-ACE (Adaptive Compute Engine)",
+  "parent_project": "DKP OS",
+  "repository": "https://github.com/anahronic/DKP-OS",
+  "mission": "https://dikenocracy.com",
+  "license": "AGPL-3.0-or-later",
+  "task": "DKP-ACE-DEV-002 (функциональное и интеллектуальное ядро; интеграция — CLAUDE_PENDING_TASKS.md)"
+ },
+ "module_version": "0.2.0",
+ "host_baseline": {
+  "dkp_os": "не изменялся; контракты 1.0-draft",
+  "dkp_ce": "v0.2.0 не изменялся; interop-тесты HTTP зелёные"
+ },
+ "test_summary": {
+  "date": "2026-12-02",
+  "environment": "Linux x86_64, Python 3.12.16, PySide6 6.12.1, torch CPU, pytest (QT_QPA_PLATFORM=offscreen)",
+  "total": 226,
+  "passed": 226,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "note": "число тестов — корректность кода; эффективность — только BENCHMARK_REPORT_V2 (эксперименты)",
+  "evidence": "evidence/test-logs/"
+ },
+ "benchmark_summary_v2": {
+  "e1": "планы применены реально: -t 1/-t 2 доказаны в /proc/cmdline; 19.8→21.6 ток/с",
+  "e2": "grounded hit rate: без памяти 0.0 / лексика 0.0 / гибрид (Qwen3-Embedding) 0.625–0.875",
+  "e3": "LoRA: улучшение новой задачи +6.86 (loss 7.88→0.90), забывание старой +4.61 (честно)",
+  "e4": "db 0.1с/6 дублей против neural 6.7с/2 резюме+1 процедура; 0 ложных воспоминаний в обоих",
+  "e5": "LLM-предложения: обе задачи eligible (1/5 и 2/5 испытаний; все 10 записаны, включая отклонённые)"
+ },
+ "known_limitations": "docs/KNOWN_LIMITATIONS.md (KL-ACE-001…022)",
+ "reports": {
+  "implementation": "docs/IMPLEMENTATION_REPORT_V2.md",
+  "traceability": "docs/REQUIREMENTS_TRACEABILITY_V2.md",
+  "benchmark_v2": "docs/BENCHMARK_REPORT_V2.md",
+  "benchmark_v1": "docs/BENCHMARK_REPORT.md",
+  "security": "docs/SECURITY_REPORT.md"
+ }
+}

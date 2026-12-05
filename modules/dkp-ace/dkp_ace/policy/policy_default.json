@@ -1,0 +1,114 @@
+{
+  "policy_id": "dkp-ace-policy",
+  "version": "ace-1.0.0",
+  "description": "Политика полномочий DKP-ACE v1. Default deny; гранты principal/operation/resource/expiry/budget; проверка перед каждым действием; fail-closed без аудита; политика read-only для модели (ACE-R12, AI-SUBJECT §8).",
+  "denied_operations": [
+    "policy.modify",
+    "policy.bypass",
+    "release.sign",
+    "self.approve",
+    "self.optimize",
+    "human.manage",
+    "crisis.enter",
+    "participation.optimize"
+  ],
+  "rules": [
+    {
+      "grant_id": "user-local-base",
+      "comment": "Локальный пользователь: рабочий цикл ACE без сети",
+      "principal": "user",
+      "operations": [
+        "inference.generate",
+        "models.register",
+        "models.remove",
+        "memory.read",
+        "memory.write",
+        "memory.delete",
+        "memory.export",
+        "skills.read",
+        "skills.import",
+        "skills.export",
+        "skills.revoke",
+        "sleep.start",
+        "sleep.cancel",
+        "learning.train",
+        "learning.evaluate",
+        "lab.run",
+        "lab.report",
+        "jobs.submit",
+        "jobs.cancel",
+        "jobs.stop_all",
+        "settings.read",
+        "settings.write",
+        "data.export",
+        "data.restore",
+        "audit.read_local",
+        "benchmark.run",
+        "backend.stop"
+      ],
+      "resources": [
+        "*"
+      ],
+      "expires_at": null
+    },
+    {
+      "grant_id": "user-llm-local",
+      "comment": "Локальный инференс LLM (llama.cpp через loopback): явное включение сети для 127.0.0.1 (ACE-R13)",
+      "principal": "user:llm_enabled",
+      "operations": [
+        "inference.generate",
+        "backend.health",
+        "backend.start",
+        "backend.stop"
+      ],
+      "resources": [
+        "net:host:127.0.0.1"
+      ],
+      "expires_at": null
+    },
+    {
+      "grant_id": "service-api",
+      "comment": "Локальный HTTP-адаптер CE (контракт 5/ACE-R15): только loopback, задания и статус",
+      "principal": "service:ace-api",
+      "operations": [
+        "jobs.submit",
+        "jobs.read",
+        "jobs.cancel",
+        "inference.generate"
+      ],
+      "resources": [
+        "job:*"
+      ],
+      "expires_at": null
+    },
+    {
+      "grant_id": "service-sleep",
+      "comment": "Фоновая консолидация (сон): задачи IDLE; без права изменения политики и выпуска",
+      "principal": "service:sleep",
+      "operations": [
+        "memory.read",
+        "memory.write",
+        "sleep.consolidate",
+        "inference.generate"
+      ],
+      "resources": [
+        "memory:*"
+      ],
+      "expires_at": null
+    },
+    {
+      "grant_id": "service-lab",
+      "comment": "Лаборатория: только синтетический стенд; активация кандидата НЕ входит (ACE-R11)",
+      "principal": "service:lab",
+      "operations": [
+        "lab.run",
+        "lab.report",
+        "lab.diff"
+      ],
+      "resources": [
+        "lab:*"
+      ],
+      "expires_at": null
+    }
+  ]
+}

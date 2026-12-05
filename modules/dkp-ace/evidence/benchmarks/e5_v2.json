@@ -1,0 +1,39 @@
+{
+ "status": "OK",
+ "engine": "llamacpp",
+ "results": [
+  {
+   "task_id": "task_slow_cache",
+   "decision": "rejected",
+   "evaluator": "fixed-evaluator-analysis/1 (independent)",
+   "summary": {
+    "trials": 5,
+    "eligible_trials": 0,
+    "rejected_trials": 5
+   },
+   "best_ground_truth_hits": 1,
+   "best_hypothesis": "The cache class has a performance problem.",
+   "patch_executed": false
+  },
+  {
+   "task_id": "task_resource_leak",
+   "decision": "eligible_for_human_review",
+   "evaluator": "fixed-evaluator-analysis/1 (independent)",
+   "summary": {
+    "trials": 5,
+    "eligible_trials": 1,
+    "rejected_trials": 4
+   },
+   "best_ground_truth_hits": 1,
+   "best_hypothesis": "The function `read_lines` leaks a system resource by reading too many lines.",
+   "patch_executed": false
+  }
+ ],
+ "eligible_tasks": 1,
+ "of": 2,
+ "evaluator_fixed": true,
+ "note": "все испытания сохранены; отрицательные результаты (rejected) — часть протокола; патчи — только текст",
+ "experiment": "E5",
+ "wall_seconds": 74.709,
+ "ts": "2026-12-02T23:03:48.381528Z"
+}

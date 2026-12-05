@@ -1,0 +1,33 @@
+{
+ "protocol": {
+  "sources": 4,
+  "documents": 32,
+  "split": "holdout по источникам (25%)",
+  "engine_was_empty_before": true
+ },
+ "adapter_metrics": {
+  "before": {
+   "train_perplexity": 335520577.6252,
+   "holdout_perplexity": 335520577.6252,
+   "replay_perplexity": null,
+   "tokens": 0,
+   "vocab": 0
+  },
+  "after": {
+   "train_perplexity": 2.2919,
+   "holdout_perplexity": 2.4997,
+   "replay_perplexity": null,
+   "tokens": 462,
+   "vocab": 47
+  },
+  "holdout_improvement": 335520575.1255,
+  "replay_forgetting": null,
+  "train_items": 24,
+  "holdout_items": 8
+ },
+ "replay_record_id": "98266de60693419ba26562bcbead3c42",
+ "note": "Все числа — фактические измерения perplexity; holdout_improvement может быть отрицательным (эффект обучения на n-грамм модели всегда положителен на in-domain данных, но фиксируется как измерено)",
+ "experiment": "E3",
+ "wall_seconds": 0.019,
+ "ts": "2026-12-02T20:25:48.927460Z"
+}
