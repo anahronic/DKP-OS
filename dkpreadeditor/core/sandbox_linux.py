@@ -141,7 +141,7 @@ def probe(backend):
             g.append("fs_isolation")
         if res.get("work_write") and not res.get("outside_write") and not os.path.exists(
                 os.path.join(private, "written-by-sandbox")):
-            g.append("fs_write_confined")
+            g += ["fs_write_protected", "fs_write_confined"]
         if not res.get("network"):
             g.append("no_network")
         if not res.get("secret_store_socket"):
@@ -151,5 +151,149 @@ def probe(backend):
         return Capability(backend.name, backend.level, "linux", True, "", tuple(g), notes)
     finally:
         srv.close()
+        shutil.rmtree(root, ignore_errors=True)
+        shutil.rmtree(private, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------- Landlock (уровень restricted-process)
+# Landlock (ядро Linux 5.13+) — непривилегированное ограничение доступа процесса к файлам: без пространств
+# имён и прав администратора. Уровень restricted-process: запись разрешена только в каталоги сеанса и в
+# устройства /dev (например, /dev/null); **чтение файлов пользователя и сеть не ограничиваются** (эти
+# гарантии не заявляются). Номера системных вызовов одинаковы на всех архитектурах.
+SYS_CREATE_RULESET, SYS_ADD_RULE, SYS_RESTRICT_SELF = 444, 445, 446
+_FS = {"WRITE_FILE": 1 << 1, "REMOVE_DIR": 1 << 4, "REMOVE_FILE": 1 << 5, "MAKE_CHAR": 1 << 6, "MAKE_DIR": 1 << 7,
+       "MAKE_REG": 1 << 8, "MAKE_SOCK": 1 << 9, "MAKE_FIFO": 1 << 10, "MAKE_BLOCK": 1 << 11, "MAKE_SYM": 1 << 12}
+_REFER, _TRUNCATE = 1 << 13, 1 << 14
+
+
+def landlock_abi() -> int:
+    """Версия ABI Landlock (0 — недоступен: старое ядро, Landlock не включён или не Linux)."""
+    if P.os_name() != "linux":
+        return 0
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.syscall.restype = ctypes.c_long
+        v = libc.syscall(SYS_CREATE_RULESET, None, ctypes.c_size_t(0), ctypes.c_uint32(1))  # ..._VERSION
+        return int(v) if v > 0 else 0
+    except Exception:
+        return 0
+
+
+def write_rights(abi: int) -> int:
+    rights = 0
+    for v in _FS.values():
+        rights |= v
+    if abi >= 2:
+        rights |= _REFER
+    if abi >= 3:
+        rights |= _TRUNCATE
+    return rights
+
+
+def landlock_preexec(write_dirs: list, abi: int):
+    """``preexec_fn``: в дочернем процессе до ``exec`` — ``PR_SET_NO_NEW_PRIVS`` и правила Landlock, по
+    которым писать можно только в ``write_dirs`` и ``/dev``. Ошибка — немедленный выход с кодом 126
+    (процесс без ограничений не запускается). Всё нужное готовится до ``fork``."""
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+    rights = write_rights(abi)
+
+    class RulesetAttr(ctypes.Structure):
+        _fields_ = [("handled_access_fs", ctypes.c_uint64)]
+
+    class PathBeneath(ctypes.Structure):
+        _pack_ = 1
+        _fields_ = [("allowed_access", ctypes.c_uint64), ("parent_fd", ctypes.c_int32)]
+
+    dirs = [os.path.realpath(str(d)) for d in write_dirs] + ["/dev"]
+    o_path = getattr(os, "O_PATH", 0o10000000)
+
+    def setup():
+        attr = RulesetAttr(rights)
+        fd = libc.syscall(SYS_CREATE_RULESET, ctypes.byref(attr), ctypes.c_size_t(ctypes.sizeof(attr)),
+                          ctypes.c_uint32(0))
+        if fd < 0:
+            os._exit(126)
+        for d in dirs:
+            allowed = rights if d != "/dev" else _FS["WRITE_FILE"] | (_TRUNCATE if abi >= 3 else 0)
+            try:
+                dfd = os.open(d, o_path | os.O_CLOEXEC)
+            except OSError:
+                os._exit(126)
+            rule = PathBeneath(allowed, dfd)
+            r = libc.syscall(SYS_ADD_RULE, ctypes.c_int(fd), ctypes.c_int(1), ctypes.byref(rule), ctypes.c_uint32(0))
+            os.close(dfd)
+            if r != 0:
+                os._exit(126)
+        if libc.prctl(38, 1, 0, 0, 0) != 0:          # PR_SET_NO_NEW_PRIVS
+            os._exit(126)
+        if libc.syscall(SYS_RESTRICT_SELF, ctypes.c_int(fd), ctypes.c_uint32(0)) != 0:
+            os._exit(126)
+        os.close(fd)
+    return setup
+
+
+LANDLOCK_PROBE = r"""
+import json, os, sys
+res = {}
+try:
+    open(os.path.join(os.path.dirname(sys.argv[1]), "written-by-sandbox"), "w").write("x"); res["outside_write"] = True
+except Exception:
+    res["outside_write"] = False
+try:
+    open("inside.txt", "w").write("ok"); res["work_write"] = True
+except Exception:
+    res["work_write"] = False
+try:
+    open(sys.argv[1]).read(); res["private_read"] = True
+except Exception:
+    res["private_read"] = False
+print(json.dumps(res))
+"""
+
+
+def probe_landlock(backend):
+    """Проверить Landlock на этой машине: запись вне каталога сеанса должна быть запрещена."""
+    from .sandbox import Capability
+    if P.os_name() != "linux":
+        return Capability(backend.name, backend.level, P.os_name(), False, "только Linux")
+    abi = landlock_abi()
+    if abi < 1:
+        return Capability(backend.name, backend.level, "linux", False,
+                          "Landlock недоступен (ядро старше 5.13 или Landlock не включён в LSM)")
+    import json
+    root = tempfile.mkdtemp(prefix="dkp-sbx-probe-")
+    private = tempfile.mkdtemp(prefix="dkp-sbx-private-")
+    try:
+        dirs = {n: os.path.join(root, n) for n in ("work", "home", "tmp")}
+        for d in dirs.values():
+            os.makedirs(d)
+        secret = os.path.join(private, "id_rsa")
+        with open(secret, "w") as f:
+            f.write("probe")
+        env = {"PATH": "/usr/bin:/bin", "HOME": dirs["home"], "TMPDIR": dirs["tmp"], "LANG": "C.UTF-8"}
+        try:
+            r = subprocess.run([sys.executable, "-I", "-S", "-c", LANDLOCK_PROBE, secret], capture_output=True,
+                               timeout=30, env=env, cwd=dirs["work"],
+                               preexec_fn=landlock_preexec(list(dirs.values()), abi))
+        except (OSError, subprocess.TimeoutExpired, subprocess.SubprocessError) as e:
+            return Capability(backend.name, backend.level, "linux", False, f"запуск с Landlock не удался: {e}")
+        if r.returncode != 0:
+            return Capability(backend.name, backend.level, "linux", False,
+                              f"запуск с Landlock не удался (код {r.returncode})")
+        try:
+            res = json.loads((r.stdout or b"").decode("utf-8", "replace").strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return Capability(backend.name, backend.level, "linux", False, "пробный запуск не дал результата")
+        g = ["time", "output", "clean_env", "tree_kill", "memory"]
+        if res.get("work_write") and not res.get("outside_write") and not os.path.exists(
+                os.path.join(private, "written-by-sandbox")):
+            g += ["fs_write_protected", "fs_write_confined"]
+        notes = {"landlock_abi": abi, "probe": res, "read": "чтение файлов пользователя не ограничивается",
+                 "network": "сеть не ограничивается"}
+        return Capability(backend.name, backend.level, "linux", True, "", tuple(g), notes)
+    finally:
         shutil.rmtree(root, ignore_errors=True)
         shutil.rmtree(private, ignore_errors=True)

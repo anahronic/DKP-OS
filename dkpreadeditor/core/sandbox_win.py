@@ -119,6 +119,17 @@ def _api():
     k32.CloseHandle.argtypes = (wt.HANDLE,)
     k32.AssignProcessToJobObject.argtypes = (wt.HANDLE, wt.HANDLE)
     k32.TerminateProcess.argtypes = (wt.HANDLE, wt.UINT)
+    k32.GetCurrentProcess.restype = wt.HANDLE
+    adv.OpenProcessToken.argtypes = (wt.HANDLE, wt.DWORD, ctypes.POINTER(wt.HANDLE))
+    adv.CreateRestrictedToken.argtypes = (wt.HANDLE, wt.DWORD, wt.DWORD, ctypes.c_void_p, wt.DWORD, ctypes.c_void_p,
+                                          wt.DWORD, ctypes.c_void_p, ctypes.POINTER(wt.HANDLE))
+    adv.ConvertStringSidToSidW.argtypes = (wt.LPCWSTR, ctypes.POINTER(PSID))
+    adv.GetLengthSid.argtypes = (PSID,)
+    adv.GetLengthSid.restype = wt.DWORD
+    adv.SetTokenInformation.argtypes = (wt.HANDLE, ctypes.c_int, ctypes.c_void_p, wt.DWORD)
+    adv.CreateProcessAsUserW.argtypes = (wt.HANDLE, wt.LPCWSTR, wt.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, wt.BOOL,
+                                         wt.DWORD, ctypes.c_void_p, wt.LPCWSTR, ctypes.POINTER(STARTUPINFOEXW),
+                                         ctypes.POINTER(PROCESS_INFORMATION))
     _API = dict(ctypes=ctypes, wt=wt, k32=k32, adv=adv, uenv=uenv, kb=kb, SID_AND_ATTRIBUTES=SID_AND_ATTRIBUTES,
                 SECURITY_CAPABILITIES=SECURITY_CAPABILITIES, STARTUPINFOEXW=STARTUPINFOEXW,
                 PROCESS_INFORMATION=PROCESS_INFORMATION, SECURITY_ATTRIBUTES=SECURITY_ATTRIBUTES)
@@ -243,6 +254,53 @@ def delete_profile(name: str) -> bool:
         return False
 
 
+# ---------------------------------------------------------------------- ограниченный токен (restricted-process)
+LOW_INTEGRITY_SID = "S-1-16-4096"
+
+
+def restricted_low_token():
+    """Первичный токен: копия токена пользователя без привилегий (``DISABLE_MAX_PRIVILEGE``), группы
+    администраторов — только для запрета (``LUA_TOKEN``), **низкий уровень целостности**. Такой процесс
+    не может изменять объекты обычного уровня (файлы и каталоги пользователя, реестр HKCU) — только то,
+    что помечено низким уровнем. Чтение файлов пользователя он не ограничивает. Закрыть — ``close_handle``."""
+    a = _api()
+    ctypes, wt, adv, k32 = a["ctypes"], a["wt"], a["adv"], a["k32"]
+    tok, restricted = wt.HANDLE(), wt.HANDLE()
+    # TOKEN_DUPLICATE | TOKEN_QUERY | TOKEN_ASSIGN_PRIMARY | TOKEN_ADJUST_DEFAULT
+    if not adv.OpenProcessToken(k32.GetCurrentProcess(), 0x0002 | 0x0008 | 0x0001 | 0x0080, ctypes.byref(tok)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        if not adv.CreateRestrictedToken(tok, 0x1 | 0x4, 0, None, 0, None, 0, None, ctypes.byref(restricted)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        k32.CloseHandle(tok)
+    sid = ctypes.c_void_p()
+    if not adv.ConvertStringSidToSidW(LOW_INTEGRITY_SID, ctypes.byref(sid)):
+        k32.CloseHandle(restricted)
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        label = a["SID_AND_ATTRIBUTES"](sid, 0x20)          # SE_GROUP_INTEGRITY
+        size = ctypes.sizeof(label) + adv.GetLengthSid(sid)
+        if not adv.SetTokenInformation(restricted, 25, ctypes.byref(label), size):   # TokenIntegrityLevel
+            k32.CloseHandle(restricted)
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        k32.LocalFree(sid)
+    return restricted.value
+
+
+def close_handle(h):
+    if h:
+        _api()["k32"].CloseHandle(h)
+
+
+def label_low(path: str) -> bool:
+    """Пометить каталог низким уровнем целостности (наследуемо): процесс restricted-process может писать сюда."""
+    r = subprocess.run([_icacls(), path, "/setintegritylevel", "(OI)(CI)L", "/Q"], capture_output=True, text=True,
+                       errors="replace", creationflags=P.popen_flags())
+    return r.returncode == 0
+
+
 # ---------------------------------------------------------------------- запуск процесса
 class WinSandboxProcess:
     """Процесс, запущенный ``spawn``: ожидание, завершение дерева (объект задания), вывод с ограничением."""
@@ -319,10 +377,11 @@ def _env_block(env: dict):
 
 
 def spawn(argv: list[str], *, cwd: str, env: dict, container: AppContainer | None, memory_mb=None, cpu_share=None,
-          processes=None, output_limit: int = 4_000_000) -> WinSandboxProcess:
-    """Запустить ``argv`` в AppContainer ``container`` (``None`` — без него, обычный процесс) с чистым
-    окружением ``env``, в объекте задания с пределами. Процесс создаётся приостановленным, помещается в
-    задание и только потом продолжается — все потомки тоже в задании."""
+          processes=None, output_limit: int = 4_000_000, token=None) -> WinSandboxProcess:
+    """Запустить ``argv`` в AppContainer ``container`` (``None`` — без него) или под первичным токеном ``token``
+    (ограниченный токен restricted-process) с чистым окружением ``env``, в объекте задания с пределами.
+    Процесс создаётся приостановленным, помещается в задание и только потом продолжается — все потомки
+    тоже в задании."""
     a = _api()
     ctypes, wt, k32 = a["ctypes"], a["wt"], a["k32"]
     job = P.win_job_create(memory_mb, cpu_share, processes=processes, ui_restrict=True)
@@ -370,8 +429,13 @@ def spawn(argv: list[str], *, cwd: str, env: dict, container: AppContainer | Non
             pi = a["PROCESS_INFORMATION"]()
             cmd = ctypes.create_unicode_buffer(subprocess.list2cmdline(argv))
             flags = 0x00080000 | 0x4 | 0x400 | 0x08000000  # EXTENDED_STARTUPINFO | SUSPENDED | UNICODE_ENV | NO_WINDOW
-            if not k32.CreateProcessW(None, cmd, None, None, True, flags, _env_block(env), cwd, ctypes.byref(si),
-                                      ctypes.byref(pi)):
+            if token is not None:
+                ok = a["adv"].CreateProcessAsUserW(token, None, cmd, None, None, True, flags, _env_block(env), cwd,
+                                                   ctypes.byref(si), ctypes.byref(pi))
+            else:
+                ok = k32.CreateProcessW(None, cmd, None, None, True, flags, _env_block(env), cwd, ctypes.byref(si),
+                                        ctypes.byref(pi))
+            if not ok:
                 raise ctypes.WinError(ctypes.get_last_error())
         finally:
             k32.DeleteProcThreadAttributeList(alist)

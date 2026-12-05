@@ -204,7 +204,8 @@ class ManagedProcess:
     @classmethod
     def start(cls, argv, *, cwd=None, env=None, stdin=None, stdout=None, stderr=None, budget=None,
               owner: str = "", title: str = "", ai: bool = False, low_priority: bool = False,
-              registry: ProcessRegistry | None = None, processes: int | None = None) -> "ManagedProcess":
+              registry: ProcessRegistry | None = None, processes: int | None = None,
+              preexec=None) -> "ManagedProcess":
         registry = registry if registry is not None else REGISTRY
         memory = getattr(budget, "memory_mb", None) if budget is not None else None
         cpu = getattr(budget, "cpu_share", None) if budget is not None else None
@@ -215,7 +216,15 @@ class ManagedProcess:
             kw["creationflags"] = P.popen_flags(suspended=job is not None, low_priority=low_priority or bool(cpu))
         else:
             kw["start_new_session"] = True
-            kw["preexec_fn"] = P.posix_child_setup(memory, nice=10 if (low_priority or cpu) else 0)
+            base = P.posix_child_setup(memory, nice=10 if (low_priority or cpu) else 0)
+            if preexec is None:
+                kw["preexec_fn"] = base
+            else:                       # дополнительные ограничения (например, Landlock песочницы) — после базовых
+                def chained(base=base, extra=preexec):
+                    if base is not None:
+                        base()
+                    extra()
+                kw["preexec_fn"] = chained
         try:
             popen = subprocess.Popen(argv, **kw)
         except OSError:

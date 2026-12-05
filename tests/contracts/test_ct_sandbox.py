@@ -41,13 +41,17 @@ def mgr(tmp_path, caps):
     m.stop_all("teardown")
 
 
-def need_isolated(m):
-    if m.levels()[S.ISOLATED]:
+def need_level(m, level):
+    if m.levels()[level]:
         return
-    reasons = "; ".join(f"{c.backend}: {c.reason}" for c in m.capabilities() if c.level == S.ISOLATED)
-    if S.ISOLATED in os.environ.get("DKP_REQUIRE_SANDBOX", ""):
-        pytest.fail(f"уровень isolated обязателен в этом окружении, но недоступен: {reasons}")
-    pytest.skip(f"PLATFORM: уровень isolated недоступен: {reasons}")
+    reasons = "; ".join(f"{c.backend}: {c.reason}" for c in m.capabilities() if c.level == level)
+    if level in os.environ.get("DKP_REQUIRE_SANDBOX", "").split():
+        pytest.fail(f"уровень {level} обязателен в этом окружении, но недоступен: {reasons}")
+    pytest.skip(f"PLATFORM: уровень {level} недоступен: {reasons}")
+
+
+def need_isolated(m):
+    need_level(m, S.ISOLATED)
 
 
 def iso(**kw):
@@ -336,3 +340,26 @@ def test_sbx_isolated_timeout_and_cleanup(mgr, tmp_path):
         assert name.startswith("DKPOS.Sandbox.")
         packages = Path(os.environ.get("LOCALAPPDATA", "")) / "Packages" / name.lower()
         assert not packages.exists()
+
+
+# ---------------------------------------------------------------------- уровень restricted-process
+def test_sbx_restricted_cannot_modify_user_files(mgr, tmp_path):
+    need_level(mgr, S.RESTRICTED)
+    victim = tmp_path / "user-doc.txt"
+    victim.write_text("original", encoding="utf-8")
+    code = ("import sys\nopen('inside.txt','w').write('ok')\n"
+            "try:\n open(sys.argv[1],'w').write('x');print('WROTE')\nexcept Exception:\n print('denied')")
+    prof = S.Profile("p", S.RESTRICTED, runtime=RUNTIME)
+    res = mgr.run(prof, py(code, victim), owner="t", outputs=("inside.txt",), output_dest=tmp_path / "res")
+    assert res.ok, res.stderr
+    assert "denied" in res.stdout and victim.read_text(encoding="utf-8") == "original"
+    assert (tmp_path / "res" / "inside.txt").read_text() == "ok"
+
+
+def test_sbx_restricted_does_not_claim_isolation(mgr):
+    need_level(mgr, S.RESTRICTED)
+    cap = next(c for c in mgr.capabilities() if c.level == S.RESTRICTED and c.available)
+    assert "fs_write_protected" in cap.guarantees
+    assert "fs_isolation" not in cap.guarantees and "no_network" not in cap.guarantees   # не заявляется
+    assert not mgr.plan(S.Profile("p", S.RESTRICTED, required=("fs_isolation",))).ok
+

@@ -110,7 +110,7 @@ def probe_appcontainer(backend):
             g.append("fs_isolation")
         if res.get("work_write") and not res.get("outside_write") and not os.path.exists(
                 os.path.join(private, "written-by-sandbox")):
-            g.append("fs_write_confined")
+            g += ["fs_write_protected", "fs_write_confined"]
         if not res.get("network"):
             g.append("no_network")
         if cred_written and not res.get("cred_read"):
@@ -124,5 +124,81 @@ def probe_appcontainer(backend):
         if ac is not None:
             ac.delete()
         P.win_cred_delete(cred)
+        shutil.rmtree(root, ignore_errors=True)
+        shutil.rmtree(private, ignore_errors=True)
+
+
+RESTRICTED_PROBE = r"""
+import json, os, sys
+res = {}
+try:
+    open(os.path.join(os.path.dirname(sys.argv[1]), "written-by-sandbox"), "w").write("x"); res["outside_write"] = True
+except Exception:
+    res["outside_write"] = False
+try:
+    open("inside.txt", "w").write("ok"); res["work_write"] = True
+except Exception:
+    res["work_write"] = False
+try:
+    open(sys.argv[1]).read(); res["private_read"] = True
+except Exception:
+    res["private_read"] = False
+print(json.dumps(res))
+"""
+
+
+def probe_restricted_win(backend):
+    """Ограниченный токен с низким уровнем целостности: запись в каталоги пользователя должна быть
+    запрещена, в помеченный каталог сеанса — разрешена. Чтение не ограничивается (не заявляется)."""
+    from . import sandbox_win as W
+    from .sandbox import Capability, python_runtime
+    if P.os_name() != "windows":
+        return Capability(backend.name, backend.level, P.os_name(), False, "только Windows")
+    root = tempfile.mkdtemp(prefix="dkp-sbx-probe-")
+    private = tempfile.mkdtemp(prefix="dkp-sbx-private-")
+    token = None
+    try:
+        dirs = {n: os.path.join(root, n) for n in ("work", "home", "tmp")}
+        for d in dirs.values():
+            os.makedirs(d)
+        if not W.label_low(root):
+            return Capability(backend.name, backend.level, "windows", False, "не удалось пометить каталог сеанса")
+        secret = os.path.join(private, "id_rsa")
+        with open(secret, "w") as f:
+            f.write("probe")
+        token = W.restricted_low_token()
+        sysroot = os.environ.get("SYSTEMROOT", r"C:\Windows")
+        env = {var: dirs["tmp"] if var in ("TEMP", "TMP", "TMPDIR") else dirs["home"] for var in P.HOME_ENV_VARS}
+        env.update(SYSTEMROOT=sysroot, PYTHONUTF8="1",
+                   PATH=os.pathsep.join([*python_runtime(), os.path.join(sysroot, "System32"), sysroot]))
+        proc = W.spawn([sys.executable, "-I", "-S", "-c", RESTRICTED_PROBE, secret], cwd=dirs["work"], env=env,
+                       container=None, token=token, memory_mb=512, processes=8)
+        try:
+            outcome = W.wait(proc, time.monotonic() + 60)
+            if outcome != "exited":
+                proc.kill_tree()
+            proc.finish()
+            code = proc.poll()
+            out = bytes(proc.out).decode("utf-8", "replace").strip()
+            err = bytes(proc.err).decode("utf-8", "replace").strip()
+        finally:
+            proc.close()
+        if outcome != "exited" or code != 0:
+            return Capability(backend.name, backend.level, "windows", False,
+                              f"пробный запуск с ограниченным токеном не удался ({outcome}, код {code}): {err[-300:]}")
+        try:
+            res = json.loads(out.splitlines()[-1])
+        except (ValueError, IndexError):
+            return Capability(backend.name, backend.level, "windows", False, "пробный запуск не дал результата")
+        g = ["time", "output", "clean_env", "tree_kill", "memory", "cpu", "processes"]
+        if res.get("work_write") and not res.get("outside_write") and not os.path.exists(
+                os.path.join(private, "written-by-sandbox")):
+            g.append("fs_write_protected")
+        notes = {"probe": res, "integrity": "низкий уровень целостности",
+                 "read": "чтение файлов пользователя не ограничивается", "network": "сеть не ограничивается"}
+        return Capability(backend.name, backend.level, "windows", True, "", tuple(g), notes)
+    finally:
+        if token:
+            W.close_handle(token)
         shutil.rmtree(root, ignore_errors=True)
         shutil.rmtree(private, ignore_errors=True)

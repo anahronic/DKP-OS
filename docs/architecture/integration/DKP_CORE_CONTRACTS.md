@@ -296,7 +296,7 @@ CT-AGT-004 недоступный поставщик даёт `unavailable`, н�
 **заявленными и проверенными** гарантиями. Не выбирает, что исполнять, — это решает вызывающий с
 разрешения пользователя.
 
-**Состояние DKP-OS:** PARTIAL, версия 1.0 (2N, S-25 §5, [ADR-0018](../adr/0018-sandbox-manager.md)) — `core/sandbox.py`: уровни `trusted-native`, `restricted-process`, `isolated`, `vm` (в коде — эти имена вместо `PROCESS`/`NAMESPACE`/`CONTAINER` ниже); реестр бэкендов, обнаружение возможностей с пробным запуском, политика без понижения уровня, запрошенные и обеспеченные пределы, сеансы, аудит, восстановление; isolated — AppContainer (Windows), bubblewrap (Linux); порт `HostServices.sandbox`. Restricted-process и VM пока недоступны (KL-041). Реализация CE не принимается (CE-F01…F04, F09). Тесты: `tests/contracts/test_ct_sandbox.py`.
+**Состояние DKP-OS:** PARTIAL, версия 1.0 (2N, S-25 §5, [ADR-0018](../adr/0018-sandbox-manager.md)) — `core/sandbox.py`: уровни `trusted-native`, `restricted-process`, `isolated`, `vm` (в коде — эти имена вместо `PROCESS`/`NAMESPACE`/`CONTAINER` ниже); реестр бэкендов, обнаружение возможностей с пробным запуском, политика без понижения уровня, запрошенные и обеспеченные пределы, сеансы, аудит, восстановление; isolated — AppContainer (Windows), bubblewrap (Linux); restricted-process — ограниченный токен с низким уровнем целостности (Windows), Landlock (Linux); порт `HostServices.sandbox`. VM пока недоступна (KL-041). Реализация CE не принимается (CE-F01…F04, F09). Тесты: `tests/contracts/test_ct_sandbox.py`.
 
 ```python
 class IsolationLevel(StrEnum):             # версия 1.0

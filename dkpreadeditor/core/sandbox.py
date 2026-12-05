@@ -64,6 +64,7 @@ GUARANTEES = {
     "cpu": "предел доли процессора",
     "processes": "предел числа процессов",
     "disk": "предел дискового пространства",
+    "fs_write_protected": "изменять файлы пользователя нельзя",
     "fs_write_confined": "запись только в каталог сеанса",
     "fs_isolation": "нет доступа к файлам пользователя (рабочие копии, Stable, домашний каталог)",
     "no_network": "сеть выключена (в том числе loopback)",
@@ -73,9 +74,11 @@ GUARANTEES = {
 # обязательные гарантии уровня (профиль может добавить свои)
 LEVEL_REQUIRED = {
     TRUSTED: ("time", "output", "clean_env", "tree_kill"),
-    RESTRICTED: ("time", "output", "clean_env", "tree_kill", "fs_write_confined"),
-    ISOLATED: ("time", "output", "clean_env", "tree_kill", "fs_write_confined", "fs_isolation", "no_secret_store"),
-    VM: ("time", "output", "clean_env", "tree_kill", "fs_write_confined", "fs_isolation", "no_secret_store"),
+    RESTRICTED: ("time", "output", "clean_env", "tree_kill", "fs_write_protected"),
+    ISOLATED: ("time", "output", "clean_env", "tree_kill", "fs_write_protected", "fs_write_confined", "fs_isolation",
+               "no_secret_store"),
+    VM: ("time", "output", "clean_env", "tree_kill", "fs_write_protected", "fs_write_confined", "fs_isolation",
+         "no_secret_store"),
 }
 LIMIT_GUARANTEE = {"wall_seconds": "time", "output_bytes": "output", "memory_mb": "memory", "cpu_share": "cpu",
                    "processes": "processes", "disk_mb": "disk"}
@@ -442,6 +445,78 @@ class BubblewrapBackend(Backend):
         return PipeProcess(managed, lim.output_bytes)
 
 
+class WinRestrictedBackend(Backend):
+    """Windows, restricted-process: ограниченный токен без привилегий и с низким уровнем целостности
+    (``sandbox_win.restricted_low_token``) в объекте задания. Изменять файлы пользователя нельзя (они
+    обычного уровня), писать можно только в помеченный низким уровнем каталог сеанса. **Чтение файлов
+    пользователя и сеть не ограничиваются** — эти гарантии не заявляются."""
+    name = "restricted-token"
+    level = RESTRICTED
+    platforms = ("windows",)
+
+    def __init__(self):
+        self._probe: Capability | None = None
+
+    def discover(self):
+        if self._probe is None:
+            if P.os_name() != "windows":
+                self._probe = Capability(self.name, self.level, P.os_name(), False, "только Windows")
+            else:
+                try:
+                    from . import sandbox_probe
+                    self._probe = sandbox_probe.probe_restricted_win(self)
+                except Exception as e:      # noqa: BLE001
+                    self._probe = Capability(self.name, self.level, "windows", False, f"проверка не удалась: {e}")
+        return self._probe
+
+    def prepare(self, session, profile, dirs):
+        from . import sandbox_win as W
+        if not W.label_low(dirs["root"]):
+            raise ContractError("failed", "не удалось пометить каталог сеанса низким уровнем целостности")
+        dirs["_token"] = W.restricted_low_token()
+
+    def launch(self, session, profile, argv, env, dirs):
+        from . import sandbox_win as W
+        lim = profile.limits
+        return W.spawn(argv, cwd=dirs["work"], env=env, container=None, token=dirs["_token"],
+                       memory_mb=lim.memory_mb, cpu_share=lim.cpu_share, processes=lim.processes,
+                       output_limit=lim.output_bytes)
+
+    def cleanup(self, session, profile, dirs):
+        from . import sandbox_win as W
+        W.close_handle(dirs.pop("_token", None))
+
+
+class LandlockBackend(Backend):
+    """Linux, restricted-process: Landlock — запись только в каталоги сеанса и /dev, ``no_new_privs``,
+    пределы ``RLIMIT``. **Чтение файлов пользователя и сеть не ограничиваются** — не заявляются."""
+    name = "landlock"
+    level = RESTRICTED
+    platforms = ("linux",)
+
+    def __init__(self):
+        self._probe: Capability | None = None
+
+    def discover(self):
+        if self._probe is None:
+            from . import sandbox_linux as L
+            self._probe = L.probe_landlock(self)
+        return self._probe
+
+    def launch(self, session, profile, argv, env, dirs):
+        from . import sandbox_linux as L
+        from .processes import ManagedProcess
+        from .tasks import Budget
+        lim = profile.limits
+        abi = int(self.discover().notes.get("landlock_abi") or L.landlock_abi())
+        managed = ManagedProcess.start(argv, cwd=dirs["work"], env=env, stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       budget=Budget(memory_mb=lim.memory_mb), owner=session.owner,
+                                       title=f"sandbox {session.id}", ai=session.ai, registry=dirs.get("_registry"),
+                                       preexec=L.landlock_preexec([dirs["work"], dirs["home"], dirs["tmp"]], abi))
+        return PipeProcess(managed, lim.output_bytes)
+
+
 class UnavailableBackend(Backend):
     """Уровень, для которого на этой платформе нет реализации: честно «недоступно» с причиной."""
 
@@ -455,7 +530,7 @@ class UnavailableBackend(Backend):
 def default_backends() -> list[Backend]:
     from . import sandbox_vm
     return [TrustedNativeBackend(),
-            UnavailableBackend("restricted", RESTRICTED, "ограниченный процесс ещё не реализован на этой платформе"),
+            WinRestrictedBackend(), LandlockBackend(),
             AppContainerBackend(), BubblewrapBackend(),
             *sandbox_vm.backends()]
 

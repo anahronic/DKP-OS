@@ -40,7 +40,7 @@
 | 14 Plugin Lifecycle | 1.0 | `core/plugins.py`, `core/host.py` | **частично**: манифест, совместимость, сборка фасада, отключение; загрузки внешних пакетов, подписи и изоляции нет |
 | 5 Agent Manager | — | `agents/` | **частично**: поставщики «сеанс» (Claude Code, Codex), `agent.stop_all`; стиль «задание» и реестр поставщиков — нет; модулю не выдаётся |
 | 3 Capability Registry | — | — | **запланирован**; модулю — `None` |
-| 6 Sandbox Manager | 1.0 | `core/sandbox.py` | **частично** (2N): уровни, политика без понижения, isolated — AppContainer (Windows) и bubblewrap (Linux); restricted-process и VM — пока недоступны (KL-041); модулю — порт `sandbox` при праве `sandbox.run:<уровень>` |
+| 6 Sandbox Manager | 1.0 | `core/sandbox.py` | **частично** (2N): уровни, политика без понижения, isolated — AppContainer (Windows) и bubblewrap (Linux); restricted-process — ограниченный токен (Windows) и Landlock (Linux); VM — пока недоступна (KL-041); модулю — порт `sandbox` при праве `sandbox.run:<уровень>` |
 | 13 Network Service | — | — | **запланирован**; модулю — `None` |
 | 15 UI Integration | — | — | **запланирован**; модулю — `None` |
 | 16 Memory and Skill Exchange | — | — | **запланирован** (ACE); схема — в DKP_CORE_CONTRACTS |

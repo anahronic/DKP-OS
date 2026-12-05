@@ -27,9 +27,9 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: "1"
-      # 2N: уровень isolated (Windows — AppContainer, Linux — bubblewrap) обязателен — его отсутствие
-      # проваливает тесты песочницы, а не пропускает их
-      DKP_REQUIRE_SANDBOX: isolated
+      # 2N: уровни isolated (Windows — AppContainer, Linux — bubblewrap) и restricted-process (Windows —
+      # ограниченный токен, Linux — Landlock) обязательны: их отсутствие проваливает тесты, а не пропускает
+      DKP_REQUIRE_SANDBOX: isolated restricted-process
     steps:
       - uses: actions/checkout@v7
 
