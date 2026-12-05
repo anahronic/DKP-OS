@@ -359,7 +359,7 @@ def test_sbx_restricted_cannot_modify_user_files(mgr, tmp_path):
 def test_sbx_restricted_does_not_claim_isolation(mgr):
     need_level(mgr, S.RESTRICTED)
     cap = next(c for c in mgr.capabilities() if c.level == S.RESTRICTED and c.available)
-    assert "fs_write_protected" in cap.guarantees
+    assert "fs_write_protected" in cap.guarantees, cap.notes      # результат пробы — в сообщении
     assert "fs_isolation" not in cap.guarantees and "no_network" not in cap.guarantees   # не заявляется
     assert not mgr.plan(S.Profile("p", S.RESTRICTED, required=("fs_isolation",))).ok
 
