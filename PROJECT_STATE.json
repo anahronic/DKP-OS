@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-04",
+  "updated_at": "2026-12-05",
   "project": {
     "name": "DKP OS",
     "application": "DKPReadEditor",
@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "S-24 done: QA-002-001 and QA-002-002 fixed, checks re-run (CI 47318520152 green on Windows and Linux), final DKP-QA-002 report and package v3 (docs/reviews/DKP-QA-002/FINAL_REPORT.md) -> coordinator's final confirmation -> 1.6.0-rc.1, acceptance tests, backup/restore check, protected PR to main, release 1.6.0 (ADR-0011), update Stable. No merge, no Stable change, no Phase 3 before that. Z.ai compatibility report written (outside git).",
+  "next_action": "S-25 (DKP-DEV-002-EXTENDED): QA-002-002-R1 (secret store PRESENT/ABSENT/UNKNOWN) -> 2N Sandbox Manager -> 2O DKP-ACE -> 2P DKP-CE -> 2Q DKP Court -> cross-module scenarios A-F -> extended Gate 2 (one comprehensive acceptance) -> single release candidate -> Phase 3. Stable 1.5.0 unchanged; no merge of unfinished work to main.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -385,7 +385,7 @@
       "title": "Phase 2 — Code Studio and AI Hub",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "UNDER_REVIEW",
+      "status": "IN_PROGRESS",
       "description": "Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).",
       "depends_on": [
         "DKP-DEV-001",
@@ -490,6 +490,30 @@
           "title": "2M Core contracts v1 (A1-A9, HostServices)",
           "status": "IMPLEMENTED",
           "note": "Core contracts v1 (ADR-0017, D-065): core/api (versions, signature snapshot), storage (namespaces), events 1.1 (correlation_id, cross-thread delivery), audit (SHA-256 chain, fail-closed, crash recovery), grants (resource/expiry/revocation), git + workspaces (worktree without hooks), tasks + processes (Job Objects / process groups, memory and CPU limits, crash recovery ledger), agent.stop_all, plugin manifest, HostServices per module. MCP runs through the shared scheduler (S-22 §2). Contract tests tests/contracts/ (CT-2/7/8/9/10/12/17, CT-HST, CT-PRM, CT-AGT-003/006). Limits: KL-037; S-23: preliminarily accepted by the coordinator"
+        },
+        {
+          "id": "DKP-DEV-002.16",
+          "title": "2N Sandbox Manager (S-25 §5)",
+          "status": "IN_PROGRESS",
+          "note": "Shared execution infrastructure for all subsystems: backend registry, capability discovery, policy, profile, session, resource budget, result, lifecycle, audit, recovery; levels trusted-native / restricted-process / container-namespace / vm; working Windows and Linux backends; no automatic downgrade; sandbox panel."
+        },
+        {
+          "id": "DKP-DEV-002.17",
+          "title": "2O DKP-ACE integration and completion (S-25 §6)",
+          "status": "APPROVED",
+          "note": "ACE v0.2.0 in a managed working copy: HostServices compatibility, no self-granted permissions, compute core, memory and sleep via the shared scheduler, Learning Engine, Evolution Lab in the sandbox, shell UI."
+        },
+        {
+          "id": "DKP-DEV-002.18",
+          "title": "2P DKP-CE integration and completion (S-25 §7)",
+          "status": "APPROVED",
+          "note": "CE v0.2.0: shared services instead of duplicated infrastructure, GitHub adapter, Community Hub, CE-F01..F24, skill exchange with ACE."
+        },
+        {
+          "id": "DKP-DEV-002.19",
+          "title": "2Q DKP Court integration and completion (S-25 §8)",
+          "status": "APPROVED",
+          "note": "Court v0.2.0 as a separate pluggable application on HostServices: security, legal core, ACE interaction, legal validation infrastructure; experimental status until legal validation."
         }
       ]
     },

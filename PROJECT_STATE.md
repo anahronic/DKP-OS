@@ -2,12 +2,12 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-12-04 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
+**Обновлено:** 2026-12-05 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
 
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** S-24 done: QA-002-001 and QA-002-002 fixed, checks re-run (CI 47318520152 green on Windows and Linux), final DKP-QA-002 report and package v3 (docs/reviews/DKP-QA-002/FINAL_REPORT.md) -> coordinator's final confirmation -> 1.6.0-rc.1, acceptance tests, backup/restore check, protected PR to main, release 1.6.0 (ADR-0011), update Stable. No merge, no Stable change, no Phase 3 before that. Z.ai compatibility report written (outside git).
+**Следующее действие:** S-25 (DKP-DEV-002-EXTENDED): QA-002-002-R1 (secret store PRESENT/ABSENT/UNKNOWN) -> 2N Sandbox Manager -> 2O DKP-ACE -> 2P DKP-CE -> 2Q DKP Court -> cross-module scenarios A-F -> extended Gate 2 (one comprehensive acceptance) -> single release candidate -> Phase 3. Stable 1.5.0 unchanged; no merge of unfinished work to main.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -22,7 +22,7 @@
 
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
-| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **UNDER_REVIEW** |
+| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **IN_PROGRESS** |
 | `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-005` | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** |
@@ -69,6 +69,10 @@
 | `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
 | `DKP-DEV-002.14` | External changes of open files (coordinator decision D-051) | IMPLEMENTED |
 | `DKP-DEV-002.15` | 2M Core contracts v1 (A1-A9, HostServices) | IMPLEMENTED |
+| `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | IN_PROGRESS |
+| `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | APPROVED |
+| `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | APPROVED |
+| `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | APPROVED |
 
 ## Блокирующие проблемы
 
