@@ -35,12 +35,12 @@
 | 10 Storage Service | 1.0 | `core/storage.py` | **реализован** |
 | 12 Audit Service | 1.0 | `core/audit.py` | **реализован** |
 | 17 API Versioning | 1.0 | `core/api.py` | **реализован** |
-| 0.2 `HostServices` | 1.1 | `core/host.py` | **реализован** (порты: commands, events, storage, permissions, audit, tasks, workspaces, git, identity) |
+| 0.2 `HostServices` | 1.2 | `core/host.py` | **реализован** (порты: commands, events, storage, permissions, audit, tasks, workspaces, git, identity, sandbox) |
 | 11 Identity Service | 1.2 | `core/secrets.py` | **частично**: только секреты (1.1: удаление подтверждается проверкой, раздельный итог отзыва, `retry_cleanup`, `reconcile`; 1.2: состояние «неизвестно» — недоступность хранилища не считается отсутствием; на macOS не используется); учётные записи и субъекты — нет |
 | 14 Plugin Lifecycle | 1.0 | `core/plugins.py`, `core/host.py` | **частично**: манифест, совместимость, сборка фасада, отключение; загрузки внешних пакетов, подписи и изоляции нет |
 | 5 Agent Manager | — | `agents/` | **частично**: поставщики «сеанс» (Claude Code, Codex), `agent.stop_all`; стиль «задание» и реестр поставщиков — нет; модулю не выдаётся |
 | 3 Capability Registry | — | — | **запланирован**; модулю — `None` |
-| 6 Sandbox Manager | — | — | **запланирован** (Phase 7/8); модулю — `None` |
+| 6 Sandbox Manager | 1.0 | `core/sandbox.py` | **частично** (2N): уровни, политика без понижения, isolated — AppContainer (Windows) и bubblewrap (Linux); restricted-process и VM — пока недоступны (KL-041); модулю — порт `sandbox` при праве `sandbox.run:<уровень>` |
 | 13 Network Service | — | — | **запланирован**; модулю — `None` |
 | 15 UI Integration | — | — | **запланирован**; модулю — `None` |
 | 16 Memory and Skill Exchange | — | — | **запланирован** (ACE); схема — в DKP_CORE_CONTRACTS |

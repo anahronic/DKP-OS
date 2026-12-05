@@ -28,7 +28,7 @@ from typing import Any
 from .api import API, ApiInfo, ContractError, version_matches
 from .commands import ALL_PERMISSIONS, Caller, Command, CommandRegistry
 
-CONTRACT_VERSION = "1.1"
+CONTRACT_VERSION = "1.2"
 SERVICES = ("commands", "events", "capabilities", "permissions", "agents", "sandbox", "workspaces", "tasks", "git",
             "storage", "identity", "audit", "network", "ui")
 
@@ -243,10 +243,12 @@ class PluginHandle:
 
 def build_host_services(manifest: dict, *, registry=None, bus=None, storage=None, permissions=None, audit=None,
                         tasks=None, workspaces=None, workspace_ids=(), granted=(), api: ApiInfo | None = None,
-                        secrets=None) -> PluginHandle:
+                        secrets=None, sandbox=None) -> PluginHandle:
     """Собрать фасад для модуля по его манифесту. ``granted`` — права из ``manifest.permissions``,
     одобренные пользователем; ``workspace_ids`` — выданные рабочие области; ``secrets`` — хранилище секретов
-    (порт ``identity``: только секреты своего пространства и только при одобренном ``secret.read``)."""
+    (порт ``identity``: только секреты своего пространства и только при одобренном ``secret.read``);
+    ``sandbox`` — Sandbox Manager (порт ``sandbox``: только при одобренном ``sandbox.run:<уровень>``, запуск не ниже
+    этого уровня, ввод и результаты — только в каталогах модуля)."""
     api = api or API
     mid = manifest["id"]
     principal = f"plugin:{mid}"
@@ -284,6 +286,22 @@ def build_host_services(manifest: dict, *, registry=None, bus=None, storage=None
         port = secrets.scoped(ns["data"])
         port.actor = principal
         svc["identity"] = port
+    levels = [p.split(":", 1)[1] for p in approved if p.startswith("sandbox.run:")]
+    if allowed("sandbox") and sandbox is not None and levels:
+        from .sandbox import LEVELS, ScopedSandbox
+        known = [lv for lv in levels if lv in LEVELS]
+        if known:
+            roots = []
+            if "storage" in svc:
+                roots.append(svc["storage"].data_dir())
+            if workspaces is not None:
+                for ws_id in workspace_ids:
+                    try:
+                        roots.append(str(workspaces.resolve(ws_id)))
+                    except Exception:
+                        pass
+            weakest = min(known, key=LEVELS.index)     # одобренный пользователем нижний уровень
+            svc["sandbox"] = ScopedSandbox(sandbox, principal, min_level=weakest, allowed_roots=tuple(roots))
     ports = list(svc.values())
     services = HostServices(api=api, module_id=mid, **svc)
     return PluginHandle(mid, services, principal, ports, permissions)

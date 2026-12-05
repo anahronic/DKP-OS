@@ -35,6 +35,8 @@
 | debugpy (Microsoft) | 1.8.22 | MIT; вложенный **pydevd — EPL-1.0** (несовместима с GPL при связывании) | **только отдельный процесс** (адаптер отладки `python -m debugpy.adapter`, ADR-0013, D-060); в процесс DKP OS не импортируется — проверяется тестом `test_debugpy_is_never_imported_into_dkp_os`; pydevd загружается в процесс отлаживаемой программы пользователя | да как агрегат (GPLv3 §5); текст EPL-1.0 и указание на исходный код — `ThirdPartyNotices.txt` пакета | да |
 | Claude Code CLI (Anthropic) | ставит пользователь | проприетарная (условия Anthropic) | отдельный процесс (ADR-0015); **не распространяется** проектом | — (агрегат не образуется: не поставляется) | — |
 | Codex CLI (OpenAI) | ставит пользователь | Apache-2.0 | отдельный процесс; не распространяется проектом | да | да |
+| bubblewrap (bwrap) | системный пакет | LGPL-2.0-or-later | отдельный процесс (песочница Linux, 2N, ADR-0018); ставит пользователь или дистрибутив, **не распространяется** проектом | да | да |
+| icacls, AppContainer API (Windows) | компонент Windows | лицензия Windows | системная программа и API ОС (песочница Windows, 2N) | — (часть ОС) | — |
 | Pillow | 12.3.0 | MIT-CMU (HPND) | импорт | да | да |
 | cryptography | 50.0.1 | Apache-2.0 / BSD-3-Clause | импорт | да | да |
 | Транзитивные: asn1crypto, oscrypto, attrs, tzlocal, uritools, python-barcode, fonttools, cffi, pycparser, idna | — | MIT / MIT-0 / BSD | импорт | да | да |

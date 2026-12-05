@@ -24,3 +24,4 @@
 | [0015](0015-agent-integration.md) | ИИ-агенты: официальный CLI (stream-json) + MCP-сервер подтверждений DKP OS | Claude Code | ACCEPTED (обратимое, Phase 2) |
 | [0016](0016-mcp-over-command-registry.md) | Инструменты DKP OS для агентов: MCP поверх реестра команд | Claude Code | ACCEPTED (обратимое, Phase 2, S-21 §5) |
 | [0017](0017-core-contracts-v1.md) | Контракты ядра v1 (2M): версии, хранилище, события 1.1, аудит, Git и рабочие области, задачи и процессы, общая остановка ИИ, права, манифест, `HostServices` | Claude Code | ACCEPTED (обратимое, Phase 2, S-22 §2) |
+| [0018](0018-sandbox-manager.md) | Sandbox Manager (2N): уровни, политика без понижения, гарантии по пробному запуску, AppContainer (Windows), bubblewrap (Linux), порт модуля | Claude Code | ACCEPTED (Phase 2, S-25 §5) |

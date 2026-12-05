@@ -60,9 +60,9 @@
   "signatures": {
    "host:HostServices": "(api: ApiInfo, module_id: str, commands: Any, events: Any, capabilities: Any, permissions: Any, agents: Any, sandbox: Any, workspaces: Any, tasks: Any, git: Any, storage: Any, identity: Any, audit: Any, network: Any, ui: Any)",
    "host:HostServices.require": "(self, name: str, min_version: str) -> Any",
-   "host:build_host_services": "(manifest: dict, *, registry = None, bus = None, storage = None, permissions = None, audit = None, tasks = None, workspaces = None, workspace_ids = [], granted = [], api: ApiInfo | None = None, secrets = None) -> PluginHandle"
+   "host:build_host_services": "(manifest: dict, *, registry = None, bus = None, storage = None, permissions = None, audit = None, tasks = None, workspaces = None, workspace_ids = [], granted = [], api: ApiInfo | None = None, secrets = None, sandbox = None) -> PluginHandle"
   },
-  "version": "1.1"
+  "version": "1.2"
  },
  "identity": {
   "signatures": {
@@ -97,6 +97,27 @@
    "plugins:check_manifest": "(data) -> list[str]",
    "plugins:compatible": "(manifest: dict, api: ApiInfo | None = None) -> tuple[bool, list[str]]",
    "plugins:load_manifest": "(path) -> dict"
+  },
+  "version": "1.0"
+ },
+ "sandbox": {
+  "signatures": {
+   "sandbox:Capability": "(backend: str, level: str, platform: str, available: bool, reason: str, guarantees: tuple, notes: dict)",
+   "sandbox:Limits": "(wall_seconds: float, memory_mb: int | None, cpu_share: float | None, processes: int | None, output_bytes: int, disk_mb: int | None, network: bool, gpu: bool)",
+   "sandbox:Profile": "(name: str, level: str, limits: Limits, runtime: tuple, read_only: tuple, inputs: tuple, env: tuple, required: tuple, allow_stronger: bool)",
+   "sandbox:SandboxManager.active": "(self) -> list[dict]",
+   "sandbox:SandboxManager.capabilities": "(self, refresh: bool = False) -> list[Capability]",
+   "sandbox:SandboxManager.history": "(self) -> list[dict]",
+   "sandbox:SandboxManager.levels": "(self) -> dict",
+   "sandbox:SandboxManager.plan": "(self, profile: Profile) -> Plan",
+   "sandbox:SandboxManager.recover": "(self) -> list[str]",
+   "sandbox:SandboxManager.run": "(self, profile: Profile, argv: list, *, owner: str, title: str = '', token = None, ai: bool = False, outputs: tuple = [], output_dest = None, keep: bool = False) -> SandboxResult",
+   "sandbox:SandboxManager.stop": "(self, session_id: str) -> bool",
+   "sandbox:SandboxManager.stop_all": "(self, reason: str = '', ai_only: bool = False) -> list[str]",
+   "sandbox:SandboxResult": "(session: str, status: str, level: str, backend: str, exit_code: int | None, stdout: str, stderr: str, truncated: bool, seconds: float, reason: str, requested: dict, enforced: dict, guarantees: tuple, imported: list)",
+   "sandbox:ScopedSandbox.levels": "(self) -> dict",
+   "sandbox:ScopedSandbox.plan": "(self, profile: Profile) -> Plan",
+   "sandbox:ScopedSandbox.run": "(self, profile: Profile, argv: list, *, title: str = '', token = None, outputs: tuple = [], output_dest = None) -> SandboxResult"
   },
   "version": "1.0"
  },

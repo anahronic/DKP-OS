@@ -284,13 +284,17 @@ def _job_structs():
     return Extended, Accounting, CpuRate
 
 
-def win_job_create(memory_mb: int | None = None, cpu_share: float | None = None) -> int | None:
+def win_job_create(memory_mb: int | None = None, cpu_share: float | None = None, *, processes: int | None = None,
+                   ui_restrict: bool = False) -> int | None:
     """Новый объект задания: завершение всех процессов при закрытии дескриптора, пределы ресурсов.
-    Возвращает дескриптор или None (не Windows или ошибка)."""
+    ``processes`` — наибольшее число одновременно работающих процессов дерева; ``ui_restrict`` — запрет
+    доступа к буферу обмена, чужим окнам, глобальным атомам, параметрам системы и выходу из сеанса
+    (песочница 2N). Возвращает дескриптор или None (не Windows или ошибка)."""
     if os_name() != "windows":
         return None
     try:
         import ctypes
+        from ctypes import wintypes
         k = _kernel32()
         Extended, _acc, CpuRate = _job_structs()
         job = k.CreateJobObjectW(None, None)
@@ -301,6 +305,9 @@ def win_job_create(memory_mb: int | None = None, cpu_share: float | None = None)
         if memory_mb:
             flags |= 0x200                                # JOB_OBJECT_LIMIT_JOB_MEMORY
             info.JobMemoryLimit = int(memory_mb) * 1024 * 1024
+        if processes:
+            flags |= 0x8                                  # JOB_OBJECT_LIMIT_ACTIVE_PROCESS
+            info.BasicLimitInformation.ActiveProcessLimit = int(processes)
         info.BasicLimitInformation.LimitFlags = flags
         if not k.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
             k.CloseHandle(job)
@@ -310,7 +317,27 @@ def win_job_create(memory_mb: int | None = None, cpu_share: float | None = None)
             rate.ControlFlags = 0x1 | 0x4                 # ENABLE | HARD_CAP
             rate.CpuRate = max(1, min(10000, int(round(cpu_share * 10000))))
             k.SetInformationJobObject(job, 15, ctypes.byref(rate), ctypes.sizeof(rate))
+        if ui_restrict:
+            ui = wintypes.DWORD(0xFF)                     # все JOB_OBJECT_UILIMIT_* (JobObjectBasicUIRestrictions)
+            if not k.SetInformationJobObject(job, 4, ctypes.byref(ui), ctypes.sizeof(ui)):
+                k.CloseHandle(job)
+                return None
         return int(job)
+    except Exception:
+        return None
+
+
+def win_job_memory_peak(job: int) -> int | None:
+    """Наибольший объём памяти, занятый процессами задания (байты), или None."""
+    if os_name() != "windows" or not job:
+        return None
+    try:
+        import ctypes
+        Extended, _acc, _cpu = _job_structs()
+        info = Extended()
+        if not _kernel32().QueryInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info), None):
+            return None
+        return int(info.PeakJobMemoryUsed)
     except Exception:
         return None
 

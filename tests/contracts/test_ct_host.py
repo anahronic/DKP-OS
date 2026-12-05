@@ -74,7 +74,7 @@ def test_bad_manifests_are_rejected(over, needle, tmp_path):
 def test_ct_plg_001_incompatible_api_is_rejected():
     ok, reasons = compatible(manifest(requires={"dkp_api": {"commands": ">=2.0"}}))
     assert not ok and "commands" in reasons[0]
-    ok, reasons = compatible(manifest(requires={"dkp_api": {"sandbox": ">=1.0"}}))
+    ok, reasons = compatible(manifest(requires={"dkp_api": {"network": ">=1.0"}}))
     assert not ok and "нет" in reasons[0]
     assert compatible(manifest()) == (True, [])
 
@@ -193,3 +193,54 @@ def test_ct_plg_005_dkp_os_does_not_import_subsystems():
 def test_api_info_is_reported():
     h = build_host_services(manifest(), api=ApiInfo({"commands": "1.1", "events": "1.1", "storage": "1.0"}))
     assert h.services.api.supports("events", ">=1.1") and h.services.commands is None
+
+
+# ---------------------------------------------------------------------- порт sandbox (2N)
+def test_ct_hst_sandbox_port_requires_approved_level(host, tmp_path):
+    from dkpreadeditor.core import sandbox as S
+    sbx = S.SandboxManager(tmp_path / "sbx", backends=[S.TrustedNativeBackend()])
+    m = manifest(optional={"sandbox": ">=1.0,<2"},
+                 permissions=["command.read", "sandbox.run:isolated", "sandbox.run:trusted-native"])
+    assert build_host_services(m, sandbox=sbx, **host).services.sandbox is None      # право не одобрено
+    h = build_host_services(m, sandbox=sbx, granted=["sandbox.run:isolated"], **host)
+    port = h.services.sandbox
+    assert port is not None and port.min_level == S.ISOLATED
+    with pytest.raises(ContractError) as e:                     # ниже одобренного уровня — нельзя
+        port.run(S.Profile("p", S.TRUSTED), ["x"])
+    assert e.value.code == "permission_denied"
+    with pytest.raises(ContractError):                          # каталоги хоста на чтение — не модулю
+        port.run(S.Profile("p", S.ISOLATED, read_only=(str(tmp_path),)), ["x"])
+    with pytest.raises(ContractError):                          # ввод вне каталогов модуля
+        port.run(S.Profile("p", S.ISOLATED, inputs=((str(tmp_path), "in"),)), ["x"])
+    res = port.run(S.Profile("p", S.ISOLATED), ["x"])            # isolated здесь нет — честный отказ
+    assert res.status == "refused"
+    h.deactivate()
+    with pytest.raises(ContractError):
+        port.run(S.Profile("p", S.ISOLATED), ["x"])
+
+
+def test_ct_hst_sandbox_port_runs_as_module_and_stops_on_deactivate(host, tmp_path):
+    import sys
+    import threading
+    import time
+    from dkpreadeditor.core import sandbox as S
+    sbx = S.SandboxManager(tmp_path / "sbx", backends=[S.TrustedNativeBackend()])
+    m = manifest(optional={"sandbox": ">=1.0,<2"}, permissions=["sandbox.run:trusted-native"])
+    h = build_host_services(m, sandbox=sbx, granted=["sandbox.run:trusted-native"], **host)
+    port = h.services.sandbox
+    data = Path(h.services.storage.data_dir())
+    (data / "in.txt").write_text("module data", encoding="utf-8")
+    prof = S.Profile("p", S.TRUSTED, inputs=((str(data / "in.txt"), "in.txt"),), runtime=S.python_runtime())
+    res = port.run(prof, [sys.executable, "-I", "-c", "print(open('in.txt').read())"])
+    assert res.ok and res.stdout.strip() == "module data"
+    assert sbx.history()[0]["owner"] == "plugin:dkp-ce"
+    out = {}
+    t = threading.Thread(target=lambda: out.setdefault("r", port.run(
+        S.Profile("p", S.TRUSTED, runtime=S.python_runtime()), [sys.executable, "-I", "-c", "import time;time.sleep(60)"])))
+    t.start()
+    deadline = time.monotonic() + 15
+    while not sbx.active() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    h.deactivate()                                              # сеансы модуля останавливаются
+    t.join(15)
+    assert out["r"].status == "cancelled"

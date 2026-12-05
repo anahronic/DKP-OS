@@ -34,6 +34,7 @@ CONTRACT_MODULES: dict[str, str] = {
     "plugins": "dkpreadeditor.core.plugins",
     "host": "dkpreadeditor.core.host",
     "identity": "dkpreadeditor.core.secrets",
+    "sandbox": "dkpreadeditor.core.sandbox",
 }
 
 CONTRACTS: dict[str, str] = {
@@ -46,8 +47,9 @@ CONTRACTS: dict[str, str] = {
     "workspaces": "1.0",
     "git": "1.1",           # 1.1: worktree без хуков
     "plugins": "1.0",
-    "host": "1.1",          # 1.1: порт identity (секреты), параметр secrets
+    "host": "1.2",          # 1.1: порт identity (секреты), параметр secrets; 1.2: порт sandbox
     "identity": "1.2",      # только секреты (2I); 1.1: подробный итог delete/revoke (QA-002-002); 1.2: состояние unknown (QA-002-002-R1)
+    "sandbox": "1.0",      # 2N: Sandbox Manager (S-25 §5)
     "api": "1.0",
 }
 
@@ -87,6 +89,11 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
                  "secrets:SecretStore.revoke", "secrets:SecretStore.rotate", "secrets:SecretStore.list",
                  "secrets:SecretStore.retry_cleanup", "secrets:SecretStore.reconcile",
                  "secrets:SecretStore.scoped", "secrets:ScopedSecrets.get", "secrets:ScopedSecrets.set"),
+    "sandbox": ("sandbox:Limits", "sandbox:Profile", "sandbox:Capability", "sandbox:SandboxResult",
+                "sandbox:SandboxManager.capabilities", "sandbox:SandboxManager.levels", "sandbox:SandboxManager.plan",
+                "sandbox:SandboxManager.run", "sandbox:SandboxManager.active", "sandbox:SandboxManager.history",
+                "sandbox:SandboxManager.stop", "sandbox:SandboxManager.stop_all", "sandbox:SandboxManager.recover",
+                "sandbox:ScopedSandbox.levels", "sandbox:ScopedSandbox.plan", "sandbox:ScopedSandbox.run"),
     "api": ("api:ApiInfo.supports", "api:ContractError"),
 }
 
