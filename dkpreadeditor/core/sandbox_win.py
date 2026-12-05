@@ -430,6 +430,10 @@ def spawn(argv: list[str], *, cwd: str, env: dict, container: AppContainer | Non
             cmd = ctypes.create_unicode_buffer(subprocess.list2cmdline(argv))
             flags = 0x00080000 | 0x4 | 0x400 | 0x08000000  # EXTENDED_STARTUPINFO | SUSPENDED | UNICODE_ENV | NO_WINDOW
             if token is not None:
+                # без консоли (DETACHED_PROCESS вместо CREATE_NO_WINDOW): процессу низкого уровня целостности
+                # в служебном сеансе не удаётся создать скрытую консоль (STATUS_DLL_INIT_FAILED); ввод и вывод —
+                # через переданные дескрипторы
+                flags = (flags & ~0x08000000) | 0x00000008
                 ok = a["adv"].CreateProcessAsUserW(token, None, cmd, None, None, True, flags, _env_block(env), cwd,
                                                    ctypes.byref(si), ctypes.byref(pi))
             else:

@@ -470,6 +470,8 @@ class MainWindow(QMainWindow):
 
         self.act_secrets = self._act(_t("Секреты DKP OS…"), None, cmd="secrets.manage", perms={"ui"},
                                      run=lambda mw, p: mw.show_secrets() is not None)
+        self.act_sandbox = self._act(_t("Песочницы…"), None, cmd="sandbox.panel", perms={"ui"},
+                                     run=lambda mw, p: mw.show_sandbox() is not None)
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
         self.tools_menu.aboutToShow.connect(self._fill_tools_menu)
 
@@ -1557,6 +1559,7 @@ class MainWindow(QMainWindow):
         m.addAction(_t("Показать все инструменты"), REGISTRY.reset)
         m.addSeparator()
         m.addAction(self.act_secrets)
+        m.addAction(self.act_sandbox)
         m.addAction(_t("Настройки…"), self.open_settings)
 
     def show_secrets(self):
@@ -1565,6 +1568,14 @@ class MainWindow(QMainWindow):
         dlg = SecretsDialog(self, self.core.secrets)
         dlg.show()
         self._secrets_dlg = dlg
+        return dlg
+
+    def show_sandbox(self):
+        """Песочницы DKP OS (2N): возможности компьютера, активные и завершённые среды, остановка."""
+        from .shell.sandbox_ui import SandboxPanel
+        dlg = SandboxPanel(self, self.core.sandbox)
+        dlg.show()
+        self._sandbox_dlg = dlg
         return dlg
 
     def refresh_theme(self):

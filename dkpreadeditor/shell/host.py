@@ -29,6 +29,7 @@ from ..core.events import BUS
 from ..core.grants import MANAGER
 from ..core.processes import REGISTRY as PROCESSES
 from ..core.processes import ProcessRegistry
+from ..core.sandbox import SandboxManager
 from ..core.secrets import SecretStore
 from ..core.storage import StorageService
 from ..core.tasks import TASKS
@@ -80,6 +81,7 @@ class CoreServices:
     workspaces: WorkspaceManager
     recovered: list
     secrets: SecretStore
+    sandbox: SandboxManager
 
 
 _SERVICES: CoreServices | None = None
@@ -112,9 +114,16 @@ def init_core_services() -> CoreServices:
                          items=[{"owner": r.get("owner", ""), "title": r.get("title", "")} for r in recovered])
         except Exception:
             pass
+    # Sandbox Manager (2N): обнаружение возможностей — лениво (пробный запуск занимает секунды); здесь
+    # только уборка каталогов и профилей AppContainer, оставшихся после аварийного завершения
+    sandbox = SandboxManager(storage.data_dir("sandbox"), audit=audit, registry=PROCESSES)
+    try:
+        sandbox.recover()
+    except Exception:
+        log.exception("Уборка сеансов песочницы прошлого запуска")
     REGISTRY.services.update(storage=storage, audit=audit, workspaces=workspaces, tasks=TASKS, processes=PROCESSES,
-                             permissions=MANAGER, secrets=secrets)
-    _SERVICES = CoreServices(root, storage, audit, workspaces, recovered, secrets)
+                             permissions=MANAGER, secrets=secrets, sandbox=sandbox)
+    _SERVICES = CoreServices(root, storage, audit, workspaces, recovered, secrets, sandbox)
     return _SERVICES
 
 

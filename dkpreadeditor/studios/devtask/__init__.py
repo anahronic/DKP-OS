@@ -23,7 +23,9 @@ from PySide6.QtWidgets import QInputDialog, QMessageBox
 from ...core.audit import utc_now
 from ...core.commands import Work
 from ...core import devstate
-from ...core.devtask import DevTask, agent_prompt, branch_name, find_python, parse_pytest, test_argv, test_env
+from ...core.devtask import (SANDBOX_LEVEL_SETTING, DevTask, agent_prompt, branch_name, find_python, parse_pytest,
+                             sandbox_test_job)
+from ...core import sandbox as S
 from ...core.events import BUS, new_id
 from ...core.git import GitRepo, find_root
 from ...core.schema import object_schema
@@ -34,8 +36,13 @@ from ...utils import APP_NAME, settings
 from .panel import DevPanel
 
 SETTING = "dev/task"
-LIMITS_NOTE = _t("Задача разработки — для доверенного кода под вашим контролем. Агент и тесты работают с вашими "
-                 "правами: это не песочница и не защита от недоверенного кода (docs/SELF_DEVELOPMENT_THREATS.md).")
+LIMITS_NOTE = _t("Задача разработки — для доверенного кода под вашим контролем. Агент работает с вашими правами; "
+                 "тесты задачи выполняются в песочнице выбранного уровня (меню «Задача разработки» — «Уровень "
+                 "песочницы тестов», по умолчанию — ограниченный процесс: файлы пользователя изменить нельзя). От "
+                 "недоверенного кода защищает только уровень «изолированная среда» (docs/SELF_DEVELOPMENT_THREATS.md).")
+LEVEL_CHOICES = ((S.RESTRICTED, "ограниченный процесс (по умолчанию): файлы пользователя не изменить, чтение и сеть открыты"),
+                 (S.ISOLATED, "изолированная среда: для недоверенного кода; возможны ограничения совместимости"),
+                 (S.TRUSTED, "доверенный процесс: без изоляции, только для своего кода"))
 TEST_BUDGET = Budget(wall_seconds=1800, memory_mb=8192)
 
 
@@ -131,24 +138,51 @@ class DevTaskStudio:
                 "base_commit": t.base_commit, "commits": int(ahead or 0),
                 "changed": sorted({e.path for e in st.entries}), "tests": t.tests}
 
+    def sandbox_level(self) -> str:
+        lv = settings().value(SANDBOX_LEVEL_SETTING, S.RESTRICTED)
+        return lv if lv in S.LEVELS else S.RESTRICTED
+
+    def choose_sandbox_level(self) -> bool:
+        """Выбор уровня песочницы для тестов задачи. Уровень не понижается автоматически: если выбранного
+        нет на компьютере, тесты не запускаются — пользователь может явно выбрать другой."""
+        titles = [_t(t) for _lv, t in LEVEL_CHOICES]
+        cur = [lv for lv, _t_ in LEVEL_CHOICES].index(self.sandbox_level())
+        title, ok = QInputDialog.getItem(self.win, APP_NAME, _t("Уровень песочницы для тестов задачи:"), titles,
+                                         cur, False)
+        if not ok:
+            return False
+        lv = LEVEL_CHOICES[titles.index(title)][0]
+        settings().setValue(SANDBOX_LEVEL_SETTING, lv)
+        audit = getattr(getattr(self.win, "core", None), "audit", None)
+        if audit is not None:
+            try:
+                audit.record("user", "dev.sandbox_level", "dev-task-tests", "done", level=lv)
+            except Exception:
+                pass
+        return True
+
     def run_tests(self, paths=()) -> Work:
-        """Тесты в копии задачи: длительная часть — в общем планировщике (окно не ждёт)."""
+        """Тесты в копии задачи — в Sandbox Manager выбранного уровня (2N): копия задачи только на чтение,
+        окружение с нуля, пределы ресурсов; нет уровня — отказ с причиной, без понижения. Длительная часть —
+        в общем планировщике (окно не ждёт)."""
         t = self._need()
-        argv = test_argv(find_python(t.repo), list(paths or ()))
-        root = t.root
+        level = self.sandbox_level()
+        profile, argv = sandbox_test_job(t.root, find_python(t.repo), list(paths or ()), level=level)
+        manager = self.win.core.sandbox
 
         def run(ctx):
-            # безопасный промежуточный режим (S-23 §4): окружение из белого списка, отдельный домашний каталог
-            # прогона, пределы времени и памяти, всё дерево процессов завершается; это не песочница
-            import shutil
-            import tempfile
-            home = tempfile.mkdtemp(prefix="dkp-task-home-")
-            try:
-                r = ctx.run_process(argv, cwd=root, env=test_env(home=home))
-            finally:
-                shutil.rmtree(home, ignore_errors=True)
-            out = (r.stdout + b"\n" + r.stderr).decode("utf-8", errors="replace")
-            return parse_pytest(out, r.returncode)
+            r = manager.run(profile, argv, owner="dev-task", title=t.title, token=ctx.token, ai=False)
+            if r.status == "refused":
+                res = parse_pytest("", -1)
+                res.update(ok=False, summary=_t("тесты не запущены: ") + r.reason)
+            else:
+                res = parse_pytest(r.stdout + "\n" + r.stderr, -1 if r.exit_code is None else r.exit_code)
+                if r.status not in ("finished", "failed"):
+                    res.update(ok=False, summary=(res["summary"] + "; " if res["summary"] else "") + r.status
+                               + (f" ({r.reason})" if r.reason else ""))
+            res.update(sandbox_status=r.status, sandbox_level=r.level or level, sandbox_backend=r.backend,
+                       sandbox_session=r.session)
+            return res
 
         def then(res):
             self.last_tests = res
@@ -273,6 +307,8 @@ class DevTaskStudio:
                            run=lambda mw, p: mw.devtask.start_ui())
         self.act_tests = A(_t("Запустить тесты задачи"), None, cmd="dev.task_tests", perms={"ui", "exec"},
                            run=lambda mw, p: mw.devtask._ui(mw.devtask.run_tests))
+        self.act_level = A(_t("Уровень песочницы тестов…"), None, cmd="dev.sandbox_level", perms={"ui"},
+                           run=lambda mw, p: mw.devtask.choose_sandbox_level())
         self.act_changes = A(_t("Изменения задачи"), None, cmd="dev.task_changes", perms={"ui", "read"},
                              run=lambda mw, p: bool(mw.devtask._ui(mw.devtask.show_changes)))
         self.act_finish = A(_t("Завершить задачу (ветка остаётся)"), None, cmd="dev.finish_task",
@@ -294,6 +330,7 @@ class DevTaskStudio:
                        description=_t("pytest в рабочей копии задачи; итог: пройдено, провалено, список ошибок"),
                        params=object_schema({"paths": {"type": "array", "items": {"type": "string"}}}))
         sub = code_menu.addMenu(_t("Задача разработки"))
-        for a in (self.act_panel, None, self.act_start, None, self.act_tests, self.act_changes, None, self.act_finish, self.act_cancel):
+        for a in (self.act_panel, None, self.act_start, None, self.act_tests, self.act_level, self.act_changes, None,
+                  self.act_finish, self.act_cancel):
             sub.addSeparator() if a is None else sub.addAction(a)
         return sub

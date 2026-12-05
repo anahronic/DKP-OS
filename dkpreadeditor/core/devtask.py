@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import sys
 import unicodedata
 from dataclasses import asdict, dataclass, field
@@ -123,3 +124,58 @@ def parse_pytest(output: str, exit_code: int) -> dict:
             counts[key] = int(n)
     return {"ok": exit_code == 0, "exit_code": exit_code, **counts, "summary": summary,
             "failed_tests": _FAILED.findall(output)[:50], "output_tail": output[-TAIL:]}
+
+
+# ---------------------------------------------------------------------- тесты задачи в песочнице (2N, S-25 §5.7)
+SANDBOX_LEVEL_SETTING = "dev/sandbox_level"
+
+
+def python_roots(python: str) -> tuple:
+    """Каталоги среды исполнения интерпретатора ``python``: виртуальное окружение и базовая установка
+    (``home`` из ``pyvenv.cfg``); для обычной установки — её префикс."""
+    exe = Path(python).resolve()
+    bindir = exe.parent
+    venv = bindir.parent
+    roots = []
+    cfg = venv / "pyvenv.cfg"
+    if cfg.is_file():
+        roots.append(str(venv))
+        for line in cfg.read_text(encoding="utf-8", errors="replace").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip().lower() == "home" and value.strip():
+                home = Path(value.strip())
+                roots.append(str(home if (home / "python.exe").exists() else home.parent))
+                break
+    else:
+        roots.append(str(venv if bindir.name.lower() in ("bin", "scripts") else bindir))
+    return tuple(dict.fromkeys(os.path.normpath(r) for r in roots))
+
+
+def sandbox_test_job(root: str, python: str, paths=(), *, level: str, timeout: int = 300):
+    """Профиль и команда для тестов копии задачи в Sandbox Manager. Рабочая копия задачи видна **только на
+    чтение**; временные файлы pytest и кэш — в каталоге сеанса; окружение — с нуля (без секретов);
+    интерпретатор проекта — среда исполнения. Уровень — выбранный пользователем, без понижения."""
+    from . import sandbox as S
+    root = os.path.normpath(root)
+    # пути — абсолютные в копии задачи: настройки pytest находятся по ним; без путей — вся копия задачи
+    abs_paths = [p if os.path.isabs(p) else os.path.join(root, p) for p in paths] or [root]
+    argv = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--timeout={int(timeout)}",
+            f"--rootdir={root}", "--basetemp=pytest-tmp", *abs_paths]
+    runtime = python_roots(python)
+    git = shutil.which("git")
+    extra_path = [os.path.dirname(git)] if git else []
+    path_parts = []
+    for r in runtime:
+        path_parts += [r, os.path.join(r, "Scripts"), os.path.join(r, "bin")]
+    path_parts += extra_path
+    if P.os_name() == "windows":
+        sysroot = os.environ.get("SYSTEMROOT", "C:\\Windows")
+        path_parts += [os.path.join(sysroot, "System32"), sysroot]
+    else:
+        path_parts += ["/usr/local/bin", "/usr/bin", "/bin"]
+    env = (("QT_QPA_PLATFORM", "offscreen"), ("PYTHONIOENCODING", "utf-8"), ("PYTHONPATH", root),
+           ("PATH", os.pathsep.join(path_parts)))
+    profile = S.Profile("dev-task-tests", level, S.Limits(wall_seconds=float(timeout) + 60, memory_mb=8192,
+                                                          processes=64, output_bytes=8_000_000),
+                        runtime=runtime, read_only=(root,), env=env)
+    return profile, argv

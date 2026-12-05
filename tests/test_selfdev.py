@@ -118,7 +118,7 @@ def test_self_development_scenario(studio, project, qtbot):
     assert w.devtask.show_changes()
     # 8–9: тесты в копии задачи — в фоне, результат виден
     res = run_cmd(qtbot, "dev.run_tests")
-    assert res["ok"] and res["passed"] == 2 and res["failed"] == 0
+    assert res["ok"] and res["passed"] == 2 and res["failed"] == 0, (res["summary"], res["output_tail"][-1500:])
     assert "Тесты задачи: пройдены" in panel.log_text()
     # провал теста тоже виден
     (root / "tests" / "test_mul.py").write_text("def test_mul():\n    assert 2 * 3 == 7\n", encoding="utf-8")

@@ -42,6 +42,10 @@ try:
 except Exception:
     res["home_list"] = False
 try:
+    fd = os.open(os.devnull, os.O_RDWR); os.close(fd); res["devnull"] = True
+except Exception:
+    res["devnull"] = False
+try:
     adv = ctypes.WinDLL("advapi32")
     p = ctypes.c_void_p()
     ok = adv.CredReadW(ctypes.c_wchar_p(sys.argv[4]), 1, 0, ctypes.byref(p))
@@ -116,6 +120,7 @@ def probe_appcontainer(backend):
         if cred_written and not res.get("cred_read"):
             g.append("no_secret_store")
         notes = {"probe": res, "system_dirs": "системные каталоги Windows доступны на чтение",
+                 "devnull": "доступно" if res.get("devnull") else "нулевое устройство (os.devnull) недоступно",
                  "runtime": list(runtime), "network": "блокировка подтверждена" if not res.get("network")
                  else "блокировка НЕ подтверждена (брандмауэр отключён?)"}
         return Capability(backend.name, backend.level, "windows", True, "", tuple(g), notes)
