@@ -540,7 +540,7 @@ class NetworkServicePort(Protocol):        # версия 1.0
 загружается, отключается и удаляется. Не исполняет недоверенный код в процессе оболочки без решения
 пользователя.
 
-**Состояние DKP-OS:** PARTIAL (2M) — манифест `dkp-plugin.json` (`core/plugins.py`, схема `docs/contracts/dkp-plugin.schema.json`), проверка совместимости, сборка `HostServices` и `PluginHandle.deactivate()` (`core/host.py`). Загрузки внешних пакетов, подписи и изоляции нет (Phase 7). Внутренний API встроенных студий — `docs/PLUGIN_API.md`. Тесты: `tests/contracts/test_ct_host.py`.
+**Состояние DKP-OS:** PARTIAL (2M; менеджер модулей — S-25 §11, [ADR-0019](../adr/0019-subsystems-and-module-manager.md)) — манифест `dkp-plugin.json` (`core/plugins.py`, схема `docs/contracts/dkp-plugin.schema.json`), проверка совместимости, сборка `HostServices` и `PluginHandle.deactivate()` (`core/host.py`); менеджер модулей `core/modules.py`: встроенные модули (`modules/`) — в процессе через `HostServices`, внешние — установка, проверка, удаление, но не запуск (хост отдельного процесса — KL-042); окно «Подсистемы». Подписи пакетов нет. Внутренний API встроенных студий — `docs/PLUGIN_API.md`. Тесты: `tests/contracts/test_ct_host.py`.
 
 ```json
 // dkp-plugin.json — манифест, версия 1.0
@@ -577,7 +577,7 @@ DKP-OS; отключение и удаление не оставляют ком�
 
 **Состояние DKP-OS:** PARTIAL — вкладки (`core/tabs.py`), панели (`shell/workspace.py`, терминал,
 агент, Git), контекстные панели студий (`shell/contextual.py`), меню через `_act`, тема
-(`theme.py`), язык (`i18n._t`).
+(`theme.py`), язык (`i18n._t`). Порт модуля `ui` 1.0 (`shell/modules_ui.py`): `add_dock`, `locale`; панели снимаются при отключении модуля.
 
 ```python
 class UiIntegrationPort(Protocol):         # версия 1.0

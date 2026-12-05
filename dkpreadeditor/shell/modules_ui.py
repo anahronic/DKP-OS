@@ -1,0 +1,236 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Подсистемы DKP OS в оболочке (S-25 §11, контракт 15, ADR-0019).
+
+* ``ScopedUi`` — порт ``ui`` модуля (контракт 15, версия 1.0): модуль добавляет свою панель в главное окно
+  (``add_dock``); имена панелей — в пространстве модуля; язык и тема — хоста (``locale``,
+  ``on_theme_changed``); ``QApplication`` и таблицу стилей модуль не трогает. При отключении модуля его
+  панели убираются.
+* ``ModulesDialog`` — единое окно управления подсистемами: состояние и уровень доверия, запрошенные права
+  (включение — только после одобрения пользователем, CT-PLG-004), открыть, отключить, диагностика, сброс
+  ошибок, установка внешнего модуля из пакета, удаление внешнего модуля.
+"""
+from __future__ import annotations
+
+import json
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QHBoxLayout, QLabel,
+                               QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout)
+
+from ..core.api import ContractError
+from ..i18n import _t, language
+from ..utils import APP_NAME
+
+CONTRACT_VERSION = "1.0"
+STATE_TITLES = {"discovered": "не прошёл проверку", "verified": "проверен, выключен", "enabled": "включён",
+                "active": "работает", "disabled": "выключен", "failed": "сбой"}
+TRUST_TITLES = {"bundled": "встроенный", "external": "внешний (только отдельный процесс)"}
+
+
+class ScopedUi:
+    """Порт интерфейса модуля: только его собственные панели, снимаются при отключении."""
+
+    def __init__(self, window, module_id: str):
+        self.window, self.module_id = window, module_id
+        self.docks: dict[str, QDockWidget] = {}
+        self.closed = False
+
+    def add_dock(self, object_name: str, title: str, widget, area: str = "right") -> QDockWidget:
+        if self.closed:
+            raise ContractError("unavailable", "модуль отключён")
+        name = f"{self.module_id}.{object_name}"
+        old = self.docks.pop(name, None)
+        if old is not None:
+            self.window.removeDockWidget(old)
+            old.deleteLater()
+        dock = QDockWidget(title, self.window)
+        dock.setObjectName(name)
+        dock.setWidget(widget)
+        where = {"left": Qt.LeftDockWidgetArea, "bottom": Qt.BottomDockWidgetArea}.get(area, Qt.RightDockWidgetArea)
+        self.window.addDockWidget(where, dock)
+        dock.show()
+        dock.raise_()
+        self.docks[name] = dock
+        return dock
+
+    def locale(self) -> str:
+        return language()
+
+    def close(self):
+        self.closed = True
+        for dock in self.docks.values():
+            try:
+                self.window.removeDockWidget(dock)
+                dock.deleteLater()
+            except RuntimeError:
+                pass
+        self.docks.clear()
+
+
+def ask_permissions(parent, info: dict):
+    """Окно одобрения прав модуля (CT-PLG-004). Возвращает список одобренных или None (отказ)."""
+    dlg = QDialog(parent)
+    dlg.setWindowTitle(_t("Включить подсистему"))
+    lay = QVBoxLayout(dlg)
+    text = QLabel(_t(f"Подсистема «{info['name']}» {info['version']} ({info['license']}) запрашивает права. "
+                     "Отметьте те, что разрешаете; остальные функции подсистемы будут отключены."))
+    text.setWordWrap(True)
+    lay.addWidget(text)
+    boxes = []
+    for perm in info["permissions"]:
+        b = QCheckBox(perm)
+        b.setChecked(perm in info.get("granted", []))
+        lay.addWidget(b)
+        boxes.append(b)
+    bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addWidget(bb)
+    if dlg.exec() != QDialog.Accepted:
+        return None
+    return [b.text() for b in boxes if b.isChecked()]
+
+
+class ModulesDialog(QDialog):
+    def __init__(self, win, manager):
+        super().__init__(win)
+        self.win, self.manager = win, manager
+        self.setWindowTitle(_t("Подсистемы DKP OS"))
+        self.resize(900, 520)
+        lay = QVBoxLayout(self)
+        info = QLabel(_t("Подсистемы включаются только вашим решением и получают только одобренные права. DKP OS "
+                         "работает без любой из них; сбой подсистемы не останавливает DKP OS. Внешние модули в "
+                         "процесс DKP OS не загружаются."))
+        info.setWordWrap(True)
+        lay.addWidget(info)
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels([_t("Подсистема"), _t("Версия"), _t("Доверие"), _t("Состояние"),
+                                              _t("Лицензия")])
+        self.table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table.verticalHeader().setVisible(False)
+        self.table.itemSelectionChanged.connect(self.show_details)
+        lay.addWidget(self.table, 1)
+        self.details = QPlainTextEdit()
+        self.details.setReadOnly(True)
+        self.details.setMaximumHeight(170)
+        lay.addWidget(self.details)
+        row = QHBoxLayout()
+        self.buttons = {}
+        for key, title, fn in (("enable", _t("Включить…"), self.enable), ("open", _t("Открыть"), self.open_module),
+                               ("disable", _t("Отключить"), self.disable), ("reset", _t("Сбросить ошибки"), self.reset),
+                               ("install", _t("Установить из файла…"), self.install),
+                               ("remove", _t("Удалить"), self.remove)):
+            b = QPushButton(title)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+            self.buttons[key] = b
+        row.addStretch(1)
+        close = QPushButton(_t("Закрыть"))
+        close.clicked.connect(self.accept)
+        row.addWidget(close)
+        lay.addLayout(row)
+        self._rows: list[dict] = []
+        manager.listeners.append(self.refresh)
+        self.refresh(rediscover=True)
+
+    def refresh(self, rediscover: bool = False):
+        cur = self.current()
+        rows = self.manager.discover() if rediscover else self.manager.list()
+        self._rows = rows
+        self.table.setRowCount(len(rows))
+        for r, d in enumerate(rows):
+            cells = (d["name"], d["version"], _t(TRUST_TITLES.get(d["trust"], d["trust"])),
+                     _t(STATE_TITLES.get(d["state"], d["state"])), d["license"])
+            for c, v in enumerate(cells):
+                self.table.setItem(r, c, QTableWidgetItem(v))
+            if cur and d["id"] == cur["id"]:
+                self.table.selectRow(r)
+        self.table.resizeColumnsToContents()
+        self.show_details()
+
+    def current(self):
+        r = self.table.currentRow()
+        return self._rows[r] if 0 <= r < len(self._rows) else None
+
+    def show_details(self):
+        d = self.current()
+        for b in self.buttons.values():
+            b.setEnabled(d is not None)
+        self.buttons["install"].setEnabled(True)
+        if d is None:
+            self.details.clear()
+            return
+        self.buttons["remove"].setEnabled(d["trust"] == "external")
+        self.buttons["open"].setEnabled(d["enabled"] and d["widget"])
+        lines = [d["description"] or d["name"], f"{_t('Изоляция')}: {d['isolation']}",
+                 f"{_t('Запрошенные права')}: {', '.join(d['permissions']) or '—'}",
+                 f"{_t('Одобренные права')}: {', '.join(d['granted']) or '—'}"]
+        if d["problems"]:
+            lines.append(_t("Ошибки манифеста: ") + "; ".join(d["problems"]))
+        if d["reasons"]:
+            lines.append(_t("Несовместимость: ") + "; ".join(d["reasons"]))
+        if d["error"]:
+            lines.append(_t("Последняя ошибка: ") + d["error"])
+        self.details.setPlainText("\n".join(lines))
+
+    def _run(self, fn, *a):
+        try:
+            return fn(*a)
+        except ContractError as e:
+            QMessageBox.warning(self, APP_NAME, e.message or e.code)
+            return None
+        finally:
+            self.refresh()
+
+    def enable(self):
+        d = self.current()
+        if d is None:
+            return
+        granted = ask_permissions(self, d)
+        if granted is None:
+            return
+        if self._run(self.manager.enable, d["id"], granted) is not None:
+            self._run(self.manager.activate, d["id"])
+
+    def open_module(self):
+        d = self.current()
+        if d is None:
+            return None
+        if d["state"] != "active" and self._run(self.manager.activate, d["id"]) is None:
+            return None
+        return self.win.open_module_ui(d["id"])
+
+    def disable(self):
+        d = self.current()
+        if d is not None:
+            self._run(self.manager.disable, d["id"])
+
+    def reset(self):
+        d = self.current()
+        if d is not None:
+            self._run(self.manager.reset, d["id"])
+
+    def install(self):
+        path, _ = QFileDialog.getOpenFileName(self, _t("Пакет модуля"), "", _t("Пакет модуля (*.zip)"))
+        if path:
+            self._run(self.manager.install, path)
+
+    def remove(self):
+        d = self.current()
+        if d is None or QMessageBox.question(self, APP_NAME, _t(f"Удалить модуль «{d['name']}»? Его данные "
+                                                                "останутся.")) != QMessageBox.Yes:
+            return
+        self._run(self.manager.remove, d["id"])
+
+    def diagnostics_text(self) -> str:
+        d = self.current()
+        return json.dumps(self.manager.diagnostics(d["id"]), ensure_ascii=False, indent=1) if d else ""
+
+    def done(self, r):
+        try:
+            self.manager.listeners.remove(self.refresh)
+        except ValueError:
+            pass
+        super().done(r)

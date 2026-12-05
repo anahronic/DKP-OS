@@ -28,7 +28,7 @@ from typing import Any
 from .api import API, ApiInfo, ContractError, version_matches
 from .commands import ALL_PERMISSIONS, Caller, Command, CommandRegistry
 
-CONTRACT_VERSION = "1.2"
+CONTRACT_VERSION = "1.3"
 SERVICES = ("commands", "events", "capabilities", "permissions", "agents", "sandbox", "workspaces", "tasks", "git",
             "storage", "identity", "audit", "network", "ui")
 
@@ -243,12 +243,13 @@ class PluginHandle:
 
 def build_host_services(manifest: dict, *, registry=None, bus=None, storage=None, permissions=None, audit=None,
                         tasks=None, workspaces=None, workspace_ids=(), granted=(), api: ApiInfo | None = None,
-                        secrets=None, sandbox=None) -> PluginHandle:
+                        secrets=None, sandbox=None, ui=None) -> PluginHandle:
     """Собрать фасад для модуля по его манифесту. ``granted`` — права из ``manifest.permissions``,
     одобренные пользователем; ``workspace_ids`` — выданные рабочие области; ``secrets`` — хранилище секретов
     (порт ``identity``: только секреты своего пространства и только при одобренном ``secret.read``);
     ``sandbox`` — Sandbox Manager (порт ``sandbox``: только при одобренном ``sandbox.run:<уровень>``, запуск не ниже
-    этого уровня, ввод и результаты — только в каталогах модуля)."""
+    этого уровня, ввод и результаты — только в каталогах модуля); ``ui`` — фабрика порта интерфейса
+    ``ui(module_id)`` (контракт 15: панели модуля в окне хоста)."""
     api = api or API
     mid = manifest["id"]
     principal = f"plugin:{mid}"
@@ -302,6 +303,8 @@ def build_host_services(manifest: dict, *, registry=None, bus=None, storage=None
                         pass
             weakest = min(known, key=LEVELS.index)     # одобренный пользователем нижний уровень
             svc["sandbox"] = ScopedSandbox(sandbox, principal, min_level=weakest, allowed_roots=tuple(roots))
+    if allowed("ui") and ui is not None:
+        svc["ui"] = ui(mid)
     ports = list(svc.values())
     services = HostServices(api=api, module_id=mid, **svc)
     return PluginHandle(mid, services, principal, ports, permissions)

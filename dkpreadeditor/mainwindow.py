@@ -472,6 +472,9 @@ class MainWindow(QMainWindow):
                                      run=lambda mw, p: mw.show_secrets() is not None)
         self.act_sandbox = self._act(_t("Песочницы…"), None, cmd="sandbox.panel", perms={"ui"},
                                      run=lambda mw, p: mw.show_sandbox() is not None)
+        self.act_modules = self._act(_t("Подсистемы…"), None, cmd="modules.manage", perms={"ui"},
+                                     run=lambda mw, p: mw.show_modules() is not None)
+        self._init_modules()
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
         self.tools_menu.aboutToShow.connect(self._fill_tools_menu)
 
@@ -903,6 +906,10 @@ class MainWindow(QMainWindow):
         self.terminal.shutdown()
         TASKS.cancel_where(lambda st: True)  # фоновые задачи окна (с их процессами)
         self.code.shutdown()  # языковые серверы
+        try:
+            self.modules.deactivate_all()  # подсистемы снимают команды, подписки, задачи
+        except Exception:
+            pass
         self.debug.shutdown()  # отлаживаемая программа и адаптер
         e.accept()
 
@@ -1560,6 +1567,7 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction(self.act_secrets)
         m.addAction(self.act_sandbox)
+        m.addAction(self.act_modules)
         m.addAction(_t("Настройки…"), self.open_settings)
 
     def show_secrets(self):
@@ -1569,6 +1577,62 @@ class MainWindow(QMainWindow):
         dlg.show()
         self._secrets_dlg = dlg
         return dlg
+
+    # ------------------------------------------------------------------ подсистемы (S-25 §11, ADR-0019)
+    def _init_modules(self):
+        from .core.modules import ModuleManager
+        bundled = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modules")
+        self.modules = ModuleManager(self.core.storage.data_dir("modules"), bundled_root=bundled,
+                                     services_factory=self._module_services, audit=self.core.audit)
+        self._module_ui = {}
+        QTimer.singleShot(0, self._activate_modules)
+
+    def _activate_modules(self):
+        """Включённые пользователем совместимые подсистемы — после запуска; сбой одной не мешает остальным."""
+        try:
+            failed = {k: v for k, v in self.modules.activate_enabled().items() if v != "active"}
+        except Exception as e:      # noqa: BLE001 — DKP OS работает без подсистем
+            failed = {"*": str(e)}
+        if failed:
+            self.status.showMessage(_t("Не запущены подсистемы: ") + ", ".join(failed), 15000)
+
+    def _module_services(self, manifest, granted, info):
+        from .core.grants import MANAGER
+        from .core.host import build_host_services
+        from .core.tasks import TASKS
+        from .shell.modules_ui import ScopedUi
+
+        def ui(mid):
+            port = ScopedUi(self, mid)
+            self._module_ui[mid] = port
+            return port
+        return build_host_services(manifest, registry=COMMANDS, bus=BUS, storage=self.core.storage,
+                                   permissions=MANAGER, audit=self.core.audit, tasks=TASKS,
+                                   workspaces=self.core.workspaces, granted=granted, secrets=self.core.secrets,
+                                   sandbox=self.core.sandbox, ui=ui)
+
+    def show_modules(self):
+        """Подсистемы DKP OS: включение с одобрением прав, открытие, отключение, установка, удаление."""
+        from .shell.modules_ui import ModulesDialog
+        dlg = ModulesDialog(self, self.modules)
+        dlg.show()
+        self._modules_dlg = dlg
+        return dlg
+
+    def open_module_ui(self, mid: str):
+        """Панель подсистемы (``entry_widget`` манифеста) в главном окне."""
+        from .shell.modules_ui import ScopedUi
+        fn = self.modules.widget_factory(mid)
+        services = self.modules.services(mid)
+        if fn is None or services is None:
+            return None
+        port = services.ui or self._module_ui.get(mid)
+        if port is None:                  # модуль не просил порт ui — панель всё равно принадлежит ему
+            port = self._module_ui[mid] = ScopedUi(self, mid)
+            self.modules._handles[mid][0].ports.append(port)
+        widget = fn(services, self)
+        info = self.modules.get(mid).describe()
+        return port.add_dock("main", info["name"], widget)
 
     def show_sandbox(self):
         """Песочницы DKP OS (2N): возможности компьютера, активные и завершённые среды, остановка."""

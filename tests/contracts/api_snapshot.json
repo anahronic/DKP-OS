@@ -60,9 +60,9 @@
   "signatures": {
    "host:HostServices": "(api: ApiInfo, module_id: str, commands: Any, events: Any, capabilities: Any, permissions: Any, agents: Any, sandbox: Any, workspaces: Any, tasks: Any, git: Any, storage: Any, identity: Any, audit: Any, network: Any, ui: Any)",
    "host:HostServices.require": "(self, name: str, min_version: str) -> Any",
-   "host:build_host_services": "(manifest: dict, *, registry = None, bus = None, storage = None, permissions = None, audit = None, tasks = None, workspaces = None, workspace_ids = [], granted = [], api: ApiInfo | None = None, secrets = None, sandbox = None) -> PluginHandle"
+   "host:build_host_services": "(manifest: dict, *, registry = None, bus = None, storage = None, permissions = None, audit = None, tasks = None, workspaces = None, workspace_ids = [], granted = [], api: ApiInfo | None = None, secrets = None, sandbox = None, ui = None) -> PluginHandle"
   },
-  "version": "1.2"
+  "version": "1.3"
  },
  "identity": {
   "signatures": {
@@ -148,6 +148,13 @@
    "tasks:TaskScheduler.status": "(self, task_id: str) -> TaskStatus",
    "tasks:TaskScheduler.submit": "(self, spec: TaskSpec, work: Callable[[TaskContext], Any], *, on_done: Callable[[TaskStatus, Any], None] | None = None, token: CancelToken | None = None) -> str",
    "tasks:TaskSpec": "(kind: str, owner: str, title: str, budget: Budget, priority: Priority, correlation_id: str, ai: bool)"
+  },
+  "version": "1.0"
+ },
+ "ui": {
+  "signatures": {
+   "dkpreadeditor.shell.modules_ui:ScopedUi.add_dock": "(self, object_name: str, title: str, widget, area: str = 'right') -> QDockWidget",
+   "dkpreadeditor.shell.modules_ui:ScopedUi.locale": "(self) -> str"
   },
   "version": "1.0"
  },

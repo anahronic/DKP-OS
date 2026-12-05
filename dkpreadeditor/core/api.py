@@ -35,6 +35,7 @@ CONTRACT_MODULES: dict[str, str] = {
     "host": "dkpreadeditor.core.host",
     "identity": "dkpreadeditor.core.secrets",
     "sandbox": "dkpreadeditor.core.sandbox",
+    "ui": "dkpreadeditor.shell.modules_ui",
 }
 
 CONTRACTS: dict[str, str] = {
@@ -47,9 +48,10 @@ CONTRACTS: dict[str, str] = {
     "workspaces": "1.0",
     "git": "1.1",           # 1.1: worktree без хуков
     "plugins": "1.0",
-    "host": "1.2",          # 1.1: порт identity (секреты), параметр secrets; 1.2: порт sandbox
+    "host": "1.3",          # 1.1: порт identity (секреты), параметр secrets; 1.2: порт sandbox; 1.3: порт ui
     "identity": "1.2",      # только секреты (2I); 1.1: подробный итог delete/revoke (QA-002-002); 1.2: состояние unknown (QA-002-002-R1)
     "sandbox": "1.0",      # 2N: Sandbox Manager (S-25 §5)
+    "ui": "1.0",           # контракт 15 (минимум): панели модуля, язык хоста
     "api": "1.0",
 }
 
@@ -94,6 +96,7 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
                 "sandbox:SandboxManager.run", "sandbox:SandboxManager.active", "sandbox:SandboxManager.history",
                 "sandbox:SandboxManager.stop", "sandbox:SandboxManager.stop_all", "sandbox:SandboxManager.recover",
                 "sandbox:ScopedSandbox.levels", "sandbox:ScopedSandbox.plan", "sandbox:ScopedSandbox.run"),
+    "ui": ("dkpreadeditor.shell.modules_ui:ScopedUi.add_dock", "dkpreadeditor.shell.modules_ui:ScopedUi.locale"),
     "api": ("api:ApiInfo.supports", "api:ContractError"),
 }
 
@@ -154,7 +157,8 @@ class ApiInfo:
 
 def _resolve(ref: str):
     mod_name, _, attr = ref.partition(":")
-    obj = importlib.import_module(f"dkpreadeditor.core.{mod_name}")
+    full = mod_name if mod_name.startswith("dkpreadeditor.") else f"dkpreadeditor.core.{mod_name}"
+    obj = importlib.import_module(full)
     for part in attr.split("."):
         obj = getattr(obj, part)
     return obj
