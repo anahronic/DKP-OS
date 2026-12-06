@@ -471,7 +471,7 @@ class WinRestrictedBackend(Backend):
 
     def prepare(self, session, profile, dirs):
         from . import sandbox_win as W
-        if not W.label_low(dirs["root"]):
+        if not W.prepare_restricted_dir(dirs["root"]):
             raise ContractError("failed", "не удалось пометить каталог сеанса низким уровнем целостности")
         dirs["_token"] = W.restricted_low_token()
 

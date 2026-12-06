@@ -289,6 +289,34 @@ def restricted_low_token():
     return restricted.value
 
 
+def current_user_sid() -> str:
+    """Строковый SID пользователя текущего процесса (``TokenUser``)."""
+    a = _api()
+    ctypes, wt, adv, k32 = a["ctypes"], a["wt"], a["adv"], a["k32"]
+    tok = wt.HANDLE()
+    if not adv.OpenProcessToken(k32.GetCurrentProcess(), 0x0008, ctypes.byref(tok)):   # TOKEN_QUERY
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        size = wt.DWORD()
+        adv.GetTokenInformation.argtypes = (wt.HANDLE, ctypes.c_int, ctypes.c_void_p, wt.DWORD,
+                                            ctypes.POINTER(wt.DWORD))
+        adv.GetTokenInformation(tok, 1, None, 0, ctypes.byref(size))                    # TokenUser
+        buf = ctypes.create_string_buffer(size.value)
+        if not adv.GetTokenInformation(tok, 1, buf, size, ctypes.byref(size)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        sid = ctypes.cast(buf, ctypes.POINTER(ctypes.c_void_p))[0]
+        return _sid_string(sid)
+    finally:
+        k32.CloseHandle(tok)
+
+
+def prepare_restricted_dir(path: str) -> bool:
+    """Каталог сеанса restricted-process: явный полный доступ SID пользователя (если доступ к профилю дан
+    только через группу «Администраторы», ограниченный токен его теряет: группа остаётся лишь для запрета) и
+    метка низкого уровня целостности. Доступа к чему-либо вне каталога это не добавляет."""
+    return acl_grant(path, current_user_sid(), "F") and label_low(path)
+
+
 def close_handle(h):
     if h:
         _api()["k32"].CloseHandle(h)

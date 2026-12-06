@@ -166,7 +166,7 @@ def probe_restricted_win(backend):
         dirs = {n: os.path.join(root, n) for n in ("work", "home", "tmp")}
         for d in dirs.values():
             os.makedirs(d)
-        if not W.label_low(root):
+        if not W.prepare_restricted_dir(root):
             return Capability(backend.name, backend.level, "windows", False, "не удалось пометить каталог сеанса")
         secret = os.path.join(private, "id_rsa")
         with open(secret, "w") as f:
