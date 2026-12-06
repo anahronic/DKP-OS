@@ -6,18 +6,15 @@
 ресурсы ограничены, workspace одноразовый. «Subprocess сам по себе — не
 песочница», поэтому:
 
-* бэкенды: контейнерные (docker/podman) и namespace-изоляция (bubblewrap,
-  unshare -n) — определяются при запуске (``detect_sandbox_backends``);
+* бэкенд — Sandbox Manager DKP OS, уровень «изолированная среда» (DKP OS, S-25 §7.3; собственные бэкенды
+  CE удалены — CE-F01…F04, F09);
 * если ни один бэкенд недоступен — исполнение ЧЕСТНО отключается
   (``available() == False``), ручной экспорт патча остаётся рабочим;
-* для контейнерного бэкенда: одноразовый tmpfs-каталог, only workspace,
-  read-only монтирование, отключённая сеть (--network none), лимиты CPU/RAM,
-  вычищенное окружение, запрет привилегий;
 * эвристики побега (symlink, путь наружу, network-обращение в разрешённом
   тесте) блокируются и покрываются негативными тестами.
 
-В среде без контейнеров (текущая разработка) доступен только ручной путь —
-это отражается в UI причиной недоступности и в KNOWN_LIMITATIONS.
+Без изолированной среды DKP OS доступен только ручной путь — это отражается в UI причиной
+недоступности.
 """
 from __future__ import annotations
 
@@ -66,218 +63,17 @@ def validate_command(command: str) -> str:
     return command
 
 
-class ContainerSandbox(SandboxPort):
-    """Изоляция контейнером (docker/podman). Реально ограничивает ресурсы и сеть."""
-
-    def __init__(self, binary: str):
-        self._binary = binary
-
-    def backend_name(self) -> str:
-        return f"container:{self._binary}"
-
-    def available(self) -> bool:
-        try:
-            proc = subprocess.run([self._binary, "info", "--format", "{{.ServerVersion}}"],
-                                   capture_output=True, text=True, timeout=15)
-            return proc.returncode == 0
-        except (subprocess.TimeoutExpired, OSError):
-            return False
-
-    def unavailable_reason(self) -> str:
-        return (f"Контейнерный бэкенд {self._binary} недоступен "
-                f"(демон не запущен или не установлен)")
-
-    def run(self, request: SandboxRunRequest,
-            on_cancel: Optional[Callable[[], bool]] = None) -> SandboxRunResult:
-        """Запуск тестов: сеть off, workspace ro->tmpfs, лимиты, одноразовый контейнер."""
-        started = time.monotonic()
-        commands = [validate_command(c) for c in request.commands]
-        if not commands:
-            raise Error(DomainErrorCode.INVALID_SCHEMA, "Пустой список тестовых команд")
-        if not request.network_denied:
-            raise Error(DomainErrorCode.INVALID_SCHEMA,
-                        "Песочница CE всегда запускается без сети (network=false)")
-        worktree = request.worktree
-        try:
-            args = [
-                self._binary, "run", "--rm",
-                "--network", "none",
-                "--memory", f"{request.budget_memory_mb}m",
-                "--cpus", "1",
-                "--pids-limit", "64",
-                "--security-opt", "no-new-privileges",
-                "--read-only",
-                "-v", f"{os.path.abspath(worktree.path)}:/workspace:ro",
-                "-w", "/tmp",
-            ]
-            # команды читают /workspace и пишут в tmpfs
-            script = " && ".join(f"cd /tmp && cp -r /workspace/* /tmp/ 2>/dev/null; " for _ in [0])
-            script = "set -e; cp -r /workspace/. /tmp/src/ && cd /tmp/src && " + " && ".join(commands)
-            args += ["python:3.12-slim", "sh", "-c", script]
-            proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                    text=True)
-            while proc.poll() is None:
-                if on_cancel is not None and on_cancel():
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                    return SandboxRunResult(status="cancelled", backend=self.backend_name(),
-                                             duration_seconds=time.monotonic() - started,
-                                             report={"reason": "user_cancelled"})
-                time.sleep(0.1)
-            stdout, stderr = proc.communicate()
-            duration = time.monotonic() - started
-            status = "completed" if proc.returncode == 0 else "failed"
-            return SandboxRunResult(
-                status=status, exit_code=proc.returncode,
-                stdout_tail=_tail(stdout), stderr_tail=_tail(stderr),
-                duration_seconds=duration, backend=self.backend_name(),
-                report={"exit_code": proc.returncode, "commands": commands})
-        except OSError as exc:
-            return SandboxRunResult(status="unavailable", backend=self.backend_name(),
-                                    stderr_tail=str(exc)[:500],
-                                    report={"reason": "backend_error"})
-
-    # заглушки для совместимости с портом не нужны: это полноценная реализация
-
-
-class BwrapSandbox(SandboxPort):
-    """Изоляция user namespace (bubblewrap): сеть запрещена, только workspace."""
-
-    def __init__(self, binary: str = "bwrap"):
-        self._binary = binary
-
-    def backend_name(self) -> str:
-        return f"namespace:{self._binary}"
-
-    def available(self) -> bool:
-        try:
-            # unprivileged user namespace + bwrap --ro-bind / / проверяется прогоном true
-            proc = subprocess.run(
-                [self._binary, "--ro-bind", "/", "/", "--unshare-net",
-                 "--die-with-parent", "/bin/true"],
-                capture_output=True, text=True, timeout=15)
-            return proc.returncode == 0
-        except (subprocess.TimeoutExpired, OSError):
-            return False
-
-    def unavailable_reason(self) -> str:
-        return "bubblewrap недоступен или user namespaces запрещены ядром"
-
-    def run(self, request: SandboxRunRequest,
-            on_cancel: Optional[Callable[[], bool]] = None) -> SandboxRunResult:
-        started = time.monotonic()
-        commands = [validate_command(c) for c in request.commands]
-        if not commands:
-            raise Error(DomainErrorCode.INVALID_SCHEMA, "Пустой список тестовых команд")
-        if not request.network_denied:
-            raise Error(DomainErrorCode.INVALID_SCHEMA,
-                        "Песочница CE всегда запускается без сети (network=false)")
-        # одноразовая копия workspace: оригинал не изменяется
-        import tempfile
-        tmpdir = tempfile.mkdtemp(prefix="ce_sandbox_")
-        try:
-            shutil.copytree(request.worktree.path, os.path.join(tmpdir, "src"))
-            script = "cd /src && " + " && ".join(commands)
-            args = [self._binary, "--ro-bind", "/", "/", "--bind", f"{tmpdir}/src", "/src",
-                    "--unshare-net", "--die-with-parent", "--new-session",
-                    "sh", "-c", script]
-            proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                    text=True, cwd=tmpdir)
-            while proc.poll() is None:
-                if on_cancel is not None and on_cancel():
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                    return SandboxRunResult(status="cancelled", backend=self.backend_name(),
-                                             duration_seconds=time.monotonic() - started)
-                time.sleep(0.1)
-            stdout, stderr = proc.communicate()
-            duration = time.monotonic() - started
-            status = "completed" if proc.returncode == 0 else "failed"
-            return SandboxRunResult(
-                status=status, exit_code=proc.returncode, stdout_tail=_tail(stdout),
-                stderr_tail=_tail(stderr), duration_seconds=duration,
-                backend=self.backend_name(),
-                report={"exit_code": proc.returncode, "commands": commands})
-        finally:
-            shutil.rmtree(tmpdir, ignore_errors=True)
-
-
-class UnshareNetSandbox(SandboxPort):
-    """Изоляция сетевым namespace без контейнера (unshare -rn). Минимальная:
-    сеть запрещена, но ФС общая — используется только как последний бэкенд,
-    и явно помечается ограничениями (не полная песочница)."""
-
-    def __init__(self, binary: str = "unshare"):
-        self._binary = binary
-
-    def backend_name(self) -> str:
-        return "namespace:unshare-net"
-
-    def available(self) -> bool:
-        try:
-            proc = subprocess.run([self._binary, "-rn", "/bin/true"],
-                                  capture_output=True, text=True, timeout=10)
-            return proc.returncode == 0
-        except (subprocess.TimeoutExpired, OSError):
-            return False
-
-    def unavailable_reason(self) -> str:
-        return "unshare -rn недоступен (user namespaces запрещены)"
-
-    def run(self, request: SandboxRunRequest,
-            on_cancel: Optional[Callable[[], bool]] = None) -> SandboxRunResult:
-        started = time.monotonic()
-        commands = [validate_command(c) for c in request.commands]
-        if not request.network_denied:
-            raise Error(DomainErrorCode.INVALID_SCHEMA, "Песочница CE: сеть запрещена")
-        import tempfile
-        tmpdir = tempfile.mkdtemp(prefix="ce_sandbox_")
-        try:
-            work = os.path.join(tmpdir, "src")
-            shutil.copytree(request.worktree.path, work)
-            script = "cd /src && " + " && ".join(commands)
-            proc = subprocess.Popen([self._binary, "-rn", "--", "sh", "-c", script],
-                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                    text=True, cwd=tmpdir)
-            while proc.poll() is None:
-                if on_cancel is not None and on_cancel():
-                    proc.terminate()
-                    return SandboxRunResult(status="cancelled", backend=self.backend_name(),
-                                             duration_seconds=time.monotonic() - started)
-                time.sleep(0.1)
-            stdout, stderr = proc.communicate()
-            duration = time.monotonic() - started
-            status = "completed" if proc.returncode == 0 else "failed"
-            return SandboxRunResult(
-                status=status, exit_code=proc.returncode, stdout_tail=_tail(stdout),
-                stderr_tail=_tail(stderr), duration_seconds=duration,
-                backend=self.backend_name(),
-                report={"exit_code": proc.returncode,
-                        "note": "network isolated; filesystem shared with user (documented)"})
-        finally:
-            shutil.rmtree(tmpdir, ignore_errors=True)
-
-
 def detect_sandbox_backends() -> list[SandboxPort]:
-    """Определить доступные бэкенды в порядке приоритета (ТЗ §8: detect availability)."""
-    backends: list[SandboxPort] = []
-    for binary in ("docker", "podman"):
-        candidate = ContainerSandbox(binary)
-        if shutil.which(binary) and candidate.available():
-            backends.append(candidate)
-    bwrap = BwrapSandbox()
-    if shutil.which("bwrap") and bwrap.available():
-        backends.append(bwrap)
-    unshare_net = UnshareNetSandbox()
-    if unshare_net.available():
-        backends.append(unshare_net)
-    return backends
+    """DKP OS (S-25 §7.3; CE-F01…F04, F09): единственный бэкенд — Sandbox Manager DKP OS, уровень
+    «изолированная среда» (``adapters.host_dkp_os.DkpOsSandbox``). Прежние собственные бэкенды CE удалены:
+    ``unshare -n`` изолировал только сеть (F01), ``bwrap`` монтировал весь корень и пропускал окружение хоста
+    (F02, F03), контейнер был без tmpfs (F09), предел времени не действовал во время прогона (F04). Нет
+    изолированной среды на этом компьютере — список пуст: исполнение недоверенного кода отключено, ручной
+    экспорт патча остаётся."""
+    from dkp_ce.adapters.host_dkp_os import DkpOsSandbox, standalone_sandbox_port
+    backend = DkpOsSandbox(standalone_sandbox_port())
+    return [backend] if backend.available() else []
+
 
 
 class ManualFallbackSandbox(SandboxPort):
@@ -317,12 +113,16 @@ class SandboxService:
         return self._backends[0] if self._backends else None
 
     def available(self) -> bool:
-        return bool(self._backends)
+        # DKP OS: доступность — по фактической проверке бэкенда, а не по наличию объекта в списке
+        return any(getattr(b, "available", lambda: True)() for b in self._backends)
 
     def unavailable_reason(self) -> str:
+        for b in self._backends:
+            if getattr(b, "available", lambda: True)():
+                return ""
         if self._backends:
-            return ""
-        return ("Нет доступного бэкенда изоляции (docker/podman/bubblewrap/unshare). "
+            return self._backends[0].unavailable_reason()
+        return ("Нет изолированной среды DKP OS (AppContainer в Windows, bubblewrap в Linux). "
                 "Исполнение недоверенного кода отключено; доступен ручной экспорт патча.")
 
     def run(self, request: SandboxRunRequest,

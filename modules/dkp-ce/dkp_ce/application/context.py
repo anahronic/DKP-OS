@@ -143,7 +143,7 @@ def build_context(profile_dir: Optional[str] = None,
         policy=gate,
         events=EventBus(),
         git=LocalGitAdapter(),
-        sandbox=SandboxService(),
+        sandbox=_dkp_os_sandbox(profile),
         ace=ace,
         hub=hub,
     )
@@ -151,6 +151,13 @@ def build_context(profile_dir: Optional[str] = None,
     if ctx.network_enabled and hub_url:
         ctx.hub = HubHTTPClient(hub_url, token=hub_token or "")
     return ctx
+
+
+def _dkp_os_sandbox(profile: str) -> SandboxService:
+    """DKP OS (S-25 §7.3): песочница CE — Sandbox Manager DKP OS (уровень «изолированная среда»); проверка
+    возможностей ленивая — при первом обращении к ``available()`` или запуске."""
+    from dkp_ce.adapters.host_dkp_os import DkpOsSandbox, standalone_sandbox_port
+    return SandboxService(backends=[DkpOsSandbox(standalone_sandbox_port(profile))])
 
 
 def _load_default_policy_document() -> dict:

@@ -5,7 +5,7 @@
 | Документ | DKP-ARCH-003 / открытые задачи |
 | Дата | 2026-12-02 |
 | Ответственный | Claude (интегратор; S-19 §4). Активная разработка DKP-CE силами Z.ai завершена |
-| Сроки | после основной дорожной карты DKP-OS и отдельного решения владельца (S-19 §7). Сейчас — только задачи, затрагивающие основную архитектуру DKP-OS |
+| Сроки | S-25 (2P): доработка и интеграция — Claude в рабочей копии `modules/dkp-ce` ([происхождение](../../../modules/dkp-ce/PROVENANCE.md)); прежний срок (S-19 §7) заменён. Сейчас — только задачи, затрагивающие основную архитектуру DKP-OS |
 
 Статусы: **OPEN** — не начато; **CORE** — затрагивает основную архитектуру DKP-OS и выполняется в
 подфазе 2M или интерфейсах категории B; **CLOSED** — только после теста, подтверждающего устранение.
@@ -18,15 +18,15 @@
 
 | ID | Серьёзность | Суть | Устранение | Этап | Статус |
 |----|-------------|------|------------|------|--------|
-| CE-F01 | CRITICAL | песочница изолирует только сеть | Sandbox Manager хоста (контракт 6) | CE-I4 | OPEN |
-| CE-F02 | CRITICAL | окружение хоста видно в песочнице | то же | CE-I4 | OPEN |
-| CE-F03 | HIGH | bwrap монтирует `/` целиком | то же | CE-I4 | OPEN |
-| CE-F04 | HIGH | лимит времени не действует во время прогона | Task Scheduler + Sandbox Manager | CE-I4 | OPEN |
+| CE-F01 | CRITICAL | песочница изолирует только сеть | Sandbox Manager хоста (контракт 6) | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
+| CE-F02 | CRITICAL | окружение хоста видно в песочнице | то же | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
+| CE-F03 | HIGH | bwrap монтирует `/` целиком | то же | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
+| CE-F04 | HIGH | лимит времени не действует во время прогона | Task Scheduler + Sandbox Manager | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
 | CE-F05 | HIGH | доказательство подтверждает любой критерий | команды критерия — из утверждённой спецификации | CE-I0 | OPEN |
 | CE-F06 | HIGH | токен в SQLite, `http`, авторизация при перенаправлении | Identity Service + Network Service (контракты 11, 13) | CE-I4 | OPEN |
 | CE-F07 | HIGH | OIDC не проверяется, HS256 | настоящая проверка OIDC в Hub | поставка Hub | OPEN |
 | CE-F08 | MEDIUM | хуки срабатывают при `worktree add` | Git Service с worktree (A5) | 2M → CE-I3 | **CORE** |
-| CE-F09 | MEDIUM | контейнер `--read-only` без tmpfs | Sandbox Manager | CE-I4 | OPEN |
+| CE-F09 | MEDIUM | контейнер `--read-only` без tmpfs | Sandbox Manager | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
 | CE-F10 | MEDIUM | учитывается одна роль | модель `Actor` | CE-I0 | OPEN |
 | CE-F11 | MEDIUM | профиль `~/.dkp-ce` | пространства имён данных (A2) | 2M → CE-I3 | **CORE** |
 | CE-F12 | MEDIUM | `--no-verify`, фиксированный автор | Git Service хоста | CE-I3 | OPEN |

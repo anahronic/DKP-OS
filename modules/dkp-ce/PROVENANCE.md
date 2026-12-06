@@ -36,6 +36,11 @@
 |---|-----|-----|--------|
 | 1 | пути тестов без `src/` и без путей машины поставщика (`/home/z/my-project/...`), импорт `dkp_ce_tests` | `dkp_ce_tests/` | раскладка рабочей копии, общий прогон DKP OS |
 | 2 | символическая ссылка в Windows без прав разработчика — пропуск `PLATFORM:` | `dkp_ce_tests/integration/test_git_adapter.py` | правило DKP OS для WinError 1314 |
+| 3 | адаптер DKP OS: активация через `HostServices`, права — `HostPolicyGate` (хост и политика CE, CE только сужает), аудит — и в журнал хоста (fail-closed), события — в шину хоста с префиксом `ce.`, команда `community.status`, окно — панелью с языком и темой хоста | `dkp_ce/adapters/host_dkp_os.py`, `dkp-plugin.json` | S-25 §7.1 |
+| 4 | собственные бэкенды песочницы (`ContainerSandbox`, `BwrapSandbox`, `UnshareNetSandbox`) удалены; вклады — в Sandbox Manager DKP OS уровня isolated, и во встроенном, и в отдельном режиме; сеть недоверенного кода запрещена; доступность — по фактической проверке | `dkp_ce/adapters/sandbox.py`, `dkp_ce/application/context.py` | CE-F01…F04, F09 |
+| 5 | трёхсоставные операции Hub в формате прав хоста (`hub.review.decide` → `hub.review_decide`) | `host_dkp_os.host_operation`, манифест | формат прав хоста «операция.действие» |
+| 6 | `CLAUDE_PENDING_TASKS.md` — ссылка на оригинал S-20 (копии оригиналов в репозитории не держатся) | корень модуля | правило реестра спецификаций |
+| 7 | тесты песочницы — на настоящей изолированной среде DKP OS (сеть, чужие файлы, оригинал, время) | `dkp_ce_tests/integration/test_sandbox_ace.py` | замена проверок `unshare` |
 
 Зависимости сервера Hub: `SQLAlchemy`, `PyJWT` (MIT), `fastapi`, `uvicorn`; драйвер PostgreSQL (`psycopg`, LGPL) —
 только для развёртывания, в среду DKP OS не ставится.
