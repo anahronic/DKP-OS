@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** S-25 (DKP-DEV-002-EXTENDED): QA-002-002-R1 (secret store PRESENT/ABSENT/UNKNOWN) -> 2N Sandbox Manager -> 2O DKP-ACE -> 2P DKP-CE -> 2Q DKP Court -> cross-module scenarios A-F -> extended Gate 2 (one comprehensive acceptance) -> single release candidate -> Phase 3. Stable 1.5.0 unchanged; no merge of unfinished work to main.
+**Следующее действие:** S-25: 2Q DKP Court v0.2.0 import and integration (corpus licensing check for the Open Knesset register) -> remaining 2O/2P items -> cross-module scenarios A-F -> extended Gate 2 -> release candidate. Stable 1.5.0 unchanged; no merge to main.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -69,9 +69,9 @@
 | `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
 | `DKP-DEV-002.14` | External changes of open files (coordinator decision D-051) | IMPLEMENTED |
 | `DKP-DEV-002.15` | 2M Core contracts v1 (A1-A9, HostServices) | IMPLEMENTED |
-| `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | IN_PROGRESS |
-| `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | APPROVED |
-| `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | APPROVED |
+| `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | IMPLEMENTED |
+| `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | IN_PROGRESS |
+| `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | IN_PROGRESS |
 | `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | APPROVED |
 
 ## Блокирующие проблемы

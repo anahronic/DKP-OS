@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "S-25 (DKP-DEV-002-EXTENDED): QA-002-002-R1 (secret store PRESENT/ABSENT/UNKNOWN) -> 2N Sandbox Manager -> 2O DKP-ACE -> 2P DKP-CE -> 2Q DKP Court -> cross-module scenarios A-F -> extended Gate 2 (one comprehensive acceptance) -> single release candidate -> Phase 3. Stable 1.5.0 unchanged; no merge of unfinished work to main.",
+  "next_action": "S-25: 2Q DKP Court v0.2.0 import and integration (corpus licensing check for the Open Knesset register) -> remaining 2O/2P items -> cross-module scenarios A-F -> extended Gate 2 -> release candidate. Stable 1.5.0 unchanged; no merge to main.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -494,20 +494,20 @@
         {
           "id": "DKP-DEV-002.16",
           "title": "2N Sandbox Manager (S-25 §5)",
-          "status": "IN_PROGRESS",
-          "note": "Shared execution infrastructure for all subsystems: backend registry, capability discovery, policy, profile, session, resource budget, result, lifecycle, audit, recovery; levels trusted-native / restricted-process / container-namespace / vm; working Windows and Linux backends; no automatic downgrade; sandbox panel."
+          "status": "IMPLEMENTED",
+          "note": "Sandbox Manager (ADR-0018, contract sandbox 1.0): levels trusted-native, restricted-process (Windows restricted low-integrity token, Linux Landlock), isolated (Windows AppContainer, Linux bubblewrap), vm (discovery only); guarantees confirmed by probes; no downgrade; requested vs enforced limits; sandbox panel; dev task tests and CE contributions run in it; HostServices.sandbox port. CI Windows and Linux green. Limits: KL-041 (VM execution, Linux process/CPU limits, AppContainer devnull)."
         },
         {
           "id": "DKP-DEV-002.17",
           "title": "2O DKP-ACE integration and completion (S-25 §6)",
-          "status": "APPROVED",
-          "note": "ACE v0.2.0 in a managed working copy: HostServices compatibility, no self-granted permissions, compute core, memory and sleep via the shared scheduler, Learning Engine, Evolution Lab in the sandbox, shell UI."
+          "status": "IN_PROGRESS",
+          "note": "DKP-ACE v0.2.0 imported to modules/dkp-ace (PROVENANCE.md) and integrated: ACE-C01..C07, S01, U01 closed, host-issued grants, panel in the main window; 216 ACE tests in the common suite (torch CPU learning engine). Next: managed service processes via host (P01), lab and executable skills in the Sandbox Manager (P02), compute/memory/sleep/learning completion checks (S-25 §6.2-6.5)."
         },
         {
           "id": "DKP-DEV-002.18",
           "title": "2P DKP-CE integration and completion (S-25 §7)",
-          "status": "APPROVED",
-          "note": "CE v0.2.0: shared services instead of duplicated infrastructure, GitHub adapter, Community Hub, CE-F01..F24, skill exchange with ACE."
+          "status": "IN_PROGRESS",
+          "note": "DKP-CE v0.2.0 imported to modules/dkp-ce and integrated: host permissions and audit, contributions in the DKP OS Sandbox Manager (CE-F01..F04, F09 closed), panel; 296 CE tests and ACE<->CE interop in the common suite. Next: remaining CE-F findings (F05 evidence, F06 tokens via Secret Store, F10 reviewer independence...), GitHub adapter, Hub (PostgreSQL, migrations, backup), skill exchange."
         },
         {
           "id": "DKP-DEV-002.19",

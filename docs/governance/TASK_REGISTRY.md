@@ -131,9 +131,9 @@
 | `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
 | `DKP-DEV-002.14` | External changes of open files (coordinator decision D-051) | IMPLEMENTED |
 | `DKP-DEV-002.15` | 2M Core contracts v1 (A1-A9, HostServices) | IMPLEMENTED |
-| `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | IN_PROGRESS |
-| `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | APPROVED |
-| `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | APPROVED |
+| `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | IMPLEMENTED |
+| `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | IN_PROGRESS |
+| `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | IN_PROGRESS |
 | `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | APPROVED |
 
 ## DKP-DEV-003
