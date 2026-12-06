@@ -90,10 +90,16 @@ def load_record(root, sha):
 
 
 # ------------------------------------------------------------------ анализ прогона
+FINAL_RX = re.compile(r"\bin \d+(?:\.\d+)?s\b")   # итоговая строка pytest: «… passed … in 12.3s»
+
+
 def parse_summary(output: str) -> dict:
     counts = {k: 0 for k in ("passed", "failed", "errors", "skipped", "xfailed", "xpassed", "deselected")}
     lines = [l for l in output.splitlines() if l.strip()]
-    for line in reversed(lines[-5:]):
+    # после итоговой строки при завершении процесса могут печататься сообщения фоновых потоков подсистем —
+    # итог ищется по форме строки (счётчики и время), а не только среди последних строк
+    candidates = [l for l in reversed(lines[-80:]) if FINAL_RX.search(l)] + list(reversed(lines[-5:]))
+    for line in candidates:
         found = SUMMARY_RX.findall(line)
         if found:
             for n, kind in found:

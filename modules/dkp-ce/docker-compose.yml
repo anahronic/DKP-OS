@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # DKP-CE Community Hub — локальный пилот (ТЗ §7: Docker Compose для пилота).
 # production: TLS-терминация и OIDC — см. docs/USER_GUIDE.md §Развёртывание.
 services:

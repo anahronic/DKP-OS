@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Финальный прогон тестов DKP-CE с сохранением логов и coverage в evidence/.
 
 Запуск: python tools/run_evidence.py <project_root>
