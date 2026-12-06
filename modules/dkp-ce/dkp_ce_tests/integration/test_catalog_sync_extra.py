@@ -176,7 +176,7 @@ class TestSkillsExtra:
 
     def test_export_candidate_requires_accepted(self, svc):
         # вклад не в merged/released -> INVALID_STATE (только принятые)
-        from tests.e2e.test_service_flows import FakeSandboxBackend, seed
+        from dkp_ce_tests.e2e.test_service_flows import FakeSandboxBackend, seed
         from dkp_ce.adapters.sandbox import SandboxService
         svc.ctx.sandbox = SandboxService(backends=[FakeSandboxBackend()])
         task, contrib = seed(svc, methods=("manual_check", "manual_check"))

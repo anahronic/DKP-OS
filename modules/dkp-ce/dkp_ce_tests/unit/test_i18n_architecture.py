@@ -9,7 +9,7 @@ import pytest
 
 from dkp_ce.i18n import DICTS, RU, EN, HE, _t, is_rtl, set_language, current_language
 
-SRC = Path(__file__).resolve().parent.parent.parent / "src" / "dkp_ce"
+SRC = Path(__file__).resolve().parent.parent.parent / "dkp_ce"
 
 
 class TestI18n:

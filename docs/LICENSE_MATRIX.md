@@ -39,6 +39,8 @@
 | numpy | 2.5.5 | BSD-3-Clause (вложенные: 0BSD, MIT, Zlib, CC0-1.0) | импорт (DKP-ACE: локальные эмбеддинги памяти, 2O) | да | да |
 | fastapi | 0.165.2 | MIT | импорт (HTTP-интерфейсы DKP-ACE и DKP Court, 2O–2Q) | да | да |
 | uvicorn | 0.55.0 | BSD-3-Clause | импорт (локальный сервер DKP Court, только loopback, 2Q) | да | да |
+| SQLAlchemy | 2.1.10 | MIT | импорт (сервер DKP-CE Community Hub: SQLite, PostgreSQL при развёртывании, 2P) | да | да |
+| PyJWT | 2.15.1 | MIT | импорт (сервер DKP-CE Community Hub: токены сеансов, 2P) | да | да |
 | pydantic, pydantic-core | 2.14.4 / 2.50.5 | MIT | импорт (схемы FastAPI, DKP Court) | да | да |
 | Транзитивные FastAPI: starlette, anyio, h11, annotated-types, annotated-doc, typing-inspection | — | BSD-3-Clause / MIT | импорт | да | да |
 | opentelemetry-api | 1.46.1 | Apache-2.0 | транзитивная зависимость fastapi | да (Apache-2.0 → GPLv3 односторонне) | да |

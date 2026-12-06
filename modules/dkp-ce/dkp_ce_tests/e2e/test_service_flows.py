@@ -213,7 +213,7 @@ class TestSyncWithLiveHub:
     @pytest.fixture()
     def live_hub(self, tmp_path):
         import sys
-        sys.path.insert(0, "/home/z/my-project/dkp_ce/server")
+        sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2] / "server"))
         import uvicorn
         from dkp_ce_hub.app import create_app
         app = create_app(db_url=f"sqlite:///{tmp_path}/hub.sqlite")

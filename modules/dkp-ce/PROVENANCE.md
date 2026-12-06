@@ -31,3 +31,11 @@
 ## Изменения DKP OS
 
 Все правки относительно поставщика видны в истории Git (`git log -- modules/dkp-ce`).
+
+| № | Что | Где | Почему |
+|---|-----|-----|--------|
+| 1 | пути тестов без `src/` и без путей машины поставщика (`/home/z/my-project/...`), импорт `dkp_ce_tests` | `dkp_ce_tests/` | раскладка рабочей копии, общий прогон DKP OS |
+| 2 | символическая ссылка в Windows без прав разработчика — пропуск `PLATFORM:` | `dkp_ce_tests/integration/test_git_adapter.py` | правило DKP OS для WinError 1314 |
+
+Зависимости сервера Hub: `SQLAlchemy`, `PyJWT` (MIT), `fastapi`, `uvicorn`; драйвер PostgreSQL (`psycopg`, LGPL) —
+только для развёртывания, в среду DKP OS не ставится.

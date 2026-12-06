@@ -118,7 +118,10 @@ class TestWorktreeHash:
     def test_symlink_in_workspace_rejected(self, git, synth_repo):
         wt = make_worktree(git, synth_repo)
         link = os.path.join(wt.path, "evil_link")
-        os.symlink("/etc/passwd", link)
+        try:
+            os.symlink("/etc/passwd", link)
+        except OSError as exc:   # DKP OS: Windows без прав разработчика (WinError 1314)
+            pytest.skip(f"PLATFORM: символические ссылки недоступны: {exc}")
         try:
             with pytest.raises(GitError):
                 git.worktree_hash(wt)

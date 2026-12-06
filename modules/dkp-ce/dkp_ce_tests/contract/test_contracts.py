@@ -140,7 +140,7 @@ class TestACEProtocolContract:
 
 class TestPolicyContract:
     def test_default_policy_matches_contract(self):
-        path = (Path(__file__).resolve().parent.parent.parent / "src" /
+        path = (Path(__file__).resolve().parent.parent.parent /
                 "dkp_ce" / "policy" / "policy_default.json")
         doc = json.loads(path.read_text(encoding="utf-8"))
         if HAVE_JSONSCHEMA:

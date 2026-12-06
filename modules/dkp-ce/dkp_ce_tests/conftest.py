@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT / "src"))
+sys.path.insert(0, str(PROJECT_ROOT))   # DKP OS: пакет dkp_ce — в корне рабочей копии модуля
 sys.path.insert(0, str(PROJECT_ROOT / "server"))
 
 # Qt offscreen для headless-окружения CI
