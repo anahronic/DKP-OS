@@ -474,7 +474,10 @@ class MainWindow(QMainWindow):
                                      run=lambda mw, p: mw.show_sandbox() is not None)
         self.act_modules = self._act(_t("Подсистемы…"), None, cmd="modules.manage", perms={"ui"},
                                      run=lambda mw, p: mw.show_modules() is not None)
+        self.act_deps = self._act(_t("Зависимости…"), None, cmd="deps.manage", perms={"ui"},
+                                  run=lambda mw, p: mw.show_deps() is not None)
         self._init_modules()
+        self._init_deps()
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
         self.tools_menu.aboutToShow.connect(self._fill_tools_menu)
 
@@ -1568,6 +1571,7 @@ class MainWindow(QMainWindow):
         m.addAction(self.act_secrets)
         m.addAction(self.act_sandbox)
         m.addAction(self.act_modules)
+        m.addAction(self.act_deps)
         m.addAction(_t("Настройки…"), self.open_settings)
 
     def show_secrets(self):
@@ -1633,6 +1637,44 @@ class MainWindow(QMainWindow):
         widget = fn(services, self)
         info = self.modules.get(mid).describe()
         return port.add_dock("main", info["name"], widget)
+
+    # ------------------------------------------------------------------ зависимости (S-26)
+    def _init_deps(self):
+        from .core.deps import DependencyManager
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        try:
+            self.deps = DependencyManager(root, audit=self.core.audit,
+                                          state_dir=self.core.storage.data_dir("deps"))
+        except (OSError, ValueError):
+            self.deps = None       # установка без манифеста групп (например, сборка без исходников)
+        QTimer.singleShot(0, self._check_dependencies)
+
+    def _check_dependencies(self):
+        """После запуска: не хватает обязательных библиотек — предложить установку (вручную ничего не ставится)."""
+        if self.deps is None:
+            return None
+        try:
+            missing = self.deps.missing_required()
+        except Exception:      # noqa: BLE001 — проверка не мешает запуску
+            return None
+        if not missing:
+            return []
+        titles = ", ".join(_t(self.deps.group(g).title) for g in missing)
+        if QMessageBox.question(self, APP_NAME, _t("Не хватает библиотек: ") + titles + ". " +
+                                _t("Установить сейчас?")) == QMessageBox.Yes:
+            self.show_deps()
+        return missing
+
+    def show_deps(self):
+        """Зависимости DKP OS и подсистем: состояние, план загрузки с лицензиями и размером, установка."""
+        from .shell.deps_ui import DependenciesDialog
+        if self.deps is None:
+            QMessageBox.information(self, APP_NAME, _t("Манифест зависимостей не найден."))
+            return None
+        dlg = DependenciesDialog(self, self.deps)
+        dlg.show()
+        self._deps_dlg = dlg
+        return dlg
 
     def show_sandbox(self):
         """Песочницы DKP OS (2N): возможности компьютера, активные и завершённые среды, остановка."""

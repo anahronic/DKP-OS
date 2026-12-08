@@ -30,18 +30,11 @@ sys.path.insert(0, str(ROOT))
 
 from dkpreadeditor.core import components  # noqa: E402
 
-# Лицензии, совместимые с AGPL-3.0-or-later при связывании (подстроки SPDX-выражений и классификаторов)
-COMPATIBLE = ("MIT", "BSD", "APACHE", "PSF", "PYTHON SOFTWARE FOUNDATION", "MPL-2.0", "MOZILLA PUBLIC LICENSE 2.0",
-              "LGPL", "LESSER GENERAL PUBLIC", "GPL-3.0", "AGPL", "AFFERO", "ISC", "TCL", "HPND", "UNLICENSE",
-              "ZLIB", "0BSD", "CC0")
-INCOMPATIBLE = ("EPL", "ECLIPSE", "CDDL", "SSPL", "BUSL", "PROPRIETARY", "GPL-2.0-ONLY")
+from dkpreadeditor.core.licenses import COMPATIBLE, INCOMPATIBLE, classify, norm  # noqa: E402,F401
+
 # поставки, которые учитываются в LICENSE_MATRIX под общим именем
 ALIASES = {"pyside6-addons": "pyside6", "pyside6-essentials": "pyside6", "shiboken6": "pyside6",
            "pyhanko-certvalidator": "pyhanko", "python-lsp-jsonrpc": "python-lsp-jsonrpc"}
-
-
-def norm(name: str) -> str:
-    return re.sub(r"[-_.]+", "-", name).lower()
 
 
 def runtime_closure(requirements: Path) -> dict:
@@ -73,22 +66,8 @@ def runtime_closure(requirements: Path) -> dict:
 
 
 def license_of(dist) -> str:
-    m = dist.metadata
-    parts = [m.get("License-Expression") or ""]
-    lic = (m.get("License") or "").strip()
-    if lic and len(lic) < 200:                 # некоторые пакеты кладут сюда полный текст
-        parts.append(lic)
-    parts += [c.split("::")[-1].strip() for c in m.get_all("Classifier") or [] if c.startswith("License ::")]
-    return " | ".join(p for p in parts if p)
-
-
-def classify(lic: str) -> str:
-    up = lic.upper()
-    if not up.strip():
-        return "unknown"
-    if any(t in up for t in INCOMPATIBLE) and not any(t in up for t in ("LGPL", "OR GPL-3.0", "GPL-3.0-ONLY")):
-        return "incompatible"
-    return "compatible" if any(t in up for t in COMPATIBLE) else "unknown"
+    from dkpreadeditor.core.licenses import license_text
+    return license_text(dist.metadata)
 
 
 def imported_modules(package_dir: Path) -> set:

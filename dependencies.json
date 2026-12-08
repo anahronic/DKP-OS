@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "description": "Группы зависимостей DKP OS и встроенных подсистем. Источник правды для менеджера зависимостей (dkpreadeditor/core/deps.py) и CI. Версии — в файлах групп и constraints.txt.",
+  "constraints": "constraints.txt",
+  "protect": [
+    ".stable/requirements.txt",
+    ".stable/requirements-dev.txt",
+    ".stable/constraints.txt"
+  ],
+  "groups": [
+    {
+      "id": "core",
+      "title": "Основа DKP OS и встроенных подсистем",
+      "required": true,
+      "consent": false,
+      "file": "requirements.txt",
+      "required_by": [
+        "dkp-os",
+        "dkp-ace",
+        "dkp-ce",
+        "dkp-court"
+      ],
+      "purpose": "Интерфейс, документы, PDF, код, агенты; ACE (psutil, numpy), Court и HTTP-адаптеры (fastapi, uvicorn, pydantic)"
+    },
+    {
+      "id": "ace-learning",
+      "title": "Обучение нейросетевых адаптеров DKP-ACE (PyTorch, только процессор)",
+      "required": false,
+      "consent": true,
+      "file": "requirements-learning.txt",
+      "index_url": "https://download.pytorch.org/whl/cpu",
+      "required_by": [
+        "dkp-ace"
+      ],
+      "purpose": "Learning Engine: LoRA, контрольные точки, оценка забывания. Крупная загрузка — только с согласия"
+    },
+    {
+      "id": "hub-server",
+      "title": "Сервер Community Hub DKP-CE",
+      "required": false,
+      "consent": false,
+      "file": "requirements-hub.txt",
+      "required_by": [
+        "dkp-ce"
+      ],
+      "purpose": "Многопользовательский Hub: база данных, токены сеансов"
+    },
+    {
+      "id": "dev",
+      "title": "Разработка и тесты DKP OS",
+      "required": false,
+      "consent": false,
+      "dev": true,
+      "file": "requirements-dev.txt",
+      "required_by": [
+        "dkp-os"
+      ],
+      "purpose": "pytest, проверка схем, инвентаризация лицензий"
+    }
+  ]
+}

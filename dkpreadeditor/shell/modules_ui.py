@@ -184,9 +184,32 @@ class ModulesDialog(QDialog):
         finally:
             self.refresh()
 
+    def _dependencies(self, d) -> bool:
+        """Группы зависимостей модуля (манифест ``dependencies``): обязательных нет — модуль не включается, а
+        установка предлагается; необязательных нет — пользователь узнаёт, какие функции будут отключены."""
+        deps = getattr(self.win, "deps", None)
+        man = self.manager.get(d["id"]).manifest.get("dependencies") or {}
+        if deps is None or not man:
+            return True
+        missing = [g for g in man.get("required", []) if not deps.status(g)["satisfied"]]
+        optional = [g for g in man.get("optional", []) if not deps.status(g)["satisfied"]]
+        if missing:
+            names = ", ".join(_t(deps.group(g).title) for g in missing)
+            if QMessageBox.question(self, APP_NAME, _t("Для подсистемы нужны библиотеки: ") + names + ". " +
+                                    _t("Открыть установку?")) == QMessageBox.Yes:
+                self.win.show_deps()
+            return False
+        if optional:
+            names = ", ".join(_t(deps.group(g).title) for g in optional)
+            QMessageBox.information(self, APP_NAME, _t("Необязательные компоненты не установлены: ") + names + ". " +
+                                    _t("Связанные функции будут отключены; установить их можно в окне «Зависимости»."))
+        return True
+
     def enable(self):
         d = self.current()
         if d is None:
+            return
+        if not self._dependencies(d):
             return
         granted = ask_permissions(self, d)
         if granted is None:

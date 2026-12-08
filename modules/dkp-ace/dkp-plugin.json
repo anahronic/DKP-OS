@@ -63,5 +63,13 @@
     "sandbox.run:isolated"
   ],
   "isolation": "in-process-ui",
-  "default_enabled": false
+  "default_enabled": false,
+  "dependencies": {
+    "required": [
+      "core"
+    ],
+    "optional": [
+      "ace-learning"
+    ]
+  }
 }
