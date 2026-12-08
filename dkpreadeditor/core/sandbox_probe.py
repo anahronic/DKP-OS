@@ -120,7 +120,8 @@ def probe_appcontainer(backend):
         if cred_written and not res.get("cred_read"):
             g.append("no_secret_store")
         notes = {"probe": res, "system_dirs": "системные каталоги Windows доступны на чтение",
-                 "devnull": "доступно" if res.get("devnull") else "нулевое устройство (os.devnull) недоступно",
+                 "devnull": "доступно" if res.get("devnull") else
+                 "нулевое устройство (os.devnull) Windows не открывает; для Python эмулируется (core/sandbox_compat.py)",
                  "runtime": list(runtime), "network": "блокировка подтверждена" if not res.get("network")
                  else "блокировка НЕ подтверждена (брандмауэр отключён?)"}
         return Capability(backend.name, backend.level, "windows", True, "", tuple(g), notes)

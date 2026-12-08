@@ -216,6 +216,18 @@ def runtime_grant(path: str) -> bool:
     return acl_has(path, sid) or acl_grant(path, sid, "RX")
 
 
+def runtime_grant_file(path: str) -> bool:
+    """Файл в каталоге среды исполнения читается по разрешению каталога. Файл, записанный через временный
+    каталог (``safefile``: ``mkdtemp`` с правами только владельца), приносит собственный явный ACL и
+    наследуемое разрешение не получает — тогда ACL файла сбрасывается на наследуемый от каталога."""
+    sid = capability_sid_string()
+    if acl_has(path, sid):
+        return True
+    r = subprocess.run([_icacls(), path, "/reset", "/Q"], capture_output=True, text=True, errors="replace",
+                       creationflags=P.popen_flags())
+    return r.returncode == 0 and acl_has(path, sid)
+
+
 def runtime_revoke(path: str) -> bool:
     return acl_revoke(path, capability_sid_string())
 

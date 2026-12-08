@@ -384,10 +384,17 @@ class AppContainerBackend(Backend):
         return self._probe
 
     def prepare(self, session, profile, dirs):
+        from . import sandbox_compat
         from . import sandbox_win as W
         for root in profile.runtime:
             if not W.runtime_grant(str(root)):
                 raise ContractError("failed", f"не удалось разрешить чтение среды исполнения {root}")
+        if dirs.get("_state"):
+            # совместимость Python (NUL, каталоги 0o700) — без снижения изоляции; каталог только на чтение
+            compat = sandbox_compat.ensure_shim(dirs["_state"])
+            if not (W.runtime_grant(compat) and W.runtime_grant_file(os.path.join(compat, "sitecustomize.py"))):
+                raise ContractError("failed", "не удалось открыть каталог совместимости для песочницы")
+            dirs["_compat"] = compat
         ac = W.AppContainer()
         session.container = ac.name
         dirs["_container"] = ac
@@ -400,8 +407,11 @@ class AppContainerBackend(Backend):
             dirs["_granted"].append(str(path))
 
     def launch(self, session, profile, argv, env, dirs):
+        from . import sandbox_compat
         from . import sandbox_win as W
         lim = profile.limits
+        if dirs.get("_compat"):
+            env = sandbox_compat.apply(env, dirs["_compat"], dirs["tmp"])
         return W.spawn(argv, cwd=dirs["work"], env=env, container=dirs["_container"], memory_mb=lim.memory_mb,
                        cpu_share=lim.cpu_share, processes=lim.processes, output_limit=lim.output_bytes)
 
@@ -641,6 +651,7 @@ class SandboxManager:
                     network="выключена" if "no_network" in cap.guarantees else "сеть хоста")
         dirs = self._make_dirs(s)
         dirs["_registry"] = self.registry
+        dirs["_state"] = str(self.dir)
         cancel = threading.Event()
         proc = None
         entry = None

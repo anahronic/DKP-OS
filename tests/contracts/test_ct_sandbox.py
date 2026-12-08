@@ -342,6 +342,188 @@ def test_sbx_isolated_timeout_and_cleanup(mgr, tmp_path):
         assert not packages.exists()
 
 
+# ---------------------------------------------------------------------- совместимость Python (S-26)
+COMPAT_TESTS = r'''
+import os, pathlib, subprocess, sys, tempfile
+
+import pytest
+
+
+def test_os_open_null_device():
+    fd = os.open(os.devnull, os.O_RDWR)
+    assert os.write(fd, b"abc") == 3
+    os.close(fd)
+    fd = os.open(os.devnull, os.O_RDONLY)
+    assert os.read(fd, 10) == b""
+    os.close(fd)
+
+
+def test_open_null_device():
+    with open(os.devnull, "w") as f:
+        f.write("x" * 1000)
+    with pathlib.Path(os.devnull).open("rb") as f:
+        assert f.read() == b""
+
+
+def test_subprocess_devnull():
+    r = subprocess.run([sys.executable, "-c", "import os; print(open(os.devnull).read() == '', end='')"],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    assert r.returncode == 0 and r.stdout == b"True", r
+
+
+def test_fd_capture(capfd):
+    os.write(1, b"fd-out")
+    print("py-out")
+    out, _err = capfd.readouterr()
+    assert "fd-out" in out and "py-out" in out
+
+
+def test_private_dirs(tmp_path):
+    (tmp_path / "a.txt").write_text("x")
+    d = tempfile.mkdtemp()
+    with open(os.path.join(d, "f"), "w") as f:
+        f.write("y")
+    assert os.listdir(d) == ["f"]
+    os.makedirs(os.path.join(d, "p", "q"), mode=0o700)
+    assert os.listdir(os.path.join(d, "p")) == ["q"]
+
+
+def test_isolation_not_lowered():
+    if os.name != "nt":
+        return
+    import nt
+    try:
+        nt.close(nt.open("nul", nt.O_RDWR))
+        native = True
+    except PermissionError:
+        native = False
+    # Windows по-прежнему не открывает устройство — работает эмуляция; если откроет, эмуляция не нужна
+    assert (os.open is not nt.open) != native
+    compat = os.environ["PYTHONPATH"].split(os.pathsep)[0]
+    with pytest.raises(PermissionError):
+        open(os.path.join(compat, "sitecustomize.py"), "a").write("# planted")
+    with pytest.raises(PermissionError):
+        open(os.path.join(compat, "evil.py"), "w").write("x = 1")
+
+
+def test_hidden_host_paths_look_absent_but_stay_closed():
+    tmp = os.environ.get("DKP_SANDBOX_COMPAT")
+    if os.name != "nt" or not tmp:
+        return
+    hidden = pathlib.Path(tmp).parent.parent          # каталог всех сеансов — песочнице не выдан
+    assert not hidden.exists() and not hidden.is_dir() and not hidden.is_file()
+    with pytest.raises(PermissionError):
+        os.listdir(hidden)
+
+
+def test_emulated_file_is_removed_on_close():
+    tmp = os.environ.get("DKP_SANDBOX_COMPAT")
+    if os.name != "nt" or not tmp:
+        return
+    before = set(os.listdir(tmp))
+    fd = os.open(os.devnull, os.O_RDWR)
+    new = set(os.listdir(tmp)) - before
+    os.close(fd)
+    assert len(new) <= 1 and not (new & set(os.listdir(tmp))), new
+'''
+
+
+def test_sbx_isolated_python_programs_work_without_lowering_isolation(mgr, tmp_path):
+    """S-26: pytest с захватом вывода по дескрипторам, ``os.devnull``, ``subprocess.DEVNULL``, ``tmp_path`` и
+    ``tempfile.mkdtemp`` работают на уровне isolated; Windows по-прежнему не открывает NUL процессу AppContainer,
+    каталог совместимости из песочницы не изменить."""
+    need_isolated(mgr)
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "test_compat.py").write_text(COMPAT_TESTS, encoding="utf-8")
+    prof = S.Profile("test-isolated", S.ISOLATED, S.Limits(wall_seconds=240, memory_mb=4096, processes=64),
+                     runtime=RUNTIME, inputs=((str(src), "."),))
+    res = mgr.run(prof, [PY, "-m", "pytest", "-q", "-p", "no:cacheprovider", "test_compat.py"], owner="t")
+    assert res.ok, res.stdout[-3000:] + res.stderr[-2000:]
+    assert "8 passed" in res.stdout, res.stdout[-2000:]
+
+
+def test_sbx_compat_works_with_inherited_acl_of_profile_dir(caps):
+    """Каталог данных DKP OS наследует обычный ACL (в отличие от ``tmp_path`` pytest с правами 0o700): файл
+    совместимости, записанный через ``safefile``, всё равно читается песочницей."""
+    import shutil
+    import tempfile
+    base = Path(tempfile.gettempdir()) / f"dkp-sbx-acl-{uuid.uuid4().hex[:8]}"
+    base.mkdir()
+    try:
+        m = S.SandboxManager(base / "sandbox", registry=ProcessRegistry(), backends=caps)
+        need_isolated(m)
+        code = ("import os\ntry:\n import sitecustomize as s\n print(os.path.basename(os.path.dirname(s.__file__)))\n"
+                "except ImportError:\n print('none')\nopen(os.devnull, 'w').write('x')\n")
+        res = m.run(iso(), [PY, "-c", code], owner="t")
+        assert res.ok, res.stderr
+        if P.os_name() == "windows":                      # совместимость нужна только AppContainer
+            assert res.stdout.strip() == "python-compat", res.stdout
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def test_sbx_compat_shim_is_stable_and_chains_existing_sitecustomize(tmp_path):
+    import subprocess
+    from dkpreadeditor.core import sandbox_compat as C
+    shim = C.ensure_shim(tmp_path / "state")
+    stamp = os.stat(os.path.join(shim, "sitecustomize.py")).st_mtime_ns
+    assert C.ensure_shim(tmp_path / "state") == shim
+    assert os.stat(os.path.join(shim, "sitecustomize.py")).st_mtime_ns == stamp      # без перезаписи
+    assert os.listdir(shim) == ["sitecustomize.py"]
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "sitecustomize.py").write_text("import os\nos.environ['DKP_CHAINED'] = 'yes'\n", encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k.upper() in ("SYSTEMROOT", "PATH", "TEMP", "TMP")}
+    env["PYTHONPATH"] = str(other)
+    env = C.apply(env, shim, str(tmp_path))
+    assert env["PYTHONPATH"].split(os.pathsep) == [shim, str(other)] and env[C.ENV_COMPAT] == str(tmp_path)
+    code = ("import os, sys, sitecustomize; print(os.environ.get('DKP_CHAINED'), "
+            "os.path.dirname(sitecustomize.__file__) == sys.argv[1], os.open is __import__(os.name).open)")
+    r = subprocess.run([PY, "-c", code, shim], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    # собственный sitecustomize выполнен; вне песочницы NUL открывается — эмуляция не включилась
+    assert r.stdout.split() == ["yes", "True", "True"], r.stdout
+
+
+def test_sbx_compat_null_device_emulation_semantics(tmp_path):
+    """Эмуляция NUL сама по себе (вне AppContainer): пустое чтение, запись принимается, файл удаляется при
+    закрытии и не остаётся после дочернего процесса."""
+    if P.os_name() != "windows":
+        pytest.skip("PLATFORM: эмуляция нулевого устройства нужна только AppContainer Windows")
+    import subprocess
+    from dkpreadeditor.core import sandbox_compat as C
+    shim = C.ensure_shim(tmp_path / "state")
+    tmp = tmp_path / "session-tmp"
+    tmp.mkdir()
+    code = r'''
+import os, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import sitecustomize as s
+s._dkpos_emulate_nul(sys.argv[2])
+fd = os.open("NUL", os.O_RDWR)
+assert len(os.listdir(sys.argv[2])) == 1
+assert os.write(fd, b"data") == 4
+os.close(fd)
+assert os.listdir(sys.argv[2]) == []
+with open(os.devnull, "w") as f:
+    f.write("x")
+with open("\\\\.\\nul", "rb") as f:
+    assert f.read() == b""
+with open(r"C:\some\dir\NUL", "r") as f:
+    assert f.read() == ""
+r = subprocess.run([sys.executable, "-c", "print(1)"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+assert r.returncode == 0
+assert os.listdir(sys.argv[2]) == []
+with open(os.path.join(sys.argv[2], "nullable.txt"), "w") as f:      # обычный файл — не устройство
+    f.write("regular")
+assert os.listdir(sys.argv[2]) == ["nullable.txt"]
+print("ok")
+'''
+    r = subprocess.run([PY, "-I", "-c", code, shim, str(tmp)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and r.stdout.strip() == "ok", r.stderr
+
+
 # ---------------------------------------------------------------------- уровень restricted-process
 def test_sbx_restricted_cannot_modify_user_files(mgr, tmp_path):
     need_level(mgr, S.RESTRICTED)
