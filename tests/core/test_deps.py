@@ -153,4 +153,9 @@ def test_real_project_groups_are_consistent():
     assert not groups["ace-learning"].required and groups["ace-learning"].consent
     assert any(n.lower() == "torch" for n, _ in m.requirements(groups["ace-learning"].file))
     assert not any(n.lower() == "torch" for n, _ in m.requirements(groups["core"].file))
-    assert m.protected()                                             # версии Stable 1.5.0 под защитой
+    # версии Stable 1.5.0 под защитой: файлы требований Stable — в списке защиты; сама копия Stable (.stable/)
+    # есть только на компьютере владельца (вне Git) — там закреплённые версии должны читаться
+    protect = m.manifest.get("protect", [])
+    assert any(rel.startswith(".stable/") and "requirements" in rel for rel in protect)
+    if any((root / rel).exists() for rel in protect):
+        assert m.protected()
