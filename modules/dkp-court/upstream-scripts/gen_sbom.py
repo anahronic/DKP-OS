@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Generate CycloneDX SBOM (JSON 1.5) for DKP Court from the actual runtime
 environment.  Output: SBOM/sbom.json + printed summary."""
 import importlib.metadata as md

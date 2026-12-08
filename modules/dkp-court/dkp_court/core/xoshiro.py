@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.core.xoshiro — canonical xoshiro256** PRNG (ecosystem-aligned).
 
 Alignment with the DKP L8 simulation engine (ТЗ-002 §17): this module is a

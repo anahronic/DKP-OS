@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.agents.analyzer — deterministic intake analysis (ТЗ §8).
 
 The user describes the problem in ordinary human language (Hebrew,

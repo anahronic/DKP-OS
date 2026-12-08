@@ -234,7 +234,7 @@ Phase 2 (S-25 §5, §11); Phase 7 развивает общую автомати
 рабочих копиях с сохранением авторства и лицензий. DKP OS продолжает работать без любой из подсистем.
 * **DKP-CE** — [план](docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md), [открытые задачи](docs/architecture/integration/DKP_CE_OPEN_ISSUES.md), [артефакты](docs/architecture/integration/DKP_CE_SOURCE_ARTIFACTS.md).
 * **DKP-ACE** — [план](docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md), [артефакты, совместимость и задачи](docs/architecture/integration/DKP_ACE_OPEN_ISSUES.md).
-* **DKP Court** — отдельное подключаемое приложение: судебная логика в ядро DKP OS не переносится.
+* **DKP Court** — отдельное подключаемое приложение: судебная логика в ядро DKP OS не переносится. [Открытые задачи](docs/architecture/integration/DKP_COURT_OPEN_ISSUES.md), [артефакты](docs/architecture/integration/DKP_COURT_SOURCE_ARTIFACTS.md), [рабочая копия](modules/dkp-court/PROVENANCE.md).
   Изменения контрактов — в [журнале совместимости](docs/architecture/integration/CONTRACT_COMPATIBILITY_LOG.md).
 
 **Универсальные расширения архитектуры** (S-24 §6; по S-25 §9 реализуются в объёме, нужном для расширенной Phase 2;

@@ -41,7 +41,7 @@ ADR-0001..0012 (Command Registry, Universal Engine Adapter) — сервисны
 ## 4. Разрешение на щадящую загрузку открытых текстов (§3)
 
 he.wikisource.org ограничил частоту запросов (HTTP 429 «contact
-noc@wikimedia.org for a less disruptive approach»). Загрузчик готов
+noc@wikimedia.org for a less disruptive approach»). Загрузчик готов <!-- dkp-scan: allow (public service address) -->
 (scripts/fetch_open_texts.py, 25с интервал). Рекомендация: запускать
 1 раз в день вне пиковой нагрузки до полного набора; альтернатива —
 действие 3 без wikisource.

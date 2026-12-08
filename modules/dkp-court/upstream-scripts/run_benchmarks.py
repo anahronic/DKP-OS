@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Benchmark suite: determinism, reproducibility, performance (ТЗ §27, §32).
 
 Writes benchmark results to benchmarks/benchmark_results.json in the

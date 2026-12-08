@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.validation.metrics — scientific validation metrics (ТЗ §26).
 
 Brier score, calibration bins, MAE, outcome accuracy, refusal rate,

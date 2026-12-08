@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.core.axioms — DKP-1-AXIOMS-001 (Axioms Protocol).
 
 Traceability (section -> implementation):

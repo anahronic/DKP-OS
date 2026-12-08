@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.agents.roles — the eight court roles (ТЗ §11.1–§11.8).
 
 All roles produce *structured* outputs built by the deterministic

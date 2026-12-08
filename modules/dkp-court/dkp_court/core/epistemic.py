@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.core.epistemic — epistemic states per DKP-1-EPISTEMIC-BOUNDARIES-001.
 
 Traceability:

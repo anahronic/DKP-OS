@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.api.app — the application service wiring all subsystems.
 
 v0.2.0: every case operation is executed by an authenticated Principal
@@ -60,11 +62,19 @@ from ..security.validation import ContentScreen, ValidationError, \
 from ..settlement.engine import SettlementEngine
 from ..settlement.negotiation import DisputeRoom
 
-# The bundled seed corpus ships with the package regardless of where the
-# runtime data directory points (env override included).
+# The bundled seed (hand-verified facts only) ships with the package; the
+# legal corpus itself (register, protocols, statute texts) is NOT part of the
+# code: it is obtained from permitted sources by the legal data store
+# (corpus/acquisition.py, S-26) or given as an assembled corpus directory
+# (``corpus_source`` / env DKP_COURT_CORPUS).
 BUNDLED_DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "data")
+# DKP OS: runtime data never goes into the package directory (read-only in an
+# installed application); default — the user's profile.
 DATA_DIR = os.environ.get("DKP_COURT_DATA",
-                          os.path.normpath(BUNDLED_DATA_DIR))
+                          os.path.join(os.path.expanduser("~"), ".dkp-court",
+                                       "data"))
+CORPUS_KINDS = ("register", "protocols", "texts", "verified", "files",
+                "open_texts")
 
 LOCAL_USER = "local-research"
 
@@ -75,8 +85,16 @@ class CourtApp:
     def __init__(self, data_dir: Optional[str] = None,
                  db_path: Optional[str] = None,
                  build_corpus: bool = True,
-                 local_mode: bool = False):
+                 local_mode: bool = False,
+                 corpus_source: Optional[str] = None,
+                 pdf_extractor=None):
         self.data_dir = os.path.abspath(data_dir or DATA_DIR)
+        # DKP OS: assembled corpus to seed from; PDF text extractor
+        # ((path) -> (text, name)); DKP OS passes a sandboxed one
+        self.corpus_source = corpus_source or os.environ.get(
+            "DKP_COURT_CORPUS") or None
+        self.pdf_extractor = pdf_extractor
+        self._legal_data = None
         os.makedirs(self.data_dir, exist_ok=True)
         self.db_path = db_path or os.path.join(self.data_dir, "corpus.db")
         self.store = CorpusStore(self.db_path)
@@ -146,17 +164,23 @@ class CourtApp:
         stats = self.store.stats()
         if stats["documents"] > 0 and not force:
             return {"status": "already_built", "stats": stats}
+        import shutil
         bundled = os.path.normpath(os.path.join(BUNDLED_DATA_DIR, "corpus"))
         target = os.path.join(self.data_dir, "corpus")
-        if os.path.abspath(bundled) != os.path.abspath(target) and \
-                os.path.isdir(os.path.join(bundled, "register")) and \
-                not os.path.isdir(os.path.join(target, "register")):
-            import shutil
-            for sub in ("register", "protocols", "texts", "verified", "files"):
-                src = os.path.join(bundled, sub)
-                if os.path.isdir(src):
-                    shutil.copytree(src, os.path.join(target, sub),
-                                    dirs_exist_ok=True)
+        # seed parts missing in the data directory: the assembled corpus
+        # first, the bundled verified facts always
+        for seed in (self.corpus_source, bundled):
+            if not seed or os.path.abspath(seed) == os.path.abspath(target):
+                continue
+            for sub in CORPUS_KINDS:
+                src = os.path.join(seed, sub)
+                if os.path.isdir(src) and \
+                        not os.path.isdir(os.path.join(target, sub)):
+                    shutil.copytree(src, os.path.join(target, sub))
+            prov = os.path.join(seed, "provenance.json")
+            if os.path.isfile(prov) and not os.path.exists(
+                    os.path.join(target, "provenance.json")):
+                shutil.copyfile(prov, os.path.join(target, "provenance.json"))
         reg = os.path.join(target, "register")
         prot = os.path.join(target, "protocols")
         builder = CorpusBuilder(self.store, target)
@@ -169,7 +193,8 @@ class CourtApp:
                 repo_url="https://github.com/anahronic/World"))
         texts = os.path.join(target, "texts")
         if os.path.isdir(texts):
-            builder.add_source(FullTextLawSource(texts, target))
+            builder.add_source(FullTextLawSource(texts, target,
+                                                 self.pdf_extractor))
         open_texts = os.path.join(target, "open_texts")
         if os.path.isdir(open_texts):
             from ..corpus.builder import OpenConsolidatedTextSource
@@ -178,6 +203,25 @@ class CourtApp:
         if os.path.exists(facts):
             builder.add_source(VerifiedFactsSource(facts))
         return builder.build()
+
+    # ------------------------------------------------------------ legal data
+    @property
+    def legal_data(self):
+        """Versioned legal data obtained from permitted sources (S-26)."""
+        if self._legal_data is None:
+            from ..corpus.acquisition import LegalDataStore
+            self._legal_data = LegalDataStore(
+                os.path.join(self.data_dir, "legal_data"))
+        return self._legal_data
+
+    def refresh_corpus(self) -> dict:
+        """Assemble the active verified data versions into the corpus
+        directory and rebuild the index.  Integrity failure — refusal; the
+        previous corpus stays in place."""
+        target = os.path.join(self.data_dir, "corpus")
+        assembled = self.legal_data.assemble(target)
+        report = self.ensure_corpus(force=True)
+        return {"assembled": assembled, "report": report}
 
     def corpus_stats(self) -> dict:
         return self.store.stats()

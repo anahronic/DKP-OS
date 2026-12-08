@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Security tests (ТЗ §23, §28) and privacy/crypto tests."""
 import base64
 import os
@@ -118,6 +120,7 @@ class TestCrypto:
         assert hkdf(b"k" * 32, "info") == hkdf(b"k" * 32, "info")
         assert hkdf(b"k" * 32, "info") != hkdf(b"k" * 32, "other")
 
+    @pytest.mark.skipif(os.name == "nt", reason="PLATFORM: POSIX file mode 0600 does not apply on Windows; in DKP OS the master key lives in the secret store")
     def test_keyfile_permissions(self, tmp_path):
         CaseVault(str(tmp_path))
         mode = os.stat(os.path.join(str(tmp_path), ".master_key")).st_mode & 0o777

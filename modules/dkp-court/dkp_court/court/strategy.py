@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.court.strategy — Strategy Optimization Engine (ТЗ §14).
 
 Multi-criteria optimisation with an explicit Pareto frontier.  All

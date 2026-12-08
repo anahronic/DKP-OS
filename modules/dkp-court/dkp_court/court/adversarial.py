@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.court.adversarial — real adversarial process (ТЗ-002 §15).
 
 Develops the FSM into a genuine adversarial simulation:

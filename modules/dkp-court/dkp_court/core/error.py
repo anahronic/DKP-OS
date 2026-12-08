@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.core.error — DKP-4-ERROR-001 + JUSTICE §11 (Dispute Exception Clause).
 
 Traceability:

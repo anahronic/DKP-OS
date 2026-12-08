@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Agents, FSM, Legal Court, simulation, strategy, settlement tests."""
 import pytest
 

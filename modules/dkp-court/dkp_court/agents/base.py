@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.agents.base — isolated agent roles (ТЗ §11).
 
 Every role has: its own context, access rights and restrictions.

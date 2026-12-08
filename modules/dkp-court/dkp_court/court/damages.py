@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.court.damages — Compensation model (ТЗ-002 §10).
 
 Every awarded amount must carry:

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.corpus.coverage — Coverage Reports (ТЗ-002 §5).
 
 Independent completeness metrics, NEVER collapsed into a single number:

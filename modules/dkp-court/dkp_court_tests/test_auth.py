@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """v0.2.0 Authentication & authorization tests (ТЗ-002 §11, §12)."""
 import pytest
 

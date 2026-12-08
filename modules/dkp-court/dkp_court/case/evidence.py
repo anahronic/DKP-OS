@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.case.evidence — Evidence Engine (ТЗ §10).
 
 Supported materials: contracts, invoices, receipts, bank documents,

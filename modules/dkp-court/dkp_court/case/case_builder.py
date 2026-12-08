@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.case.case_builder — structured digital case model (ТЗ §9).
 
 Parties, event chronology, party assertions, claims, evidence, disputed

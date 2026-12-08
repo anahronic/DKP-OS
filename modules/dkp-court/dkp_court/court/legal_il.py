@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.court.legal_il — Legal Court mode, Israel small claims.
 
 v0.2.0 audit (ТЗ-002 §8): article-by-article rework of the implemented

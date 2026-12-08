@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.core.detmath — deterministic arithmetic and interval math.
 
 Determinism invariants (DKP-COURT ARCHITECTURE, deterministic kernel layer):

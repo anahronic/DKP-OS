@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.audit.article_verifier — Article-Level Legal Verification
 (ТЗ-002 §6).
 

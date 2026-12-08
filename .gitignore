@@ -82,3 +82,6 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+
+# DKP Court: корпус законодательства (данные отдельно от кода, tools/court_corpus.py)
+.court-data/

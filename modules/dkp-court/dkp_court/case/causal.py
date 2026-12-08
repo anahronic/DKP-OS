@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.case.causal — Causal Reasoning Engine (ТЗ §18).
 
 Supports: Directed Acyclic Graphs (structural causal models),

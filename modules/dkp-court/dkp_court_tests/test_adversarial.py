@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Adversarial process tests (ТЗ-002 §15)."""
 import pytest
 

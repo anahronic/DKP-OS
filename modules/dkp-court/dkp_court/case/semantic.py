@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.case.semantic — Semantic Evidence Engine (ТЗ-002 §7).
 
 Replaces keyword matching as the basis of legally significant facts.

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Integration test: the 16 acceptance criteria of ТЗ §33 (minimum
 end-to-end verification), plus settlement and MCP flows.
 

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.court.burden — Burden of Proof Engine (ТЗ-002 §9).
 
 For every element of every claim:

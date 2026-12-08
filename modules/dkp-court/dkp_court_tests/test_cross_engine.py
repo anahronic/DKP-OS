@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Cross-engine conformance tests (ТЗ-002 §17): dkp_court.core.xoshiro vs
 the ACTUAL dkp-l8-simulation-engine RNG, against golden vectors generated
 by running the l8 engine code (benchmarks/xoshiro_golden.json).
@@ -14,7 +16,7 @@ import pytest
 from dkp_court.core.xoshiro import Xoshiro256
 
 GOLDEN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                      "benchmarks", "xoshiro_golden.json")
+                      "upstream-benchmarks", "xoshiro_golden.json")  # DKP OS layout
 L8_ENGINE = os.environ.get("DKP_L8_ENGINE_PATH", "")
 _l8_rng = None
 if os.path.isdir(L8_ENGINE):
@@ -69,7 +71,7 @@ class TestLiveEngineConformance:
     environment); skipped — with an explicit reason — otherwise."""
 
     @pytest.mark.skipif(_l8_rng is None,
-                        reason="l8 engine checkout not available; golden "
+                        reason="PLATFORM: l8 engine checkout not available; golden "
                                 "vectors (generated from the real engine) "
                                 "already cover conformance")
     def test_live_uniform(self, golden):
@@ -80,7 +82,7 @@ class TestLiveEngineConformance:
                 [ours.uniform() for _ in range(8)]
 
     @pytest.mark.skipif(_l8_rng is None,
-                        reason="l8 engine checkout not available")
+                        reason="PLATFORM: l8 engine checkout not available")
     def test_live_randint_and_fork(self):
         l8 = _l8_rng(123)
         ours = Xoshiro256(123)

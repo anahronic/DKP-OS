@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.privacy.casestore — encrypted case persistence (ТЗ-002 §13).
 
 Encryption by DEFAULT: every case payload (statements, evidence content,

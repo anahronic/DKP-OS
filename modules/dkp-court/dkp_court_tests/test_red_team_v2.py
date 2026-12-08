@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """RED TEAM v2 (ТЗ-002 §25) — NEW adversarial scenarios beyond the v0.1.0
 set.  Each found defect becomes a regression test here.
 
@@ -165,7 +167,7 @@ class TestBackupLeakage:
     """Утечки через резервные копии и БД."""
 
     def test_cases_db_no_plaintext(self, app):
-        secret = "Zq7-unique-confidential"
+        secret = "Zq7-unique-confidential"  # dkp-scan: allow (synthetic test value)
         r = app.create_case(None, "c", f"desc {secret}")
         ev = app.add_evidence(None, r["case_id"], "contract", "x",
                               content_text=f"evidence {secret}")
@@ -240,28 +242,30 @@ class TestParallelProcessing:
 class TestCorpusTampering:
     """Повреждение юридического корпуса."""
 
-    def test_corrupted_seed_rejected(self, app):
+    def test_corrupted_seed_rejected(self, app, tmp_path):
         """A law text whose hash changed after fetch metadata is rejected."""
         from dkp_court.corpus.builder import OpenConsolidatedTextSource
         from dkp_court.corpus.store import CorpusStore
         import os, json, tempfile, hashlib
-        with tempfile.TemporaryDirectory() as td:
-            # valid pair, then tamper the text
-            text = "section text"
-            meta = {"title": "t", "slug": "s", "register_hint": None,
-                    "source": "test", "source_url": "u",
-                    "verification": "OPEN_CONSOLIDATED_UNOFFICIAL",
-                    "fetched_at": "2026-01-01",
-                    "sha256": hashlib.sha256(text.encode()).hexdigest()}
-            open(os.path.join(td, "s.txt"), "w", encoding="utf-8").write(text)
-            json.dump(meta, open(os.path.join(td, "s.meta.json"), "w",
-                                encoding="utf-8"))
-            open(os.path.join(td, "s.txt"), "w", encoding="utf-8").write(
-                "TAMPERED " + text)
-            store = CorpusStore(os.path.join(td, "c.db"))
-            res = OpenConsolidatedTextSource(td).ingest(store)
-            assert any("hash mismatch" in e for e in res.errors)
-            assert res.added == 0
+        # DKP OS: tmp_path instead of TemporaryDirectory — the open SQLite
+        # store blocks removal of the directory on Windows
+        td = str(tmp_path)
+        # valid pair, then tamper the text
+        text = "section text"
+        meta = {"title": "t", "slug": "s", "register_hint": None,
+                "source": "test", "source_url": "u",
+                "verification": "OPEN_CONSOLIDATED_UNOFFICIAL",
+                "fetched_at": "2026-01-01",
+                "sha256": hashlib.sha256(text.encode()).hexdigest()}
+        open(os.path.join(td, "s.txt"), "w", encoding="utf-8").write(text)
+        json.dump(meta, open(os.path.join(td, "s.meta.json"), "w",
+                            encoding="utf-8"))
+        open(os.path.join(td, "s.txt"), "w", encoding="utf-8").write(
+            "TAMPERED " + text)
+        store = CorpusStore(os.path.join(td, "c.db"))
+        res = OpenConsolidatedTextSource(td).ingest(store)
+        assert any("hash mismatch" in e for e in res.errors)
+        assert res.added == 0
 
 
 class TestAdminIntervention:
@@ -326,7 +330,7 @@ class TestAwardComputationRedTeam:
     """Ошибки расчёта компенсации."""
 
     def test_inflated_proven_amount_capped_by_claim(self, app):
-        from tests.test_burden_damages import make_case
+        from dkp_court_tests.test_burden_damages import make_case  # DKP OS layout
         from dkp_court.court.legal_il import IsraelSmallClaimsEngine
         case, ev, s3 = make_case(amount=3000.0)
         case.damages[0].amount = 99999.0
@@ -336,7 +340,7 @@ class TestAwardComputationRedTeam:
         assert v.awarded_amount <= 3000.0  # claim total is the hard cap
 
     def test_unsubstantiated_item_not_counted(self, app):
-        from tests.test_burden_damages import make_case
+        from dkp_court_tests.test_burden_damages import make_case  # DKP OS layout
         from dkp_court.court.legal_il import IsraelSmallClaimsEngine
         from dkp_court.case.case_builder import DamageAssessment
         case, ev, s3 = make_case(amount=5000.0)

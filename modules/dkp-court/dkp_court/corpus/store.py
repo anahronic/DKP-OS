@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.corpus.store — SQLite storage with FTS5, versioning and
 temporal queries (ТЗ §6.3, §6.5).
 
@@ -10,6 +12,7 @@ a threadpool).
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sqlite3
@@ -80,8 +83,24 @@ class CorpusStore:
         self.db.executescript(SCHEMA)
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.commit()
+        self._batch = 0
 
     # -- writing -----------------------------------------------------------
+
+    @contextlib.contextmanager
+    def batch(self):
+        """DKP OS: one commit for a whole build instead of one per document
+        (thousands of synced commits made each corpus build take seconds).
+        Writes inside are visible to this connection; committed at the end,
+        also when a source fails midway (as with per-document commits)."""
+        with self._lock:
+            self._batch += 1
+            try:
+                yield self
+            finally:
+                self._batch -= 1
+                if not self._batch:
+                    self.db.commit()
 
     @_locked
     def upsert_document(self, doc: LegalDocument) -> bool:
@@ -132,7 +151,8 @@ class CorpusStore:
             "INSERT INTO changelog (kind, doc_uid, details_json) VALUES (?,?,?)",
             ("updated" if row else "added", doc.doc_uid,
              json.dumps({"sha256": doc.sha256}, ensure_ascii=False)))
-        self.db.commit()
+        if not self._batch:
+            self.db.commit()
         return True
 
     def _fts_reindex(self, doc: LegalDocument) -> None:

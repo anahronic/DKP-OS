@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.ports.adapters — Ports & Adapters (ТЗ §20).
 
 Ports: SimulationEngineAdapter, JusticeEngineAdapter, OracleAdapter,

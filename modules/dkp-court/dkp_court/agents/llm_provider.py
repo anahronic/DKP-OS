@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.agents.llm_provider — AIProviderAdapter port (ТЗ §19, §20, §30).
 
 Providers:

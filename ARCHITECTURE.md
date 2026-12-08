@@ -248,6 +248,7 @@ MainWindow.open_path(path)
 * [Обзор реализации DKP-CE v0.1.0](docs/architecture/integration/DKP_CE_ARCHITECTURE_REVIEW.md)
 * [Контракты служб ядра (17 служб, тесты CT-*)](docs/architecture/integration/DKP_CORE_CONTRACTS.md)
 * [Матрица интеграции](docs/architecture/integration/DKP_INTEGRATION_MATRIX.md)
+* DKP Court (2Q): [открытые задачи и порядок выполнения](docs/architecture/integration/DKP_COURT_OPEN_ISSUES.md) — код поставщика и его тесты только в изолированной среде, данные законодательства отдельно от кода
 * [План интеграции CE](docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md),
   [план интеграции ACE](docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md)
 * [Изменения дорожной карты A/B/C](docs/architecture/integration/ROADMAP_ADJUSTMENTS.md)

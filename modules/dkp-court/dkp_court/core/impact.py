@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.core.impact — DKP-1-IMPACT-001 (Impact Measurement Protocol).
 
 Traceability (section -> implementation):

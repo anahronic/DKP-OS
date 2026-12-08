@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.ports.mcp — MCP-style JSON-RPC interface (ТЗ §20, ТЗ-002 §11).
 
 Versioned tool surface (v1) over the same engine the REST API uses, so MCP

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.jurisdictions.israel.provider — IL jurisdiction package (ТЗ §21, §29).
 
 All parameters below are grounded in verified sources (see

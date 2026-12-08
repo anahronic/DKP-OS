@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.privacy.crypto — encryption at rest and key management (ТЗ §23).
 
 AES-256-GCM via the `cryptography` library.  Key derivation: scrypt over

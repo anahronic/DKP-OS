@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.ports.dkpos — DKP OS integration port (ТЗ-002 §18).
 
 STATUS: BLOCKED_ON_COORDINATOR — honest, not a stub dressed as an

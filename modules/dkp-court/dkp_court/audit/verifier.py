@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.audit.verifier — fabricated-citation detection (ТЗ §24).
 
 Detects: invented court decisions, nonexistent statutes, wrong citations.

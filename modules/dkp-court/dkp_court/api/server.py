@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.api.server — FastAPI application factory.
 
 Serves the versioned REST API (/api/v1, auth-enforced), the MCP JSON-RPC
@@ -105,11 +107,23 @@ def create_app(app: Optional[CourtApp] = None,
     return api
 
 
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    import ipaddress
+    try:
+        return ipaddress.ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        return False        # a host name may resolve anywhere
+
+
 def resolve_bind_host(explicit_host: Optional[str] = None) -> str:
     """Loopback by default (§24); non-loopback needs BOTH an explicit host
     AND the env opt-in DKP_COURT_ALLOW_REMOTE=1."""
     host = explicit_host or os.environ.get("DKP_COURT_HOST", "127.0.0.1")
-    if host in ("0.0.0.0", "::") and \
+    # DKP OS: every non-loopback address needs the opt-in, not only the
+    # wildcard ones (a LAN address published the API without it)
+    if not _is_loopback(host) and \
             os.environ.get("DKP_COURT_ALLOW_REMOTE") != "1":
         raise SystemExit(
             "DEPLOYMENT SAFETY (ТЗ-002 §24): refusing to bind a non-loopback "
@@ -118,7 +132,7 @@ def resolve_bind_host(explicit_host: Optional[str] = None) -> str:
             f"(bind 127.0.0.1). To publish on {host} explicitly, set "
             "DKP_COURT_ALLOW_REMOTE=1 AND use the secure VPS deployment "
             "template in deploy/vps/ (HTTPS, rate limiting, secrets).")
-    if host in ("0.0.0.0", "::"):
+    if not _is_loopback(host):
         import warnings
         warnings.warn("DKP_COURT_ALLOW_REMOTE=1: publishing the API beyond "
                       "loopback requires the secure VPS template "

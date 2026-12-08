@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp-court CLI: build corpus, run server, run checks."""
 import argparse
 import os
@@ -42,10 +44,11 @@ def cmd_login(args, register=False):
 
 
 def cmd_serve(args):
-    from dkp_court.api.server import create_app
+    from dkp_court.api.server import create_app, resolve_bind_host
     import uvicorn
+    host = resolve_bind_host(args.host)      # DKP OS: loopback unless opted in
     api = create_app(data_dir=args.data)
-    uvicorn.run(api, host=args.host, port=args.port)
+    uvicorn.run(api, host=host, port=args.port)
     return 0
 
 
@@ -53,7 +56,7 @@ def cmd_check(args):
     import subprocess
     here = os.path.dirname(os.path.abspath(__file__))
     r = subprocess.run([sys.executable, "-m", "pytest",
-                        os.path.join(here, "..", "tests"), "-q"])
+                        os.path.join(here, "..", "dkp_court_tests"), "-q"])
     return r.returncode
 
 
@@ -64,7 +67,9 @@ def main(argv=None):
     b = sub.add_parser("build", help="build the legal corpus")
     b.set_defaults(func=cmd_build)
     s = sub.add_parser("serve", help="run the web server")
-    s.add_argument("--host", default="0.0.0.0")
+    s.add_argument("--host", default=None,
+                   help="bind address (default 127.0.0.1; other addresses "
+                        "need DKP_COURT_ALLOW_REMOTE=1)")
     s.add_argument("--port", type=int, default=8600)
     s.set_defaults(func=cmd_serve)
     c = sub.add_parser("check", help="run the test suite")

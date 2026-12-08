@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Case, evidence, causal engine tests (ТЗ §9, §10, §18)."""
 import pytest
 

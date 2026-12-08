@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.core.justice — DKP-1-JUSTICE-001 (Justice Function Protocol).
 
 δίκη : (Impact, Responsibility, Axioms) → Consequence Vector C

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """LLM provider architecture tests (ТЗ-002 §14).
 
 Includes a LIVE test of the real Z.ai chat provider (via the local `z-ai`
@@ -114,7 +116,8 @@ class TestAnthropicRequestFormation:
 
 
 @pytest.mark.skipif(not shutil.which("z-ai"),
-                    reason="z-ai CLI not available in this environment")
+                    reason="PLATFORM: z-ai CLI (external Z.ai service) not "
+                           "available in this environment")
 class TestZaiLiveProvider:
     """LIVE integration test against the real Z.ai chat service through
     the local CLI transport (observed model: glm-4-plus)."""

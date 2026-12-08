@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Live server E2E check for v0.2.0: auth-enforced API + MCP + UI.
 
 Every case endpoint is exercised WITH a session token; negative checks

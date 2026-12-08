@@ -53,6 +53,24 @@ jobs:
         # нейротренер DKP-ACE (S-25 §6.4); без torch обучение отключено, тесты требуют его в CI
         run: python -m pip install -r requirements-learning.txt --index-url https://download.pytorch.org/whl/cpu
 
+      - name: Week of the DKP Court legal corpus
+        id: corpus-week
+        shell: bash
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache of the DKP Court legal corpus
+        uses: actions/cache@v6
+        with:
+          path: .court-data
+          key: court-corpus-${{ runner.os }}-${{ steps.corpus-week.outputs.week }}
+          restore-keys: court-corpus-${{ runner.os }}-
+
+      - name: Legal corpus for DKP Court (official sources)
+        # 2Q, S-26: данные законодательства — не в коде. Реестр — Knesset ODATA, протоколы — anahronic/World на
+        # закреплённом коммите с проверкой SHA256SUMS; раз в неделю заново, при недоступности источника —
+        # прежняя проверенная версия из кеша. Тесты Court идут в изолированной среде (tests/test_court_module.py)
+        run: python tools/court_corpus.py prepare
+
       - name: Run tests (без сетевых)
         # успех = код pytest 0 + отчёт без failures/errors/xpassed/пропусков (DKP-INFRA-005)
         run: python tools/verify.py tests --scope ci --junit test-results.xml

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Article-Level Legal Verification tests (ТЗ-002 §6) — including the
 mandatory negative tests: nonexistent articles, wrong editions, cancelled
 norms, false citations, erroneous interpretation of valid norms."""

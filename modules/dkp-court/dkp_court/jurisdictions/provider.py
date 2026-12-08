@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.jurisdictions.provider — Jurisdiction Provider Interface (ТЗ §21).
 
 Nothing Israel-specific may live in the universal kernel; every

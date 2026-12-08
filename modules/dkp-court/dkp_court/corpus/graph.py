@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.corpus.graph — Legal Knowledge Graph (ТЗ §7).
 
 Nodes: laws, articles, protocols, facts, concepts (normative concepts

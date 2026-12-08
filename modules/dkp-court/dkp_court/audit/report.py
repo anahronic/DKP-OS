@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.audit.report — verifiable decision reports (ТЗ §24).
 
 Every decision is accompanied by a report with: established facts,
@@ -68,7 +70,8 @@ class AuditReportBuilder:
                 "of the IL jurisdiction package (v0.1.0)",
                 "no court-decision corpus is loaded; no precedent-based "
                 "reasoning is claimed",
-                "register snapshot dated 2020-02-05 for register citations",
+                "register citations are as of the corpus version below "
+                "(origin and date: corpus provenance record)",
             ],
             "grounds_for_reexamination": [
                 "new admissible evidence (DKP-4-ERROR-001 appeal)",

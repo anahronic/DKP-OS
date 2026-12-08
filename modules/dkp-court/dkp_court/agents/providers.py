@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.agents.providers — LLM provider architecture (ТЗ-002 §14).
 
 The RuleBasedProvider of v0.1.0 remains the base deterministic mode; this
@@ -55,7 +57,9 @@ class ZAIChatProvider:
     wherever the CLI is authenticated; no API key is handled by this code.
     """
     name: str = "zai-cli"
-    external: bool = False  # the CLI is a local process; the SERVICE is external
+    # DKP OS: case materials reach the external Z.ai service through the CLI,
+    # so the consent gate applies (was False: data left without consent)
+    external: bool = True
     live_tested: bool = True
     thinking: bool = False
     timeout: int = 180
@@ -275,7 +279,7 @@ class ProviderRegistry:
                 "model": getattr(p, "model", "-"),
             }
         seen.setdefault("zai-cli", {
-            "provider": "zai-cli", "external": False, "live_tested": True,
+            "provider": "zai-cli", "external": True, "live_tested": True,
             "model": "glm-4-plus (observed)",
             "note": "tested against the live Z.ai chat service in the "
                     "development environment"})

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.corpus.models — Legal Corpus document model (ТЗ §6.4).
 
 Every document in the corpus carries the full mandatory field set:

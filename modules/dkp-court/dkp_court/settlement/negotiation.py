@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.settlement.negotiation — two-party dispute resolution (ТЗ §15).
 
 User A creates a case and invites user B.  Both sides get: their own

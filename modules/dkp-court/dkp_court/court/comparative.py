@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.court.comparative — Comparative Justice mode (ТЗ §5.3).
 
 One case heard in parallel by two independent systems:

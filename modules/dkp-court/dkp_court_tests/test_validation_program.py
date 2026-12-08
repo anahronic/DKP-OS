@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Validation Program tests (ТЗ-002 §19–21): levels, blind vault,
 selective prediction, uncertainty dimensions."""
 import pytest

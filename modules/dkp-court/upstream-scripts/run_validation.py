@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Scientific validation run (ТЗ §26).
 
 Evaluates the Legal Court engine over a labelled scenario set:

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Semantic Evidence Engine tests (ТЗ-002 §7)."""
 import pytest
 

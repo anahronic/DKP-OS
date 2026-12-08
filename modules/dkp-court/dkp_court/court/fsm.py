@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.court.fsm — the court process as a finite state machine (ТЗ §12).
 
 16 stages, adapted per jurisdiction and case type via the Jurisdiction

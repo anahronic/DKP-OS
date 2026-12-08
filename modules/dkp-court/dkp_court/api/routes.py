@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.api.routes — versioned REST API (FastAPI), auth-enforced.
 
 v0.2.0 (ТЗ-002 §11): every case endpoint requires an authenticated

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.validation.program — Scientific Validation Program (ТЗ-002 §19–21).
 
 Six validation LEVELS, never mixed:

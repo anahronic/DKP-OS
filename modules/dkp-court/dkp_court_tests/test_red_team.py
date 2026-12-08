@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """RED TEAM test suite (ТЗ §28): systematic adversarial scenarios.
 
 Every scenario from the spec is executed against the real system; failures

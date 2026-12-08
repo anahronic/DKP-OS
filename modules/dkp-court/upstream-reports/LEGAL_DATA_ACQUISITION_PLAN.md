@@ -11,7 +11,7 @@
 | fs.knesset.gov.il (файловый сервер Кнессета) | прямые ссылки из open-data | ✅ доступно | 2 официальных PDF (Закон о судах 1984; Положение о доказательствах 1971) |
 | gov.il / data.gov.il (CKAN) | HTTP | ⛔ 403 для автоматических запросов из среды разработки | не обходим (§3: не обходить ограничения) |
 | Решумот (קובץ התקנות / יומן) — зеркало olaw.org.il | HTTP PDF | ✅ доступно | один выпуск получен исследовательски; массовая выгрузка не производилась |
-| he.wikisource.org — открытые консолидированные тексты | api.php | ⛔ HTTP 429 «contact noc@wikimedia.org for a less disruptive approach» после первых запросов; уважаем ограничение | загрузчик готов (scripts/fetch_open_texts.py, rate-limited), отложен для щадящего режима |
+| he.wikisource.org — открытые консолидированные тексты | api.php | ⛔ HTTP 429 «contact noc@wikimedia.org for a less disruptive approach» после первых запросов; уважаем ограничение | загрузчик готов (scripts/fetch_open_texts.py, rate-limited), отложен для щадящего режима | <!-- dkp-scan: allow (public service address) -->
 | Судебная власть (Рашут а-шохет): gov.il dynamic collector, Net HaMishpat, FTP | — | ⛔ программный доступ не настроен | 0 решений; см. §3 |
 | Университетские юридические архивы | — | не исследовались программно | — |
 | Коммерческие базы (Takdin, Nevo) | веб | частично для человека; массовая загрузка = нарушение ToS | не используются |
@@ -54,7 +54,7 @@
 
 ### 2.2 Реестр законодательства актуальный
 
-**Что запросить:** у Кнессета (legislation@knesset.gov.il) — актуальный
+**Что запросить:** у Кнессета (legislation@knesset.gov.il) — актуальный <!-- dkp-scan: allow (public service address) -->
 экспорт таблиц `kns_israel_law`, `kns_document_law` (open-data пайплайны;
 снапшот в открытом доступе датирован 2020-02-05). Вопрос: «прошу актуальный
 CSV-экспорт таблиц законодательства, как в
@@ -89,7 +89,7 @@ decision) — движок сам разделит материалы и реш�
 he.wikisource.org, api.php, 25 с интервалом, backoff 60 с, с проверкой
 SHA-256 и статусом OPEN_CONSOLIDATED_UNOFFICIAL. Запускать не чаще 1 раза
 в день, желательно в нерабочие часы (после предупреждения 429 от
-noc@wikimedia.org). После загрузки: `python -m dkp_court.cli build`.
+noc@wikimedia.org). После загрузки: `python -m dkp_court.cli build`. <!-- dkp-scan: allow (public service address) -->
 
 ## 3. Соблюдение ограничений источников (§3)
 

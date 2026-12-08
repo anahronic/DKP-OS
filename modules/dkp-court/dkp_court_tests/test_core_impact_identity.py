@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Deterministic kernel tests: IMPACT, IDENTITY, detmath."""
 import pytest
 

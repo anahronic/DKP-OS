@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.court.simulation — multi-variant simulation (ТЗ §13).
 
 Series of 1, 10, 100+ runs with varied: strategies, evidence admissibility,

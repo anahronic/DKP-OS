@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.corpus.search — hybrid legal search (ТЗ §7).
 
 Search modes: full-text (FTS5/BM25), structured (filters), exact legal

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Burden of Proof + Damages model tests (ТЗ-002 §9, §10)."""
 import pytest
 

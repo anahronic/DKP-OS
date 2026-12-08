@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Fetch open consolidated texts of priority Israeli laws from he.wikisource.org
 (DKP-COURT-002 §4).  Rate-limited; polite User-Agent; per-document metadata.
 

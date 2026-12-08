@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Corpus tests: store, builder, search, graph (ТЗ §6, §7)."""
 import pytest
 

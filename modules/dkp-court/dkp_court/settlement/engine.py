@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.settlement.engine — Settlement Engine (ТЗ §16).
 
 Options: full compensation, partial compensation, return of property,

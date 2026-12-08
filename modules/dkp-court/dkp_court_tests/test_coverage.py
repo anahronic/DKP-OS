@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """Coverage Reports + forecast gating tests (ТЗ-002 §5)."""
 import pytest
 

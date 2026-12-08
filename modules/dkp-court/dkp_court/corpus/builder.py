@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """dkp_court.corpus.builder — Legal Corpus Builder (ТЗ §6).
 
 Pipeline: discover -> fetch -> normalise -> dedup -> verify -> index ->
@@ -26,16 +28,25 @@ from .store import CorpusStore
 
 FETCH_DATE = date.today().isoformat()
 
+# DKP OS: extractor used by FullTextLawSource when none is given —
+# (path) -> (text, extractor_name).  The DKP OS host and the test suite set a
+# sandboxed, cached one (pdf_layout); None — extract_pdf_text in-process.
+DEFAULT_PDF_EXTRACTOR = None
+
 
 # ---------------------------------------------------------------------------
 # PDF text extraction
 # ---------------------------------------------------------------------------
 
 def extract_pdf_text(pdf_path: str) -> Tuple[str, str]:
-    """Extract text: prefer poppler pdftotext, fall back to pypdf.
+    """Extract text: prefer poppler pdftotext, then PyMuPDF with line and
+    column reconstruction (DKP OS), fall back to pypdf.
 
     Returns (text, extractor_name).  Original text is never modified; the
     extractor output is stored alongside the original PDF (ТЗ §6.4).
+
+    DKP OS: in-process extraction is for trusted files only; DKP OS passes
+    a sandboxed extractor to ``FullTextLawSource`` (``pdf_layout``).
     """
     import subprocess
     if shutil.which("pdftotext"):
@@ -45,6 +56,11 @@ def extract_pdf_text(pdf_path: str) -> Tuple[str, str]:
             return out.stdout.decode("utf-8", errors="replace"), "pdftotext"
         except Exception:
             pass
+    try:
+        from .pdf_layout import extract_pymupdf
+        return extract_pymupdf(pdf_path)
+    except ImportError:
+        pass
     try:
         from pypdf import PdfReader
         reader = PdfReader(pdf_path)
@@ -268,9 +284,11 @@ class FullTextLawSource:
     recorded extractor, and segments articles.  The extracted text is
     explicitly a derived artefact; the original PDF is the source of truth.
     """
-    def __init__(self, texts_dir: str, corpus_root: str):
+    def __init__(self, texts_dir: str, corpus_root: str, extractor=None):
         self.dir = texts_dir
         self.root = corpus_root
+        # DKP OS: (path) -> (text, extractor_name); None — extract_pdf_text
+        self.extractor = extractor
 
     def ingest(self, store: CorpusStore) -> IngestResult:
         res = IngestResult(source="knesset_law_fulltext")
@@ -287,7 +305,8 @@ class FullTextLawSource:
                 ilid = ilid_part or stem
                 register = store.get(f"IL-LAW-{ilid}")
                 title = register.title if register else stem
-                text, extractor = extract_pdf_text(path)
+                text, extractor = (self.extractor or DEFAULT_PDF_EXTRACTOR
+                                   or extract_pdf_text)(path)
                 stored = os.path.join(self.root, "files", fn)
                 os.makedirs(os.path.dirname(stored), exist_ok=True)
                 if not os.path.exists(stored):
@@ -468,12 +487,13 @@ class CorpusBuilder:
 
     def build(self) -> Dict:
         results = []
-        for src in self.sources:
-            try:
-                results.append(src.ingest(self.store))
-            except Exception as e:
-                results.append(IngestResult(source=type(src).__name__,
-                                            errors=[str(e)]))
+        with self.store.batch():        # DKP OS: one commit per build
+            for src in self.sources:
+                try:
+                    results.append(src.ingest(self.store))
+                except Exception as e:
+                    results.append(IngestResult(source=type(src).__name__,
+                                                errors=[str(e)]))
         report = self.completeness_report(results)
         self._save_report(report)
         return report
@@ -492,6 +512,24 @@ class CorpusBuilder:
         decisions = self.store.db.execute(
             "SELECT COUNT(*) FROM documents WHERE doc_type='court_decision'"
         ).fetchone()[0]
+        # DKP OS: the register origin comes from the provenance record of the
+        # assembled corpus (acquisition.LegalDataStore.assemble), not from a
+        # fixed text; without a record the origin is reported as unknown.
+        provenance = self._provenance()
+        register = provenance.get("register") or {}
+        if register:
+            snapshot = (f"{register.get('publisher', '')}; version "
+                        f"{register.get('version', '')}, obtained "
+                        f"{register.get('obtained_at', '')} "
+                        f"({register.get('method', '')})")
+            register_gap = ("Register reflects the source on "
+                            f"{register.get('obtained_at', '')}; laws enacted "
+                            "later are absent until the next update.")
+        else:
+            snapshot = "unknown: no provenance record for the register"
+            register_gap = ("Register origin and date are unknown (no "
+                            "provenance record); obtain the register through "
+                            "the legal data store before operational use.")
         return {
             "generated_at": datetime.datetime.now(
                 datetime.timezone.utc).isoformat(),
@@ -501,11 +539,10 @@ class CorpusBuilder:
                  "updated": r.updated,
                  "duplicates": r.skipped_duplicates,
                  "errors": r.errors} for r in results],
+            "provenance": provenance,
             "coverage_honesty": {
                 "law_register_entries": stats.get("laws", 0),
-                "register_snapshot": ("official Knesset open data pipeline "
-                                     "CSVs (oknesset mirror), snapshot "
-                                     "2020-02-05"),
+                "register_snapshot": snapshot,
                 "full_texts": stats.get("with_full_text", 0),
                 "court_decisions": decisions,
                 "known_gaps": [
@@ -513,13 +550,22 @@ class CorpusBuilder:
                     "Judicial Authority interfaces (gov.il dynamic collector, "
                     "Net HaMishpat) were not programmatically accessible "
                     "from this environment; no completeness claim is made.",
-                    "Register snapshot is dated 2020-02-05; laws enacted "
-                    "later are absent from the register source and must be "
-                    "re-synced before operational use (see "
-                    "LEGAL_CORPUS_SOURCES.md).",
+                    register_gap,
                     "Full texts are original publications; consolidated "
                     "versions require the National Legislation Database "
                     "(bot-protected for automated fetch in this environment).",
                 ],
             },
         }
+
+    def _provenance(self) -> dict:
+        """Provenance of the assembled corpus by kind (register, protocols,
+        texts) from ``provenance.json`` in the corpus root, if present."""
+        try:
+            with open(os.path.join(self.root, "provenance.json"),
+                      encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        kinds = data.get("kinds") if isinstance(data, dict) else None
+        return kinds if isinstance(kinds, dict) else {}

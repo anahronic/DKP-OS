@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 DKP Court project contributors
+# SPDX-License-Identifier: MIT
 """v0.2.0 security tests: encryption by default, case store, key rotation,
 secrets-exclusion from diagnostics (ТЗ-002 §13, §12)."""
 import json
@@ -57,6 +59,7 @@ class TestEncryptionByDefault:
 
 
 class TestKeyManagement:
+    @pytest.mark.skipif(os.name == "nt", reason="PLATFORM: POSIX file mode 0600 does not apply on Windows; in DKP OS the master key lives in the secret store")
     def test_keyfile_0600(self, tmp_path):
         KeyRing(str(tmp_path))
         mode = os.stat(os.path.join(str(tmp_path), ".master_key")).st_mode \
