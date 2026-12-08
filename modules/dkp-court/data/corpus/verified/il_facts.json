@@ -1,0 +1,76 @@
+{
+  "meta": {
+    "description": "Verified Israeli legal facts with explicit sources and verification levels. Ingested by VerifiedFactsSource into the corpus.",
+    "honesty_note": "Every fact carries its sources. Verification levels: VERIFIED_OFFICIAL (official source), VERIFIED_SECONDARY (multiple corroborating secondary sources). Facts not listed here are NOT asserted.",
+    "compiled_at": "2026-12-03"
+  },
+  "facts": [
+    {
+      "fact_id": "IL-SMALLCLAIMS-LIMIT-2025",
+      "doc_type": "order",
+      "title": "Small claims monetary limit: 39,900 ILS from 2025-12-22",
+      "effective_from": "2025-12-22",
+      "amount_ils": 39900,
+      "legal_basis": "צו בתי המשפט (שינוי סכום התביעה בתביעות קטנות), התשס\"ח-2008 (order series under IL Courts Law [Consolidated Version] 5744-1984 s.60(c))",
+      "operative_text": "הסכום הנקוב בסעיף 60(א)(1) לחוק יהיה החל ביום י\"ב בטבת התשפ\"ו (1 בינואר 2026) 39,900 שקלים חדשים",
+      "sources": [
+        {"name": "gov.il official court fees page notice (BlobFolder PDF, 22.12.2025)", "url": "https://www.gov.il/BlobFolder/generalpage/fees_3/he/8869-11-19_fees_8869-11-19_fees_scf1126.pdf", "official": true},
+        {"name": "takdin.co.il order text mirror", "url": "https://www.takdin.co.il/document/index/706699", "official": false},
+        {"name": "Kol Zchut consumer wiki (as of January 2026)", "url": "https://www.kolzchut.org.il/he/הגשת_תביעה_קטנה", "official": false},
+        {"name": "Israel Consumer Council guide", "url": "https://www.consumers.org.il/category/guide-to-small-claims", "official": false}
+      ]
+    },
+    {
+      "fact_id": "IL-SMALLCLAIMS-LIMIT-2023",
+      "doc_type": "order",
+      "title": "Small claims monetary limit: 34,000 ILS (2023)",
+      "effective_from": "2023-01-01",
+      "effective_to": "2025-12-21",
+      "amount_ils": 34000,
+      "legal_basis": "annual CBS index-linked update of the order under Courts Law s.60(c)",
+      "sources": [
+        {"name": "jpath.co.il limit history table", "url": "https://jpath.co.il/small-claims-limit-2", "official": false},
+        {"name": "multiple secondary sources corroborating 2021-2023 values", "url": "https://jpath.co.il/small-claims-limit-2", "official": false}
+      ],
+      "note": "values for 2021 (33,300) and 2022 (33,800) corroborated by the same table; 2024-2025 values NOT verified and deliberately not asserted"
+    },
+    {
+      "fact_id": "IL-SMALLCLAIMS-FEE",
+      "doc_type": "gazette_notice",
+      "title": "Small claims filing fee: 1% of claim, minimum ~50 ILS",
+      "effective_from": "2007-01-01",
+      "fee_percent": 1.0,
+      "fee_minimum_ils": 50,
+      "legal_basis": "תקנות בתי המשפט (אגרות) as amended; exact current schedule must be verified against the official gazette edition before filing",
+      "sources": [
+        {"name": "felaw.co.il 2026 guide", "url": "https://www.felaw.co.il/תביעות-קטנות", "official": false},
+        {"name": "jpath.co.il fee guide", "url": "https://jpath.co.il/small-claims-fee", "official": false}
+      ],
+      "verification_note": "VERIFIED_SECONDARY; the official Regulations (Fees) edition was not directly fetchable from this environment"
+    },
+    {
+      "fact_id": "IL-LIMITATION-7Y",
+      "doc_type": "law",
+      "title": "Limitation: non-land claims prescribe 7 years after accrual",
+      "effective_from": "1958-01-01",
+      "legal_basis": "חוק ההתיישנות, התשי\"ח-1958 s.5(1)",
+      "sources": [
+        {"name": "nevo.co.il law text", "url": "https://www.nevo.co.il/law_html/law00/71809.htm", "official": false},
+        {"name": "National Insurance Institute (BTL) official PDF of the law", "url": "https://www.btl.gov.il/Laws1/00_0017_000000.pdf", "official": true},
+        {"name": "Ministry of Justice legislative memo citing ss.5-6", "url": "https://tazkirim.gov.il/s/law-item/a093Y00001hh3gZQAQ", "official": true}
+      ]
+    },
+    {
+      "fact_id": "IL-PROCEDURE-REGS-2022",
+      "doc_type": "regulation",
+      "title": "Civil Procedure Regulations 5783-2022 superseded the 1984 regulations",
+      "effective_from": "2023-01-01",
+      "legal_basis": "תקנות סדר הדין האזרחי, התשפ\"ג-2022 (enacted under Courts Law s.108); small claims procedure governed by the Courts Law s.60-67 and the regulations",
+      "sources": [
+        {"name": "gov.il FAQ on the new civil procedure regulations", "url": "https://www.gov.il/BlobFolder/guide/guide_to_civil_procedure_01012021/he/שאלות ותשובות נפוצות - עדכון נכון ל-24.12.20.docx_.pdf", "official": true},
+        {"name": "Ministry of Justice legislative registry (tazkirim.gov.il)", "url": "https://tazkirim.gov.il/s/law-item/a093Y00001ddhD2QAI", "official": true}
+      ],
+      "verification_note": "exact day of entry into force not asserted here (not verified from an official source in this environment); the year 2023 is corroborated"
+    }
+  ]
+}

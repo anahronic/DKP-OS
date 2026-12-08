@@ -1,0 +1,26 @@
+.PHONY: install dev test bench validate serve build-corpus clean
+
+install:
+	pip install .
+
+dev:
+	pip install -e .[dev]
+
+test:
+	python -m pytest tests/ -q
+
+bench:
+	python scripts/run_benchmarks.py
+
+validate:
+	python scripts/run_validation.py
+
+serve:
+	python -m dkp_court.cli serve --port 8600
+
+build-corpus:
+	python -m dkp_court.cli build
+
+clean:
+	rm -rf __pycache__ .pytest_cache dkp_court.egg-info
+	find . -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true

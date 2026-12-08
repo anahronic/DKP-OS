@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dkp-court"
+version = "0.1.0"
+description = "DKP Court — universal judicial simulation & dispute resolution system (first jurisdiction: Israel)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "DKP Court project" }]
+keywords = ["legal-tech", "dispute-resolution", "dikenocracy", "israel", "simulation"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Legal Industry",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering",
+]
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.27",
+  "pydantic>=2.5",
+  "networkx>=3.0",
+  "cryptography>=42.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "httpx>=0.27",
+]
+
+[project.scripts]
+dkp-court = "dkp_court.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["dkp_court*"]
+
+[tool.setuptools.package-data]
+dkp_court = ["web/*", "../data/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

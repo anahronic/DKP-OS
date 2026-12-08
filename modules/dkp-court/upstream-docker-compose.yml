@@ -1,0 +1,18 @@
+version: "3.9"
+
+services:
+  dkp-court:
+    build: .
+    container_name: dkp-court
+    ports:
+      - "8600:8600"
+    environment:
+      DKP_COURT_DATA: /app/data
+      # provide via secrets in production; see docs/BACKUP_RECOVERY.md
+      # DKP_COURT_MASTER_KEY: set-from-secret
+    volumes:
+      - dkp-court-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  dkp-court-data:
