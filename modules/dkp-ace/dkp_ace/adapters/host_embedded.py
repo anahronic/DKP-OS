@@ -132,6 +132,7 @@ def activate(services: hs.HostServices) -> PluginHandle:
     # отложенная сборка сервисов: application.build_services(adapter)
     from dkp_ace.application.context import build_services
     app_services = build_services(embedded=adapter)
+    app_services.ctx.isolated_runner = isolated_runner(services)        # ACE-P02: стенд — в песочнице DKP OS
     adapter._bridge_events()
     adapter.register_command("ace.status", "Состояние DKP-ACE", lambda p: status(app_services),
                              description="Ресурсы, модель, память, сон, задания DKP-ACE (без содержимого)")
@@ -147,6 +148,29 @@ def activate(services: hs.HostServices) -> PluginHandle:
 
 
 _ACTIVE: dict = {}
+
+
+def isolated_runner(host):
+    """Запуск скрипта стенда лаборатории в песочнице DKP OS уровня isolated (ACE-P02; контракт 6).
+
+    Порт хоста ``sandbox`` выдаётся при одобренном праве ``sandbox.run:isolated``; ввод — только каталог данных
+    ACE (каталог этапа копируется в сеанс), сети нет, окружение с нуля, понижения уровня нет. Без порта — None:
+    недоверенный кандидат не исполняется. Возврат функции — статус, код, вывод, уровень и бэкенд сеанса."""
+    port = getattr(host, "sandbox", None)
+    if port is None:
+        return None
+
+    def run(stage_dir: str, args: list, wall_seconds: float) -> dict:
+        from dkpreadeditor.core import sandbox as S
+        if not (port.levels() or {}).get(S.ISOLATED):
+            raise Error(ErrorCode.LAB_SANDBOX_REQUIRED,
+                        "На этом компьютере нет изолированной среды DKP OS: исполнение кандидата запрещено")
+        limits = S.Limits(wall_seconds=float(wall_seconds), memory_mb=512, processes=16, network=False)
+        profile = S.Profile("ace-lab", S.ISOLATED, limits, runtime=S.python_runtime(), inputs=((stage_dir, "."),))
+        r = port.run(profile, [S.python_executable(), *args], title="стенд лаборатории DKP-ACE")
+        return {"status": r.status, "exit_code": r.exit_code, "stdout": r.stdout, "stderr": r.stderr,
+                "level": r.level, "backend": r.backend}
+    return run
 
 GENERATE_PARAMS = {
     "type": "object", "additionalProperties": False, "required": ["prompt"],

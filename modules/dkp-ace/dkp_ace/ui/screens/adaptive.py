@@ -569,8 +569,12 @@ class LabScreen(QWidget):
         dialog.exec()
 
     def _import_candidate(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, _t("skills.import"), "", "Python (*.py)")
+        if not path:
+            return
         try:
-            self._svc.lab.import_candidate("manual-path")
+            result = self._svc.lab.import_candidate(path)
+            self._status.setText(f"{result['candidate_id']}: {result['decision']} ({result['isolation']})")
         except Error as exc:
             self._status.setText(
                 _t("lab.import_blocked") if exc.code.value in (

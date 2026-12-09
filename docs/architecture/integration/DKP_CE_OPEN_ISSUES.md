@@ -30,7 +30,7 @@
 | CE-F10 | MEDIUM | учитывается одна роль | модель `Actor` | CE-I0 | **CLOSED** — гранты сопоставляются с каждой ролью пользователя Hub (`Actor.principals`), права объединяются; в аудите — все роли (`unit/test_policy_gate.py::test_all_roles_of_hub_user_count`) |
 | CE-F11 | MEDIUM | профиль `~/.dkp-ce` | пространства имён данных (A2) | 2M → CE-I3 | **CORE** |
 | CE-F12 | MEDIUM | `--no-verify`, фиксированный автор | Git Service хоста | CE-I3 | **CLOSED** — автор — пользователь (`user.name`/`user.email` его Git; без них — отказ); хуки в рабочей копии вклада не выполняются намеренно: там недоверенное содержимое, хук исполнялся бы вне песочницы (S-26). Отправки в CE нет — в репозиторий DKP OS изменения попадают только через Git Service хоста, где действуют его хуки (pre-push → verify) (`integration/test_git_adapter.py`) |
-| CE-F13 | LOW | `PolicyGate.reload` в процессе | модель угроз | CE-I0 | OPEN |
+| CE-F13 | LOW | `PolicyGate.reload` в процессе | модель угроз | CE-I0 | **CLOSED** — ограничение явно указано в модели угроз (`modules/dkp-ce/docs/SECURITY_MODEL.md`): неизменяемость политики гарантирована только для кода вне процесса; в DKP OS решения о правах принимает хост (`HostPolicyGate` только сужает) |
 | CE-F14 | LOW | секреты разработки в compose | поставка Hub | поставка Hub | OPEN |
 | CE-F15 | INFO | доказательства только Linux, PySide6 не закреплён | CI CE на Windows и Linux с версиями DKP-OS | CE-I0 | OPEN |
 | CE-F16 | HIGH | `skill_id` из Hub становится путём файла | имя кэша — хеш содержимого (контракт 16) | CE-I0 | **CLOSED** — идентификатор проверяется до использования, имя файла в кэше — SHA-256 содержимого; не-zip — отказ (`dkp_ce_tests/security/test_hub_transport.py`) |

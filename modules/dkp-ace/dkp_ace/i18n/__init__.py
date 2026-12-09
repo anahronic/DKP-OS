@@ -124,7 +124,7 @@ RU = {
     "lab.decision": "Решение",
     "lab.eligible": "eligible_for_human_review (активация — только человек)",
     "lab.import_blocked": "Импорт недоверенного кандидата заблокирован: "
-                          "нет Sandbox Manager",
+                          "нет изолированной среды DKP OS",
     # задания
     "jobs.title": "Задания и движки",
     "jobs.health": "Состояние движков",
@@ -320,8 +320,8 @@ EN = {
     "lab.reports": "Reports", "lab.source": "Candidate source",
     "lab.decision": "Decision",
     "lab.eligible": "eligible_for_human_review (activation — human only)",
-    "lab.import_blocked": "Untrusted candidate import blocked: no Sandbox "
-                          "Manager",
+    "lab.import_blocked": "Untrusted candidate import blocked: no DKP OS "
+                          "isolated environment",
     "jobs.title": "Jobs and engines", "jobs.health": "Engine health",
     "jobs.stop_all": "Stop all",
     "jobs.backend_start": "Start LLM backend",
@@ -440,7 +440,7 @@ HE = {
     "lab.reports": "דוחות", "lab.source": "קוד המועמד",
     "lab.decision": "החלטה",
     "lab.eligible": "זכאי לבחינה אנושית (הפעלה — אדם בלבד)",
-    "lab.import_blocked": "ייבוא מועמד בלתי-מהימן חסום: אין Sandbox Manager",
+    "lab.import_blocked": "ייבוא מועמד בלתי-מהימן חסום: אין סביבה מבודדת של DKP OS",
     "jobs.title": "משימות ומנועים", "jobs.health": "מצב המנועים",
     "jobs.stop_all": "עצירת הכול",
     "jobs.backend_start": "הפעלת מנוע LLM",

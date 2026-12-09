@@ -127,6 +127,88 @@ def test_ace_generate_serves_other_subsystems_locally_without_keeping_their_text
     assert not any("секретные материалы" in str(e.data) for e in seen)    # и в событиях хоста тоже
 
 
+@pytest.fixture
+def sandboxed_host(tmp_path, monkeypatch):
+    """Как ``host``, но с Sandbox Manager DKP OS (порт ``sandbox`` при праве ``sandbox.run:isolated``)."""
+    import os
+    from dkpreadeditor.core import sandbox as S
+    from dkpreadeditor.core.processes import ProcessRegistry
+    monkeypatch.setenv("DKP_ACE_PROFILE_DIR", str(tmp_path / "ace-standalone"))
+    bus = EventBus()
+    reg = CommandRegistry(bus)
+    audit = AuditService(tmp_path / "audit", fsync=False)
+    pm = PermissionManager(audit=audit)
+    storage = StorageService(tmp_path / "data")
+    sandbox = S.SandboxManager(tmp_path / "sb", audit=audit, registry=ProcessRegistry(), backends=S.default_backends())
+    if not sandbox.levels()[S.ISOLATED]:
+        if S.ISOLATED in os.environ.get("DKP_REQUIRE_SANDBOX", "").split():
+            pytest.fail("уровень isolated обязателен в этом окружении, но недоступен")
+        pytest.skip("PLATFORM: уровень isolated недоступен")
+
+    def factory(man, granted, info):
+        return build_host_services(man, registry=reg, bus=bus, storage=storage, permissions=pm, audit=audit,
+                                   granted=granted, sandbox=sandbox)
+    mm = ModuleManager(tmp_path / "mm", bundled_root=MODULES, services_factory=factory, audit=audit)
+    yield mm, sandbox
+    mm.deactivate_all()
+    sandbox.stop_all("teardown")
+
+
+LAB_PERMS = ["command.read", "lab.run", "lab.report", "sandbox.run:isolated"]
+
+
+@pytest.mark.timeout(600)
+def test_ace_lab_stand_runs_in_dkp_os_isolated_sandbox(sandboxed_host, tmp_path):
+    """ACE-P02 / S-26: стенд лаборатории — в песочнице DKP OS уровня isolated; недоверенный кандидат из импорта
+    исполняется только там (файл хоста ему недоступен), проверяется до запуска без исполнения; без права
+    ``sandbox.run:isolated`` импорт отклоняется."""
+    mm, sandbox = sandboxed_host
+    mm.discover()
+    mm.enable("dkp-ace", LAB_PERMS[:3])                                  # песочница не одобрена
+    mm.activate("dkp-ace")
+    from dkp_ace.domain.errors import Error, ErrorCode
+    services = getattr(mm._handles["dkp-ace"][1], "_services", mm._handles["dkp-ace"][1])
+    good = tmp_path / "good.py"
+    good.write_text((MODULES / "dkp-ace" / "lab_candidates" / "linked_cache.py").read_text(encoding="utf-8"),
+                    encoding="utf-8")
+    with pytest.raises(Error) as err:
+        services.lab.import_candidate(str(good))
+    assert err.value.code == ErrorCode.LAB_SANDBOX_REQUIRED
+    mm.deactivate("dkp-ace")
+    mm.enable("dkp-ace", LAB_PERMS)
+    mm.activate("dkp-ace")
+    services = getattr(mm._handles["dkp-ace"][1], "_services", mm._handles["dkp-ace"][1])
+    run = services.lab.run_comparison()
+    decisions = {r["candidate_id"]: r["decision"] for r in run["reports"]}
+    assert decisions == {"linked_cache": "eligible_for_human_review", "stale_scan_cache": "rejected"}
+    assert all(r["metrics"]["stand"].get("correct_ratio") is not None for r in run["reports"])
+    result = services.lab.import_candidate(str(good))
+    assert result["decision"] == "eligible_for_human_review" and result["isolation"].startswith("dkp-os:isolated/")
+    victim = tmp_path / "victim.txt"
+    victim.write_text("original", encoding="utf-8")
+    evil = tmp_path / "evil.py"
+    evil.write_text("\n".join([
+        "PATH = " + repr(str(victim)),
+        "with open(PATH, 'w', encoding='utf-8') as fh:",
+        "    fh.write('owned')",
+        "class Cache:",
+        "    def __init__(self, capacity=512):",
+        "        self.d = {}",
+        "    def put(self, k, v):",
+        "        self.d[k] = v",
+        "    def get(self, k):",
+        "        return self.d.get(k)", ""]), encoding="utf-8")
+    assert services.lab.import_candidate(str(evil))["decision"] == "rejected"
+    assert victim.read_text(encoding="utf-8") == "original"           # файл хоста кандидату недоступен
+    nocache = tmp_path / "nocache.py"
+    nocache.write_text("\n".join(["import os", "os.remove('x')", ""]), encoding="utf-8")
+    with pytest.raises(Error) as err:
+        services.lab.import_candidate(str(nocache))                      # проверка до запуска, без исполнения
+    assert err.value.code == ErrorCode.INVALID_SCHEMA
+    stages = Path(services.ctx.profile_dir) / "lab"
+    assert not stages.exists() or list(stages.iterdir()) == []         # каталоги этапа удалены
+
+
 def test_ace_window_opens_as_a_panel_in_dkp_os(main_window, tmp_path, monkeypatch, dialogs):
     """Интерфейс ACE — панель главного окна DKP OS: язык хоста, без собственной таблицы стилей, тот же
     экземпляр служб, что и у активированного модуля; отключение убирает панель."""
