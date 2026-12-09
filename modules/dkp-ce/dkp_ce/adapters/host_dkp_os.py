@@ -268,6 +268,11 @@ def activate(services) -> PluginHandle:
             ctx.migrate_hub_token()
         except Exception:  # noqa: BLE001 — недоступность хранилища не мешает запуску CE
             ctx.secrets = None
+    signing = getattr(services, "signing", None)
+    if signing is not None:
+        # D-083: пакет навыка из принятого вклада подписывается ключом CE в Secret Store DKP OS;
+        # право signing.sign проверяет DKP OS при каждом вызове
+        ctx.package_signer = lambda data: signing.sign_bytes(data, "dkp-ace.skill", "DKP-CE")
     svc = Services(ctx)
     unsubscribe = _bridge_events(ctx, getattr(services, "events", None))
     services.commands.register(Command("community.status", "Состояние DKP-CE", lambda c, p: status(svc),

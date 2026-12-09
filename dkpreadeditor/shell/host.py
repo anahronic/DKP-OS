@@ -31,6 +31,7 @@ from ..core.processes import REGISTRY as PROCESSES
 from ..core.processes import ProcessRegistry
 from ..core.sandbox import SandboxManager
 from ..core.secrets import SecretStore
+from ..core.signing import TrustStore
 from ..core.storage import StorageService
 from ..core.tasks import TASKS
 from ..core.workspaces import WorkspaceManager
@@ -82,6 +83,7 @@ class CoreServices:
     recovered: list
     secrets: SecretStore
     sandbox: SandboxManager
+    trust: TrustStore | None = None
 
 
 _SERVICES: CoreServices | None = None
@@ -123,7 +125,10 @@ def init_core_services() -> CoreServices:
         log.exception("Уборка сеансов песочницы прошлого запуска")
     REGISTRY.services.update(storage=storage, audit=audit, workspaces=workspaces, tasks=TASKS, processes=PROCESSES,
                              permissions=MANAGER, secrets=secrets, sandbox=sandbox)
-    _SERVICES = CoreServices(root, storage, audit, workspaces, recovered, secrets, sandbox)
+    # доверенные издатели пакетов (D-083): список ведёт только пользователь, подсистемы его читают
+    trust = TrustStore(Path(storage.data_dir("signing")) / "trusted_publishers.json", audit=audit)
+    REGISTRY.services.update(signing=trust)
+    _SERVICES = CoreServices(root, storage, audit, workspaces, recovered, secrets, sandbox, trust)
     return _SERVICES
 
 

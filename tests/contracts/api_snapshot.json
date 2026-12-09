@@ -58,11 +58,11 @@
  },
  "host": {
   "signatures": {
-   "host:HostServices": "(api: ApiInfo, module_id: str, commands: Any, events: Any, capabilities: Any, permissions: Any, agents: Any, sandbox: Any, workspaces: Any, tasks: Any, git: Any, storage: Any, identity: Any, audit: Any, network: Any, ui: Any)",
+   "host:HostServices": "(api: ApiInfo, module_id: str, commands: Any, events: Any, capabilities: Any, permissions: Any, agents: Any, sandbox: Any, workspaces: Any, tasks: Any, git: Any, storage: Any, identity: Any, audit: Any, network: Any, ui: Any, signing: Any)",
    "host:HostServices.require": "(self, name: str, min_version: str) -> Any",
-   "host:build_host_services": "(manifest: dict, *, registry = None, bus = None, storage = None, permissions = None, audit = None, tasks = None, workspaces = None, workspace_ids = [], granted = [], api: ApiInfo | None = None, secrets = None, sandbox = None, ui = None) -> PluginHandle"
+   "host:build_host_services": "(manifest: dict, *, registry = None, bus = None, storage = None, permissions = None, audit = None, tasks = None, workspaces = None, workspace_ids = [], granted = [], api: ApiInfo | None = None, secrets = None, sandbox = None, ui = None, signing = None) -> PluginHandle"
   },
-  "version": "1.3"
+  "version": "1.4"
  },
  "identity": {
   "signatures": {
@@ -127,6 +127,24 @@
    "sandbox_service:ServiceSession.wait": "(self, timeout: float | None = None) -> str | None"
   },
   "version": "1.1"
+ },
+ "signing": {
+  "signatures": {
+   "signing:ScopedSigning.sign_bytes": "(self, package: bytes, scope: str, publisher: str = '') -> bytes",
+   "signing:ScopedSigning.signing_key": "(self, scope: str) -> dict",
+   "signing:ScopedSigning.trusted": "(self, key_id: str, scope: str) -> bool",
+   "signing:ScopedSigning.verify_package": "(self, package, scope: str) -> dict",
+   "signing:SignatureCheck": "(status: str, scope: str, key_id: str, publisher: str, reason: str, package_sha256: str, checked_at: str)",
+   "signing:TrustStore.add": "(self, public_key: str, publisher: str, scopes = ['*'], *, actor: str = 'user') -> dict",
+   "signing:TrustStore.allows": "(self, key_id: str, scope: str) -> bool",
+   "signing:TrustStore.get": "(self, key_id: str) -> dict | None",
+   "signing:TrustStore.list": "(self) -> list[dict]",
+   "signing:TrustStore.remove": "(self, key_id: str, *, actor: str = 'user') -> bool",
+   "signing:read_signature": "(data: bytes) -> dict | None",
+   "signing:sign_bytes": "(data: bytes, private_raw: bytes, publisher: str, scope: str) -> bytes",
+   "signing:verify_bytes": "(data: bytes, trust: 'TrustStore', scope: str) -> SignatureCheck"
+  },
+  "version": "1.0"
  },
  "storage": {
   "signatures": {

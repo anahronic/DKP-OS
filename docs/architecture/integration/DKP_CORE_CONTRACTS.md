@@ -48,6 +48,7 @@ class HostServices:
     audit: AuditServicePort            # 12
     network: NetworkServicePort | None # 13
     ui: UiIntegrationPort | None       # 15 (None в режиме без интерфейса)
+    signing: ScopedSigning | None      # 16.1 подпись пакетов (host 1.4, D-083)
 
     def require(self, name: str, min_version: str): ...   # ошибка unsupported_contract
 ```
@@ -614,7 +615,7 @@ payload, tests, README в ZIP) и ACE §04–§05 (слои памяти, про
   "license": "AGPL-3.0-or-later",
   "provenance": {"authors": [...], "ai": {"provider": "...", "model": "..."}},
   "executable": false,                           // исполняемый навык — только после проверки и разрешения
-  "signature": {"status": "unsigned|verified|invalid", "key_id": "", "sig": ""},
+  "signature": {"status": "unsigned"},      // не учитывается: подпись — запись signature.json, статус — DKP OS (16.1)
   "revoked": {"at": null, "reason": ""}
 }
 ```
@@ -645,6 +646,52 @@ Manager и разрешения; отзыв источника помечает 
 каталога с `../` или разделителями пути не влияет на место записи; CT-SKL-005 зависимость разрешается
 по глобальному идентификатору и хешу между двумя экземплярами Hub; CT-MEM-001 запись одного проекта
 не находится из другого; CT-MEM-002 экспорт личной памяти не включается в пакет навыка.
+
+### 16.1 Подпись пакетов — служба `signing` 1.0 (D-083)
+
+**Состояние DKP-OS:** IMPLEMENTED — `core/signing.py`, порт `HostServices.signing` (host 1.4), окно
+«Доверенные издатели» (`shell/signing_ui.py`, команда `signing.trust`). Тесты:
+`tests/contracts/test_ct_signing.py`, сценарий C — `tests/scenarios/test_scenario_c_signed_skill.py`.
+
+```python
+# core/signing.py — версия 1.0
+FORMAT = "dkp-package-signature/1"           # запись signature.json внутри ZIP
+def verify_bytes(data: bytes, trust: TrustStore, scope: str) -> SignatureCheck: ...
+def sign_bytes(data: bytes, private_raw: bytes, publisher: str, scope: str) -> bytes: ...
+def read_signature(data: bytes) -> dict | None: ...           # для показа пользователю до решения о доверии
+
+@dataclass(frozen=True)
+class SignatureCheck:
+    status: str          # verified | untrusted_key | invalid | unsigned
+    scope: str; key_id: str; publisher: str; reason: str; package_sha256: str; checked_at: str
+
+class TrustStore:        # список пользователя; модули только читают
+    def list(self) -> list[dict]: ...
+    def get(self, key_id: str) -> dict | None: ...
+    def allows(self, key_id: str, scope: str) -> bool: ...
+    def add(self, public_key: str, publisher: str, scopes=("*",), *, actor="user") -> dict: ...
+    def remove(self, key_id: str, *, actor="user") -> bool: ...
+
+class ScopedSigning:     # порт модуля (optional "signing")
+    def verify_package(self, package: str | bytes, scope: str) -> dict: ...
+    def trusted(self, key_id: str, scope: str) -> bool: ...
+    def signing_key(self, scope: str) -> dict: ...              # нужен грант signing.sign
+    def sign_bytes(self, package: bytes, scope: str, publisher: str = "") -> bytes: ...   # нужен signing.sign
+```
+**Инварианты.** Подписываются имена и SHA-256 всех записей, кроме `signature.json`, вместе с форматом,
+областью, идентификатором ключа и именем издателя: изменение, добавление, удаление или переименование записи,
+перенос подписи в другую область или подмена имени издателя дают `invalid`. Неизвестный ключ или ключ другой
+области — `untrusted_key` (подпись тогда ничего не доказывает). Статус из манифеста пакета не учитывается.
+Доверенных ключей по умолчанию нет; повреждённый список доверия — никому не доверять, изменения — отказ
+(`failed`), а не перезапись. Закрытый ключ модуля — в Secret Store DKP OS в пространстве модуля
+(`<namespaces.data>.signing.ed25519`); право `signing.sign` проверяется при каждом вызове, его отзыв действует
+сразу. Добавление и удаление доверия, создание ключа и подпись — в аудите.
+
+**Контрактные тесты:** CT-SIG-001 статус, объявленный пакетом, ничего не значит; CT-SIG-002 подпись
+доверенного ключа своей области — `verified`, имя издателя — из списка пользователя; CT-SIG-003 любое изменение
+состава, содержимого, области, имени издателя — `invalid`; CT-SIG-004 неизвестный ключ или чужая область —
+`untrusted_key`; CT-SIG-005 список доверия: аудит, отказ при повреждении; CT-SIG-006 порт модуля: подпись только
+при `signing.sign`, отзыв — со следующего вызова, после отключения — `unavailable`.
 
 ## 17. API Versioning
 
@@ -697,4 +744,5 @@ JSON Schema данных (`$id` с версией) хранятся в `docs/con
 | 14 Plugin Lifecycle | CT-PLG-001…005 | DKP-OS, CE |
 | 15 UI Integration | CT-UI-001…004 | DKP-OS, CE |
 | 16 Memory and Skill Exchange | CT-SKL-001…003, CT-MEM-001…002 | CE, ACE |
+| 16.1 Подпись пакетов | CT-SIG-001…006 | DKP-OS |
 | 17 API Versioning | CT-API-001…003 | DKP-OS |

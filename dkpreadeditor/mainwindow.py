@@ -470,6 +470,8 @@ class MainWindow(QMainWindow):
 
         self.act_secrets = self._act(_t("Секреты DKP OS…"), None, cmd="secrets.manage", perms={"ui"},
                                      run=lambda mw, p: mw.show_secrets() is not None)
+        self.act_trust = self._act(_t("Доверенные издатели…"), None, cmd="signing.trust", perms={"ui"},
+                                   run=lambda mw, p: mw.show_trusted_publishers() is not None)
         self.act_sandbox = self._act(_t("Песочницы…"), None, cmd="sandbox.panel", perms={"ui"},
                                      run=lambda mw, p: mw.show_sandbox() is not None)
         self.act_modules = self._act(_t("Подсистемы…"), None, cmd="modules.manage", perms={"ui"},
@@ -1569,6 +1571,7 @@ class MainWindow(QMainWindow):
         m.addAction(_t("Показать все инструменты"), REGISTRY.reset)
         m.addSeparator()
         m.addAction(self.act_secrets)
+        m.addAction(self.act_trust)
         m.addAction(self.act_sandbox)
         m.addAction(self.act_modules)
         m.addAction(self.act_deps)
@@ -1580,6 +1583,14 @@ class MainWindow(QMainWindow):
         dlg = SecretsDialog(self, self.core.secrets)
         dlg.show()
         self._secrets_dlg = dlg
+        return dlg
+
+    def show_trusted_publishers(self):
+        """Доверенные издатели подписанных пакетов (D-083): решение о доверии принимает только пользователь."""
+        from .shell.signing_ui import TrustedPublishersDialog
+        dlg = TrustedPublishersDialog(self, self.core.trust)
+        dlg.show()
+        self._trust_dlg = dlg
         return dlg
 
     # ------------------------------------------------------------------ подсистемы (S-25 §11, ADR-0019)
@@ -1617,7 +1628,7 @@ class MainWindow(QMainWindow):
         return build_host_services(manifest, registry=COMMANDS, bus=BUS, storage=self.core.storage,
                                    permissions=MANAGER, audit=self.core.audit, tasks=TASKS,
                                    workspaces=self.core.workspaces, granted=granted, secrets=self.core.secrets,
-                                   sandbox=self.core.sandbox, ui=ui)
+                                   sandbox=self.core.sandbox, ui=ui, signing=self.core.trust)
 
     def show_modules(self):
         """Подсистемы DKP OS: включение с одобрением прав, открытие, отключение, установка, удаление."""

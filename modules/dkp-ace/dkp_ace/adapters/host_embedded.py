@@ -133,6 +133,7 @@ def activate(services: hs.HostServices) -> PluginHandle:
     from dkp_ace.application.context import build_services
     app_services = build_services(embedded=adapter)
     app_services.ctx.isolated_runner = isolated_runner(services)        # ACE-P02: стенд — в песочнице DKP OS
+    app_services.ctx.signature_checker = signature_checker(services)    # ACE-S02: подпись проверяет DKP OS
     adapter._bridge_events()
     adapter.register_command("ace.status", "Состояние DKP-ACE", lambda p: status(app_services),
                              description="Ресурсы, модель, память, сон, задания DKP-ACE (без содержимого)")
@@ -148,6 +149,21 @@ def activate(services: hs.HostServices) -> PluginHandle:
 
 
 _ACTIVE: dict = {}
+
+
+def signature_checker(host):
+    """Проверка подписи пакетов навыков службой ``signing`` DKP OS (D-083; ACE-S02).
+
+    Статус вычисляет DKP OS по ключам издателей, которым доверяет пользователь; ACE его только читает.
+    ``trusted`` — доверие ключу сейчас: снятое после импорта доверие запрещает активацию. Без порта — None."""
+    port = getattr(host, "signing", None)
+    if port is None:
+        return None
+    from types import SimpleNamespace
+
+    from dkp_ace.application.skill_service import SIGNATURE_SCOPE
+    return SimpleNamespace(verify=lambda path: port.verify_package(path, SIGNATURE_SCOPE),
+                           trusted=lambda key_id: bool(key_id) and port.trusted(key_id, SIGNATURE_SCOPE))
 
 
 def isolated_runner(host):

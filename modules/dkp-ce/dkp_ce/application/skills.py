@@ -227,10 +227,13 @@ class SkillsService:
             "skill_id": skill.skill_id, "name": skill.name}))
         return skill
 
-    def export_candidate_from_contribution(self, contribution_id: str) -> bytes:
+    def export_candidate_from_contribution(self, contribution_id: str,
+                                           sign: bool = False) -> bytes:
         """Сформировать пакет-кандидат из ПРИНЯТОГО вклада с согласием skill_export.
 
         Личная память/диалоги не включаются: только payload артефакта вклада.
+        ``sign`` — подписать пакет ключом DKP-CE в службе signing DKP OS (D-083):
+        DKP-ACE принимает его, если пользователь доверяет этому ключу.
         """
         self._ctx.policy.authorize(self._ctx.actor(), "skills.import", "skill:*")
         contrib = self._ctx.storage.contributions.get_contribution(contribution_id)
@@ -274,7 +277,14 @@ class SkillsService:
                         f"Source contribution: {contribution_id}\n"
                         "Personal data excluded; exported by explicit user action.\n")
         buf.seek(0)
-        return buf.read()
+        data = buf.read()
+        if sign:
+            if self._ctx.package_signer is None:
+                raise Error(DomainErrorCode.INVALID_STATE,
+                            "Подпись пакета — служба DKP OS: она недоступна "
+                            "или право signing.sign не одобрено")
+            data = self._ctx.package_signer(data)
+        return data
 
     # -- обмен навыками с Community Hub (DEV-002 §3) -----------------------------
 

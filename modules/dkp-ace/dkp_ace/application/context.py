@@ -60,6 +60,8 @@ class AppContext:
         self.host = host              # HostServices (standalone или embedded)
         self.hw = hw
         self.local_subject: str = ""
+        # DKP OS: проверка подписи пакетов навыков (D-083) — None в автономном режиме
+        self.signature_checker = None
         # движки создаются сервисами ниже (ленивая инициализация)
 
     # -- субъект ------------------------------------------------------------------

@@ -18,7 +18,8 @@
     "sandbox": ">=1.0,<2",
     "tasks": ">=1.0,<2",
     "identity": ">=1.0,<2",
-    "ui": ">=1.0,<2"
+    "ui": ">=1.0,<2",
+    "signing": ">=1.0,<2"
   },
   "entry": "dkp_ce.adapters.host_dkp_os:activate",
   "entry_widget": "dkp_ce.adapters.host_dkp_os:create_embedded_widget",
@@ -29,6 +30,7 @@
   },
   "permissions": [
     "command.read",
+    "signing.sign",
     "ace.job",
     "ace.request",
     "audit.read_local",

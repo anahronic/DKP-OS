@@ -36,6 +36,7 @@ CONTRACT_MODULES: dict[str, str] = {
     "identity": "dkpreadeditor.core.secrets",
     "sandbox": "dkpreadeditor.core.sandbox",
     "ui": "dkpreadeditor.shell.modules_ui",
+    "signing": "dkpreadeditor.core.signing",
 }
 
 CONTRACTS: dict[str, str] = {
@@ -48,10 +49,12 @@ CONTRACTS: dict[str, str] = {
     "workspaces": "1.0",
     "git": "1.1",           # 1.1: worktree без хуков
     "plugins": "1.0",
-    "host": "1.3",          # 1.1: порт identity (секреты), параметр secrets; 1.2: порт sandbox; 1.3: порт ui
+    "host": "1.4",          # 1.1: порт identity (секреты), параметр secrets; 1.2: порт sandbox; 1.3: порт ui;
+                            # 1.4: порт signing (D-083)
     "identity": "1.2",      # только секреты (2I); 1.1: подробный итог delete/revoke (QA-002-002); 1.2: состояние unknown (QA-002-002-R1)
     "sandbox": "1.1",      # 2N: Sandbox Manager (S-25 §5); 1.1: длительные сеансы start_service, Profile.writable
     "ui": "1.0",           # контракт 15 (минимум): панели модуля, язык хоста
+    "signing": "1.0",      # подпись пакетов и доверенные издатели (S-25 §10 C, D-083)
     "api": "1.0",
 }
 
@@ -101,6 +104,11 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
                 "sandbox_service:ServiceSession.wait", "sandbox_service:ServiceSession.describe",
                 "sandbox_service:ServiceSession.stderr_tail"),
     "ui": ("dkpreadeditor.shell.modules_ui:ScopedUi.add_dock", "dkpreadeditor.shell.modules_ui:ScopedUi.locale"),
+    "signing": ("signing:SignatureCheck", "signing:verify_bytes", "signing:sign_bytes", "signing:read_signature",
+                "signing:TrustStore.list", "signing:TrustStore.get", "signing:TrustStore.allows",
+                "signing:TrustStore.add", "signing:TrustStore.remove", "signing:ScopedSigning.verify_package",
+                "signing:ScopedSigning.trusted", "signing:ScopedSigning.signing_key",
+                "signing:ScopedSigning.sign_bytes"),
     "api": ("api:ApiInfo.supports", "api:ContractError"),
 }
 

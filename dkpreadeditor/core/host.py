@@ -28,9 +28,9 @@ from typing import Any
 from .api import API, ApiInfo, ContractError, version_matches
 from .commands import ALL_PERMISSIONS, Caller, Command, CommandRegistry
 
-CONTRACT_VERSION = "1.3"
+CONTRACT_VERSION = "1.4"
 SERVICES = ("commands", "events", "capabilities", "permissions", "agents", "sandbox", "workspaces", "tasks", "git",
-            "storage", "identity", "audit", "network", "ui")
+            "storage", "identity", "audit", "network", "ui", "signing")
 
 
 class _Port:
@@ -206,6 +206,7 @@ class HostServices:
     audit: Any = None
     network: Any = None
     ui: Any = None
+    signing: Any = None
 
     def require(self, name: str, min_version: str) -> Any:
         """Служба, если она выдана модулю и её версия не ниже ``min_version``; иначе ``unsupported_contract``."""
@@ -243,13 +244,15 @@ class PluginHandle:
 
 def build_host_services(manifest: dict, *, registry=None, bus=None, storage=None, permissions=None, audit=None,
                         tasks=None, workspaces=None, workspace_ids=(), granted=(), api: ApiInfo | None = None,
-                        secrets=None, sandbox=None, ui=None) -> PluginHandle:
+                        secrets=None, sandbox=None, ui=None, signing=None) -> PluginHandle:
     """Собрать фасад для модуля по его манифесту. ``granted`` — права из ``manifest.permissions``,
     одобренные пользователем; ``workspace_ids`` — выданные рабочие области; ``secrets`` — хранилище секретов
     (порт ``identity``: только секреты своего пространства и только при одобренном ``secret.read``);
     ``sandbox`` — Sandbox Manager (порт ``sandbox``: только при одобренном ``sandbox.run:<уровень>``, запуск не ниже
     этого уровня, ввод и результаты — только в каталогах модуля); ``ui`` — фабрика порта интерфейса
-    ``ui(module_id)`` (контракт 15: панели модуля в окне хоста)."""
+    ``ui(module_id)`` (контракт 15: панели модуля в окне хоста); ``signing`` — список доверенных издателей
+    ``TrustStore`` (порт ``signing``: проверка подписи пакетов любым модулем, подпись своим ключом — при
+    одобренном ``signing.sign``, ключ — в Secret Store в пространстве модуля)."""
     api = api or API
     mid = manifest["id"]
     principal = f"plugin:{mid}"
@@ -311,6 +314,10 @@ def build_host_services(manifest: dict, *, registry=None, bus=None, storage=None
             svc["sandbox"] = ScopedSandbox(sandbox, principal, min_level=weakest, allowed_roots=tuple(roots))
     if allowed("ui") and ui is not None:
         svc["ui"] = ui(mid)
+    if allowed("signing") and signing is not None:
+        from .signing import ScopedSigning
+        svc["signing"] = ScopedSigning(signing, principal, permissions=permissions, secrets=secrets,
+                                       namespace=ns.get("data", ""), audit=audit)
     ports = list(svc.values())
     services = HostServices(api=api, module_id=mid, **svc)
     return PluginHandle(mid, services, principal, ports, permissions)

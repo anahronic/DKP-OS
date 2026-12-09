@@ -223,7 +223,8 @@ class SkillsScreen(QWidget):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
-            data = self._svc.skills.export_candidate_from_contribution(combo.currentData())
+            data = self._svc.skills.export_candidate_from_contribution(
+                combo.currentData(), sign=self._svc.ctx.package_signer is not None)
             path, _ = QFileDialog.getSaveFileName(self, "skill-candidate", "skill.zip",
                                                  "ZIP (*.zip)")
             if path:

@@ -171,6 +171,26 @@ class TestSleepService:
         assert "recommendation" in checkpoint
 
 
+class DkpOsChecker:
+    """Двойник проверки подписи DKP OS (служба signing, D-083): вычисленный
+    хостом статус и хеш проверенного пакета; ``trust`` — доверие ключу."""
+
+    def __init__(self):
+        self.status, self.sha, self.trust = "verified", None, True
+
+    def verify(self, path):
+        import hashlib
+        with open(path, "rb") as fh:
+            sha = hashlib.sha256(fh.read()).hexdigest()
+        return {"status": self.status, "key_id": "k" * 16,
+                "publisher": "Издатель", "reason": "",
+                "checked_at": "2026-12-09T00:00:00Z",
+                "package_sha256": self.sha or sha}
+
+    def trusted(self, key_id):
+        return self.trust and key_id == "k" * 16
+
+
 class TestSkillService:
     def _make_package(self, tmp_path, name="Demo Skill", version=1,
                       overrides=None, include_signature=None) -> str:
@@ -282,7 +302,51 @@ class TestSkillService:
         with pytest.raises(Error):
             services.skills.import_package(path)
 
+    def test_self_declared_signature_is_ignored(self, services, tmp_path):
+        """ACE-S02: «verified» в манифесте — не подпись; без проверки DKP OS
+        навык остаётся в карантине, а статус — unsigned."""
+        path = self._make_package(
+            tmp_path, include_signature={"status": "verified",
+                                         "key_id": "k", "sig": "s"})
+        skill = services.skills.import_package(path, reviewer_verified=True)
+        assert skill.state == SkillState.QUARANTINED
+        assert skill.signature["status"] == "unsigned"
+        with pytest.raises(Error) as err:
+            services.skills.activate(skill.skill_id)
+        assert err.value.code == ErrorCode.SKILL_QUARANTINED
+
+    def test_signature_status_comes_only_from_dkp_os(self, services,
+                                                     tmp_path):
+        """ACE-S02: статус и издатель — из проверки DKP OS; снятое после
+        импорта доверие запрещает активацию; пакет, изменившийся между
+        проверками, не принимается."""
+        checker = DkpOsChecker()
+        services.ctx.signature_checker = checker
+        path = self._make_package(tmp_path)
+        skill = services.skills.import_package(path, reviewer_verified=True)
+        assert skill.state == SkillState.CANDIDATE
+        assert skill.signature["status"] == "verified"
+        assert skill.signature["publisher"] == "Издатель"
+        assert skill.signature["checked_by"] == "dkp-os"
+        checker.trust = False
+        with pytest.raises(Error) as err:
+            services.skills.activate(skill.skill_id)
+        assert err.value.code == ErrorCode.SKILL_QUARANTINED
+        checker.trust = True
+        assert services.skills.activate(skill.skill_id).state == \
+            SkillState.ACTIVE
+        checker.status = "invalid"
+        other = self._make_package(tmp_path, name="Other Skill")
+        assert services.skills.import_package(
+            other, reviewer_verified=True).state == SkillState.QUARANTINED
+        checker.status, checker.sha = "verified", "0" * 64
+        third = self._make_package(tmp_path, name="Third Skill")
+        rec = services.skills.import_package(third, reviewer_verified=True)
+        assert rec.state == SkillState.QUARANTINED
+        assert rec.signature["status"] == "invalid"
+
     def test_revoke_cascades_to_dependents(self, services, tmp_path):
+        services.ctx.signature_checker = DkpOsChecker()
         base = self._make_package(tmp_path, name="Base Skill", version=1,
                                   include_signature={"status": "verified"})
         base_skill = services.skills.import_package(base,

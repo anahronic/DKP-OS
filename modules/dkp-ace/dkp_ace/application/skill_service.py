@@ -10,6 +10,9 @@
   не путь: имя файла в кэше строится из хеша);
 * валидация пакета: размер ZIP, число файлов, распакованный объём,
   path traversal, symlink, дубли имён, контроль хеша;
+* подпись проверяет DKP OS (служба ``signing``, D-083; ACE-S02) по ключам, которым доверяет
+  пользователь; поле ``signature`` манифеста не читается — пакет не может объявить себя
+  подписанным. Без DKP OS проверки нет: статус ``unsigned``;
 * неподписанный/непроверенный навык — ТОЛЬКО карантин и просмотр:
   исполнение невозможно (executable требует песочницы и разрешения —
   оба за интегратором; ACE-R10/R11);
@@ -33,7 +36,10 @@ from dkp_ace.domain.errors import Error, ErrorCode
 MAX_PACKAGE_BYTES = 10 * 1024 * 1024
 MAX_PACKAGE_FILES = 16
 MAX_UNPACKED_BYTES = 20 * 1024 * 1024
-ALLOWED_ENTRIES = ("skill.json", "payload.json", "README.md", "tests.json")
+ALLOWED_ENTRIES = ("skill.json", "payload.json", "README.md", "tests.json",
+                   "signature.json")
+# область подписи пакетов навыков DKP-ACE в службе signing DKP OS (D-083)
+SIGNATURE_SCOPE = "dkp-ace.skill"
 GLOBAL_ID_PREFIX = "shared"
 
 
@@ -72,10 +78,10 @@ class SkillService:
         self._ctx.authorize("skills.import", "skills:*")
         manifest, package_sha256 = self._validate_package(zip_path)
         skill = self._record_from_manifest(manifest, package_sha256, space)
-        # подпись не доверяется из входного JSON (ACE-R10): проверка
-        # подписи — криптографическая инфраструктура интегратора
-        signature_status = (manifest.get("signature", {}) or {}).get("status")
-        if signature_status != "verified":
+        # подпись не доверяется из входного JSON (ACE-R10, ACE-S02): статус
+        # вычисляет DKP OS по ключам, которым доверяет пользователь
+        skill.signature = self._signature(zip_path, package_sha256)
+        if skill.signature.get("status") != "verified":
             skill.state = SkillState.QUARANTINED
         if not reviewer_verified:
             # неподтверждённый источник — карантин независимо от подписи
@@ -141,6 +147,25 @@ class SkillService:
         self._validate_manifest(manifest)
         return manifest, digest
 
+    def _signature(self, zip_path: str, package_sha256: str) -> dict:
+        """Статус подписи от DKP OS (служба signing, D-083). Без неё —
+        ``unsigned``: автономный ACE пакеты не проверяет и не активирует."""
+        checker = getattr(self._ctx, "signature_checker", None)
+        if checker is None:
+            return {"status": "unsigned",
+                    "reason": "проверка подписи — служба DKP OS; она недоступна"}
+        try:
+            check = dict(checker.verify(zip_path))
+        except Exception as exc:  # noqa: BLE001 — сбой проверки = не проверено
+            return {"status": "invalid", "reason": str(exc)[:200]}
+        if check.get("package_sha256") != package_sha256:
+            return {"status": "invalid",
+                    "reason": "пакет изменился во время проверки"}
+        out = {k: str(check.get(k) or "")[:200] for k in
+               ("status", "key_id", "publisher", "reason", "checked_at")}
+        out["checked_by"] = "dkp-os"
+        return out
+
     @staticmethod
     def _validate_manifest(manifest: dict) -> None:
         for key in ("name", "version", "applicability", "tests_ref"):
@@ -178,7 +203,7 @@ class SkillService:
             provenance=dict(manifest.get("provenance", {})),
             license=str(manifest.get("license", "AGPL-3.0-or-later")),
             executable=bool(manifest.get("executable", False)),
-            signature=dict(manifest.get("signature", {})),
+            signature={},           # заполняет только проверка DKP OS
             revoked=dict(manifest.get("revoked", {})),
             state=SkillState.CANDIDATE,
             tags=list(manifest.get("tags", []))[:16],
@@ -227,7 +252,14 @@ class SkillService:
         if skill.signature.get("status") != "verified":
             raise Error(ErrorCode.SKILL_QUARANTINED,
                         "Навык без проверенной подписи: только карантин "
-                        "(подпись — инфраструктура интегратора)")
+                        "(подпись проверяет DKP OS)")
+        checker = getattr(self._ctx, "signature_checker", None)
+        if checker is None or \
+                not checker.trusted(skill.signature.get("key_id", "")):
+            # пользователь мог снять доверие издателю после импорта
+            raise Error(ErrorCode.SKILL_QUARANTINED,
+                        "Издатель навыка не входит в доверенные DKP OS: "
+                        "активация невозможна")
         if skill.executable:
             sandbox = getattr(self._ctx.host, "sandbox", None)
             if sandbox is None:
@@ -289,7 +321,9 @@ class SkillService:
                                           skill.origin.get("ref", "")),
             "consent_ref": str(skill.source.get("consent_ref", "")),
             "license": skill.license,
-            "signature_status": str(skill.signature.get("status", "unsigned")),
+            # экспортированный пакет не подписан: подпись ставит издатель
+            # средствами DKP OS (служба signing), а не поле манифеста
+            "signature_status": "unsigned",
             # поля контракта 16 (расширение схемы CE)
             "source": skill.source, "provenance": skill.provenance,
             "executable": skill.executable,
