@@ -295,6 +295,81 @@ class HTTPACEProvider(ACEProvider):
             message=str(response.get("message", "")))
 
 
+class DkpOsACEProvider(ACEProvider):
+    """DKP-ACE через DKP OS (S-25 §8.4 «ИИ через DKP OS», §9 общий диспетчер, §10 сценарий B).
+
+    Задание — команда хоста ``ace.task``: вычисление идёт задачей общего планировщика DKP OS на движках этого
+    компьютера (сети нет), её видно в списке задач и останавливает «Остановить всю ИИ-активность». Результат —
+    ``ace.task_status`` с ``consume``: ACE выдаёт его один раз и только DKP-CE, текст запроса у ACE не
+    хранится. DKP-ACE не включена или право ``command.exec`` не одобрено — честная недоступность."""
+
+    SYSTEM = ("Ты помогаешь участнику выполнить задачу сообщества. Ответ — предложение для человека: "
+              "он сам проверяет и решает, применять ли его. Ответ не подтверждает выполнение критерия.")
+    HINTS = {
+        "draft_spec": "Приведи пример, как проверить выполнение задачи.",
+        "explain": "Объясни, что требует критерий и как проверить его выполнение.",
+        "split_task": "Разбей работу по критерию на небольшие проверяемые шаги.",
+        "propose_patch": "Предложи, какие изменения в коде могут выполнить критерий.",
+        "propose_tests": "Предложи независимую проверку критерия.",
+        "translate": "Переведи текст задачи.",
+        "candidate_skill": "Опиши приём работы, который можно сохранить как навык.",
+    }
+
+    def __init__(self, commands):
+        self._commands = commands
+
+    def capabilities(self) -> dict:
+        try:
+            ok = self._commands is not None and self._commands.get("ace.task") is not None
+        except Exception:  # noqa: BLE001 — порт закрыт (модуль отключается)
+            ok = False
+        return {"provider": "dkp-os", "available": ok, "network": False,
+                "job_types": list(ACEJobType.ALL) if ok else [],
+                "message": "" if ok else "DKP-ACE не включена в DKP OS: помощь ИИ недоступна"}
+
+    def _call(self, command_id: str, params: dict) -> dict:
+        try:
+            return self._commands.execute(command_id, params)
+        except Exception as exc:  # noqa: BLE001 — отказ DKP OS (права, ACE отключена)
+            raise Error(DomainErrorCode.ACE_UNAVAILABLE,
+                        f"DKP OS: {getattr(exc, 'message', '') or exc}") from None
+
+    def _prompt(self, request: ACEJobRequest) -> str:
+        p = request.payload or {}
+        lines = [self.HINTS.get(request.job_type, ""),
+                 f"Задача: {str(p.get('objective', ''))[:2000]}"]
+        if p.get("criterion"):
+            lines.append(f"Критерий {p.get('criterion_id', '')}: {str(p['criterion'])[:2000]}")
+        return "\n".join(line for line in lines if line.strip())
+
+    def submit(self, request: ACEJobRequest) -> str:
+        _validate_job_request(request)
+        if request.network:
+            raise Error(DomainErrorCode.ACE_UNAVAILABLE, "Сеть для заданий ИИ через DKP OS не выдаётся")
+        if not self.capabilities()["available"]:
+            raise Error(DomainErrorCode.ACE_UNAVAILABLE, "DKP-ACE не включена в DKP OS")
+        r = self._call("ace.task", {"prompt": self._prompt(request), "system": self.SYSTEM, "max_tokens": 384,
+                                    "seed": 0, "wall_seconds": float(request.expiry_seconds)})
+        return str(r["job_id"])
+
+    def status(self, job_id: str) -> ACEJobStatus:
+        s = self._call("ace.task_status", {"job_id": job_id})
+        final = s["status"] in (COMPLETED, FAILED, CANCELLED, REJECTED)
+        return ACEJobStatus(job_id=job_id, status=s["status"], message=s.get("message", ""),
+                            progress=1.0 if final else 0.0)
+
+    def cancel(self, job_id: str) -> bool:
+        return self._call("ace.task_cancel", {"job_id": job_id})["status"] == CANCELLED
+
+    def result(self, job_id: str) -> ACEJobResult:
+        s = self._call("ace.task_status", {"job_id": job_id, "consume": True})
+        answer = s.get("answer") or ""
+        artifacts = [{"kind": "text", "content": answer, "hash": sha256_hex(answer.encode("utf-8"))}] if answer else []
+        provenance = dict(s.get("provenance") or {}, provider="dkp-os/dkp-ace")
+        return ACEJobResult(job_id=job_id, status=s["status"], artifacts=artifacts, provenance=provenance,
+                            message=s.get("message", ""))
+
+
 class ACEProviderRouter:
     """Маршрутизатор провайдеров: null по умолчанию; ручной и HTTP — по настройке.
 
@@ -304,7 +379,9 @@ class ACEProviderRouter:
     """
 
     def __init__(self, http_provider: Optional[HTTPACEProvider] = None,
-                 manual_provider: Optional[ManualACEProvider] = None):
+                 manual_provider: Optional[ManualACEProvider] = None,
+                 host_provider: Optional["DkpOsACEProvider"] = None):
+        self._host = host_provider     # DKP OS: ИИ только через DKP OS (S-25 §8.4)
         self._http = http_provider
         self._manual = manual_provider
         self._active = "null"
@@ -314,6 +391,9 @@ class ACEProviderRouter:
         return self._active
 
     def _select(self) -> ACEProvider:
+        if self._host is not None and self._host.capabilities().get("available"):
+            self._active = "dkp-os"
+            return self._host
         if self._http is not None:
             self._active = "http"
             return self._http

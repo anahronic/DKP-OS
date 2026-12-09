@@ -302,6 +302,29 @@ class TestCourtAppData:
         assert rep["coverage_honesty"]["register_snapshot"].startswith("unknown")
         assert not os.path.isdir(tmp_path / "corpus" / "register")
 
+    def test_report_names_the_data_versions_it_relies_on(self, tmp_path, monkeypatch):
+        """Отчёт по делу называет версии правовых данных собранного корпуса, по которым проверены ссылки,
+        а не метку встроенных фактов (находка сценария D DKP OS)."""
+        from dkp_court.api.app import CourtApp
+        monkeypatch.delenv("DKP_COURT_CORPUS", raising=False)
+        app = CourtApp(data_dir=str(tmp_path), build_corpus=False, local_mode=True)
+        try:
+            app.ensure_corpus()
+            cid = app.create_case(None, "Залог", "Арендодатель не вернул залог 5000 шекелей.")["case_id"]
+            assert app.export_report(None, cid)["corpus_version"] == \
+                f"seed-0.2.0 docs={app.store.stats()['documents']}"
+            pages = {"KNS_IsraelLaw": [law_rows([1, 2])], "KNS_IsraelLawBinding": [[{"Id": 1}]]}
+            app._legal_data = A.LegalDataStore(str(tmp_path / "legal_data"), fetch=odata_fetch(pages, []),
+                                               delay=0, actor="test")
+            version = app.legal_data.acquire("knesset-register", consent=True)["version"]
+            app.refresh_corpus()
+            report = app.export_report(None, cid)
+            docs = app.store.stats()["documents"]
+        finally:
+            app.store.db.close()
+            app.case_store.db.close()
+        assert report["corpus_version"] == f"knesset-register@{version} docs={docs}"
+
     def test_store_batch_commits_once(self, tmp_path):
         from dkp_court.corpus.store import CorpusStore
         s = CorpusStore(str(tmp_path / "c.db"))

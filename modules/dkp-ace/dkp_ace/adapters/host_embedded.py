@@ -60,12 +60,18 @@ class EmbeddedHostAdapter:
 
     def register_command(self, command_id: str, title: str, handler,
                          description: str = "", params: dict | None = None,
-                         category: str = "", permissions=("read",)) -> None:
+                         category: str = "", permissions=("read",),
+                         with_caller: bool = False) -> None:
         """DKP OS (ACE-C06): команда — тип ``Command`` хоста (контракт 1), обработчик ``(ctx, params)``,
-        права из словаря хоста (read, write, exec, net, ui, dangerous)."""
+        права из словаря хоста (read, write, exec, net, ui, dangerous). ``with_caller`` — обработчику передаётся
+        владелец вызова (``owner_of``): задачи и их результаты принадлежат тому, кто их поставил."""
         from dkpreadeditor.core.commands import Command
         from dkpreadeditor.core.schema import object_schema
-        command = Command(command_id, title, lambda ctx, p: handler(p or {}), description=description,
+        if with_caller:
+            run = lambda ctx, p: handler(p or {}, owner_of(ctx.caller))  # noqa: E731
+        else:
+            run = lambda ctx, p: handler(p or {})  # noqa: E731
+        command = Command(command_id, title, run, description=description,
                           params=params or object_schema({}), permissions=frozenset(permissions),
                           category=category or "DKP-ACE")
         self._host.commands.register(command)
@@ -144,11 +150,65 @@ def activate(services: hs.HostServices) -> PluginHandle:
                              lambda p: generate(app_services, p), params=GENERATE_PARAMS, permissions=(),
                              description="Служба DKP OS ai.generate (S-25 §8.4): только движки этого компьютера; "
                                          "запрос и ответ не сохраняются, память ACE не подмешивается")
+    register_task_commands(adapter, app_services)
+    app_services.tasks.reconcile()        # задачи, прерванные перезапуском DKP OS, не остаются «в работе»
+    events = getattr(services, "events", None)
+    if events is not None:               # «Остановить всю ИИ-активность» DKP OS останавливает и ACE (сценарий F)
+        sub = events.subscribe("agent.stop_all", lambda e: app_services.stop_all("agent.stop_all"))
+        adapter._unsubscribers.append(sub.cancel)
     _ACTIVE["services"] = app_services
     return PluginHandle(adapter, app_services)
 
 
 _ACTIVE: dict = {}
+
+
+USER_KINDS = frozenset({"ui", "shortcut", "palette", "system", "test"})
+
+
+def owner_of(caller) -> str:
+    """Владелец задачи: «user» — действие пользователя DKP OS; «plugin:<id>» — другая подсистема;
+    «agent:<имя>» — агент."""
+    kind, name = getattr(caller, "kind", ""), getattr(caller, "name", "")
+    if kind in USER_KINDS:
+        return "user"
+    return f"{kind}:{name}" if kind and name else "unknown"
+
+
+TASK_PARAMS = {
+    "type": "object", "additionalProperties": False, "required": ["prompt"],
+    "properties": {
+        "prompt": {"type": "string", "minLength": 1, "maxLength": 20_000},
+        "system": {"type": "string", "maxLength": 4000, "default": ""},
+        "max_tokens": {"type": "integer", "minimum": 1, "maximum": 2048, "default": 256},
+        "temperature": {"type": "number", "minimum": 0, "maximum": 2, "default": 0.2},
+        "seed": {"type": ["integer", "null"], "default": None},
+        "wall_seconds": {"type": "number", "minimum": 1, "maximum": 3600, "default": 600},
+        "use_memory": {"type": "boolean", "default": False},
+    },
+}
+JOB_PARAMS = {"type": "object", "additionalProperties": False, "required": ["job_id"],
+              "properties": {"job_id": {"type": "string", "minLength": 1, "maxLength": 64},
+                             "consume": {"type": "boolean", "default": False}}}
+
+
+def register_task_commands(adapter, app_services) -> None:
+    """Задачи DKP-ACE в общем планировщике DKP OS (S-25 §9, §10 A/B/E/F): постановка сразу возвращает
+    идентификатор, вычисление идёт задачей планировщика с признаком ИИ, результат хранится у ACE и выдаётся
+    только владельцу."""
+    tasks = app_services.tasks
+    adapter.register_command("ace.task", "Задача DKP-ACE", tasks.submit_params, params=TASK_PARAMS,
+                             permissions=("exec",), with_caller=True,
+                             description="Вычисление на движках этого компьютера задачей планировщика DKP OS; "
+                                         "результат сохраняется и выдаётся только поставившему задачу")
+    adapter.register_command("ace.task_status", "Результат задачи DKP-ACE",
+                             lambda p, owner: tasks.status(owner, p["job_id"], bool(p.get("consume"))),
+                             params=JOB_PARAMS, permissions=("read",), with_caller=True,
+                             description="Состояние и результат своей задачи DKP-ACE")
+    adapter.register_command("ace.task_cancel", "Отменить задачу DKP-ACE",
+                             lambda p, owner: tasks.cancel(owner, p["job_id"]),
+                             params=JOB_PARAMS, permissions=("exec",), with_caller=True,
+                             description="Отмена своей задачи DKP-ACE (запись получает статус cancelled)")
 
 
 def signature_checker(host):

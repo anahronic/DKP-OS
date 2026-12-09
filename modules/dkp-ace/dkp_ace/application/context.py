@@ -187,6 +187,9 @@ class Services:
         self.backup = BackupService(ctx)
         # Memory Engine: гибридный поиск + ранжирование (DEV-002 §3)
         self.memory_engine = MemoryEngine(ctx)
+        # задачи в общем планировщике DKP OS (S-25 §9, §10 A/B/E/F)
+        from dkp_ace.application.task_service import TaskService
+        self.tasks = TaskService(ctx, self.chat)
         # обратные ссылки для взаимных вызовов сервисов (ленивое связывание
         # не нужно: все сервисы создаются одновременно и не циклят шину)
         ctx.memory = self.memory
@@ -224,6 +227,10 @@ class Services:
             results["monitor"] = "stopped"
         except Exception:  # noqa: BLE001
             results["monitor"] = "error"
+        try:
+            results["tasks"] = self.tasks.cancel_all()
+        except Exception:  # noqa: BLE001
+            results["tasks"] = "error"
         try:
             self.chat.cancel_all()
             results["chat"] = "cancelled"

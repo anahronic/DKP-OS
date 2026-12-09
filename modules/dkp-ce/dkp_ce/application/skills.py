@@ -459,7 +459,7 @@ class AdaptiveHelpService:
         if mode not in (m.value for m in HelpMode):
             raise Error(DomainErrorCode.INVALID_SCHEMA, f"Неизвестный режим помощи: {mode}")
         caps = self._ctx.ace.capabilities()
-        real_model = caps.get("available") and caps.get("provider") == "http"
+        real_model = caps.get("available") and caps.get("provider") in ("http", "dkp-os")
         if not real_model:
             # null/manual провайдеры — реального инференса нет: честно
             # возвращаем детерминированный ручной план (без имитации модели)
@@ -479,15 +479,42 @@ class AdaptiveHelpService:
             "collaborate": ACEJobType.PROPOSE_PATCH,
             "independent_review": ACEJobType.PROPOSE_TESTS,
         }
+        # текст задачи и критерия — чтобы помощь была по существу (DKP OS, сценарий B)
+        contrib = self._ctx.storage.contributions.get_contribution(contribution_id)
+        task = (self._ctx.storage.tasks.get_task(contrib.task_id)
+                if contrib is not None else None)
+        criterion = next((c.description for c in (task.acceptance if task else [])
+                          if c.criterion_id == criterion_id), "")
         request = ACEJobRequest(
             job_type=job_map[mode],
             payload={"contribution_id": contribution_id,
-                     "criterion_id": criterion_id or ""},
+                     "criterion_id": criterion_id or "",
+                     "objective": (task.objective if task else "")[:2000],
+                     "criterion": criterion[:2000]},
             network=False)
         job_id = self._ctx.ace.submit(request)
         self._ctx.events.publish(DomainEvent("ace.requested", {
             "contribution_id": contribution_id, "mode": mode, "job_id": job_id}))
         return {"mode": mode, "ace_available": True, "job_id": job_id}
+
+    def help_result(self, contribution_id: str, job_id: str) -> dict:
+        """Ответ ИИ на запрос помощи (DKP OS, сценарий B). Пока задание идёт — ``done: False``.
+        Ответ — предложение для человека: критерий подтверждает только его
+        утверждённая команда (CE-F05), не ответ ИИ."""
+        self._ctx.policy.authorize(self._ctx.actor(), "ace.request",
+                                    f"contribution:{contribution_id}")
+        state = self._ctx.ace.status(job_id)
+        if state.status not in ("completed", "failed", "cancelled", "rejected"):
+            return {"job_id": job_id, "status": state.status, "done": False}
+        result = self._ctx.ace.result(job_id)
+        answer = next((a.get("content", "") for a in result.artifacts
+                       if a.get("kind") == "text"), "")
+        self._ctx.events.publish(DomainEvent("ace.completed", {
+            "contribution_id": contribution_id, "job_id": job_id,
+            "status": result.status}))
+        return {"job_id": job_id, "status": result.status, "done": True,
+                "answer": answer, "provenance": dict(result.provenance),
+                "message": result.message}
 
     def _manual_plan(self, mode: str, criterion_id: Optional[str]) -> list[str]:
         """Детерминированный ручной план (не имитация модели)."""

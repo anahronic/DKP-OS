@@ -674,9 +674,26 @@ class CourtApp:
             filing_date=time.strftime("%Y-%m-%d"))
         report = self.audit_builder.build(
             case, self._load_evidence(case_id), verdict,
-            corpus_version=f"seed-0.2.0 docs={self.store.stats()['documents']}")
+            corpus_version=self.corpus_version())
         self.journal.record(actor.user_id, case_id, "export_report")
         return report
+
+    def corpus_version(self) -> str:
+        """The legal data a report relies on: the source versions of the
+        assembled corpus (its provenance record), otherwise the bundled
+        seed facts.  DKP OS: a report must name the register version its
+        citations were checked against."""
+        docs = self.store.stats()["documents"]
+        path = os.path.join(self.data_dir, "corpus", "provenance.json")
+        try:
+            with open(path, encoding="utf-8") as f:
+                kinds = json.load(f).get("kinds") or {}
+        except (OSError, ValueError, AttributeError):
+            kinds = {}
+        parts = [f"{v['source']}@{v['version']}"
+                 for _, v in sorted(kinds.items())
+                 if isinstance(v, dict) and v.get("source") and v.get("version")]
+        return f"{'; '.join(parts) or 'seed-0.2.0'} docs={docs}"
 
     def verify_citation(self, citation: str, event_date: Optional[str] = None,
                         proposition: Optional[str] = None,

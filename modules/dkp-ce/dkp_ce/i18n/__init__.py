@@ -87,6 +87,10 @@ RU = {
     "ws.enter_sandbox": "Создать рабочую копию (в песочницу)",
     "ws.patch.import": "Импорт патча",
     "ws.ace.request": "Запросить помощь ACE",
+    "ws.ace.waiting": "Запрос передан DKP-ACE через DKP OS, ждём ответ…",
+    "ws.ace.answer_note": "Ответ ИИ — предложение. Проверьте его сами: критерий подтверждает только его "
+                           "утверждённая проверка.",
+    "ws.ace.answer_from": "Ответ DKP-ACE (модель {model})",
     "ws.spec.edit": "Редактор спецификации",
     "ws.diff": "Diff",
     "ws.run_tests": "Запустить тесты в песочнице",
@@ -291,6 +295,10 @@ EN = {
     "ws.enter_sandbox": "Create worktree (enter sandbox)",
     "ws.patch.import": "Import patch",
     "ws.ace.request": "Request ACE help",
+    "ws.ace.waiting": "Request sent to DKP-ACE through DKP OS, waiting for the answer…",
+    "ws.ace.answer_note": "The AI answer is a suggestion. Check it yourself: only the approved check "
+                           "confirms a criterion.",
+    "ws.ace.answer_from": "DKP-ACE answer (model {model})",
     "ws.spec.edit": "Specification editor",
     "ws.diff": "Diff",
     "ws.run_tests": "Run tests in sandbox",
@@ -490,6 +498,10 @@ HE = {
     "ws.enter_sandbox": "יצירת עותק עבודה (כניסה לבידוד)",
     "ws.patch.import": "ייבוא טלאי",
     "ws.ace.request": "בקשת עזרה מ-ACE",
+    "ws.ace.waiting": "הבקשה נשלחה ל-DKP-ACE דרך DKP OS, ממתינים לתשובה…",
+    "ws.ace.answer_note": "תשובת הבינה המלאכותית היא הצעה. בדקו אותה בעצמכם: רק הבדיקה המאושרת "
+                           "מאשרת קריטריון.",
+    "ws.ace.answer_from": "תשובת DKP-ACE (מודל {model})",
     "ws.spec.edit": "עורך מפרט",
     "ws.diff": "הבדלים",
     "ws.run_tests": "הרצת בדיקות בבידוד",

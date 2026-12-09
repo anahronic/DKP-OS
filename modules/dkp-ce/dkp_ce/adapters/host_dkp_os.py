@@ -101,6 +101,38 @@ class _Token:
             return False
 
 
+class HostTaskExecutor:
+    """Фоновые операции CE в DKP OS — задачи общего планировщика DKP OS (S-25 §9, сценарий E): видны в панели
+    задач от имени ``plugin:dkp-ce``, подчиняются пределам планировщика, отменяются и с экрана CE, и из DKP OS
+    (токен отмены задачи передаётся работе). Порт ``tasks`` — только свои задачи."""
+
+    OWNER = "plugin:dkp-ce"
+    TITLES = {"tests": "DKP-CE: проверка вклада в изолированной среде"}
+    FINAL = ("done", "failed", "cancelled", "budget_exceeded")
+
+    def __init__(self, tasks_port):
+        self._tasks = tasks_port
+
+    def submit(self, name: str, work: Callable[[Any], Any],
+               on_finished: Optional[Callable[[str], None]] = None) -> str:
+        from dkpreadeditor.core.tasks import TaskSpec
+        spec = TaskSpec(kind=f"ce.{name}", owner=self.OWNER, title=self.TITLES.get(name, f"DKP-CE: {name}"))
+        done = (lambda status, _result: on_finished(status.state)) if on_finished else None
+        return self._tasks.submit(spec, lambda tctx: work(tctx.token), on_done=done)
+
+    def cancel(self, task_id: str) -> bool:
+        return bool(self._tasks.cancel(task_id))
+
+    def wait(self, task_id: str, timeout: float) -> bool:
+        end = time.monotonic() + max(0.0, timeout)
+        while True:
+            if self._tasks.status(task_id).state in self.FINAL:
+                return True
+            if time.monotonic() >= end:
+                return False
+            time.sleep(0.02)
+
+
 class DkpOsSandbox:
     """Порт песочницы CE поверх Sandbox Manager DKP OS (уровень «изолированная среда», без понижения).
 
@@ -259,6 +291,12 @@ def activate(services) -> PluginHandle:
     ctx = build_context(profile_dir=services.storage.data_dir())
     ctx.policy = HostPolicyGate(ctx.policy, getattr(services, "permissions", None), getattr(services, "audit", None))
     ctx.sandbox = DkpOsSandbox(getattr(services, "sandbox", None))
+    # S-25 §9: фоновые операции CE (проверка вклада в песочнице) — задачи общего планировщика DKP OS
+    tasks = getattr(services, "tasks", None)
+    if tasks is not None:
+        ctx.background = HostTaskExecutor(tasks)
+    # рабочие копии вкладов — в каталоге данных CE: только его песочница DKP OS принимает как вход сеанса
+    ctx.git.worktree_root = os.path.join(services.storage.data_dir(), "worktrees")
     # DKP OS (CE-F06, CE-P08): токен Hub — в хранилище секретов DKP OS, если пользователь одобрил
     # secret.read/secret.write; прежний токен из профиля переносится. Хранилище недоступно — токен остаётся
     # в профиле до следующего запуска (не теряется)
@@ -273,6 +311,11 @@ def activate(services) -> PluginHandle:
         # D-083: пакет навыка из принятого вклада подписывается ключом CE в Secret Store DKP OS;
         # право signing.sign проверяет DKP OS при каждом вызове
         ctx.package_signer = lambda data: signing.sign_bytes(data, "dkp-ace.skill", "DKP-CE")
+    # S-25 §8.4: в DKP OS ИИ — только через DKP OS (задачи DKP-ACE в общем планировщике); HTTP-поставщик
+    # из настроек профиля CE здесь не используется, ручной режим остаётся
+    from dkp_ce.adapters.ace import ACEProviderRouter, DkpOsACEProvider, ManualACEProvider
+    ctx.ace = ACEProviderRouter(manual_provider=ManualACEProvider(),
+                                host_provider=DkpOsACEProvider(services.commands))
     svc = Services(ctx)
     unsubscribe = _bridge_events(ctx, getattr(services, "events", None))
     services.commands.register(Command("community.status", "Состояние DKP-CE", lambda c, p: status(svc),

@@ -10,6 +10,8 @@
 """
 from __future__ import annotations
 
+import threading
+import time
 import traceback
 from typing import Any, Callable, Optional
 
@@ -77,18 +79,42 @@ class _Job(QRunnable):
                 traceback.print_exc()
 
 
+class _LinkedToken:
+    """Отмена с экрана CE или из DKP OS (задача общего планировщика: панель задач, остановка хостом)."""
+
+    def __init__(self, own: CancellationToken, host):
+        self._own, self._host = own, host
+
+    @property
+    def cancelled(self) -> bool:
+        return self._own.cancelled or bool(getattr(self._host, "cancelled", False))
+
+    def cancel(self) -> None:
+        self._own.cancel()
+
+    def raise_if_cancelled(self) -> None:
+        if self.cancelled:
+            raise OperationCancelled()
+
+
 class AsyncRunner(QObject):
-    """Пул фоновых задач экрана. Задачи: запуск, отмена, статусы для UI."""
+    """Пул фоновых задач экрана. Задачи: запуск, отмена, статусы для UI.
+
+    ``executor`` — внешний исполнитель (в DKP OS — общий планировщик задач, S-25 §9): ``submit(name, work,
+    on_finished)`` → id задачи, ``cancel(id)``, ``wait(id, seconds)``; ``work`` получает токен отмены хоста.
+    Без него — собственный пул потоков (автономный CE)."""
 
     job_started = Signal(str)
     job_finished = Signal(str)
     job_failed = Signal(str, str, str)   # job_id, code, message
 
-    def __init__(self, parent: Optional[QObject] = None):
+    def __init__(self, parent: Optional[QObject] = None, executor=None):
         super().__init__(parent)
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(4)
+        self._executor = executor
         self._active: dict[str, tuple[_Job, CancellationToken]] = {}
+        self._tasks: dict[str, str] = {}          # job_id -> задача внешнего исполнителя
 
     @property
     def running_count(self) -> int:
@@ -106,17 +132,20 @@ class AsyncRunner(QObject):
 
         def _done(result, jid=job_id):
             self._active.pop(jid, None)
+            self._tasks.pop(jid, None)
             self.job_finished.emit(jid)
             on_done(result)
 
         def _fail(code: str, message: str, jid=job_id):
             self._active.pop(jid, None)
+            self._tasks.pop(jid, None)
             self.job_failed.emit(jid, code, message)
             if on_fail:
                 on_fail(code, message)
 
         def _cancelled(jid=job_id):
             self._active.pop(jid, None)
+            self._tasks.pop(jid, None)
             self.job_finished.emit(jid)
             if on_cancel:
                 on_cancel()
@@ -126,8 +155,27 @@ class AsyncRunner(QObject):
         job.signals.cancelled.connect(_cancelled, Qt.ConnectionType.QueuedConnection)
         self._active[job_id] = (job, token)
         self.job_started.emit(job_id)
-        self._pool.start(job)
+        if self._executor is None:
+            self._pool.start(job)
+        else:
+            self._submit(job_id, job, token)
         return job_id
+
+    def _submit(self, job_id: str, job: _Job, token: CancellationToken) -> None:
+        started = threading.Event()
+
+        def work(host_token):
+            started.set()
+            job._token = _LinkedToken(token, host_token)
+            job.run()
+
+        def finished(_state):
+            if not started.is_set():          # отменена до запуска: работа не выполнялась
+                job.signals.cancelled.emit()
+        try:
+            self._tasks[job_id] = self._executor.submit(job_id, work, on_finished=finished)
+        except Exception as exc:  # noqa: BLE001 — отказ хоста показывается как ошибка задачи
+            job.signals.failed.emit(getattr(exc, "code", None) or "unavailable", str(exc))
 
     def cancel(self, job_id: str) -> bool:
         """Отменить задачу; фактическое завершение приходит сигналом."""
@@ -135,12 +183,18 @@ class AsyncRunner(QObject):
         if entry is None:
             return False
         entry[1].cancel()
+        task_id = self._tasks.get(job_id)
+        if task_id is not None:
+            self._executor.cancel(task_id)
         return True
 
     def cancel_all(self) -> None:
         """Остановка всех фоновых задач (используется при shutdown и «Стоп задач»)."""
-        for job_id, (_, token) in list(self._active.items()):
-            token.cancel()
+        for job_id in list(self._active):
+            self.cancel(job_id)
 
     def wait_all(self, msecs: int = 5000) -> bool:
-        return self._pool.waitForDone(msecs)
+        if self._executor is None:
+            return self._pool.waitForDone(msecs)
+        end = time.monotonic() + msecs / 1000
+        return all(self._executor.wait(t, max(0.0, end - time.monotonic())) for t in list(self._tasks.values()))

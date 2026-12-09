@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox,
                                QFileDialog, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QPushButton, QPlainTextEdit,
@@ -25,7 +25,8 @@ class WorkspaceScreen(QWidget):
         self._svc = services
         self._navigate = navigate
         self._contrib_id: str | None = None
-        self._runner = AsyncRunner(self)
+        # в DKP OS — общий планировщик задач хоста (S-25 §9), в автономном CE — пул потоков экрана
+        self._runner = AsyncRunner(self, executor=getattr(getattr(services, "ctx", None), "background", None))
 
         root = QVBoxLayout(self)
         title = QLabel(_t("ws.title"))
@@ -268,7 +269,8 @@ class WorkspaceScreen(QWidget):
         try:
             result = self._svc.help.request_help(self._contrib_id, None, mode)
             if result.get("ace_available"):
-                self._status.setText(f"ACE job: {result.get('job_id', '')[:8]}…")
+                self._status.setText(_t("ws.ace.waiting"))
+                self._poll_help(result["job_id"])
             else:
                 plan = "\n".join("• " + step for step in result.get("manual_plan", []))
                 self._view.setPlainText(f"{result.get('message', '')}\n\n{plan}")
@@ -276,6 +278,25 @@ class WorkspaceScreen(QWidget):
                 self._status.setText("ACE недоступен — показан ручной план")
         except Exception as exc:  # noqa: BLE001
             self._status.setText(f"{_t('common.error')}: {exc}")
+
+    def _poll_help(self, job_id: str, tries: int = 0) -> None:
+        """Ответ ИИ (DKP OS): опрос до завершения задания, показ с пометкой «предложение»."""
+        try:
+            res = self._svc.help.help_result(self._contrib_id, job_id)
+        except Exception as exc:  # noqa: BLE001
+            self._status.setText(f"{_t('common.error')}: {exc}")
+            return
+        if not res["done"]:
+            if tries < 1200:
+                QTimer.singleShot(500, lambda: self._poll_help(job_id, tries + 1))
+            return
+        if res["status"] == "completed":
+            self._view.setPlainText(_t("ws.ace.answer_note") + "\n\n" + res["answer"])
+            self._state.show_content()
+            self._status.setText(_t("ws.ace.answer_from").format(
+                model=res["provenance"].get("model", "")))
+        else:
+            self._status.setText(f"ACE: {res['status']} {res.get('message', '')}")
 
     def _manual_evidence(self) -> None:
         """Ручное доказательство для критериев с manual_check."""

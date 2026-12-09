@@ -30,6 +30,7 @@
   },
   "permissions": [
     "command.read",
+    "command.exec",
     "signing.sign",
     "ace.job",
     "ace.request",

@@ -34,17 +34,19 @@ class ChatService:
     def chat(self, prompt: str, space: Optional[str] = None,
              use_memory: bool = False, system: str = "",
              max_tokens: int = 256, temperature: float = 0.7,
-             seed: Optional[int] = None, on_chunk: Optional[Callable] = None
-             ) -> dict:
+             seed: Optional[int] = None, on_chunk: Optional[Callable] = None,
+             token=None) -> dict:
         """Один ход диалога: (возможно) память → генерация → provenance.
 
         Возвращает {answer, provenance, cancelled, memory_used}.
+        ``token`` — токен отмены вызывающего (DKP OS: задача планировщика);
+        иначе свой.
         """
         self._ctx.authorize("inference.generate", "inference:*")
         if not prompt.strip():
             raise Error(ErrorCode.INVALID_SCHEMA, "Пустой промпт")
         chat_id = _new_id()
-        token = CancelToken()
+        token = token if token is not None else CancelToken()
         with self._lock:
             self._tokens[chat_id] = token
 

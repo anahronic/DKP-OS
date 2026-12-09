@@ -80,9 +80,13 @@ def _validate_rel_path(rel_path: str) -> str:
 class LocalGitAdapter(GitPort):
     """Локальный Git через subprocess. ``repo_path`` — рабочий репозиторий пользователя."""
 
-    def __init__(self, git_binary: str = "git", timeout_seconds: int = 120):
+    def __init__(self, git_binary: str = "git", timeout_seconds: int = 120,
+                 worktree_root: Optional[str] = None):
         self._git = git_binary
         self._timeout = timeout_seconds
+        # DKP OS: рабочие копии вкладов — в каталоге данных CE, иначе песочница DKP OS их не примет
+        # (вход сеанса — только каталоги модуля); без него — рядом с репозиторием (.ce_worktrees)
+        self.worktree_root = worktree_root
 
     # -- базовые запуск git ---------------------------------------------------
 
@@ -129,8 +133,8 @@ class LocalGitAdapter(GitPort):
         _validate_sha(base_commit)
         if not self.verify_base(repo_path, base_commit):
             raise GitError(f"Базовый коммит не найден в репозитории: {base_commit}")
-        worktree_root = os.path.join(os.path.dirname(os.path.abspath(repo_path)),
-                                     ".ce_worktrees")
+        worktree_root = self.worktree_root or os.path.join(
+            os.path.dirname(os.path.abspath(repo_path)), ".ce_worktrees")
         os.makedirs(worktree_root, exist_ok=True)
         worktree_path = tempfile.mkdtemp(prefix=f"ce_{branch.replace('/', '_')}_",
                                          dir=worktree_root)

@@ -55,6 +55,9 @@ class AppContext:
     secrets: object = None
     # DKP OS (D-083): подпись пакета навыка ключом модуля в службе signing; None — подписи нет
     package_signer: object = None
+    # DKP OS (S-25 §9): исполнитель фоновых операций — общий планировщик задач DKP OS (``submit``/``cancel``/
+    # ``wait``); None — собственный пул потоков экрана (автономный CE)
+    background: object = None
 
     # -- токен Hub --------------------------------------------------------------
 
