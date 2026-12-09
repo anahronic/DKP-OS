@@ -4,7 +4,14 @@
 
 Свойства:
 * git через subprocess с валидацией аргументов (без shell), списком путей
-  и запрещённых конфигураций (hooks вырубаются ``core.hooksPath=/dev/null``);
+  и запрещённых конфигураций. Хуки и ``core.fsmonitor`` выключены у **каждой команды**
+  (``-c core.hooksPath=<пустой каталог>``), включая ``worktree add`` (CE-F08): настройки
+  репозитория пользователя не меняются (прежняя запись ``core.hooksPath`` в рабочей копии
+  попадала в общий конфиг и выключала хуки всего репозитория, CE-F25);
+* коммит — от имени пользователя (``user.name``/``user.email`` его Git), не фиксированной
+  подписью (CE-F12). Хуки в рабочей копии CE не выполняются: в ней недоверенное содержимое
+  вклада, а хук исполнялся бы вне песочницы (S-26). Отправки в CE нет: в репозиторий DKP OS
+  изменения попадают только через Git Service хоста, где действуют его хуки (pre-push → verify);
 * отдельный worktree и ветка на задачу; основной репозиторий и ветка
   пользователя не изменяются;
 * пин базового коммита (verify_base), чистый diff относительно базы;
@@ -24,6 +31,22 @@ from dkp_ce.domain.errors import DomainErrorCode, Error
 from dkp_ce.ports import GitDiff, GitPort, GitWorktree
 
 SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
+_NO_HOOKS_DIR: Optional[str] = None
+
+
+def _no_hooks_dir() -> str:
+    """Собственный пустой каталог для ``core.hooksPath`` (хуков в нём нет)."""
+    global _NO_HOOKS_DIR
+    if _NO_HOOKS_DIR is None or not os.path.isdir(_NO_HOOKS_DIR):
+        _NO_HOOKS_DIR = tempfile.mkdtemp(prefix="dkp-ce-no-hooks-")
+    return _NO_HOOKS_DIR
+
+
+def _clean_identity(value: str) -> str:
+    value = (value or "").strip()
+    if len(value) > 200 or any(ord(ch) < 32 for ch in value) or value.startswith("-"):
+        return ""
+    return value
 BRANCH_RE = re.compile(r"^[A-Za-z0-9._/-]{1,120}$")
 
 
@@ -73,9 +96,10 @@ class LocalGitAdapter(GitPort):
             "GIT_CONFIG_GLOBAL": os.devnull,
             "LC_ALL": "C",
         })
+        guard = ["-c", f"core.hooksPath={_no_hooks_dir()}", "-c", "core.fsmonitor=false"]
         try:
             proc = subprocess.run(
-                [self._git, *args], cwd=cwd, capture_output=True, text=True,
+                [self._git, *guard, *args], cwd=cwd, capture_output=True, text=True,
                 timeout=self._timeout, env=env, input=stdin_text, check=False)
         except (subprocess.TimeoutExpired, OSError) as exc:
             raise GitError(f"git {args[0]}: {exc}") from exc
@@ -110,7 +134,7 @@ class LocalGitAdapter(GitPort):
         os.makedirs(worktree_root, exist_ok=True)
         worktree_path = tempfile.mkdtemp(prefix=f"ce_{branch.replace('/', '_')}_",
                                          dir=worktree_root)
-        # hooks отключаем в рабочей копии: недоверенный контент не исполняет код хоста
+        # хуки выключены у самой команды (_run): post-checkout не выполняется уже при создании
         proc = self._run(["worktree", "add", "--detach", worktree_path, base_commit],
                          cwd=repo_path, check=False)
         if proc.returncode != 0:
@@ -122,7 +146,6 @@ class LocalGitAdapter(GitPort):
         # отдельная локальная ветка от базового коммита (без checkout main)
         branch_name = f"ce/{branch}" if not branch.startswith("ce/") else branch
         self._run(["switch", "-c", branch_name], cwd=worktree_path, check=False)
-        self._run(["config", "core.hooksPath", os.devnull], cwd=worktree_path)
         return GitWorktree(worktree_id=os.path.basename(worktree_path), path=worktree_path,
                            branch=branch_name, base_commit=base_commit)
 
@@ -187,13 +210,38 @@ class LocalGitAdapter(GitPort):
             raise GitError(f"Патч не применяется: {proc.stderr.strip()[:300]}")
         self._run(["apply", "-"], cwd=worktree.path, stdin_text=patch_text)
 
+    def user_identity(self, path: str) -> tuple[str, str]:
+        """Имя и адрес автора из Git пользователя (переменные GIT_AUTHOR_*, конфиг репозитория и
+        глобальный). Чтение конфига программ не запускает."""
+        values = []
+        for key, env_name in (("user.name", "GIT_AUTHOR_NAME"), ("user.email", "GIT_AUTHOR_EMAIL")):
+            value = os.environ.get(env_name, "")
+            if not value:
+                try:
+                    proc = subprocess.run([self._git, "config", "--get", key], cwd=path,
+                                          capture_output=True, text=True, timeout=self._timeout,
+                                          env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}, check=False)
+                    value = proc.stdout if proc.returncode == 0 else ""
+                except (subprocess.TimeoutExpired, OSError):
+                    value = ""
+            values.append(_clean_identity(value))
+        return values[0], values[1]
+
     def commit(self, worktree: GitWorktree, message: str) -> str:
-        """Коммит в ветке worktree. Возвращает SHA. Сообщение — одна строка."""
+        """Коммит в ветке worktree от имени пользователя (CE-F12). Возвращает SHA. Сообщение —
+        одна строка. Нечего фиксировать — возвращается текущий HEAD."""
+        name, email = self.user_identity(worktree.path)
+        if not name or not email:
+            raise GitError("В Git не заданы имя и адрес автора (user.name, user.email): коммит вклада "
+                           "делается от имени пользователя")
         safe_message = " ".join(message.split())[:500]
         self._run(["add", "-A"], cwd=worktree.path)
-        self._run(["-c", "user.name=DKP-CE", "-c", "user.email=dkp-ce@localhost",
-                   "commit", "-m", safe_message, "--no-verify", "--no-gpg-sign"],
-                  cwd=worktree.path, check=False)
+        proc = self._run(["-c", f"user.name={name}", "-c", f"user.email={email}",
+                          "commit", "-m", safe_message, "--no-gpg-sign"],
+                         cwd=worktree.path, check=False)
+        if proc.returncode != 0 and "nothing to commit" not in (proc.stdout + proc.stderr):
+            raise GitError(f"git commit завершился с кодом {proc.returncode}: "
+                           f"{(proc.stderr or proc.stdout).strip()[:300]}")
         proc = self._run(["rev-parse", "HEAD"], cwd=worktree.path)
         return proc.stdout.strip()
 

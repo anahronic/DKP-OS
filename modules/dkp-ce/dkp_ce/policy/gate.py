@@ -40,9 +40,20 @@ class Actor:
 
     Примеры: ``local_user``, ``local_user:network_enabled``, ``hub_user:reviewer``,
     ``ace_adapter``, ``sandbox_runner``. Роли — суффикс после двоеточия.
+
+    CE-F10: у пользователя Hub учитываются все роли — гранты сопоставляются с каждой
+    (``principals``), права объединяются; в аудите — все роли (``hub_user:moderator+reviewer``).
     """
     id: str
     kind: str = "local_user"
+    roles: tuple = ()
+
+    @property
+    def principals(self) -> tuple:
+        """Идентичности для сопоставления с грантами: каждая роль пользователя Hub — отдельно."""
+        if self.kind == "hub_user" and self.roles:
+            return tuple(f"hub_user:{role}" for role in self.roles)
+        return (self.id,)
 
     @classmethod
     def local_user(cls, network_enabled: bool = False) -> "Actor":
@@ -51,8 +62,8 @@ class Actor:
 
     @classmethod
     def hub_user(cls, user_id: str, roles: list[str]) -> "Actor":
-        role = roles[0] if roles else "user"
-        return cls(id=f"hub_user:{role}", kind="hub_user")
+        clean = tuple(sorted({str(r).strip() for r in roles or () if str(r).strip()})) or ("user",)
+        return cls(id="hub_user:" + "+".join(clean), kind="hub_user", roles=clean)
 
     @classmethod
     def service(cls, name: str) -> "Actor":
@@ -212,7 +223,7 @@ class PolicyGate:
                 return Decision(False, self._policy_version,
                                 f"операция запрещена политикой: {operation}")
             for grant in self._grants:
-                if actor.id not in grant["actors"]:
+                if not any(p in grant["actors"] for p in actor.principals):
                     continue
                 if not self._grant_active(grant):
                     continue

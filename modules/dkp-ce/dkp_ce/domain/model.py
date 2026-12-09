@@ -150,6 +150,9 @@ class AcceptanceCriterion:
     evidence_requirement: str
     mandatory: bool = True
     verification_method: str = "sandbox_test"   # sandbox_test | manual_check | external_evidence
+    # CE-F05: команда проверки из утверждённой спецификации. Доказательство по критерию sandbox_test
+    # записывается только по прогону этой команды; без неё критерий автоматически не подтверждается.
+    test_command: str = ""
 
     def __post_init__(self):
         if not self.criterion_id or len(self.criterion_id) > 64:
@@ -160,15 +163,24 @@ class AcceptanceCriterion:
             raise ValueError("evidence_requirement критерия не может быть пустым")
         if self.verification_method not in ("sandbox_test", "manual_check", "external_evidence"):
             raise ValueError(f"Неизвестный метод проверки: {self.verification_method}")
+        if self.test_command:
+            if self.verification_method != "sandbox_test":
+                raise ValueError("test_command допустима только для критерия sandbox_test")
+            if (len(self.test_command) > 500 or self.test_command != self.test_command.strip()
+                    or any(ord(ch) < 32 for ch in self.test_command)):
+                raise ValueError("test_command: одна строка без управляющих символов, не длиннее 500")
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data = {
             "criterion_id": self.criterion_id,
             "description": self.description,
             "evidence_requirement": self.evidence_requirement,
             "mandatory": self.mandatory,
             "verification_method": self.verification_method,
         }
+        if self.test_command:                 # без команды — прежний вид (хеш содержимого не меняется)
+            data["test_command"] = self.test_command
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "AcceptanceCriterion":
@@ -178,6 +190,7 @@ class AcceptanceCriterion:
             evidence_requirement=str(data["evidence_requirement"]),
             mandatory=bool(data.get("mandatory", True)),
             verification_method=str(data.get("verification_method", "sandbox_test")),
+            test_command=str(data.get("test_command") or ""),
         )
 
 

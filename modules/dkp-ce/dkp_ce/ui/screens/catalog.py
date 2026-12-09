@@ -5,6 +5,8 @@
 отсутствуют; порядок детерминированный."""
 from __future__ import annotations
 
+import html
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QFormLayout, QHBoxLayout, QLabel,
                                QLineEdit, QListWidget, QListWidgetItem,
@@ -139,16 +141,20 @@ class CatalogScreen(QWidget):
         if not task_id:
             return
         task = self._svc.catalog.get_task(task_id)
-        lines = [f"<b>{task.title}</b> (v{task.version}, {task.state.value})",
-                 f"Модуль: {task.module} • База: {task.base_commit[:10]}…",
-                 f"Лицензия: {task.license} • Язык: {task.language}",
-                 f"Цель: {task.objective}",
+        esc = html.escape                       # текст задачи может прийти из Hub: только как текст
+        lines = [f"<b>{esc(task.title)}</b> (v{task.version}, {task.state.value})",
+                 f"Модуль: {esc(task.module)} • База: {esc(task.base_commit[:10])}…",
+                 f"Лицензия: {esc(task.license)} • Язык: {esc(task.language)}",
+                 f"Цель: {esc(task.objective)}",
                  _t("catalog.criteria") + ":"]
         for c in task.acceptance:
             mark = "•" if c.mandatory else "○"
-            lines.append(f"{mark} {c.criterion_id}: {c.description} "
-                         f"[{c.verification_method}]")
+            line = (f"{mark} {esc(c.criterion_id)}: {esc(c.description)} "
+                    f"[{c.verification_method}]")
+            if c.test_command:                 # CE-F05: утверждённая команда проверки критерия
+                line += f" <code>{esc(c.test_command)}</code>"
+            lines.append(line)
         if task.prerequisites:
             lines.append(_t("catalog.dependencies") + ": " +
-                         ", ".join(p[:8] for p in task.prerequisites))
+                         ", ".join(esc(p[:8]) for p in task.prerequisites))
         self._details.setText("<br>".join(lines))

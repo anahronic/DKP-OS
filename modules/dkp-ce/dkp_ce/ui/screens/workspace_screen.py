@@ -196,7 +196,16 @@ class WorkspaceScreen(QWidget):
         def _done(result):
             self._cancel_btn.setEnabled(False)
             report = result["report"]
-            self._status.setText(f"Тесты: {report['status']} ({report.get('backend', '')})")
+            notes = []
+            if report.get("verified_criteria"):
+                notes.append(_t("ws.tests.verified", ids=", ".join(report["verified_criteria"])))
+            elif report.get("diagnostic"):
+                notes.append(_t("ws.tests.diagnostic"))
+            if report.get("criteria_without_command"):
+                notes.append(_t("ws.tests.no_command",
+                                ids=", ".join(report["criteria_without_command"])))
+            self._status.setText(" • ".join(
+                [f"Тесты: {report['status']} ({report.get('backend', '')})"] + notes))
             self._refresh()
 
         def _fail(code, message):

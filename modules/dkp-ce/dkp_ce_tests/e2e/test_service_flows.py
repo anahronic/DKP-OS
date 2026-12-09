@@ -26,8 +26,10 @@ class FakeSandboxBackend(SandboxPort):
     изоляция проверяется в тестах адаптеров песочницы.
     """
 
-    def __init__(self, exit_code=0):
+    def __init__(self, exit_code=0, exit_codes=None):
         self.exit_code = exit_code
+        self.exit_codes = exit_codes or {}     # команда -> код выхода
+        self.calls = []                        # команды каждого отдельного прогона
 
     def backend_name(self) -> str:
         return "test-double"
@@ -39,9 +41,11 @@ class FakeSandboxBackend(SandboxPort):
         return ""
 
     def run(self, request: SandboxRunRequest, on_cancel=None) -> SandboxRunResult:
-        return SandboxRunResult(status="completed" if self.exit_code == 0 else "failed",
-                               exit_code=self.exit_code, backend=self.backend_name(),
-                               report={"exit_code": self.exit_code})
+        self.calls.append(list(request.commands))
+        code = max([self.exit_codes.get(c, self.exit_code) for c in request.commands] or [0])
+        return SandboxRunResult(status="completed" if code == 0 else "failed",
+                               exit_code=code, backend=self.backend_name(),
+                               report={"exit_code": code})
 
 
 @pytest.fixture()
@@ -55,18 +59,26 @@ def svc(profile):
     service.shutdown()
 
 
-def seed(svc, risk="low", methods=("manual_check", "manual_check"), repo_base=None):
+def approved_command(criterion_id):
+    return f"python -m pytest -q tests/test_{criterion_id}.py"
+
+
+def seed(svc, risk="low", methods=("manual_check", "manual_check"), repo_base=None,
+         with_commands=True):
+    acceptance = []
+    for cid, method, text in (("c1", methods[0], "критерий один"),
+                              ("c2", methods[1], "критерий два")):
+        criterion = {"criterion_id": cid, "description": text,
+                     "evidence_requirement": "e", "verification_method": method,
+                     "mandatory": True}
+        if method == "sandbox_test" and with_commands:
+            criterion["test_command"] = approved_command(cid)   # из утверждённой спецификации
+        acceptance.append(criterion)
     task = svc.catalog.create_task({
         "module": "m", "base_commit": repo_base or "0" * 40,
         "objective": "Цель задачи", "title": "Задача",
         "risk_class": risk,
-        "acceptance": [
-            {"criterion_id": "c1", "description": "критерий один",
-             "evidence_requirement": "e", "verification_method": methods[0],
-             "mandatory": True},
-            {"criterion_id": "c2", "description": "критерий два",
-             "evidence_requirement": "e", "verification_method": methods[1],
-             "mandatory": True}]})
+        "acceptance": acceptance})
     svc.catalog.publish_task(task.task_id)
     idea = IdeaDraft(title="Задача", problem="проблема",
                      expected_behavior="поведение")
@@ -89,9 +101,8 @@ class TestFullLifecycleThroughServices:
         # ручное доказательство по manual-критерию
         svc.workspace.record_manual_evidence(contrib.contribution_id, "c2",
                                              "проверено вручную")
-        # тесты в (стаб-)"песочнице": c1 — sandbox_test
-        result = svc.workspace.run_tests(contrib.contribution_id,
-                                         commands=["python -m pytest -q"])
+        # тесты в (стаб-)"песочнице": c1 — sandbox_test, его команда из спецификации
+        result = svc.workspace.run_tests(contrib.contribution_id)
         assert result["report"]["status"] == "completed"
         assert result["contribution_state"] == "tested"
         cp = svc.workspace.cp(contrib.contribution_id)
@@ -164,6 +175,55 @@ class TestFullLifecycleThroughServices:
         assert svc.workspace.get_contribution(cid).state == "reviewed"
 
 
+class TestEvidenceOnlyFromApprovedCommands:
+    """CE-F05: доказательство подтверждает только критерий, чья утверждённая команда выполнена."""
+
+    def _prepare(self, svc, synth_repo, **seed_args):
+        task, contrib = seed(svc, methods=("sandbox_test", "sandbox_test"),
+                             repo_base=synth_repo["base"], **seed_args)
+        svc.workspace.approve_spec(contrib.contribution_id)
+        svc.ctx.host_repos["default"] = synth_repo["path"]
+        svc.workspace.enter_sandbox(contrib.contribution_id)
+        return contrib.contribution_id
+
+    def test_caller_commands_never_verify_criteria(self, svc, synth_repo):
+        cid = self._prepare(svc, synth_repo)
+        result = svc.workspace.run_tests(cid, commands=["python --version"])
+        report = result["report"]
+        assert report["status"] == "completed"
+        assert report["diagnostic"] is True and report["verified_criteria"] == []
+        assert svc.workspace.cp(cid).as_ratio() == "0/2"
+        assert result["contribution_state"] == "sandbox"
+        assert svc.workspace.get_contribution(cid).test_evidence == []
+
+    def test_each_criterion_verified_only_by_its_own_command(self, svc, synth_repo):
+        backend = FakeSandboxBackend(exit_codes={approved_command("c2"): 1})
+        from dkp_ce.adapters.sandbox import SandboxService
+        svc.ctx.sandbox = SandboxService(backends=[backend])
+        cid = self._prepare(svc, synth_repo)
+        result = svc.workspace.run_tests(cid)
+        report = result["report"]
+        # каждая команда — отдельный прогон; упавший c2 не подтверждается успехом c1
+        assert backend.calls == [[approved_command("c1")], [approved_command("c2")]]
+        assert report["status"] == "failed"
+        assert report["verified_criteria"] == ["c1"]
+        assert [(r["criteria"], r["status"]) for r in report["runs"]] == [
+            (["c1"], "completed"), (["c2"], "failed")]
+        evidence = svc.workspace.get_contribution(cid).test_evidence
+        assert [(e.criterion_id, e.method) for e in evidence] == [("c1", approved_command("c1"))]
+        assert svc.workspace.cp(cid).as_ratio() == "1/2"
+        assert result["contribution_state"] == "sandbox"
+
+    def test_criterion_without_approved_command_is_not_verified(self, svc, synth_repo):
+        cid = self._prepare(svc, synth_repo, with_commands=False)
+        result = svc.workspace.run_tests(cid)
+        report = result["report"]
+        assert report["status"] == "completed" and report["diagnostic"] is True
+        assert report["criteria_without_command"] == ["c1", "c2"]
+        assert svc.workspace.cp(cid).as_ratio() == "0/2"
+        assert result["contribution_state"] == "sandbox"
+
+
 class TestReviewRules:
     def test_complete_tests_without_evidence_fails(self, svc, synth_repo):
         """Прогон без доказательств честно оставляет вклад в sandbox
@@ -187,9 +247,8 @@ class TestReviewRules:
         svc.workspace.approve_spec(contrib.contribution_id)
         svc.ctx.host_repos["default"] = synth_repo["path"]
         svc.workspace.enter_sandbox(contrib.contribution_id)
-        # оба критерия проходят в прогоне
-        result = svc.workspace.run_tests(contrib.contribution_id,
-                                         commands=["python -m pytest -q"])
+        # оба критерия проходят — каждый своей командой
+        result = svc.workspace.run_tests(contrib.contribution_id)
         assert result["contribution_state"] == "tested"
         consent = svc.settings.grant_consent("publish_contribution")
         c = svc.workspace.get_contribution(contrib.contribution_id)

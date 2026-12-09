@@ -14,7 +14,7 @@
 ## 1. Недостатки безопасности
 
 Подробности — [DKP_CE_ARCHITECTURE_REVIEW](DKP_CE_ARCHITECTURE_REVIEW.md) §4 (F01–F15) и
-[DKP_CE_V020_DELTA_REVIEW](DKP_CE_V020_DELTA_REVIEW.md) §2–§3 (F16–F24).
+[DKP_CE_V020_DELTA_REVIEW](DKP_CE_V020_DELTA_REVIEW.md) §2–§3 (F16–F24). F25 найдена интегратором при устранении F08/F12.
 
 | ID | Серьёзность | Суть | Устранение | Этап | Статус |
 |----|-------------|------|------------|------|--------|
@@ -22,14 +22,14 @@
 | CE-F02 | CRITICAL | окружение хоста видно в песочнице | то же | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
 | CE-F03 | HIGH | bwrap монтирует `/` целиком | то же | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
 | CE-F04 | HIGH | лимит времени не действует во время прогона | Task Scheduler + Sandbox Manager | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
-| CE-F05 | HIGH | доказательство подтверждает любой критерий | команды критерия — из утверждённой спецификации | CE-I0 | OPEN |
+| CE-F05 | HIGH | доказательство подтверждает любой критерий | команды критерия — из утверждённой спецификации | CE-I0 | **CLOSED** — команда проверки — поле критерия `test_command` утверждённой TaskSpec (схема `taskspec.schema.json`); каждая команда — отдельный сеанс песочницы, доказательство — только своему критерию, с командой и хешем спецификации; команды вызывающего — диагностика без доказательств; критерий без команды автоматически не подтверждается (`dkp_ce_tests/e2e/test_service_flows.py::TestEvidenceOnlyFromApprovedCommands`, `unit/test_domain_model.py::TestCriterionTestCommand`) |
 | CE-F06 | HIGH | токен в SQLite, `http`, авторизация при перенаправлении | Identity Service + Network Service (контракты 11, 13) | CE-I4 | **CLOSED в DKP OS** — токен Hub в хранилище секретов DKP OS при одобренных `secret.read`/`secret.write` (прежний переносится из профиля после проверки чтением), Hub — только HTTPS (HTTP — лишь loopback), перенаправление на другой адрес — отказ, токен не уходит (`dkp_ce_tests/security/test_hub_transport.py`, `tests/test_ce_module.py::test_ce_hub_token_moves_to_dkp_os_secret_store`); CE вне DKP OS хранит токен в профиле |
 | CE-F07 | HIGH | OIDC не проверяется, HS256 | настоящая проверка OIDC в Hub | поставка Hub | OPEN |
-| CE-F08 | MEDIUM | хуки срабатывают при `worktree add` | Git Service с worktree (A5) | 2M → CE-I3 | **CORE** |
+| CE-F08 | MEDIUM | хуки срабатывают при `worktree add` | Git Service с worktree (A5) | 2M → CE-I3 | **CLOSED** — как в Git Service хоста (A5): `-c core.hooksPath=<пустой каталог>` и `core.fsmonitor=false` у каждой команды адаптера, включая `worktree add` (`integration/test_git_adapter.py::TestHooksAndUserConfig`) |
 | CE-F09 | MEDIUM | контейнер `--read-only` без tmpfs | Sandbox Manager | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
-| CE-F10 | MEDIUM | учитывается одна роль | модель `Actor` | CE-I0 | OPEN |
+| CE-F10 | MEDIUM | учитывается одна роль | модель `Actor` | CE-I0 | **CLOSED** — гранты сопоставляются с каждой ролью пользователя Hub (`Actor.principals`), права объединяются; в аудите — все роли (`unit/test_policy_gate.py::test_all_roles_of_hub_user_count`) |
 | CE-F11 | MEDIUM | профиль `~/.dkp-ce` | пространства имён данных (A2) | 2M → CE-I3 | **CORE** |
-| CE-F12 | MEDIUM | `--no-verify`, фиксированный автор | Git Service хоста | CE-I3 | OPEN |
+| CE-F12 | MEDIUM | `--no-verify`, фиксированный автор | Git Service хоста | CE-I3 | **CLOSED** — автор — пользователь (`user.name`/`user.email` его Git; без них — отказ); хуки в рабочей копии вклада не выполняются намеренно: там недоверенное содержимое, хук исполнялся бы вне песочницы (S-26). Отправки в CE нет — в репозиторий DKP OS изменения попадают только через Git Service хоста, где действуют его хуки (pre-push → verify) (`integration/test_git_adapter.py`) |
 | CE-F13 | LOW | `PolicyGate.reload` в процессе | модель угроз | CE-I0 | OPEN |
 | CE-F14 | LOW | секреты разработки в compose | поставка Hub | поставка Hub | OPEN |
 | CE-F15 | INFO | доказательства только Linux, PySide6 не закреплён | CI CE на Windows и Linux с версиями DKP-OS | CE-I0 | OPEN |
@@ -42,6 +42,7 @@
 | CE-F22 | INFO | `MANIFEST.sha256` с самоссылкой | исключить манифест из самого себя | CE-I0 | OPEN |
 | CE-F23 | INFO | 238 предупреждений тестов | анализ и устранение источников | CE-I0 | OPEN |
 | CE-F24 | INFO | `psycopg` без закрепления | закрепить версии | CE-I0 | OPEN |
+| CE-F25 | HIGH | создание рабочей копии выключало хуки во всём репозитории пользователя: `git config core.hooksPath` в связанной рабочей копии пишет в общий конфиг репозитория и остаётся после её удаления | конфиг репозитория не менять; хуки — выключать у самой команды | CE-I0 | **CLOSED** — запись удалена, хуки выключаются флагом команды (`integration/test_git_adapter.py::TestHooksAndUserConfig`: конфиг репозитория до и после совпадает). Репозиторий DKP OS не затронут (`core.hooksPath=.githooks`); кто запускал CE v0.2.0 отдельно, проверяет `git config --get core.hooksPath` |
 
 ## 2. Замечания аудита координатора (S-19 §5)
 

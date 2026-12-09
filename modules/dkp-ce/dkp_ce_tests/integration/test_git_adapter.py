@@ -96,7 +96,11 @@ class TestPatch:
         with pytest.raises(GitError):
             git.apply_patch(wt, "")
 
-    def test_commit_in_worktree_branch(self, git, synth_repo):
+    def test_commit_in_worktree_branch(self, git, synth_repo, monkeypatch):
+        for name in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL"):
+            monkeypatch.delenv(name, raising=False)
+        synth_repo["git"]("config", "user.name", "Test Author")
+        synth_repo["git"]("config", "user.email", "author@example.org")
         wt = make_worktree(git, synth_repo)
         git.write_file(wt, "app.py", "VALUE = 9\n")
         sha = git.commit(wt, "[DKP-CE] Test contribution")
@@ -105,6 +109,45 @@ class TestPatch:
         branch = git._run(["rev-parse", "--abbrev-ref", "HEAD"],
                           cwd=wt.path).stdout.strip()
         assert branch.startswith("ce/")
+        # CE-F12: автор — пользователь, не фиксированная подпись DKP-CE
+        author = git._run(["log", "-1", "--format=%an <%ae>"], cwd=wt.path).stdout.strip()
+        assert author == "Test Author <author@example.org>"
+
+
+class TestHooksAndUserConfig:
+    """CE-F08/CE-F25: хуки не выполняются в рабочей копии CE, конфиг репозитория не меняется."""
+
+    def _hook(self, synth_repo, name):
+        hooks = os.path.join(synth_repo["path"], ".git", "hooks")
+        marker = os.path.join(synth_repo["path"], f"{name}.ran")
+        script = os.path.join(hooks, name)
+        with open(script, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(f"#!/bin/sh\necho ran > '{marker.replace(os.sep, '/')}'\n")
+        os.chmod(script, 0o755)
+        return marker
+
+    def test_no_hooks_and_repository_config_untouched(self, git, synth_repo, monkeypatch):
+        for name in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL"):
+            monkeypatch.delenv(name, raising=False)
+        synth_repo["git"]("config", "user.name", "Test Author")
+        synth_repo["git"]("config", "user.email", "author@example.org")
+        config = os.path.join(synth_repo["path"], ".git", "config")
+        before = open(config, encoding="utf-8").read()
+        markers = [self._hook(synth_repo, n) for n in ("post-checkout", "pre-commit", "commit-msg")]
+        wt = make_worktree(git, synth_repo)
+        git.write_file(wt, "app.py", "VALUE = 5\n")
+        git.commit(wt, "[DKP-CE] hooks")
+        assert [m for m in markers if os.path.exists(m)] == []
+        # общий конфиг пользователя не изменён: его хуки продолжают работать в основном репозитории
+        assert open(config, encoding="utf-8").read() == before
+        assert "hookspath" not in before.lower()
+
+    def test_commit_without_identity_refused(self, git, synth_repo, monkeypatch):
+        monkeypatch.setattr(git, "user_identity", lambda path: ("", ""))
+        wt = make_worktree(git, synth_repo)
+        git.write_file(wt, "app.py", "VALUE = 6\n")
+        with pytest.raises(GitError):
+            git.commit(wt, "[DKP-CE] no identity")
 
 
 class TestWorktreeHash:

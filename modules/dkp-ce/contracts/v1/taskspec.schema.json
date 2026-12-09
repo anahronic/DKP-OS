@@ -45,7 +45,8 @@
         "verification_method": {
           "enum": ["sandbox_test", "manual_check", "external_evidence"],
           "default": "sandbox_test"
-        }
+        },
+        "test_command": {"type": "string", "maxLength": 500}
       }
     }
   }

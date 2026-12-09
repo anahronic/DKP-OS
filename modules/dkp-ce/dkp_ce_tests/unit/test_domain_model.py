@@ -212,3 +212,28 @@ class TestHelpModes:
     def test_all_five_modes_present(self):
         assert {m.value for m in HelpMode} == {
             "explain", "example", "split", "collaborate", "independent_review"}
+
+
+class TestCriterionTestCommand:
+    """CE-F05: команда проверки критерия — часть утверждённой спецификации."""
+
+    def _criterion(self, **over):
+        from dkp_ce.domain.model import AcceptanceCriterion
+        data = {"criterion_id": "c1", "description": "d", "evidence_requirement": "e"}
+        data.update(over)
+        return AcceptanceCriterion(**data)
+
+    def test_round_trip_and_hash_compatibility(self):
+        from dkp_ce.domain.model import AcceptanceCriterion
+        with_cmd = self._criterion(test_command="python -m pytest -q tests/test_a.py")
+        assert AcceptanceCriterion.from_dict(with_cmd.to_dict()) == with_cmd
+        # без команды словарь прежний — хеш содержимого старых спецификаций не меняется
+        assert "test_command" not in self._criterion().to_dict()
+
+    def test_command_only_for_sandbox_test_and_single_line(self):
+        import pytest as _pytest
+        with _pytest.raises(ValueError):
+            self._criterion(verification_method="manual_check", test_command="python -m pytest")
+        for bad in ("python -m pytest\nrm -rf /", " python -m pytest", "x" * 501):
+            with _pytest.raises(ValueError):
+                self._criterion(test_command=bad)

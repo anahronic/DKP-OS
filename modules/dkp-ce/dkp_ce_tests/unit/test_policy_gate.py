@@ -68,6 +68,25 @@ class TestPositive:
         assert PolicyGate(POLICY).check(Actor.hub_user("bob", ["reviewer"]),
                                         "hub.review.decide", "contribution:z").allowed
 
+    def test_all_roles_of_hub_user_count(self):
+        """CE-F10: права ролей объединяются; порядок ролей не важен."""
+        policy = json.loads(json.dumps(POLICY))
+        policy["rules"].append({"grant_id": "g-moderator", "actors": ["hub_user:moderator"],
+                                "operations": ["hub.report.resolve"], "resources": ["report:*"]})
+        gate = PolicyGate(policy, audit=ListAudit())
+        for roles in (["reviewer", "moderator"], ["moderator", "reviewer"]):
+            actor = Actor.hub_user("carol", roles)
+            assert gate.check(actor, "hub.review.decide", "contribution:z").allowed
+            assert gate.check(actor, "hub.report.resolve", "report:r").allowed
+            assert not gate.check(actor, "task.create", "task:x").allowed
+            assert actor.id == "hub_user:moderator+reviewer"
+        gate.authorize(Actor.hub_user("carol", ["reviewer", "moderator"]),
+                       "hub.report.resolve", "report:r")
+        assert gate.audit.events[-1].actor == "hub_user:moderator+reviewer"
+        # одна роль — прежний идентификатор; без ролей — обычный пользователь
+        assert Actor.hub_user("bob", ["reviewer"]).id == "hub_user:reviewer"
+        assert Actor.hub_user("dan", []).principals == ("hub_user:user",)
+
     def test_expires_ok_when_future(self):
         policy = {"policy_id": "p", "version": "v", "rules": [
             {"grant_id": "g", "actors": ["local_user"], "operations": ["x.y"],
