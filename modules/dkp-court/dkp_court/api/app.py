@@ -87,10 +87,12 @@ class CourtApp:
                  build_corpus: bool = True,
                  local_mode: bool = False,
                  corpus_source: Optional[str] = None,
-                 pdf_extractor=None):
+                 pdf_extractor=None,
+                 key_store=None):
         self.data_dir = os.path.abspath(data_dir or DATA_DIR)
         # DKP OS: assembled corpus to seed from; PDF text extractor
-        # ((path) -> (text, name)); DKP OS passes a sandboxed one
+        # ((path) -> (text, name)); key store for the case master keys
+        # (DKP OS Secret Store, see privacy.casestore.KeyRing)
         self.corpus_source = corpus_source or os.environ.get(
             "DKP_COURT_CORPUS") or None
         self.pdf_extractor = pdf_extractor
@@ -119,7 +121,8 @@ class CourtApp:
         # --- v0.2.0 security & storage --------------------------------------
         self.auth = AuthService(os.path.join(self.data_dir, "users.db"))
         self.case_store = SecureCaseStore(
-            os.path.join(self.data_dir, "cases.db"), self.data_dir)
+            os.path.join(self.data_dir, "cases.db"), self.data_dir,
+            key_store=key_store)
         self.providers = ProviderRegistry(RuleBasedProvider())
         self.ports["ai"] = AIProviderAdapter(RuleBasedProvider())
         self.coverage = CoverageReportBuilder(self.store, self.jurisdiction)

@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** S-25: 2Q DKP Court runs as an isolated out-of-process module (D-080) -> Court Secret Store (COURT-F09/F10) and legal validation infrastructure (S-25 §8.5) -> remaining 2O/2P items -> shared compute dispatcher -> cross-module scenarios A-F -> extended Gate 2 -> release candidate. Stable 1.5.0 unchanged; no merge to main.
+**Следующее действие:** S-25: 2Q DKP Court runs as an isolated out-of-process module (D-080); case master keys in the DKP OS Secret Store (COURT-F10) -> legal validation infrastructure (S-25 §8.5) -> remaining 2O/2P items -> shared compute dispatcher -> cross-module scenarios A-F -> extended Gate 2 -> release candidate. Stable 1.5.0 unchanged; no merge to main.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 

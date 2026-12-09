@@ -312,3 +312,104 @@ class TestCourtAppData:
             assert not s.db.in_transaction
         finally:
             s.db.close()
+
+
+# ---------------------------------------------------------------------- ключи дел в хранилище DKP OS (COURT-F10)
+class FakeHost:
+    """Службы хоста secret.get/secret.set, как их видит модуль (отказ — исключение с ``code``)."""
+
+    class Refused(Exception):
+        def __init__(self, code):
+            super().__init__(code)
+            self.code = code
+
+    def __init__(self, granted=("secret.read", "secret.write")):
+        self.granted, self.secrets, self.down, self.calls = tuple(granted), {}, False, []
+
+    def request(self, method, params=None, timeout=900.0):
+        self.calls.append(method)
+        if self.down:
+            raise self.Refused("unavailable")
+        need = "secret.read" if method == "secret.get" else "secret.write"
+        if need not in self.granted:
+            raise self.Refused("permission_denied")
+        if method == "secret.get":
+            return {"value": self.secrets.get(params["name"])}
+        self.secrets[params["name"]] = params["value"]
+        return True
+
+
+def case_store(data_dir, host):
+    from dkp_court.dkp_os_worker import HostKeyStore
+    from dkp_court.privacy.casestore import SecureCaseStore
+    ks = HostKeyStore.select(host, str(data_dir))
+    return SecureCaseStore(os.path.join(str(data_dir), "cases.db"), str(data_dir), key_store=ks), ks
+
+
+class TestHostKeyStore:
+    def test_keys_live_in_dkp_os_store_not_next_to_data(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("DKP_COURT_MASTER_KEY", raising=False)
+        host = FakeHost()
+        s, ks = case_store(tmp_path, host)
+        assert ks is not None and not (tmp_path / ".master_key").exists()
+        assert host.secrets["case_master_keys"].startswith("DKPK2:")
+        s.keyring.rotate()
+        s.keyring.drop_old_keys()
+        current = s.keyring.current
+        s.db.close()
+        s2, _ = case_store(tmp_path, host)                     # перезапуск: ключ — из хранилища
+        assert s2.keyring.current == current
+        s2.db.close()
+
+    def test_legacy_key_file_is_migrated_then_removed(self, tmp_path, monkeypatch):
+        from dkp_court.privacy.casestore import KeyRing
+        monkeypatch.delenv("DKP_COURT_MASTER_KEY", raising=False)
+        legacy = KeyRing(str(tmp_path))                        # прежний режим: файл ключа рядом с данными
+        assert (tmp_path / ".master_key").exists()
+        host = FakeHost()
+        s, ks = case_store(tmp_path, host)
+        assert s.keyring.keys == legacy.keys and not (tmp_path / ".master_key").exists()
+        s.db.close()
+
+    def test_without_granted_secrets_court_keeps_its_key_file(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("DKP_COURT_MASTER_KEY", raising=False)
+        host = FakeHost(granted=("secret.read",))              # запись не одобрена — режим файла, не полумеры
+        s, ks = case_store(tmp_path, host)
+        assert ks is None and (tmp_path / ".master_key").exists() and not host.secrets and not host.calls
+        s.db.close()
+
+    def test_unknown_store_state_never_generates_a_new_key(self, tmp_path, monkeypatch):
+        from dkp_court.dkp_os_worker import HostKeyStore, WorkerError
+        monkeypatch.delenv("DKP_COURT_MASTER_KEY", raising=False)
+        host = FakeHost()
+        s, _ = case_store(tmp_path, host)
+        key = s.keyring.current
+        s.db.close()
+        host.down = True                                       # хранилище недоступно: отказ, не новый ключ
+        with pytest.raises(WorkerError) as e:
+            HostKeyStore.select(host, str(tmp_path))
+        assert e.value.code == "unavailable"
+        assert not (tmp_path / ".master_key").exists()
+        host.down = False
+        assert case_store(tmp_path, host)[0].keyring.current == key
+
+    def test_missing_keys_with_saved_cases_is_refused(self, tmp_path, monkeypatch):
+        import sqlite3
+        from dkp_court.dkp_os_worker import WorkerError
+        monkeypatch.delenv("DKP_COURT_MASTER_KEY", raising=False)
+        host = FakeHost()
+        s, _ = case_store(tmp_path, host)
+        s.db.execute("INSERT INTO cases VALUES ('CASE-1', 'u', 't', 0, 0, x'00')")
+        s.db.commit()
+        s.db.close()
+        host.secrets.clear()                                   # ключи удалены из хранилища
+        with pytest.raises(WorkerError) as e:
+            case_store(tmp_path, host)
+        assert e.value.code == "failed" and "новый ключ не создаётся" in str(e.value)
+        con = sqlite3.connect(str(tmp_path / "cases.db"))
+        con.execute("DELETE FROM cases")
+        con.commit()
+        con.close()
+        s3, _ = case_store(tmp_path, host)                     # дел нет — новый ключ допустим
+        assert host.secrets["case_master_keys"].startswith("DKPK2:")
+        s3.db.close()

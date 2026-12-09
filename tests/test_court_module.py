@@ -191,6 +191,8 @@ def court_host(tmp_path, monkeypatch):
     reg = CommandRegistry(bus)
     audit = AuditService(base / "audit", fsync=False)
     storage = StorageService(base / "data")
+    from dkpreadeditor.core.secrets import MemoryBackend, SecretStore
+    secrets = SecretStore(base / "secrets", MemoryBackend(), audit=audit)
     sandbox = S.SandboxManager(base / "sb", audit=audit, registry=ProcessRegistry())
     if not sandbox.levels()[S.ISOLATED]:
         reasons = "; ".join(f"{c.backend}: {c.reason}" for c in sandbox.capabilities() if c.level == S.ISOLATED)
@@ -199,10 +201,12 @@ def court_host(tmp_path, monkeypatch):
         pytest.skip(f"PLATFORM: уровень isolated недоступен: {reasons}")
 
     def factory(man, granted, info):
-        return build_host_services(man, registry=reg, bus=bus, storage=storage, audit=audit, granted=granted)
+        return build_host_services(man, registry=reg, bus=bus, storage=storage, audit=audit, granted=granted,
+                                   secrets=secrets)
     mm = ModuleManager(base / "mm", bundled_root=ROOT / "modules", services_factory=factory, audit=audit,
                        process_host=module_host.ProcessModuleHost(sandbox))
     mm.discover()
+    mm.test_secrets = secrets
     try:
         yield mm, reg, bus, sandbox, audit, storage, fetched
     finally:
@@ -216,8 +220,9 @@ def test_court_runs_as_isolated_out_of_process_module(court_host):
     mm, reg, bus, sandbox, audit, storage, fetched = court_host
     info = mm.get("dkp-court").describe()
     assert info["isolation"] == "out-of-process" and info["state"] == "verified" and not info["enabled"]
-    assert info["permissions"] == ["net.connect:knesset.gov.il", "net.connect:codeload.github.com"]
-    mm.enable("dkp-court", ["net.connect:codeload.github.com"])      # реестр Кнессета пользователь не одобрил
+    assert info["permissions"] == ["net.connect:knesset.gov.il", "net.connect:codeload.github.com", "secret.read",
+                                   "secret.write"]
+    mm.enable("dkp-court", ["net.connect:codeload.github.com", "secret.read", "secret.write"])  # Кнессет не одобрен
     mm.activate("dkp-court")
     assert not any(m == "dkp_court" or m.startswith("dkp_court.") for m in sys.modules)   # не в процессе DKP OS
     [sess] = sandbox.active()
@@ -227,6 +232,10 @@ def test_court_runs_as_isolated_out_of_process_module(court_host):
     status = reg.execute("court.status")
     assert status["data_dir"].startswith(str(Path(storage.data_dir("court"))))
     assert status["corpus"]["documents"] >= 1                         # проверенные факты поставщика
+    # мастер-ключи дел — в хранилище секретов DKP OS, не в файле рядом с данными (COURT-F10)
+    assert status["key_store"] == "dkp-secrets"
+    assert mm.test_secrets.get("court.case_master_keys").startswith("DKPK2:")
+    assert not (Path(status["data_dir"]) / ".master_key").exists()
     sources = {s["id"]: s for s in reg.execute("court.legal_sources")["sources"]}
     assert "не подтверждено" in sources["knesset-register"]["redistribution"]
 

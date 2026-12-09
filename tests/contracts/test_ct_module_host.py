@@ -41,9 +41,14 @@ class Handler:
                 {"id": "NS.save", "title": "Save"}, {"id": "NS.load", "title": "Load"},
                 {"id": "NS.where", "title": "Where"}, {"id": "NS.boom", "title": "Boom"},
                 {"id": "NS.crash", "title": "Crash"}, {"id": "NS.chatty", "title": "Chatty"},
-                {"id": "NS.escape", "title": "Escape"}]
+                {"id": "NS.escape", "title": "Escape"}, {"id": "NS.secret", "title": "Secret"}]
 
     def call(self, method, p):
+        if method == "NS.secret":
+            try:
+                return {"result": self.ctx.request(p["op"], p["params"]), "granted": list(self.ctx.granted)}
+            except Exception as e:
+                return {"error": getattr(e, "code", type(e).__name__)}
         if method == "NS.add":
             self.ctx.emit("added", {"sum": p["a"] + p["b"]})
             self.ctx.log("adding")
@@ -100,14 +105,14 @@ def manifest(mid, ns, pkg, **over):
     return m
 
 
-def make_module(root: Path, mid: str, code: str = WORKER) -> tuple[str, str]:
+def make_module(root: Path, mid: str, code: str = WORKER, **over) -> tuple[str, str]:
     ns = "m" + uuid.uuid4().hex[:8]
     pkg = "pkg_" + uuid.uuid4().hex[:10]
     d = root / mid
     (d / pkg).mkdir(parents=True)
     (d / pkg / "__init__.py").write_text("", encoding="utf-8")
     (d / pkg / "worker.py").write_text(code.replace("NS", ns), encoding="utf-8")
-    (d / "dkp-plugin.json").write_text(json.dumps(manifest(mid, ns, pkg)), encoding="utf-8")
+    (d / "dkp-plugin.json").write_text(json.dumps(manifest(mid, ns, pkg, **over)), encoding="utf-8")
     return ns, pkg
 
 
@@ -311,3 +316,58 @@ def test_module_data_is_not_opened_to_agents_or_other_modules(env):
     with pytest.raises(CommandError):
         reg.execute(f"{ns}.add", {"a": 1, "b": 2}, caller=Caller("agent", "nobody"))   # без права read
     assert reg.execute(f"{ns}.save", {"text": "своё"}) is True                    # пользователь
+
+
+def test_process_module_secrets_only_own_keys_and_only_when_approved(tmp_path, caps):
+    """Служба хоста ``secret.get``/``secret.set``: секреты модуля — в хранилище DKP OS (порт ``identity``), только
+    ключи его пространства и только при одобренных ``secret.read``/``secret.write``; в каталоге модуля их нет."""
+    from dkpreadeditor.core.secrets import MemoryBackend, SecretStore
+    bus = EventBus()
+    reg = CommandRegistry(bus)
+    audit = AuditService(tmp_path / "audit", fsync=False)
+    storage = StorageService(tmp_path / "data")
+    secrets = SecretStore(tmp_path / "secrets", MemoryBackend(), audit=audit)
+    sandbox = S.SandboxManager(tmp_path / "sb", audit=audit, registry=ProcessRegistry(), backends=caps)
+    if not sandbox.levels()[S.ISOLATED]:
+        if S.ISOLATED in os.environ.get("DKP_REQUIRE_SANDBOX", "").split():
+            pytest.fail("уровень isolated обязателен в этом окружении, но недоступен")
+        pytest.skip("PLATFORM: уровень isolated недоступен")
+    bundled = tmp_path / "modules"
+    bundled.mkdir()
+    ns, _ = make_module(bundled, "sec-mod", optional={"audit": ">=1.0,<2", "identity": ">=1.2,<2"},
+                        permissions=["command.read", "secret.read", "secret.write"])
+
+    def factory(man, granted, info):
+        return build_host_services(man, registry=reg, bus=bus, storage=storage, audit=audit, granted=granted,
+                                   secrets=secrets)
+    mm = ModuleManager(tmp_path / "mm", bundled_root=bundled, services_factory=factory, audit=audit,
+                       process_host=ProcessModuleHost(sandbox))
+    mm.discover()
+    try:
+        def call(op, **params):
+            return reg.execute(f"{ns}.secret", {"op": op, "params": params})
+        mm.enable("sec-mod", ["command.read", "secret.read"])           # запись не одобрена
+        mm.activate("sec-mod")
+        assert call("secret.set", name="token", value="s3cr3t") == {"error": "permission_denied"}
+        r = call("secret.get", name="token")
+        assert r["result"] == {"value": None} and "secret.read" in r["granted"]
+        mm.deactivate("sec-mod")
+        mm.enable("sec-mod", ["command.read", "secret.read", "secret.write"])
+        mm.activate("sec-mod")
+        assert call("secret.set", name="token", value="s3cr3t")["result"] is True
+        assert call("secret.get", name="token")["result"] == {"value": "s3cr3t"}
+        assert secrets.get(f"{ns}.token") == "s3cr3t"                   # только своё пространство
+        secrets.set("other.token", "чужой")
+        assert call("secret.get", name="../other.token") == {"error": "invalid_params"}
+        assert call("secret.get", name="other.token")["result"] == {"value": None}    # это «<ns>.other.token»
+        assert not any("s3cr3t" in p.read_text(encoding="utf-8", errors="replace")
+                       for p in Path(storage.data_dir(ns)).rglob("*") if p.is_file())
+        reads = [(r.actor, r.resource) for r in audit.query() if r.operation == "secret.read"]
+        assert ("plugin:sec-mod", f"secret:{ns}.token") in reads                    # чтение модуля — в аудите
+        mm.deactivate("sec-mod")
+        mm.enable("sec-mod", ["command.read"])                          # секреты не одобрены — порта нет
+        mm.activate("sec-mod")
+        assert call("secret.get", name="token") == {"error": "permission_denied"}
+    finally:
+        mm.deactivate_all()
+        sandbox.stop_all("teardown")

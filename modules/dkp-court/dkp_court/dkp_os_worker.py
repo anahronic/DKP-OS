@@ -9,6 +9,8 @@
 компьютера). Правовые данные получаются только по явному согласию (``consent``) и только через службу DKP OS
 ``net.fetch``: DKP OS загружает с хостов, одобренных пользователем в правах модуля (``net.connect:…``).
 Файлы, выбранные пользователем (официальные PDF законов), DKP OS передаёт содержимым (``court.legal_import``).
+Мастер-ключи дел — в хранилище секретов DKP OS (``HostKeyStore``, COURT-F10), если пользователь одобрил модулю
+``secret.read`` и ``secret.write``; иначе — прежний файл ключа Court (режим виден в ``court.status``).
 """
 import base64
 import json
@@ -86,6 +88,123 @@ PERMISSIONS = {cid: ["read", "write"] for cid in (
     "court.case_create", "court.evidence_add", "court.legal_import", "court.legal_rollback", "court.corpus_refresh")}
 PERMISSIONS["court.legal_acquire"] = ["read", "write", "net"]
 
+KEY_SECRET = "case_master_keys"     # секрет модуля в хранилище DKP OS: «court.case_master_keys»
+KEY_MARKER = ".key_store"           # в каталоге данных Court: ключи дел могут находиться в хранилище DKP OS
+KEY_FORMAT = "DKPK2:"
+
+
+def _host_code(exc):
+    """Код отказа DKP OS на запрос модуля; обрыв канала и тайм-аут — ``unavailable``."""
+    code = getattr(exc, "code", None)
+    return code if isinstance(code, str) and code else "unavailable"
+
+
+class HostKeyStore:
+    """Мастер-ключи дел Court в хранилище секретов DKP OS (COURT-F10) через службы хоста ``secret.get``/``secret.set``.
+
+    Хранилище для ``privacy.casestore.KeyRing(store=...)``: ``load()`` возвращает ключи или ``None`` («ключей нет,
+    можно создать»), ``save(keys)`` записывает. Файл ``.master_key`` рядом с данными не создаётся; существующий
+    переносится в хранилище и удаляется только после проверки чтением.
+
+    Метка ``.key_store`` пишется **до** первой записи в хранилище: с ней недоступность хранилища или пропажа ключей
+    при сохранённых делах — отказ, новый ключ не создаётся (дела не теряются, QA-002-002-R1). Без метки содержимое
+    хранилища (например, от прежней установки) не используется."""
+
+    def __init__(self, ctx, data_dir):
+        self.ctx, self.data_dir = ctx, data_dir
+        self.marker = os.path.join(data_dir, KEY_MARKER)
+        self.keyfile = os.path.join(data_dir, ".master_key")
+
+    @property
+    def marked(self):
+        return os.path.exists(self.marker)
+
+    @classmethod
+    def select(cls, ctx, data_dir):
+        """Хранилище ключей для ``CourtApp``: ``HostKeyStore``, если DKP OS выдаёт модулю секреты; ``None`` (файл
+        ключа — прежний режим Court), если секреты модулю не выданы или хранилище недоступно, а ключи в хранилище
+        ещё не переносились. После переноса недоступность хранилища — отказ ``unavailable``."""
+        store = cls(ctx, data_dir)
+        granted = {str(p).split(":", 1)[0] for p in getattr(ctx, "granted", ())}
+        if not store.marked and not {"secret.read", "secret.write"} <= granted:
+            return None
+        try:
+            store._get()
+        except WorkerError as e:
+            if store.marked:
+                raise WorkerError("unavailable", f"ключи дел находятся в хранилище секретов DKP OS, а оно не выдаёт "
+                                                 f"их ({e.code}): дела не открываются, новый ключ не создаётся") from None
+            return None
+        return store
+
+    def _get(self):
+        try:
+            r = self.ctx.request("secret.get", {"name": KEY_SECRET}, timeout=120)
+        except Exception as e:
+            raise WorkerError(_host_code(e), f"secret.get: {e}") from None
+        value = r.get("value") if isinstance(r, dict) else None
+        return value if isinstance(value, str) and value else None
+
+    @staticmethod
+    def _encode(keys):
+        return KEY_FORMAT + ",".join(base64.b64encode(bytes(k)).decode("ascii") for k in keys)
+
+    @staticmethod
+    def _decode(value):
+        if not value.startswith(KEY_FORMAT):
+            raise WorkerError("failed", "ключи дел в хранилище DKP OS — неизвестный формат")
+        keys = [base64.b64decode(part) for part in value[len(KEY_FORMAT):].split(",") if part]
+        if not keys or any(len(k) != 32 for k in keys):
+            raise WorkerError("failed", "ключи дел в хранилище DKP OS повреждены")
+        return keys
+
+    def _has_cases(self):
+        import sqlite3
+        db = os.path.join(self.data_dir, "cases.db")
+        if not os.path.exists(db):
+            return False
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            return any(con.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone() for t in ("cases", "case_files"))
+        except sqlite3.Error:
+            return True             # не удалось убедиться, что дел нет, — считаем, что есть
+        finally:
+            con.close()
+
+    def _migrate(self):
+        from .privacy.casestore import KeyRing
+        keys = KeyRing._read_keyfile(self.keyfile)
+        self.save(keys)
+        if self._get() != self._encode(keys):
+            raise WorkerError("failed", "перенос ключей дел в хранилище DKP OS не подтверждён чтением")
+        os.remove(self.keyfile)
+        return keys
+
+    def load(self):
+        if not self.marked:
+            return self._migrate() if os.path.exists(self.keyfile) else None
+        value = self._get()
+        if value:
+            keys = self._decode(value)
+            if os.path.exists(self.keyfile):     # перенос был прерван после записи: хранилище подтвердило ключи
+                os.remove(self.keyfile)
+            return keys
+        if os.path.exists(self.keyfile):         # метка есть, запись в хранилище не состоялась
+            return self._migrate()
+        if self._has_cases():
+            raise WorkerError("failed", "ключей дел нет в хранилище секретов DKP OS (удалены или отозваны): "
+                                        "сохранённые дела не расшифровать; новый ключ не создаётся")
+        return None
+
+    def save(self, keys):
+        if not self.marked:
+            with open(self.marker, "w", encoding="utf-8") as f:
+                f.write("dkp-secrets\n")
+        try:
+            self.ctx.request("secret.set", {"name": KEY_SECRET, "value": self._encode(keys)}, timeout=120)
+        except Exception as e:
+            raise WorkerError(_host_code(e), f"ключи дел не записаны в хранилище DKP OS: {e}") from None
+
 
 class CourtWorker:
     def __init__(self, ctx):
@@ -95,6 +214,7 @@ class CourtWorker:
             raise WorkerError("unavailable", "нет постоянного каталога модуля")
         self.data_dir = os.path.join(state, "court")
         self._app = None
+        self.key_store = None
 
     # ------------------------------------------------------------------ протокол загрузчика
     def commands(self):
@@ -133,7 +253,9 @@ class CourtWorker:
             os.makedirs(self.data_dir, exist_ok=True)
             extractor = pdf_layout.CachedExtractor(pdf_layout.extract_pymupdf,
                                                    cache_dir=os.path.join(self.data_dir, "pdf-cache"))
-            app = CourtApp(data_dir=self.data_dir, local_mode=True, build_corpus=False, pdf_extractor=extractor)
+            self.key_store = HostKeyStore.select(self.ctx, self.data_dir)
+            app = CourtApp(data_dir=self.data_dir, local_mode=True, build_corpus=False, pdf_extractor=extractor,
+                           key_store=self.key_store)
             app._legal_data = acquisition.LegalDataStore(os.path.join(self.data_dir, "legal_data"),
                                                          fetch=self._fetch)
             app.ensure_corpus()
@@ -174,7 +296,9 @@ class CourtWorker:
         except (OSError, ValueError):
             provenance = None
         return {"corpus": app.corpus_stats(), "provenance": provenance, "legal_data": app.legal_data.status(),
-                "data_dir": self.data_dir}
+                "data_dir": self.data_dir,
+                # где мастер-ключи дел: хранилище секретов DKP OS или файл рядом с данными (секреты не выданы)
+                "key_store": "dkp-secrets" if self.key_store is not None else "file"}
 
     def cmd_search(self, p):
         return self.app.corpus_search(p["query"], p.get("mode") or "fts")

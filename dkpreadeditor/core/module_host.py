@@ -15,6 +15,8 @@
   журнал модуля (``dkp.log``) — кольцевой буфер для диагностики;
 * сети у модуля нет; служба хоста ``net.fetch`` загружает по HTTPS только с хостов, одобренных пользователем в
   правах ``net.connect:<хост>`` (``NetFetch``), — с аудитом и пределом объёма;
+* секреты модуля (``secret.get``/``secret.set``) — в хранилище DKP OS (порт ``identity``, только ключи модуля)
+  при одобренных правах ``secret.read``/``secret.write``; в каталоге модуля секреты не хранятся;
 * падение процесса или нарушение протокола — модуль снимается (команды, права), менеджер модулей переводит
   его в ``failed`` с диагностикой; DKP OS продолжает работу.
 
@@ -347,7 +349,28 @@ class ProcessModule:
             return self.net.read(params)
         if method == "net.close":
             return self.net.close(params)
+        if method in ("secret.get", "secret.set"):
+            return self._secret(method, params)
         raise ContractError("unavailable", f"служба хоста {method} модулю не предоставляется")
+
+    def _secret(self, method: str, params: dict):
+        """Секреты модуля в хранилище DKP OS (порт ``identity``): только ключи его пространства и только при
+        одобренном пользователем праве ``secret.read`` (чтение) или ``secret.write`` (запись). Неизвестное
+        состояние хранилища — ``unavailable``, не «нет значения» (QA-002-002-R1)."""
+        need = "secret.read" if method == "secret.get" else "secret.write"
+        port = self.plugin.services.identity
+        if port is None or not any(p.split(":", 1)[0] == need for p in self.info.granted):
+            raise ContractError("permission_denied", f"модулю не одобрено право {need}")
+        name = params.get("name")
+        if not isinstance(name, str) or not name or len(name) > 200:
+            raise ContractError("invalid_params", f"{method}: имя секрета")
+        if method == "secret.get":
+            return {"value": port.get(name)}
+        value = params.get("value")
+        if not isinstance(value, str) or not value:
+            raise ContractError("invalid_params", "secret.set: значение — непустая строка")
+        port.set(name, value)
+        return True
 
     def _exited(self, status: str, reason: str):
         self.net.close_all()

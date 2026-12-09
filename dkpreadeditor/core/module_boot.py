@@ -49,6 +49,7 @@ class HostError(Exception):
 class Context:
     def __init__(self, out, module_id, state_dir):
         self.module_id, self.state_dir = module_id, state_dir
+        self.granted = ()           # права модуля, одобренные пользователем (из ``dkp.hello``)
         self._out, self._lock = out, threading.Lock()
         self._current = None
         self._cancelled = set()
@@ -137,6 +138,7 @@ def serve(handler, ctx, inp):
         ctx._current = rid
         try:
             if method == "dkp.hello":
+                ctx.granted = tuple(str(p) for p in params.get("granted") or ())
                 result = {"protocol": PROTOCOL, "module": ctx.module_id, "commands": list(handler.commands())}
             elif method == "dkp.shutdown":
                 ctx.send({"id": rid, "result": True})

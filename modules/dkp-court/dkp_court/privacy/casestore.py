@@ -10,7 +10,8 @@ contains only the public legal corpus), never logged, and never included
 in diagnostics (tests enforce this).
 
 Key management: master key from DKP_COURT_MASTER_KEY (env) or a generated
-key file (0600).  Key rotation re-encrypts every case blob under a new
+key file (0600).  DKP OS: an external key store (the DKP OS Secret Store,
+``KeyRing(store=...)``) replaces the key file.  Key rotation re-encrypts every case blob under a new
 master key; the old key is then removed from the keyring.
 
 Vault format: b"DKPC2" | key_ver (1 byte) | nonce (12) | ciphertext+tag.
@@ -35,10 +36,22 @@ KEYFILE_NAME = ".master_key"
 class KeyRing:
     """Current master key + prior versions (for rotation migration)."""
 
-    def __init__(self, data_dir: str):
+    def __init__(self, data_dir: str, store=None):
         self.data_dir = data_dir
+        # DKP OS: ``store`` — external key store (DKP OS Secret Store):
+        # ``load() -> list[bytes] | None``, ``save(keys)``.  With a store
+        # no key file is written; a store in an unknown state raises (a new
+        # key is never generated over keys that may exist).
+        self.store = store
         env = os.environ.get("DKP_COURT_MASTER_KEY")
-        if env:
+        if store is not None:
+            keys = store.load()
+            if not keys:
+                import secrets as _s
+                keys = [_s.token_bytes(32)]
+                store.save(keys)
+            self.keys = list(keys)
+        elif env:
             self.keys = [hkdf(env.encode(), "dkp-court-master")]
         else:
             kf = os.path.join(data_dir, KEYFILE_NAME)
@@ -85,12 +98,18 @@ class KeyRing:
         import secrets as _s
         new_key = new_master or _s.token_bytes(32)
         self.keys.insert(0, new_key)
-        self._write_keyfile(os.path.join(self.data_dir, KEYFILE_NAME), self.keys)
+        self._persist()
         return new_key
 
     def drop_old_keys(self) -> None:
         self.keys = self.keys[:1]
-        self._write_keyfile(os.path.join(self.data_dir, KEYFILE_NAME), self.keys)
+        self._persist()
+
+    def _persist(self) -> None:
+        if self.store is not None:          # DKP OS: Secret Store
+            self.store.save(self.keys)
+        else:
+            self._write_keyfile(os.path.join(self.data_dir, KEYFILE_NAME), self.keys)
 
 
 class SecureVault:
@@ -136,9 +155,9 @@ class SecureVault:
 class SecureCaseStore:
     """SQLite-backed case persistence; payloads are always encrypted."""
 
-    def __init__(self, db_path: str, data_dir: str):
+    def __init__(self, db_path: str, data_dir: str, key_store=None):
         os.makedirs(os.path.dirname(os.path.abspath(db_path)) or ".", exist_ok=True)
-        self.keyring = KeyRing(data_dir)
+        self.keyring = KeyRing(data_dir, store=key_store)
         self.vault = SecureVault(self.keyring)
         self._lock = threading.RLock()
         self.db = sqlite3.connect(db_path, check_same_thread=False)

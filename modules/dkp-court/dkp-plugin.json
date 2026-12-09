@@ -13,7 +13,8 @@
     }
   },
   "optional": {
-    "audit": ">=1.0,<2"
+    "audit": ">=1.0,<2",
+    "identity": ">=1.2,<2"
   },
   "entry": "dkp_court.dkp_os_worker:entry",
   "namespaces": {
@@ -23,7 +24,9 @@
   },
   "permissions": [
     "net.connect:knesset.gov.il",
-    "net.connect:codeload.github.com"
+    "net.connect:codeload.github.com",
+    "secret.read",
+    "secret.write"
   ],
   "isolation": "out-of-process",
   "default_enabled": false,
