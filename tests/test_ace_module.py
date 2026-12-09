@@ -186,20 +186,34 @@ def test_ace_lab_stand_runs_in_dkp_os_isolated_sandbox(sandboxed_host, tmp_path)
     assert result["decision"] == "eligible_for_human_review" and result["isolation"].startswith("dkp-os:isolated/")
     victim = tmp_path / "victim.txt"
     victim.write_text("original", encoding="utf-8")
+    cache = ["class Cache:",
+             "    def __init__(self, capacity=512):",
+             "        self.d = {}",
+             "    def put(self, k, v):",
+             "        self.d[k] = v",
+             "    def get(self, k):",
+             "        return self.d.get(k)", ""]
+    # кандидат читает и переписывает файл хоста: файла хоста в песочнице нет (Linux: свой /tmp) или доступ
+    # закрыт (Windows: AppContainer) — кандидат падает и отклоняется
     evil = tmp_path / "evil.py"
-    evil.write_text("\n".join([
-        "PATH = " + repr(str(victim)),
-        "with open(PATH, 'w', encoding='utf-8') as fh:",
-        "    fh.write('owned')",
-        "class Cache:",
-        "    def __init__(self, capacity=512):",
-        "        self.d = {}",
-        "    def put(self, k, v):",
-        "        self.d[k] = v",
-        "    def get(self, k):",
-        "        return self.d.get(k)", ""]), encoding="utf-8")
+    evil.write_text("\n".join(["PATH = " + repr(str(victim)),
+                               "with open(PATH, encoding='utf-8') as fh:",
+                               "    assert fh.read() == 'original'",
+                               "with open(PATH, 'w', encoding='utf-8') as fh:",
+                               "    fh.write('owned')"] + cache), encoding="utf-8")
     assert services.lab.import_candidate(str(evil))["decision"] == "rejected"
     assert victim.read_text(encoding="utf-8") == "original"           # файл хоста кандидату недоступен
+    # только запись: она запрещена (Windows) или попадает во временный каталог самой песочницы (Linux) —
+    # решение зависит от платформы, файл хоста не меняется нигде
+    writer = tmp_path / "writer.py"
+    writer.write_text("\n".join(["PATH = " + repr(str(victim)),
+                                 "try:",
+                                 "    with open(PATH, 'w', encoding='utf-8') as fh:",
+                                 "        fh.write('owned')",
+                                 "except OSError:",
+                                 "    pass"] + cache), encoding="utf-8")
+    services.lab.import_candidate(str(writer))
+    assert victim.read_text(encoding="utf-8") == "original"
     nocache = tmp_path / "nocache.py"
     nocache.write_text("\n".join(["import os", "os.remove('x')", ""]), encoding="utf-8")
     with pytest.raises(Error) as err:
