@@ -76,12 +76,12 @@ def test_token_is_not_sent_to_another_address_on_redirect(servers):
     hub = servers({"/api/v1/health": (302, {"Location": other.url + "/api/v1/health"}, b""),
                    "/api/v1/version": (302, {"Location": "/api/v1/ok"}, b""),
                    "/api/v1/ok": (200, {}, b'{"status": "ok"}')})
-    client = HubHTTPClient(hub.url, token="secret-token", max_retries=0)
+    client = HubHTTPClient(hub.url, token="tok-1", max_retries=0)
     with pytest.raises(Error):
         client.health()
     assert other.seen == []                                          # чужой адрес не получил ни запроса, ни токена
     assert client.version() == {"status": "ok"}                      # тот же адрес — перенаправление допустимо
-    assert hub.seen[-1][2].get("Authorization") == "Bearer secret-token"
+    assert hub.seen[-1][2].get("Authorization") == "Bearer tok-1"
 
 
 def test_response_size_is_limited(servers, monkeypatch):
