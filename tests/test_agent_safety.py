@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtWidgets import QLabel, QMessageBox, QPlainTextEdit
+from pytestqt.exceptions import TimeoutError as QtTimeoutError
 
 from dkpreadeditor.agents import claude, codex_app
 
@@ -16,12 +17,28 @@ FAKE = Path(__file__).with_name("fake_claude.py")
 FAKE_CODEX_APP = Path(__file__).with_name("fake_codex_app.py")
 
 
+def panel_state(panel):
+    """Что произошло с ходом агента — для сообщения об ошибке, если ожидание истекло
+    (единичный сбой на Linux CI, b172fa7: карточка не появилась за 30 с, причина не видна)."""
+    records = [{k: r.get(k) for k in ("kind", "tool", "decision", "risk", "reason") if r.get(k) is not None}
+               for r in panel.journal.read()[-12:]]
+    return (f"run={'нет' if panel.run is None else ('идёт' if panel.running else 'завершён')} mode={panel.mode} "
+            f"cwd={panel.cwd()}\nжурнал агента: {records}\nпанель: {panel.log_text()[-2000:]}")
+
+
+def wait_for(qtbot, panel, condition, what):
+    try:
+        qtbot.waitUntil(condition, timeout=30000)
+    except QtTimeoutError:
+        pytest.fail(f"за 30 с не дождались: {what}\n{panel_state(panel)}")
+
+
 def wait_done(qtbot, panel):
-    qtbot.waitUntil(lambda: panel.run is None, timeout=30000)
+    wait_for(qtbot, panel, lambda: panel.run is None, "завершения хода агента")
 
 
 def first_card(qtbot, panel):
-    qtbot.waitUntil(lambda: bool(panel.cards), timeout=30000)
+    wait_for(qtbot, panel, lambda: bool(panel.cards), "карточки подтверждения")
     return next(iter(panel.cards.values()))
 
 
