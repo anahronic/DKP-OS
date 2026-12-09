@@ -221,7 +221,7 @@ def test_court_runs_as_isolated_out_of_process_module(court_host):
     info = mm.get("dkp-court").describe()
     assert info["isolation"] == "out-of-process" and info["state"] == "verified" and not info["enabled"]
     assert info["permissions"] == ["net.connect:knesset.gov.il", "net.connect:codeload.github.com", "secret.read",
-                                   "secret.write"]
+                                   "secret.write", "ai.generate"]
     mm.enable("dkp-court", ["net.connect:codeload.github.com", "secret.read", "secret.write"])  # Кнессет не одобрен
     mm.activate("dkp-court")
     assert not any(m == "dkp_court" or m.startswith("dkp_court.") for m in sys.modules)   # не в процессе DKP OS
@@ -305,6 +305,37 @@ def test_court_runs_as_isolated_out_of_process_module(court_host):
     assert [c["case_id"] for c in reg.execute("court.case_list")["cases"]] == [cid]
     st = reg.execute("court.validation_status")
     assert st["cases"] == 1 and st["predicted"] == 1 and st["chain"]["ok"]
+
+    # ИИ — только через DKP OS (COURT-F15, S-25 §8.4): без права ai.generate — отказ; с правом — локальный ИИ
+    # DKP-ACE (команда ace.generate), материалы дела — конфиденциально, ответ — предложение с происхождением
+    assert reg.execute("court.ai_status")["ai_generate"] is False
+    with pytest.raises(CommandError) as e:
+        reg.execute("court.ai_propose", {"case_id": cid})
+    assert "ai.generate" in e.value.message
+    mm.deactivate("dkp-court")
+    mm.enable("dkp-court", ["net.connect:codeload.github.com", "secret.read", "secret.write", "ai.generate"])
+    mm.activate("dkp-court")
+    with pytest.raises(CommandError) as e:
+        reg.execute("court.ai_propose", {"case_id": cid})
+    assert "DKP-ACE" in e.value.message                               # локальный ИИ не включён
+    from dkpreadeditor.core.commands import Command
+    seen = []
+    proposal = {"assertions": [{"statement_id": "S1", "subject": "B", "action": "debt_denial", "negated": False,
+                                "modality": "factual", "partial": False, "quoted": False, "amount": 5000}]}
+
+    def generate(ctx, p):
+        seen.append(dict(p))
+        return {"answer": json.dumps(proposal), "cancelled": False,
+                "provenance": {"provider": "ngram", "model": "m1", "seed": p.get("seed"), "external": False}}
+    reg.register(Command("ace.generate", "gen", generate, params={"type": "object"}))
+    try:
+        r = reg.execute("court.ai_propose", {"case_id": cid, "seed": 5})
+    finally:
+        reg.unregister("ace.generate")
+    assert r["validated"] is True and r["proposals"] == proposal and r["status"] == "experimental"
+    assert r["provenance"] == {"provider": "ngram", "model": "m1", "seed": 5, "external": False}
+    assert seen[-1]["allow_external"] is False and seen[-1]["seed"] == 5 and seen[-1]["prompt"]
+    assert ("module.ai.generate", "allow") in [(x.operation, x.decision) for x in audit.query()]
 
 
 def module_host_ua():

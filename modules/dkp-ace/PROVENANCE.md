@@ -47,5 +47,6 @@
 | 11 | статус QLoRA без torch — честное «недоступно» | `learning/neural_trainer.py` | экран обучения падал без torch |
 | 12 | каталог лаборатории без `src/` | `application/lab_service.py` | раскладка рабочей копии |
 | 13 | тесты: импорт `dkp_ace_tests.conftest`, кодировка UTF-8, пропуск без необязательных пакетов, путь к DKP-CE, llama-server — пропуск `PLATFORM:`, проверка fail-closed на уровне служб | `dkp_ace_tests/` | общий прогон DKP OS, Windows |
+| 14 | команда `ace.generate` — поставщик службы DKP OS `ai.generate` для других подсистем: только локальные движки, `external: False`, память ACE не подмешивается, запрос и ответ не сохраняются; происхождение — поставщик, модель, seed | `adapters/host_embedded.py` | S-25 §8.4; COURT-F15 |
 
 Зависимости: `psutil`, `numpy` (у поставщика не была указана, хотя используется), `fastapi`/`uvicorn` (HTTP-адаптер), необязательный `torch` (CPU, `requirements-learning.txt`).

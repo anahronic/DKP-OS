@@ -32,7 +32,8 @@ from ..utils import APP_NAME
 
 CASE_ACTIONS = (("court.case_analyze", "Анализ"), ("court.case_simulate", "Моделирование"),
                 ("court.case_strategy", "Стратегия"), ("court.case_settlement", "Мировое соглашение"),
-                ("court.case_forecast", "Прогноз"), ("court.case_report", "Отчёт"))
+                ("court.case_forecast", "Прогноз"), ("court.case_report", "Отчёт"),
+                ("court.ai_propose", "Предложения ИИ"))
 SEARCH_MODES = (("fts", "Полный текст"), ("reference", "Точная ссылка"), ("temporal", "Применимость на дату"))
 MAX_IMPORT_BYTES = 200 * 1024 * 1024
 

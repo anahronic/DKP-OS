@@ -11,6 +11,10 @@
 Файлы, выбранные пользователем (официальные PDF законов), DKP OS передаёт содержимым (``court.legal_import``).
 Мастер-ключи дел — в хранилище секретов DKP OS (``HostKeyStore``, COURT-F10), если пользователь одобрил модулю
 ``secret.read`` и ``secret.write``; иначе — прежний файл ключа Court (режим виден в ``court.status``).
+ИИ (COURT-F15, S-25 §8.4) — только через службу DKP OS ``ai.generate`` (локальный инференс DKP-ACE) при одобренном
+праве ``ai.generate``: запросы с материалами дел помечаются конфиденциальными, права ``ai.external`` модуль не
+запрашивает — внешнему поставщику они не передаются. Ответ ИИ — только предложение со схемной проверкой и
+происхождением; состояния утверждений и выводы определяет детерминированное ядро Court.
 """
 import base64
 import json
@@ -18,6 +22,7 @@ import os
 import re
 import tempfile
 
+from .agents.providers import ProviderRegistry, propose_assertions
 from .api.app import CourtApp
 from .corpus import acquisition, pdf_layout
 from .security.auth import AuthError
@@ -95,6 +100,10 @@ COMMANDS = [
           ["reviews"]), 300),
     ("court.validation_report", "Валидация: сравнение с решениями судов, точность и неопределённость",
      _obj({"level": {"type": "integer", "minimum": 1, "maximum": 6}}), 600),
+    ("court.ai_status", "ИИ через DKP OS: разрешение и поставщик", _obj(), 30),
+    ("court.ai_propose", "ИИ через DKP OS: предложения утверждений по делу (не решение)",
+     _obj({"case_id": {"type": "string", "minLength": 1}, "seed": {"type": "integer", "minimum": 0}},
+          ["case_id"]), 900),
     ("court.validation_reproduce", "Валидация: повторить прогноз и сравнить",
      _obj({"case_id": STR}, ["case_id"]), 600),
 ]
@@ -117,6 +126,33 @@ def _host_code(exc):
     """Код отказа DKP OS на запрос модуля; обрыв канала и тайм-аут — ``unavailable``."""
     code = getattr(exc, "code", None)
     return code if isinstance(code, str) and code else "unavailable"
+
+
+class DkpOsAIProvider:
+    """Поставщик ИИ Court внутри DKP OS (COURT-F15): запрос — службой DKP OS ``ai.generate`` (локальный инференс
+    DKP-ACE). Материалы дела всегда помечаются конфиденциальными (``confidential``); ``external`` — False: внешнему
+    поставщику DKP OS их без отдельного права ``ai.external`` не передаёт, а Court это право не запрашивает.
+    Происхождение последнего ответа (поставщик, модель, seed) — в ``last_provenance``."""
+    name = "dkp-os"
+    external = False
+    live_tested = False
+
+    def __init__(self, ctx, seed=0):
+        self.ctx, self.seed = ctx, int(seed)
+        self.last_provenance = {}
+        self.model = "dkp-ace"
+
+    def complete(self, system, user, *, temperature=0.2, max_tokens=1500):
+        try:
+            r = self.ctx.request("ai.generate", {"system": system, "prompt": user, "seed": self.seed,
+                                                 "temperature": float(temperature),
+                                                 "max_tokens": max(1, min(int(max_tokens), 4096)),
+                                                 "confidential": True}, timeout=900)
+        except Exception as e:
+            raise WorkerError(_host_code(e), f"ИИ через DKP OS: {e}") from None
+        self.last_provenance = dict(r.get("provenance") or {})
+        self.model = str(self.last_provenance.get("model") or self.model)
+        return r.get("answer") or ""
 
 
 class HostKeyStore:
@@ -309,6 +345,29 @@ class CourtWorker:
     def _case(self, case_id):
         app = self.app
         return app._require_case(app._actor(None), case_id, "read_case")
+
+    # ------------------------------------------------------------------ ИИ через DKP OS (COURT-F15)
+    def cmd_ai_status(self, p):
+        granted = set(getattr(self.ctx, "granted", ()) or ())
+        allowed = "ai.generate" in granted
+        return {"ai_generate": allowed, "external_allowed": "ai.external" in granted,
+                "provider": "dkp-os (DKP-ACE)" if allowed else "rule-based",
+                "note": "ИИ — только через DKP OS (локальный инференс DKP-ACE); материалы дел помечаются "
+                        "конфиденциальными и внешнему поставщику не передаются" if allowed else
+                        "ИИ через DKP OS не разрешён: Court работает детерминированным ядром без ИИ"}
+
+    def cmd_ai_propose(self, p):
+        if "ai.generate" not in set(getattr(self.ctx, "granted", ()) or ()):
+            raise WorkerError("permission_denied", "ИИ через DKP OS не разрешён: одобрите модулю право ai.generate "
+                                                   "(Инструменты → «Подсистемы…»)")
+        case = self._case(p["case_id"])
+        provider = DkpOsAIProvider(self.ctx, seed=p.get("seed") or 0)
+        outcome = propose_assertions(ProviderRegistry(provider), "assertion_extractor", "local", case)
+        return {"case_id": p["case_id"], "validated": outcome.validated,
+                "proposals": outcome.payload if outcome.validated else None, "errors": list(outcome.errors),
+                "provenance": provider.last_provenance, "seed": provider.seed, "status": "experimental",
+                "note": "Предложения ИИ — не факты и не решение: состояния утверждений определяет детерминированное "
+                        "ядро Court, применение — отдельное решение человека"}
 
     # ------------------------------------------------------------------ корпус
     def cmd_status(self, p):

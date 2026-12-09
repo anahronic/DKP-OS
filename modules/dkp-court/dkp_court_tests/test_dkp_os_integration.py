@@ -413,3 +413,38 @@ class TestHostKeyStore:
         s3, _ = case_store(tmp_path, host)                     # дел нет — новый ключ допустим
         assert host.secrets["case_master_keys"].startswith("DKPK2:")
         s3.db.close()
+
+
+class FakeAIHost:
+    """Служба хоста ai.generate, как её видит модуль."""
+
+    def __init__(self, answer="ok", refuse=None):
+        self.answer, self.refuse, self.requests = answer, refuse, []
+
+    def request(self, method, params=None, timeout=900.0):
+        assert method == "ai.generate"
+        self.requests.append(dict(params))
+        if self.refuse:
+            raise FakeHost.Refused(self.refuse)
+        return {"answer": self.answer, "cancelled": False,
+                "provenance": {"provider": "ngram", "model": "m1", "seed": params.get("seed"), "external": False}}
+
+
+class TestDkpOsAIProvider:
+    """COURT-F15: ИИ Court в DKP OS — только службой хоста; материалы дела — всегда конфиденциально."""
+
+    def test_requests_are_confidential_and_carry_provenance(self):
+        from dkp_court.dkp_os_worker import DkpOsAIProvider
+        host = FakeAIHost(answer="предложение")
+        provider = DkpOsAIProvider(host, seed=9)
+        assert provider.external is False
+        assert provider.complete("роль", "материалы", max_tokens=99999) == "предложение"
+        sent = host.requests[-1]
+        assert sent["confidential"] is True and sent["seed"] == 9 and sent["max_tokens"] == 4096
+        assert provider.last_provenance["model"] == "m1" and provider.model == "m1"
+
+    def test_refusal_keeps_host_code(self):
+        from dkp_court.dkp_os_worker import DkpOsAIProvider, WorkerError
+        with pytest.raises(WorkerError) as e:
+            DkpOsAIProvider(FakeAIHost(refuse="unavailable")).complete("s", "u")
+        assert e.value.code == "unavailable"

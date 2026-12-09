@@ -98,7 +98,7 @@ def validate(value: Any, schema: dict, path: str = "") -> Any:
         return value
     t = schema.get("type")
     if t is not None:
-        types = t if isinstance(t, list) else [t]
+        types = list(t) if isinstance(t, (list, tuple)) else [t]   # после freeze список типов — кортеж
         if not any(_is_type(value, x) for x in types):
             raise SchemaError(path, f"ожидался тип {t}, получено {type(value).__name__}")
     if "enum" in schema and value not in schema["enum"]:

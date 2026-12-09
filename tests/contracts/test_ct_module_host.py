@@ -382,3 +382,52 @@ def test_process_module_secrets_only_own_keys_and_only_when_approved(tmp_path, c
     finally:
         mm.deactivate_all()
         sandbox.stop_all("teardown")
+
+
+def test_process_module_ai_only_through_dkp_os_and_only_when_approved(env):
+    """Служба хоста ``ai.generate`` (S-25 §8.4, COURT-F15): ИИ модулю — только через DKP OS (локальный инференс
+    DKP-ACE, команда ``ace.generate``) и только при одобренном праве ``ai.generate``; материалы по умолчанию
+    конфиденциальны — внешнему поставщику без права ``ai.external`` не разрешаются; в журнале нет текста."""
+    from dkpreadeditor.core.commands import Command
+    mm, reg, bus, bundled, audit, sandbox, storage = env
+    ns, _ = make_module(bundled, "ai-mod", permissions=["command.read", "ai.generate", "ai.external"])
+    mm.discover()
+
+    def call(**params):
+        return reg.execute(f"{ns}.secret", {"op": "ai.generate", "params": params})
+
+    mm.enable("ai-mod", ["command.read"])                                # ИИ не одобрен
+    mm.activate("ai-mod")
+    assert call(prompt="материалы дела") == {"error": "permission_denied"}
+    mm.deactivate("ai-mod")
+    mm.enable("ai-mod", ["command.read", "ai.generate"])
+    mm.activate("ai-mod")
+    assert call(prompt="материалы дела") == {"error": "unavailable"}     # DKP-ACE не включён
+    seen = []
+
+    def generate(ctx, p):
+        seen.append(dict(p))
+        return {"answer": "ответ", "cancelled": False,
+                "provenance": {"provider": "ngram", "model": "m1", "seed": p.get("seed"), "external": False,
+                               "nested": {"dropped": True}}}
+    reg.register(Command("ace.generate", "gen", generate, params={"type": "object"}))
+    try:
+        r = call(prompt="материалы дела", system="роль", seed=7, max_tokens=64)["result"]
+        assert r["answer"] == "ответ" and r["provenance"] == {"provider": "ngram", "model": "m1", "seed": 7,
+                                                             "external": False}
+        assert seen[-1]["allow_external"] is False and seen[-1]["seed"] == 7       # конфиденциально по умолчанию
+        call(prompt="общий вопрос", confidential=False)
+        assert seen[-1]["allow_external"] is True
+        assert call(prompt="") == {"error": "invalid_params"}
+        assert call(prompt="x", seed="7") == {"error": "invalid_params"}
+        records = [r for r in audit.query() if r.operation == "module.ai.generate"]
+        assert records and records[-1].actor == "plugin:ai-mod"
+        assert not any("материалы дела" in json.dumps(r.__dict__, ensure_ascii=False, default=str)
+                       for r in records)                                          # текста запроса в журнале нет
+        mm.deactivate("ai-mod")
+        mm.enable("ai-mod", ["command.read", "ai.generate", "ai.external"])      # отдельное право — внешнему можно
+        mm.activate("ai-mod")
+        call(prompt="материалы дела")
+        assert seen[-1]["allow_external"] is True
+    finally:
+        reg.unregister("ace.generate")

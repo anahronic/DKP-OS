@@ -17,6 +17,10 @@
   правах ``net.connect:<хост>`` (``NetFetch``), — с аудитом и пределом объёма;
 * секреты модуля (``secret.get``/``secret.set``) — в хранилище DKP OS (порт ``identity``, только ключи модуля)
   при одобренных правах ``secret.read``/``secret.write``; в каталоге модуля секреты не хранятся;
+* ИИ (``ai.generate``, S-25 §8.4) — только через DKP OS: запрос идёт к локальному инференсу DKP-ACE (команда
+  ``ace.generate``) при одобренном праве ``ai.generate``; материалы по умолчанию конфиденциальны и внешнему
+  поставщику без отдельного права ``ai.external`` не передаются; ответ — с происхождением (поставщик, модель,
+  seed); текст запроса и ответа в журнал не пишется;
 * падение процесса или нарушение протокола — модуль снимается (команды, права), менеджер модулей переводит
   его в ``failed`` с диагностикой; DKP OS продолжает работу.
 
@@ -58,6 +62,9 @@ FETCH_INLINE = 8 * 1024 * 1024      # до этого размера данны�
 READ_CHUNK = 8 * 1024 * 1024
 FETCH_TIMEOUT = 120.0
 FETCH_UA = "DKP-OS-module-fetch/1"  # без сведений о пользователе и его проекте
+AI_COMMAND = "ace.generate"         # локальный инференс DKP-ACE
+AI_PROMPT_MAX = 200_000
+AI_SYSTEM_MAX = 20_000
 
 
 def allowed_hosts(granted) -> tuple:
@@ -351,7 +358,57 @@ class ProcessModule:
             return self.net.close(params)
         if method in ("secret.get", "secret.set"):
             return self._secret(method, params)
+        if method == "ai.generate":
+            return self._ai(params)
         raise ContractError("unavailable", f"служба хоста {method} модулю не предоставляется")
+
+    def _granted(self, need: str) -> bool:
+        return any(p.split(":", 1)[0] == need for p in self.info.granted)
+
+    def _ai(self, params: dict) -> dict:
+        """ИИ через DKP OS (S-25 §8.4, COURT-F15). Только при одобренном праве ``ai.generate``; поставщик —
+        локальный инференс DKP-ACE (``ace.generate``, движки на этом компьютере). ``confidential`` по умолчанию
+        истинно: внешнему поставщику такие материалы передаются только при отдельном праве ``ai.external``
+        (поставщик проверяет это до отправки). В журнал — поставщик, модель и объём, без текста."""
+        if not self._granted("ai.generate"):
+            raise ContractError("permission_denied", "модулю не одобрено право ai.generate")
+        port = self.plugin.services.commands
+        if port is None or port.get(AI_COMMAND) is None:
+            raise ContractError("unavailable", "локальный ИИ DKP OS недоступен: подсистема DKP-ACE не включена")
+        prompt, system = params.get("prompt"), params.get("system", "")
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > AI_PROMPT_MAX:
+            raise ContractError("invalid_params", f"ai.generate: prompt — непустая строка до {AI_PROMPT_MAX}")
+        if not isinstance(system, str) or len(system) > AI_SYSTEM_MAX:
+            raise ContractError("invalid_params", f"ai.generate: system — строка до {AI_SYSTEM_MAX}")
+        request = {"prompt": prompt, "system": system}
+        for key, kind in (("max_tokens", int), ("temperature", (int, float)), ("seed", int)):
+            value = params.get(key)
+            if value is None:
+                continue
+            if isinstance(value, bool) or not isinstance(value, kind):
+                raise ContractError("invalid_params", f"ai.generate: {key}")
+            request[key] = value
+        confidential = params.get("confidential", True) is not False
+        request["allow_external"] = (not confidential) or self._granted("ai.external")
+        try:
+            result = port.execute(AI_COMMAND, request)
+        except CommandError as e:
+            code = e.code if e.code in ("permission_denied", "invalid_params", "cancelled") else "unavailable"
+            raise ContractError(code, f"локальный ИИ: {e.message}"[:300]) from None
+        if not isinstance(result, dict) or not isinstance(result.get("answer"), str):
+            raise ContractError("failed", "локальный ИИ вернул ответ в неизвестном виде")
+        provenance = result.get("provenance") if isinstance(result.get("provenance"), dict) else {}
+        provenance = {k: v for k, v in provenance.items() if isinstance(v, (str, int, float, bool, type(None)))}
+        audit = getattr(self.sandbox, "audit", None)
+        if audit is not None:
+            try:
+                audit.record(self.plugin.principal, "module.ai.generate", f"ai:{provenance.get('provider', '?')}",
+                             "allow", model=str(provenance.get("model", ""))[:100],
+                             external=bool(provenance.get("external")), confidential=confidential,
+                             prompt_chars=len(prompt), answer_chars=len(result["answer"]))
+            except Exception:
+                raise ContractError("unavailable", "журнал аудита недоступен — ответ ИИ не выдан") from None
+        return {"answer": result["answer"], "provenance": provenance, "cancelled": bool(result.get("cancelled"))}
 
     def _secret(self, method: str, params: dict):
         """Секреты модуля в хранилище DKP OS (порт ``identity``): только ключи его пространства и только при
@@ -359,7 +416,7 @@ class ProcessModule:
         состояние хранилища — ``unavailable``, не «нет значения» (QA-002-002-R1)."""
         need = "secret.read" if method == "secret.get" else "secret.write"
         port = self.plugin.services.identity
-        if port is None or not any(p.split(":", 1)[0] == need for p in self.info.granted):
+        if port is None or not self._granted(need):
             raise ContractError("permission_denied", f"модулю не одобрено право {need}")
         name = params.get("name")
         if not isinstance(name, str) or not name or len(name) > 200:

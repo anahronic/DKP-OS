@@ -138,11 +138,42 @@ def activate(services: hs.HostServices) -> PluginHandle:
     adapter.register_command("ace.stop_all", "Остановить всю активность DKP-ACE",
                              lambda p: app_services.stop_all("host"), permissions=("exec",),
                              description="Задания, сон, переоценка ресурсов, локальные LLM-серверы")
+    adapter.register_command("ace.generate", "Локальная генерация DKP-ACE для подсистем",
+                             lambda p: generate(app_services, p), params=GENERATE_PARAMS, permissions=(),
+                             description="Служба DKP OS ai.generate (S-25 §8.4): только движки этого компьютера; "
+                                         "запрос и ответ не сохраняются, память ACE не подмешивается")
     _ACTIVE["services"] = app_services
     return PluginHandle(adapter, app_services)
 
 
 _ACTIVE: dict = {}
+
+GENERATE_PARAMS = {
+    "type": "object", "additionalProperties": False, "required": ["prompt"],
+    "properties": {
+        "prompt": {"type": "string", "minLength": 1, "maxLength": 200_000},
+        "system": {"type": "string", "maxLength": 20_000, "default": ""},
+        "max_tokens": {"type": "integer", "minimum": 1, "maximum": 4096, "default": 512},
+        "temperature": {"type": "number", "minimum": 0, "maximum": 2, "default": 0.2},
+        "seed": {"type": ["integer", "null"], "default": None},
+        "allow_external": {"type": "boolean", "default": False},
+    },
+}
+
+
+def generate(services, params: dict) -> dict:
+    """Генерация для другой подсистемы по запросу DKP OS (служба ``ai.generate``; COURT-F15, S-25 §8.4).
+
+    Движки ACE работают только на этом компьютере (n-gram, llama.cpp и colibri на 127.0.0.1), поэтому данные его
+    не покидают (``external: False``) и ``allow_external`` ничего не расширяет. Память ACE в запрос не
+    подмешивается, запрос и ответ не сохраняются ни в памяти, ни в событиях: материалы подсистемы (например,
+    дела DKP Court) другим подсистемам не открываются (S-25 §8.1). Происхождение — поставщик, модель, seed."""
+    result = services.chat.chat(params["prompt"], system=params.get("system", ""), use_memory=False,
+                                max_tokens=int(params.get("max_tokens", 512)),
+                                temperature=float(params.get("temperature", 0.2)), seed=params.get("seed"))
+    provenance = dict(result.get("provenance") or {})
+    provenance.update({"external": False, "seed": params.get("seed"), "source": "dkp-ace"})
+    return {"answer": result["answer"], "provenance": provenance, "cancelled": bool(result.get("cancelled"))}
 
 
 def status(services) -> dict:

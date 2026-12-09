@@ -95,6 +95,38 @@ def test_ace_deactivation_removes_commands_and_revokes_grants(host):
     assert pm.grants("plugin:dkp-ace") == []
 
 
+def test_ace_generate_serves_other_subsystems_locally_without_keeping_their_text(host):
+    """COURT-F15 / S-25 §8.4: ``ace.generate`` — поставщик службы DKP OS ``ai.generate``: только локальный движок
+    (``external: False``), воспроизводимо по seed, с происхождением; запрос и ответ не сохраняются в памяти ACE
+    и не уходят в события; без одобренного ACE права ``inference.generate`` хост отказывает."""
+    mm, reg, bus, audit, pm = host
+    seen = []
+    bus.subscribe("*", lambda e: seen.append(e))
+    mm.discover()
+    mm.enable("dkp-ace", ["command.read", "memory.read"])                # inference.generate не одобрено
+    mm.activate("dkp-ace")
+    services = getattr(mm._handles["dkp-ace"][1], "_services", mm._handles["dkp-ace"][1])
+    services.models.ngram.model.train(["истец требует возврата долга по договору займа"] * 3)
+    from dkpreadeditor.core.commands import CommandError
+    with pytest.raises(CommandError):
+        reg.execute("ace.generate", {"prompt": "истец требует"}, caller=USER)
+    mm.deactivate("dkp-ace")
+    mm.enable("dkp-ace", ["command.read", "memory.read", "inference.generate"])
+    mm.activate("dkp-ace")
+    services = getattr(mm._handles["dkp-ace"][1], "_services", mm._handles["dkp-ace"][1])
+    services.models.ngram.model.train(["истец требует возврата долга по договору займа"] * 3)
+    before = len(services.ctx.storage.memory_list())
+    request = {"prompt": "секретные материалы: истец требует", "seed": 3, "max_tokens": 8}
+    first = reg.execute("ace.generate", request, caller=USER)
+    second = reg.execute("ace.generate", request, caller=USER)
+    assert first["answer"] and first["answer"] == second["answer"]          # воспроизводимо по seed
+    prov = first["provenance"]
+    assert prov["external"] is False and prov["provider"] == "ngram" and prov["seed"] == 3
+    assert prov["source"] == "dkp-ace" and prov["memory_used"] is False
+    assert len(services.ctx.storage.memory_list()) == before               # в памяти ACE ничего не осталось
+    assert not any("секретные материалы" in str(e.data) for e in seen)    # и в событиях хоста тоже
+
+
 def test_ace_window_opens_as_a_panel_in_dkp_os(main_window, tmp_path, monkeypatch, dialogs):
     """Интерфейс ACE — панель главного окна DKP OS: язык хоста, без собственной таблицы стилей, тот же
     экземпляр служб, что и у активированного модуля; отключение убирает панель."""

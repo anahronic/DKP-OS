@@ -26,7 +26,8 @@
     "net.connect:knesset.gov.il",
     "net.connect:codeload.github.com",
     "secret.read",
-    "secret.write"
+    "secret.write",
+    "ai.generate"
   ],
   "isolation": "out-of-process",
   "default_enabled": false,

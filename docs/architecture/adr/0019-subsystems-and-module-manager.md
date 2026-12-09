@@ -52,5 +52,6 @@ S-25 поручает доработать и интегрировать DKP-ACE
 * Тесты подсистем — часть CI.
 * Хост отдельного процесса (изоляция `out-of-process`, для встроенных и внешних модулей) — `core/module_host.py`
   (D-080): длительный сеанс песочницы isolated, протокол `dkp-module-rpc/1`, службы `net.fetch` и `secret.get`/`secret.set` (секреты модуля — в хранилище
-  DKP OS при одобренных `secret.read`/`secret.write`), панели DKP OS.
+  DKP OS при одобренных `secret.read`/`secret.write`), `ai.generate` (ИИ — только через DKP OS, локальный инференс
+  DKP-ACE, при одобренном `ai.generate`; D-082), панели DKP OS.
   Остающиеся ограничения — KL-042.

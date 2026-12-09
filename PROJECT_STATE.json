@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "S-25: 2Q DKP Court runs as an isolated out-of-process module (D-080); case master keys in the DKP OS Secret Store (COURT-F10); legal validation programme infrastructure (S-25 §8.5, COURT-F16..F18); DKP-CE Hub transport and token (CE-F06/F16/F17/F20, CE-P08); DKP-CE evidence only from approved criterion commands, all Hub roles, user-authored commits, no hooks and no repository config changes (CE-F05/F08/F10/F12/F25) -> remaining 2O/2P items (COURT-F15 AI via DKP OS/ACE, ACE-P01/P02) -> shared compute dispatcher -> cross-module scenarios A-F -> extended Gate 2 -> release candidate. Stable 1.5.0 unchanged; no merge to main.",
+  "next_action": "S-25: 2Q DKP Court runs as an isolated out-of-process module (D-080); case master keys in the DKP OS Secret Store (COURT-F10); legal validation programme infrastructure (S-25 §8.5, COURT-F16..F18); DKP-CE Hub transport and token (CE-F06/F16/F17/F20, CE-P08); DKP-CE evidence only from approved criterion commands, all Hub roles, user-authored commits, no hooks and no repository config changes (CE-F05/F08/F10/F12/F25) ; AI for subsystems only through DKP OS: host service ai.generate to local DKP-ACE inference, confidential by default (COURT-F15, D-082) -> remaining 2O/2P items (ACE-P01/P02, CE-F13) -> shared compute dispatcher -> cross-module scenarios A-F -> extended Gate 2 -> release candidate. Stable 1.5.0 unchanged; no merge to main.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
