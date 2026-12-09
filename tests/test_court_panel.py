@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 DKP OS contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Панель DKP Court (COURT-F13): собственный интерфейс DKP OS вызывает только команды ``court.*`` — дела,
-поиск, правовые данные; загрузка из сети — только после явного согласия пользователя (``consent=True``);
+поиск, правовые данные, программа валидации; загрузка из сети — только после явного согласия пользователя (``consent=True``);
 модуль, не запущенный или упавший, не роняет панель. Модуль подменён реестром с теми же командами: сам модуль
 в песочнице проверяется в ``tests/test_court_module.py``."""
 import base64
@@ -57,6 +57,14 @@ def court(qtbot):
     cmd("court.legal_rollback", lambda p: {"active": "v1"})
     cmd("court.legal_verify", lambda p: {"ok": True})
     cmd("court.corpus_refresh", boom)
+    cmd("court.validation_status", lambda p: {"status": "experimental", "cases": 0})
+    cmd("court.validation_import", lambda p: {"imported": 1})
+    cmd("court.validation_predict", lambda p: {"predicted": 1})
+    cmd("court.validation_packet", lambda p: {"case_id": p["case_id"], "materials": {"facts": "залог"},
+                                              "system_output": {"verdict": "grant"}})
+    cmd("court.validation_reviews_add", lambda p: {"added": len(p["reviews"])})
+    cmd("court.validation_report", lambda p: {"status": "experimental", "levels": {}})
+    cmd("court.validation_reproduce", lambda p: {"reproducible": True})
     panel = court_panel.CourtPanel(None, reg)
     qtbot.addWidget(panel)
     return panel, calls, cases
@@ -141,3 +149,37 @@ def test_panel_states_experimental_status(court):
     from PySide6.QtWidgets import QLabel
     texts = " ".join(lbl.text() for lbl in panel.findChildren(QLabel))
     assert "Экспериментальный инструмент" in texts and "не юридическая консультация" in texts
+
+
+def test_validation_tab_imports_predicts_exports_and_reveals_only_on_confirmation(court, dialogs, monkeypatch,
+                                                                                  tmp_path):
+    import json
+    panel, calls, _ = court
+    cases = tmp_path / "cases.json"
+    cases.write_text(json.dumps({"cases": [{"case_id": "V-1"}]}), encoding="utf-8")
+    monkeypatch.setattr(court_panel.QFileDialog, "getOpenFileName", lambda *a, **k: (str(cases), ""))
+    panel.validation_import()
+    cid, params = [c for c in calls if c[0] == "court.validation_import"][-1]
+    assert json.loads(base64.b64decode(params["data"])) == {"cases": [{"case_id": "V-1"}]}
+    panel.validation_predict()
+    assert calls[-1] == ("court.validation_predict", {})
+    panel.validation_packet()                                   # без псевдонима дела — подсказка, не вызов
+    assert "court.validation_packet" not in ids(calls) and dialogs.kinds("information")
+    panel.validation_case.setText("V-1")
+    out = tmp_path / "packet.json"
+    monkeypatch.setattr(court_panel.QFileDialog, "getSaveFileName", lambda *a, **k: (str(out), ""))
+    panel.validation_packet()
+    assert json.loads(out.read_text(encoding="utf-8"))["system_output"] == {"verdict": "grant"}
+    reviews = tmp_path / "reviews.json"
+    reviews.write_text(json.dumps({"reviews": [{"case_id": "V-1", "reviewer": "lawyer-a"}]}), encoding="utf-8")
+    monkeypatch.setattr(court_panel.QFileDialog, "getOpenFileName", lambda *a, **k: (str(reviews), ""))
+    panel.validation_reviews()
+    assert calls[-1] == ("court.validation_reviews_add", {"reviews": [{"case_id": "V-1", "reviewer": "lawyer-a"}]})
+    dialogs.answer = QMessageBox.No                             # раскрытие решений — только после согласия
+    panel.validation_report()
+    assert "court.validation_report" not in ids(calls) and "раскрывает решения" in dialogs.kinds("question")[-1]
+    dialogs.answer = QMessageBox.Yes
+    panel.validation_report()
+    assert calls[-1] == ("court.validation_report", {}) and "experimental" in panel.validation_view.toPlainText()
+    panel.validation_reproduce()
+    assert calls[-1] == ("court.validation_reproduce", {"case_id": "V-1"})

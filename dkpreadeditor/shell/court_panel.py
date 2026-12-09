@@ -9,6 +9,8 @@
 * **Правовые данные** — источники с издателем, лицензией, условиями и правом распространения; загрузка из сети
   только после явного согласия (загружает DKP OS с одобренных адресов), импорт файлов, полученных
   пользователем, откат версии, проверка целостности, сборка корпуса.
+* **Валидация** (S-25 §8.5) — импорт обезличенных дел, слепые прогнозы, пакеты для независимых юристов и их
+  оценки, сравнение с решениями судов (точность вместе с долей прогнозов, интервалы, калибровка), повтор прогноза.
 
 До завершения юридической валидации (S-25 §8.5) Court — экспериментальный инструмент: панель говорит об
 этом постоянно; результаты — исследовательский анализ, не юридическая консультация.
@@ -78,6 +80,7 @@ class CourtPanel(QWidget):
         self.tabs.addTab(self._cases_tab(), _t("Дела"))
         self.tabs.addTab(self._search_tab(), _t("Поиск"))
         self.tabs.addTab(self._data_tab(), _t("Правовые данные"))
+        self.tabs.addTab(self._validation_tab(), _t("Валидация"))
         lay.addWidget(self.tabs, 1)
         self.status = QLabel("")
         self.status.setWordWrap(True)
@@ -338,6 +341,109 @@ class CourtPanel(QWidget):
     def refresh_corpus(self):
         self.call("court.corpus_refresh", {}, lambda r: (self.data_view.setPlainText(pretty(r)), self.refresh_data()),
                   _t("сборка корпуса"))
+
+    # ------------------------------------------------------------------ юридическая валидация
+    def _validation_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        info = QLabel(_t("Программа валидации: обезличенные дела (JSON), слепые прогнозы до раскрытия решения суда, "
+                         "оценки независимых юристов. Показатели не подтверждают юридическую достоверность."))
+        info.setWordWrap(True)
+        lay.addWidget(info)
+        row = QHBoxLayout()
+        for title, fn in ((_t("Состояние"), self.validation_status), (_t("Импорт дел…"), self.validation_import),
+                          (_t("Слепые прогнозы"), self.validation_predict),
+                          (_t("Пакет для юриста…"), self.validation_packet),
+                          (_t("Оценки юристов…"), self.validation_reviews),
+                          (_t("Сравнение с решениями"), self.validation_report),
+                          (_t("Повторить прогноз"), self.validation_reproduce)):
+            b = QPushButton(title)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
+        form = QHBoxLayout()
+        self.validation_case = QLineEdit()
+        self.validation_case.setPlaceholderText(_t("Псевдоним дела (для пакета и повтора)"))
+        form.addWidget(self.validation_case, 1)
+        lay.addLayout(form)
+        self.validation_view = QPlainTextEdit()
+        self.validation_view.setReadOnly(True)
+        lay.addWidget(self.validation_view, 1)
+        return w
+
+    def _show_validation(self, res):
+        self.validation_view.setPlainText(pretty(res))
+
+    def _read_json_file(self, title: str):
+        path, _ = QFileDialog.getOpenFileName(self, title, "", _t("JSON (*.json);;Все файлы (*)"))
+        if not path:
+            return None
+        if os.path.getsize(path) > 50 * 1024 * 1024:
+            QMessageBox.warning(self, APP_NAME, _t("Файл больше 50 МБ"))
+            return None
+        with open(path, "rb") as f:
+            return f.read()
+
+    def validation_status(self):
+        self.call("court.validation_status", {}, self._show_validation, _t("состояние валидации"))
+
+    def validation_import(self):
+        raw = self._read_json_file(_t("Обезличенные дела"))
+        if raw is not None:
+            self.call("court.validation_import", {"data": base64.b64encode(raw).decode("ascii")},
+                      self._show_validation, _t("импорт дел валидации"))
+
+    def validation_predict(self):
+        self.call("court.validation_predict", {}, self._show_validation, _t("слепые прогнозы"))
+
+    def _validation_case_id(self) -> str | None:
+        cid = self.validation_case.text().strip()
+        if not cid:
+            QMessageBox.information(self, APP_NAME, _t("Укажите псевдоним дела валидации"))
+            return None
+        return cid
+
+    def validation_packet(self):
+        cid = self._validation_case_id()
+        if not cid:
+            return
+
+        def done(res):
+            self._show_validation(res)
+            path, _ = QFileDialog.getSaveFileName(self, _t("Сохранить пакет для юриста"), f"{cid}-review.json",
+                                                  "JSON (*.json)")
+            if path:
+                from ..core import safefile
+                safefile.write_text(path, pretty(res))
+        self.call("court.validation_packet", {"case_id": cid}, done, _t("пакет для юриста"))
+
+    def validation_reviews(self):
+        raw = self._read_json_file(_t("Оценки юристов"))
+        if raw is None:
+            return
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            QMessageBox.warning(self, APP_NAME, _t("Файл — не JSON в UTF-8"))
+            return
+        reviews = data.get("reviews") if isinstance(data, dict) else data
+        if not isinstance(reviews, list):
+            QMessageBox.warning(self, APP_NAME, _t("Ожидается список оценок или объект {\"reviews\": [...]}"))
+            return
+        self.call("court.validation_reviews_add", {"reviews": reviews}, self._show_validation, _t("оценки юристов"))
+
+    def validation_report(self):
+        if QMessageBox.question(self, APP_NAME, _t("Сравнение раскрывает решения судов по делам с прогнозом. "
+                                                   "Прогнозы, сделанные после раскрытия, в показатели не входят. "
+                                                   "Продолжить?")) != QMessageBox.Yes:
+            return
+        self.call("court.validation_report", {}, self._show_validation, _t("сравнение с решениями"))
+
+    def validation_reproduce(self):
+        cid = self._validation_case_id()
+        if cid:
+            self.call("court.validation_reproduce", {"case_id": cid}, self._show_validation, _t("повтор прогноза"))
 
 
 def create(services, parent):

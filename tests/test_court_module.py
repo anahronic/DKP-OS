@@ -277,11 +277,34 @@ def test_court_runs_as_isolated_out_of_process_module(court_host):
     ops = [(r.operation, r.decision) for r in audit.query()]
     assert ("module.net.fetch", "allow") in ops and ("module.activate", "done") in ops
 
+    # программа юридической валидации (S-25 §8.5): обезличенные дела, слепой прогноз, сравнение с решением
+    import base64
+    import json
+    vcase = {"case_id": "V-1", "level": 4, "category": "deposit", "filing_date": "2026-04-01",
+             "facts": "Арендодатель не вернул залог 5000 шекелей после окончания аренды.",
+             "chronology": ["2026-03-01 конец аренды"], "claims": ["возврат залога"], "evidence_summary": "договор",
+             "decision": {"verdict": "grant", "awarded_amount": 5000, "decision_date": "2026-06-01"}}
+    blob = lambda d: base64.b64encode(json.dumps(d, ensure_ascii=False).encode()).decode()   # noqa: E731
+    with pytest.raises(CommandError) as e:
+        reg.execute("court.validation_import",
+                    {"data": blob({"cases": [dict(vcase, facts="Истец ivan@example.com")]})})
+    assert "не обезличено" in e.value.message and "ivan@example.com" not in e.value.message
+    assert reg.execute("court.validation_import", {"data": blob({"cases": [vcase]})})["imported"] == 1
+    assert reg.execute("court.validation_predict", {"n_runs": 3})["predicted"] == 1
+    packet = reg.execute("court.validation_packet", {"case_id": "V-1"})
+    assert "decision" not in json_dumps(packet["materials"]) and packet["status"] == "experimental"
+    report = reg.execute("court.validation_report")
+    assert report["status"] == "experimental" and report["levels"]["4"]["cases_scored"] == 1
+    assert reg.execute("court.validation_reproduce", {"case_id": "V-1"})["reproducible"] is True
+    assert reg.get("court.validation_report").permissions == frozenset({"read", "write"})
+
     # данные модуля переживают перезапуск
     mm.deactivate("dkp-court")
     assert sandbox.active() == [] and reg.get("court.status") is None
     mm.activate("dkp-court")
     assert [c["case_id"] for c in reg.execute("court.case_list")["cases"]] == [cid]
+    st = reg.execute("court.validation_status")
+    assert st["cases"] == 1 and st["predicted"] == 1 and st["chain"]["ok"]
 
 
 def module_host_ua():

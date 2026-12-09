@@ -26,6 +26,7 @@ from dkpreadeditor.core.modules import EXTERNAL, ModuleManager
 from dkpreadeditor.core.processes import ProcessRegistry
 from dkpreadeditor.core.storage import StorageService
 
+ROOT = Path(__file__).resolve().parents[2]
 WORKER = '''
 import os
 
@@ -183,9 +184,19 @@ def test_process_module_runs_isolated_with_scoped_commands_events_and_data(env, 
         reg.execute(f"{ns}.boom")
     assert e.value.code == "permission_denied"
     outside = tmp_path / "escape.txt"
-    with pytest.raises(CommandError):
-        reg.execute(f"{ns}.escape", {"path": str(outside)})
-    assert not outside.exists()                                      # вне своего каталога — нельзя
+    host_file = ROOT / "tests" / f".mod-escape-{uuid.uuid4().hex}.txt"     # каталог хоста вне /tmp
+    try:
+        with pytest.raises(CommandError) as e:
+            reg.execute(f"{ns}.escape", {"path": str(host_file)})
+        assert e.value.code in ("permission_denied", "not_found", "failed")
+        try:                                     # bubblewrap: запись остаётся в собственном /tmp сеанса
+            reg.execute(f"{ns}.escape", {"path": str(outside)})
+        except CommandError:
+            pass
+    finally:
+        escaped = host_file.exists()
+        host_file.unlink(missing_ok=True)
+    assert not escaped and not outside.exists()                      # вне своего каталога — до хоста не доходит
     diag = mm.diagnostics("proc-mod")
     assert "info: adding" in diag["process"]["log"] and "noise on stdout" in diag["process"]["stderr"]
     assert ("module.activate", "done") in ops(audit) and ("sandbox.run", "allow") in ops(audit)

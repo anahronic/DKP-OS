@@ -22,6 +22,7 @@ from .api.app import CourtApp
 from .corpus import acquisition, pdf_layout
 from .security.auth import AuthError
 from .security.validation import ValidationError
+from .validation.study import StudyError, ValidationStudy, court_predictor
 
 STR = {"type": "string"}
 CASE = {"type": "object", "properties": {"case_id": {"type": "string", "minLength": 1}}, "required": ["case_id"]}
@@ -81,16 +82,35 @@ COMMANDS = [
     ("court.legal_verify", "Проверить целостность правовых данных", _obj(), 300),
     ("court.legal_provenance", "Журнал происхождения правовых данных", _obj({"source_id": STR}), 60),
     ("court.corpus_refresh", "Собрать корпус из активных версий и перестроить индекс", _obj(), 1800),
+    # программа юридической валидации (S-25 §8.5)
+    ("court.validation_status", "Валидация: состояние программы", _obj(), 60),
+    ("court.validation_import", "Валидация: импорт обезличенных дел (JSON)",
+     _obj({"name": STR, "data": STR}, ["data"]), 600),
+    ("court.validation_predict", "Валидация: слепые прогнозы по делам без прогноза",
+     _obj({"case_id": STR, "n_runs": RUNS}), 3600),
+    ("court.validation_packet", "Валидация: пакет для независимого юриста (без решения суда)",
+     _obj({"case_id": STR}, ["case_id"]), 60),
+    ("court.validation_reviews_add", "Валидация: оценки независимых юристов",
+     _obj({"reviews": {"type": "array", "minItems": 1, "maxItems": 10000, "items": {"type": "object"}}},
+          ["reviews"]), 300),
+    ("court.validation_report", "Валидация: сравнение с решениями судов, точность и неопределённость",
+     _obj({"level": {"type": "integer", "minimum": 1, "maximum": 6}}), 600),
+    ("court.validation_reproduce", "Валидация: повторить прогноз и сравнить",
+     _obj({"case_id": STR}, ["case_id"]), 600),
 ]
+MAX_VALIDATION_IMPORT = 50 * 1024 * 1024
 
 
 PERMISSIONS = {cid: ["read", "write"] for cid in (
-    "court.case_create", "court.evidence_add", "court.legal_import", "court.legal_rollback", "court.corpus_refresh")}
+    "court.case_create", "court.evidence_add", "court.legal_import", "court.legal_rollback", "court.corpus_refresh",
+    "court.validation_import", "court.validation_predict", "court.validation_reviews_add",
+    "court.validation_report")}         # отчёт раскрывает решения судов — это запись
 PERMISSIONS["court.legal_acquire"] = ["read", "write", "net"]
 
 KEY_SECRET = "case_master_keys"     # секрет модуля в хранилище DKP OS: «court.case_master_keys»
 KEY_MARKER = ".key_store"           # в каталоге данных Court: ключи дел могут находиться в хранилище DKP OS
 KEY_FORMAT = "DKPK2:"
+ENCRYPTED_TABLES = ("cases", "case_files", "validation_cases", "validation_reviews")   # данные под ключами дел
 
 
 def _host_code(exc):
@@ -165,7 +185,9 @@ class HostKeyStore:
             return False
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         try:
-            return any(con.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone() for t in ("cases", "case_files"))
+            tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            return any(con.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone()
+                       for t in ENCRYPTED_TABLES if t in tables)
         except sqlite3.Error:
             return True             # не удалось убедиться, что дел нет, — считаем, что есть
         finally:
@@ -237,6 +259,8 @@ class CourtWorker:
             raise WorkerError("invalid_params", str(e)) from None
         except acquisition.AcquisitionError as e:
             raise WorkerError("failed", str(e)) from None
+        except StudyError as e:
+            raise WorkerError(e.code, str(e)) from None
 
     def shutdown(self):
         if self._app is not None:
@@ -414,6 +438,70 @@ class CourtWorker:
 
     def cmd_corpus_refresh(self, p):
         return self.app.refresh_corpus()
+
+
+    # ------------------------------------------------------------------ юридическая валидация (S-25 §8.5)
+    @property
+    def study(self):
+        if getattr(self, "_study", None) is None:
+            self._study = ValidationStudy(self.app.case_store)
+        return self._study
+
+    def _corpus_state(self):
+        """Состояние правовой базы для происхождения прогноза: хеш описания корпуса и версии источников."""
+        import hashlib
+        prov = os.path.join(self.data_dir, "corpus", "provenance.json")
+        try:
+            with open(prov, "rb") as f:
+                digest = hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            digest = None
+        versions = {s["id"]: s.get("active") for s in self.app.legal_data.status()}
+        return {"provenance_sha256": digest, "documents": self.app.corpus_stats().get("documents"),
+                "legal_data": versions}
+
+    def cmd_validation_status(self, p):
+        return self.study.status()
+
+    def cmd_validation_import(self, p):
+        try:
+            raw = base64.b64decode(p["data"], validate=True)
+        except (ValueError, TypeError):
+            raise WorkerError("invalid_params", "данные — base64") from None
+        if len(raw) > MAX_VALIDATION_IMPORT:
+            raise WorkerError("invalid_params", f"файл больше {MAX_VALIDATION_IMPORT // (1024 * 1024)} МБ")
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise WorkerError("invalid_params", "файл — не JSON в UTF-8") from None
+        return self.study.import_cases(data)
+
+    def cmd_validation_predict(self, p):
+        study = self.study
+        predict = court_predictor(self.app, self._corpus_state())
+        ids = [p["case_id"]] if p.get("case_id") else [c for c in study.case_ids() if study.prediction(c) is None]
+        done = []
+        for i, cid in enumerate(ids):
+            materials = study.materials(cid)
+            prediction, state = predict(materials, {"n_runs": p.get("n_runs") or 10})
+            rec = study.record_prediction(cid, prediction, state)
+            done.append({"case_id": cid, "verdict": prediction.get("verdict"), "abstain": prediction.get("abstain"),
+                         "after_reveal": rec["after_reveal"]})
+            if i % 10 == 9:
+                self.ctx.emit("validation.progress", {"done": i + 1, "total": len(ids)})
+        return {"predicted": len(done), "results": done[:500]}
+
+    def cmd_validation_packet(self, p):
+        return self.study.review_packet(p["case_id"])
+
+    def cmd_validation_reviews_add(self, p):
+        return self.study.add_reviews(p["reviews"])
+
+    def cmd_validation_report(self, p):
+        return self.study.report(p.get("level"))
+
+    def cmd_validation_reproduce(self, p):
+        return self.study.reproduce(p["case_id"], court_predictor(self.app, self._corpus_state()))
 
 
 def _plain(value):

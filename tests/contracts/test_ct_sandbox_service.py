@@ -8,6 +8,8 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
+from pathlib import Path
 
 import pytest
 
@@ -20,6 +22,7 @@ from dkpreadeditor.core.processes import ProcessRegistry
 
 PY = S.python_executable()
 RUNTIME = S.python_runtime()
+ROOT = Path(__file__).resolve().parents[2]
 
 WORKER = r'''
 import io, json, os, sys, time
@@ -255,15 +258,25 @@ def test_service_isolated_state_dir_persists_and_nothing_else_is_writable(mgr, t
     state = tmp_path / "module-state"
     state.mkdir()
     outside = tmp_path / "outside.txt"
+    host_file = ROOT / "tests" / f".sbx-escape-{uuid.uuid4().hex}.txt"       # каталог хоста вне /tmp, сеансу не выдан
     svc = mgr.start_service(iso(writable=(state,)), argv(), owner="plugin:t", title="state")
     try:
         assert svc.level == S.ISOLATED
         assert svc.call("write", {"path": str(state / "case.json"), "text": "данные"}, timeout=60) is True
         with pytest.raises(ContractError) as e:
-            svc.call("write", {"path": str(outside), "text": "x"}, timeout=60)
+            svc.call("write", {"path": str(host_file), "text": "x"}, timeout=60)
         assert e.value.code == "permission_denied"
+        # рядом с выданным каталогом: AppContainer и Landlock отказывают, а у bubblewrap /tmp сеанса — собственный
+        # tmpfs, и запись остаётся в нём; до диска хоста она не доходит ни в одном случае
+        try:
+            svc.call("write", {"path": str(outside), "text": "x"}, timeout=60)
+        except ContractError as e2:
+            assert e2.code == "permission_denied"
     finally:
         assert svc.stop() == "finished"
+        escaped = host_file.exists()
+        host_file.unlink(missing_ok=True)
+    assert not escaped
     assert (state / "case.json").read_text(encoding="utf-8") == "данные" and not outside.exists()
     if sys.platform == "win32":
         assert _container_aces(state) == []                          # право контейнера снято при уборке

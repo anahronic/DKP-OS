@@ -139,9 +139,19 @@ class SecureVault:
         ct = blob[len(BLOB_HEADER) + 13:]
         if key_ver >= len(self.keyring.keys):
             raise ValueError("key version not in keyring")
-        master = self.keyring.keys[key_ver]
-        return AESGCM(self._case_key(case_id, master)).decrypt(
-            nonce, ct, case_id.encode("utf-8"))
+        # DKP OS: the version byte is the key's index at encryption time;
+        # a rotation interrupted after the new key was persisted shifts the
+        # indices, so the other keys of the ring are tried as well (AES-GCM
+        # authenticates: a wrong key never yields plaintext)
+        from cryptography.exceptions import InvalidTag
+        keys = self.keyring.keys
+        for i in [key_ver] + [j for j in range(len(keys)) if j != key_ver]:
+            try:
+                return AESGCM(self._case_key(case_id, keys[i])).decrypt(
+                    nonce, ct, case_id.encode("utf-8"))
+            except InvalidTag:
+                continue
+        raise InvalidTag()
 
     def re_encrypt_all(self, rows: list):
         """Rotation helper: rows = [(case_id, blob)] -> [(case_id, new_blob)]."""
@@ -160,6 +170,11 @@ class SecureCaseStore:
         self.keyring = KeyRing(data_dir, store=key_store)
         self.vault = SecureVault(self.keyring)
         self._lock = threading.RLock()
+        # DKP OS: every encrypted column — (table, column, scope prefix);
+        # the vault scope is prefix + case_id.  Key rotation re-encrypts all
+        # of them (validation data registers its own columns)
+        self.encrypted_columns = [("cases", "payload", ""),
+                                  ("case_files", "content", "")]
         self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript("""
@@ -259,42 +274,40 @@ class SecureCaseStore:
         Order matters: all blobs are decrypted with the CURRENT keyring
         BEFORE the new key becomes current (a rotated key changes key
         indices); then every payload is re-encrypted under the new master
-        key, verified, and only then are the old keys dropped."""
+        key, verified, and only then are the old keys dropped.
+
+        DKP OS: every column in ``encrypted_columns`` is re-encrypted
+        (cases, evidence files and the validation programme data)."""
         with self._lock:
-            rows = self.db.execute(
-                "SELECT case_id, payload FROM cases").fetchall()
-            file_rows = self.db.execute(
-                "SELECT file_id, case_id, content FROM case_files").fetchall()
-        # 1. decrypt everything with the OLD key (keyring still unchanged)
-        case_plaintexts = [(r["case_id"],
-                            self.vault.decrypt(r["case_id"], r["payload"]))
-                           for r in rows]
-        file_plaintexts = [(r["case_id"],
-                            self.vault.decrypt(r["case_id"], r["content"]))
-                           for r in file_rows]
-        # 2. rotate: new key becomes current
-        self.keyring.rotate()
-        # 3. re-encrypt under the new current key
-        re_cases = [(cid, self.vault.encrypt(cid, blob))
-                    for cid, blob in case_plaintexts]
-        re_files = [((r["file_id"], r["case_id"]),
-                     self.vault.encrypt(r["case_id"], blob))
-                    for r, (cid, blob) in zip(file_rows, file_plaintexts)]
-        with self._lock:
-            for case_id, blob in re_cases:
-                self.db.execute(
-                    "UPDATE cases SET payload=? WHERE case_id=?", (blob, case_id))
-            for (file_id, case_id), blob in re_files:
-                self.db.execute(
-                    "UPDATE case_files SET content=? WHERE file_id=? AND case_id=?",
-                    (blob, file_id, case_id))
+            # 1. decrypt everything with the OLD key (keyring still unchanged)
+            plain = []
+            for table, column, prefix in self.encrypted_columns:
+                for rid, case_id, blob in self.db.execute(
+                        f"SELECT rowid AS rid, case_id, {column} FROM {table} "
+                        f"WHERE {column} IS NOT NULL").fetchall():
+                    scope = prefix + case_id
+                    plain.append((table, column, rid, scope,
+                                  self.vault.decrypt(scope, blob)))
+            # 2. rotate: new key becomes current
+            self.keyring.rotate()
+            # 3. re-encrypt under the new current key
+            fresh = [(t, c, rid, scope, self.vault.encrypt(scope, blob))
+                     for t, c, rid, scope, blob in plain]
+            for t, c, rid, scope, blob in fresh:
+                self.db.execute(f"UPDATE {t} SET {c}=? WHERE rowid=?",
+                                (blob, rid))
             self.db.commit()
-        # 4. verify before dropping old keys
-        for case_id, blob in re_cases:
-            self.vault.decrypt(case_id, blob)
-        self.keyring.drop_old_keys()
-        return {"cases_reencrypted": len(re_cases),
-                "files_reencrypted": len(re_files)}
+            # 4. verify before dropping old keys
+            for t, c, rid, scope, blob in fresh:
+                self.vault.decrypt(scope, blob)
+            self.keyring.drop_old_keys()
+        count = {}
+        for t, *_ in fresh:
+            count[t] = count.get(t, 0) + 1
+        return {"cases_reencrypted": count.get("cases", 0),
+                "files_reencrypted": count.get("case_files", 0),
+                "validation_reencrypted": sum(
+                    v for k, v in count.items() if k.startswith("validation_"))}
 
 
 # ---------------------------------------------------------------------------
