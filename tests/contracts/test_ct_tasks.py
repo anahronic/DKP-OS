@@ -284,6 +284,35 @@ def test_recover_skips_live_session_and_reused_pids(tmp_path):
         child.wait()
 
 
+def test_ct_tsk_006_module_service_process_through_tasks_port(sched, tmp_path):
+    """Контракт 8, 1.1 (ACE-P01): служебный процесс модуля запускает DKP OS через порт ``tasks``: учёт от имени
+    модуля с признаком ИИ, дерево процессов под управлением; отключение модуля завершает дерево и снимает учёт;
+    чужие процессы порт не видит и не трогает."""
+    from dkpreadeditor.core.host import ScopedTasks
+    pidfile = tmp_path / "p.txt"
+    port = ScopedTasks(sched, "plugin:m")
+    other = ManagedProcess.start([sys.executable, "-c", "import time; time.sleep(60)"], registry=sched.processes,
+                                 owner="plugin:other")
+    try:
+        with pytest.raises(ContractError):
+            port.start_process("python")                                  # только список аргументов
+        mp = port.start_process([sys.executable, TREE, str(pidfile), "2"], title="служебный", ai=True)
+        assert wait_for(lambda: len(pids_in(pidfile)) == 3)
+        [own] = port.processes()
+        assert own["owner"] == "plugin:m" and own["ai"] and own["title"] == "служебный" and own["pid"] == mp.pid
+        assert [e.owner for e in sched.processes.list(ai=True)] == ["plugin:m"]   # для agent.stop_all
+        port.close()                                                       # отключение модуля
+        pids = pids_in(pidfile)
+        assert wait_for(lambda: all_dead(pids), 10), f"остались: {[p for p in pids if P.process_start_time(p)]}"
+        assert [e.owner for e in sched.processes.list()] == ["plugin:other"] and other.popen.poll() is None
+        with pytest.raises(ContractError):
+            port.start_process([sys.executable, "-c", "pass"])
+    finally:
+        other.kill_tree(grace=0.5)
+        other.popen.wait(5)
+        other.close()
+
+
 def test_managed_process_kill_tree_directly(tmp_path):
     pidfile = tmp_path / "p.txt"
     reg = ProcessRegistry()

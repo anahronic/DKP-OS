@@ -45,7 +45,7 @@ CONTRACTS: dict[str, str] = {
     "storage": "1.0",
     "audit": "1.0",
     "permissions": "1.0",
-    "tasks": "1.0",
+    "tasks": "1.1",         # 1.1: служебные процессы модуля через порт tasks (start_process; ACE-P01)
     "workspaces": "1.0",
     "git": "1.1",           # 1.1: worktree без хуков
     "plugins": "1.0",
@@ -80,7 +80,9 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
                     "grants:PermissionManager.authorize", "grants:PermissionManager.grants"),
     "tasks": ("tasks:Budget", "tasks:Priority", "tasks:TaskSpec", "tasks:TaskScheduler.submit",
               "tasks:TaskScheduler.cancel", "tasks:TaskScheduler.status", "tasks:TaskScheduler.list",
-              "tasks:TaskContext.run_process", "tasks:TaskContext.progress"),
+              "tasks:TaskContext.run_process", "tasks:TaskContext.progress", "host:ScopedTasks.start_process",
+              "host:ScopedTasks.processes", "processes:ManagedProcess.alive_tree",
+              "processes:ManagedProcess.kill_tree", "processes:ManagedProcess.close"),
     "workspaces": ("workspaces:Workspace", "workspaces:WorkspaceManager.project",
                    "workspaces:WorkspaceManager.create_worktree", "workspaces:WorkspaceManager.create_scratch",
                    "workspaces:WorkspaceManager.resolve", "workspaces:WorkspaceManager.snapshot",

@@ -37,6 +37,7 @@ import urllib.error
 import urllib.request
 from typing import Optional
 
+from dkp_ace.adapters.service_process import release, spawn
 from dkp_ace.domain.errors import Error, ErrorCode
 from dkp_ace.ports import (GenerateRequest, GenerationChunk,
                            InferenceCapabilities)
@@ -56,7 +57,10 @@ class ColibriServer:
     def __init__(self, launcher_path: str, model_path: str,
                  port: int = 0, ram_gb: float = 0.0, vram_mb: int = -1,
                  auto_tier: bool = False, gpu: str = "", ctx: int = 4096,
-                 models_dir: str = ""):
+                 models_dir: str = "", process_port=None):
+        # DKP OS (ACE-P01): процесс запускает DKP OS через порт tasks хоста
+        self.process_port = process_port
+        self._managed = None
         self.launcher = launcher_path        # путь к исполняемому `coli`
         self.model_path = model_path
         self.port = port or _free_port()
@@ -108,9 +112,9 @@ class ColibriServer:
                             f"Модель Colibri не найдена: {self.model_path}")
             env = dict(os.environ)
             env["COLI_API_KEY"] = self.api_key
-            self._proc = subprocess.Popen(
-                self.build_argv(), stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, env=env)
+            self._proc, self._managed = spawn(
+                self.build_argv(), process_port=self.process_port,
+                title="DKP-ACE: Colibri", env=env)
         deadline = time.monotonic() + max_wait_seconds
         try:
             while time.monotonic() < deadline:
@@ -118,6 +122,8 @@ class ColibriServer:
                     code = self._proc.returncode if self._proc else -1
                     with self._lock:
                         self._proc = None
+                        managed, self._managed = self._managed, None
+                    release(managed)
                     raise Error(
                         ErrorCode.INFERENCE_UNAVAILABLE,
                         f"coli serve завершился с кодом {code}")
@@ -137,8 +143,16 @@ class ColibriServer:
         SIGKILL; без сирот."""
         with self._lock:
             proc, self._proc = self._proc, None
+            managed, self._managed = getattr(self, "_managed", None), None
         if proc is None or proc.poll() is not None:
+            release(managed)
             return {"status": "not_running"}
+        try:
+            return self._stop_process(proc)
+        finally:
+            release(managed)
+
+    def _stop_process(self, proc) -> dict:
         # 1) документированная остановка одним из способов
         try:
             subprocess.run([self.launcher, "stop"], capture_output=True,

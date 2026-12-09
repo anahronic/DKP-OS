@@ -395,14 +395,24 @@ class TaskSchedulerPort(Protocol):
     def cancel(self, task_id: str) -> bool: ...
     def status(self, task_id: str) -> TaskStatus: ...      # queued|running|done|failed|cancelled|budget_exceeded
     def list(self, owner: str | None = None) -> list[TaskStatus]: ...
+
+class ScopedTasks:                 # порт HostServices.tasks; 1.1: служебные процессы модуля (ACE-P01)
+    def start_process(self, argv: list[str], *, title: str = "", ai: bool = False, cwd=None, env=None,
+                      stdout=None, stderr=None, budget: Budget | None = None,
+                      low_priority: bool = False) -> ManagedProcess: ...
+    def processes(self) -> list[dict]: ...                # только процессы модуля
 ```
 **Инварианты.** Результат доставляется в поток интерфейса; отмена освобождает ресурсы и не оставляет
 процессов-сирот; задачи `BACKGROUND` и `IDLE` уступают интерактивной работе; превышение бюджета →
-`budget_exceeded`; события `task.started|finished|failed|cancelled`.
+`budget_exceeded`; события `task.started|finished|failed|cancelled`. Служебные процессы модуля (1.1) запускает
+хост: дерево в объекте задания Windows или в своей группе процессов POSIX, учёт в реестре процессов от имени модуля
+(признак `ai` — для `agent.stop_all`), завершение при отключении модуля и при восстановлении после аварии; чужие
+процессы порт не учитывает и не завершает.
 
 **Контрактные тесты:** CT-TSK-001 отмена без сирот (дерево процессов); CT-TSK-002 бюджет времени
 прерывает задачу; CT-TSK-003 результат приходит в поток интерфейса; CT-TSK-004 приоритет
-интерактивных задач; CT-TSK-005 `TaskSpec` неизменяема.
+интерактивных задач; CT-TSK-005 `TaskSpec` неизменяема; CT-TSK-006 служебный процесс модуля — через порт `tasks`,
+отключение модуля завершает его дерево, чужие процессы не затрагиваются.
 
 ## 9. Git Service
 
@@ -735,7 +745,7 @@ JSON Schema данных (`$id` с версией) хранятся в `docs/con
 | 5 Agent Manager | CT-AGT-001…005 | DKP-OS, ACE |
 | 6 Sandbox Manager | CT-SBX-001…006 | DKP-OS (Windows и Linux раздельно) |
 | 7 Workspace Manager | CT-WSP-001…005 | DKP-OS |
-| 8 Task Scheduler | CT-TSK-001…005 | DKP-OS |
+| 8 Task Scheduler | CT-TSK-001…006 | DKP-OS |
 | 9 Git Service | CT-GIT-001…005 | DKP-OS |
 | 10 Storage Service | CT-STO-001…004 | DKP-OS, CE |
 | 11 Identity Service | CT-IDN-001…003 | DKP-OS |

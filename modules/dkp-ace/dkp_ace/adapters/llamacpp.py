@@ -33,6 +33,7 @@ import urllib.error
 import urllib.request
 from typing import Optional
 
+from dkp_ace.adapters.service_process import release, spawn
 from dkp_ace.domain.errors import Error, ErrorCode
 from dkp_ace.ports import (GenerateRequest, GenerationChunk,
                            InferenceCapabilities)
@@ -58,7 +59,11 @@ class LlamaCppServer:
 
     def __init__(self, binary_path: str, model_path: str, port: int = 0,
                  threads: int = 0, ctx: int = 2048, gpu_layers: int = -1,
-                 mlock: bool = False, embedding: bool = False):
+                 mlock: bool = False, embedding: bool = False,
+                 process_port=None):
+        # DKP OS (ACE-P01): процесс запускает DKP OS через порт tasks хоста
+        self.process_port = process_port
+        self._managed = None
         self.binary = binary_path
         self.model_path = model_path
         self.port = port or _free_port()
@@ -105,13 +110,15 @@ class LlamaCppServer:
         argv = self.build_argv()
         # env очищать нельзя (нужны системные библиотеки), но модель не
         # получает секретов ACE: переменные окружения не передаются в промпт
-        self._proc = subprocess.Popen(
-            argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self._proc, self._managed = spawn(argv, process_port=self.process_port,
+                                          title="DKP-ACE: llama-server")
         deadline = time.monotonic() + 60.0
         while time.monotonic() < deadline:
             if self._proc.poll() is not None:
                 code = self._proc.returncode
                 self._proc = None
+                release(self._managed)
+                self._managed = None
                 raise Error(ErrorCode.INFERENCE_UNAVAILABLE,
                             f"llama-server завершился с кодом {code}")
             if self._health_ok():
@@ -126,7 +133,9 @@ class LlamaCppServer:
         """Graceful (SIGTERM + дедлайн) → force (SIGKILL); без сирот."""
         with self._lock:
             proc, self._proc = self._proc, None
+            managed, self._managed = getattr(self, "_managed", None), None
         if proc is None or proc.poll() is not None:
+            release(managed)
             return {"status": "not_running"}
         try:
             proc.terminate()
@@ -143,6 +152,8 @@ class LlamaCppServer:
                 pass
             raise Error(ErrorCode.INFERENCE_UNAVAILABLE,
                         f"Ошибка остановки llama-server: {exc}") from exc
+        finally:
+            release(managed)
 
     def _health_ok(self) -> bool:
         try:

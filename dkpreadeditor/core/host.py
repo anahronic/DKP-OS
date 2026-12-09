@@ -22,6 +22,7 @@
 """
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -104,12 +105,42 @@ class ScopedAudit(_Port):
 
 
 class ScopedTasks(_Port):
-    """Порт ``tasks``: задачи только от имени модуля; отмена и список — только своих."""
+    """Порт ``tasks``: задачи только от имени модуля; отмена и список — только своих. С версии 1.1 —
+    служебные процессы модуля под управлением DKP OS (``start_process``)."""
 
     def __init__(self, scheduler, owner: str):
         super().__init__()
         self.scheduler, self.owner = scheduler, owner
         self.ids: list[str] = []
+        self._procs: list = []
+        self._lock = threading.Lock()
+
+    def start_process(self, argv, *, title: str = "", ai: bool = False, cwd=None, env=None, stdout=None,
+                      stderr=None, budget=None, low_priority: bool = False):
+        """Служебный процесс модуля (контракт 8, 1.1; ACE-P01): запускает DKP OS — дерево процессов в объекте
+        задания (Windows) или в своей группе, завершающейся вместе с DKP OS (POSIX); учёт в реестре процессов
+        от имени модуля (виден в DKP OS; признак ``ai`` — для «Остановить всю ИИ-активность»; после аварии
+        DKP OS процесс завершает восстановление). При отключении модуля его процессы завершаются. Чужие
+        процессы порт не учитывает и не завершает. Возвращает ``ManagedProcess`` (``popen``, ``kill_tree``,
+        ``close`` — убрать из учёта после завершения)."""
+        self._alive()
+        if isinstance(argv, (str, bytes)) or not argv:
+            raise ContractError("invalid_params", "argv — непустой список аргументов")
+        from .processes import ManagedProcess
+        mp = ManagedProcess.start([str(a) for a in argv], cwd=cwd, env=env, stdout=stdout, stderr=stderr,
+                                  budget=budget, owner=self.owner, title=title, ai=bool(ai),
+                                  low_priority=low_priority, registry=self.scheduler.processes)
+        with self._lock:
+            self._procs = [p for p in self._procs if p.entry.id in self._known()] + [mp]
+        return mp
+
+    def _known(self) -> set:
+        return {e.id for e in self.scheduler.processes.list() if e.owner == self.owner}
+
+    def processes(self) -> list[dict]:
+        """Учтённые служебные процессы модуля."""
+        self._alive()
+        return [e.describe() for e in self.scheduler.processes.list() if e.owner == self.owner]
 
     def submit(self, spec, work, **kw) -> str:
         self._alive()
@@ -135,6 +166,15 @@ class ScopedTasks(_Port):
 
     def close(self):
         self.scheduler.cancel_where(lambda st: st.owner == self.owner)
+        with self._lock:
+            procs, self._procs = self._procs, []
+        for mp in procs:                    # служебные процессы модуля — только запущенные через этот порт
+            try:
+                if mp.alive_tree():
+                    mp.kill_tree(grace=1.0)
+                mp.close()
+            except Exception:
+                pass
         super().close()
 
 

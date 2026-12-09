@@ -164,6 +164,11 @@
  },
  "tasks": {
   "signatures": {
+   "host:ScopedTasks.processes": "(self) -> list[dict]",
+   "host:ScopedTasks.start_process": "(self, argv, *, title: str = '', ai: bool = False, cwd = None, env = None, stdout = None, stderr = None, budget = None, low_priority: bool = False)",
+   "processes:ManagedProcess.alive_tree": "(self) -> bool",
+   "processes:ManagedProcess.close": "(self)",
+   "processes:ManagedProcess.kill_tree": "(self, grace: float = 2.0) -> None",
    "tasks:Budget": "(wall_seconds: float | None, memory_mb: int | None, cpu_share: float | None, disk_mb: int | None)",
    "tasks:Priority": "(*values)",
    "tasks:TaskContext.progress": "(self, fraction: float | None = None, message: str = '')",
@@ -174,7 +179,7 @@
    "tasks:TaskScheduler.submit": "(self, spec: TaskSpec, work: Callable[[TaskContext], Any], *, on_done: Callable[[TaskStatus, Any], None] | None = None, token: CancelToken | None = None) -> str",
    "tasks:TaskSpec": "(kind: str, owner: str, title: str, budget: Budget, priority: Priority, correlation_id: str, ai: bool)"
   },
-  "version": "1.0"
+  "version": "1.1"
  },
  "ui": {
   "signatures": {

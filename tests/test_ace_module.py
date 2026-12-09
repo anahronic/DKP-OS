@@ -3,6 +3,8 @@
 """DKP-ACE как встроенный модуль DKP OS (2O, S-25 §6.1): активация через менеджер модулей и настоящий
 HostServices; права — только от Permission Manager хоста (ACE-C04), аудит — в журнал хоста (ACE-C03),
 события — в шину хоста (ACE-C05), команды — тип хоста (ACE-C06), отключение снимает всё."""
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -13,7 +15,9 @@ from dkpreadeditor.core.events import EventBus
 from dkpreadeditor.core.grants import PermissionManager
 from dkpreadeditor.core.host import build_host_services
 from dkpreadeditor.core.modules import ModuleManager
+from dkpreadeditor.core.processes import ProcessRegistry
 from dkpreadeditor.core.storage import StorageService
+from dkpreadeditor.core.tasks import TaskScheduler
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ROOT / "modules"
@@ -27,13 +31,16 @@ def host(tmp_path, monkeypatch):
     audit = AuditService(tmp_path / "audit", fsync=False)
     pm = PermissionManager(audit=audit)
     storage = StorageService(tmp_path / "data")
+    sched = TaskScheduler(workers=2, reserve=0, bus=bus, processes=ProcessRegistry())
 
     def factory(man, granted, info):
         return build_host_services(man, registry=reg, bus=bus, storage=storage, permissions=pm, audit=audit,
-                                   granted=granted)
+                                   tasks=sched, granted=granted)
     mm = ModuleManager(tmp_path / "mm", bundled_root=MODULES, services_factory=factory, audit=audit)
+    mm.test_sched = sched
     yield mm, reg, bus, audit, pm
     mm.deactivate_all()
+    sched.shutdown()
 
 
 def test_ace_is_discovered_as_a_valid_bundled_module(host):
@@ -242,3 +249,58 @@ def test_ace_window_opens_as_a_panel_in_dkp_os(main_window, tmp_path, monkeypatc
     assert win._svc is _ACTIVE["services"]
     mm.disable("dkp-ace")
     assert main_window.findChild(QDockWidget, "dkp-ace.main") is None or not dock.isVisible()
+
+
+# заглушка llama-server: отвечает на /health (настоящий движок и модель в тестах не нужны)
+STUB_SERVER = "\n".join([
+    "import sys",
+    "from http.server import BaseHTTPRequestHandler, HTTPServer",
+    "port = int(sys.argv[sys.argv.index('--port') + 1])",
+    "class H(BaseHTTPRequestHandler):",
+    "    def do_GET(self):",
+    "        self.send_response(200)",
+    "        self.end_headers()",
+    "        self.wfile.write(b'{}')",
+    "    def log_message(self, *a):",
+    "        pass",
+    "HTTPServer(('127.0.0.1', port), H).serve_forever()", ""])
+
+
+def test_ace_engine_process_is_started_and_stopped_by_dkp_os(host, tmp_path):
+    """ACE-P01: служебный процесс движка (llama-server) запускает DKP OS через порт tasks: учёт от имени ACE с
+    признаком ИИ (его видит «Остановить всю ИИ-активность»); остановка движка снимает учёт, отключение модуля
+    завершает работающий процесс."""
+    from dkpreadeditor.core import platform as P
+    mm, *_ = host
+    sched = mm.test_sched
+    mm.discover()
+    mm.enable("dkp-ace", ["command.read", "command.exec", "settings.read"])
+    assert mm.activate("dkp-ace")["state"] == "active"
+    services = getattr(mm._handles["dkp-ace"][1], "_services", mm._handles["dkp-ace"][1])
+    from dkp_ace.adapters.llamacpp import LlamaCppServer
+    stub = tmp_path / "stub_server.py"
+    stub.write_text(STUB_SERVER, encoding="utf-8")
+    model = tmp_path / "m.gguf"
+    model.write_bytes(b"GGUF")
+
+    class Stub(LlamaCppServer):
+        def build_argv(self):
+            return [sys.executable, str(stub), "--port", str(self.port)]
+    port = services.models._process_port()
+    assert port is not None                                  # порт tasks хоста версии 1.1
+    server = Stub(sys.executable, str(model), process_port=port)
+    assert server.start()["status"] == "started"
+    [entry] = [e for e in sched.processes.list() if e.owner == "plugin:dkp-ace"]
+    assert entry.ai and entry.title == "DKP-ACE: llama-server" and entry.pid == server._proc.pid
+    assert server.stop()["status"] == "stopped"
+    assert [e for e in sched.processes.list() if e.owner == "plugin:dkp-ace"] == []
+
+    again = Stub(sys.executable, str(model), process_port=port)
+    again.start()
+    pid = again._proc.pid
+    mm.deactivate("dkp-ace")                                 # модуль отключён — процесс движка завершён
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline and P.process_start_time(pid) is not None:
+        time.sleep(0.05)
+    assert P.process_start_time(pid) is None
+    assert [e for e in sched.processes.list() if e.owner == "plugin:dkp-ace"] == []

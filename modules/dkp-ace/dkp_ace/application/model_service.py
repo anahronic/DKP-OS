@@ -196,7 +196,8 @@ class ModelService:
         # фиксация страниц в RAM на машине с малым бюджетом убивает процесс
         server = LlamaCppServer(binary, info.path, threads=threads,
                                 ctx=ctx, gpu_layers=gpu_layers,
-                                mlock=False)
+                                mlock=False,
+                                process_port=self._process_port())
         result = server.start()
         self._llama = LlamaCppProvider(server, model_name=info.name,
                                        quantization=info.quantization,
@@ -215,6 +216,12 @@ class ModelService:
                                "threads": threads, "gpu_layers": gpu_layers,
                                "ctx": ctx, "priority": priority})
         return result
+
+    def _process_port(self):
+        """DKP OS: процессы движков запускает DKP OS через порт tasks хоста
+        (ACE-P01, контракт 8 1.1); автономный ACE — None."""
+        port = getattr(getattr(self._ctx, "host", None), "tasks", None)
+        return port if hasattr(port, "start_process") else None
 
     def start_colibri(self, model_path: str = "", ram_gb: float = 0.0,
                       vram_mb: int = -1, auto_tier: bool = True,
@@ -236,7 +243,8 @@ class ModelService:
             model_path = self._colibri_default_model()
         server = ColibriServer(launcher, model_path, ram_gb=ram_gb,
                               vram_mb=vram_mb, auto_tier=auto_tier,
-                              gpu=gpu or self._colibri_gpu(), ctx=ctx)
+                              gpu=gpu or self._colibri_gpu(), ctx=ctx,
+                              process_port=self._process_port())
         result = server.start(max_wait_seconds=120.0)
         self._colibri = ColibriProvider(
             server, model_name=os.path.basename(model_path) or "colibri",

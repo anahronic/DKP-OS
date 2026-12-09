@@ -42,7 +42,7 @@ from .events import BUS, EventBus, correlation, current_correlation, new_id
 from .processes import REGISTRY as PROCESSES
 from .processes import ManagedProcess, ProcessRegistry
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "1.1"         # 1.1: служебные процессы модуля через порт tasks (ACE-P01)
 STATES = ("queued", "running", "done", "failed", "cancelled", "budget_exceeded")
 FINAL = frozenset(STATES[2:])
 KEEP_FINISHED = 500
