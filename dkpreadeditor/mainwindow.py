@@ -118,6 +118,9 @@ class MainWindow(QMainWindow):
         self.autosaver.start()
         self.diskwatch.start()
         QTimer.singleShot(0, self.autosaver.restore_orphans)  # черновики после аварийного завершения
+        if getattr(self.core, "restore", None):
+            from .shell import backup_ui
+            QTimer.singleShot(0, lambda: backup_ui.report_restore(self))   # итог восстановления данных из копии
 
     # ================================================================ UI
     def _build_welcome(self):
@@ -478,6 +481,12 @@ class MainWindow(QMainWindow):
                                      run=lambda mw, p: mw.show_modules() is not None)
         self.act_deps = self._act(_t("Зависимости…"), None, cmd="deps.manage", perms={"ui"},
                                   run=lambda mw, p: mw.show_deps() is not None)
+        # S-25 §14, D-086: резервная копия данных DKP OS и восстановление при следующем запуске
+        from .shell import backup_ui
+        self.act_backup = self._act(_t("Резервная копия данных…"), None, cmd="data.backup", perms={"ui"},
+                                    run=lambda mw, p: backup_ui.backup_data(mw) is not None)
+        self.act_restore = self._act(_t("Восстановить данные из копии…"), None, cmd="data.restore", perms={"ui"},
+                                     run=lambda mw, p: backup_ui.restore_data(mw) is not None)
         self._init_modules()
         self._init_deps()
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
@@ -1575,6 +1584,10 @@ class MainWindow(QMainWindow):
         m.addAction(self.act_sandbox)
         m.addAction(self.act_modules)
         m.addAction(self.act_deps)
+        m.addSeparator()
+        m.addAction(self.act_backup)
+        m.addAction(self.act_restore)
+        m.addSeparator()
         m.addAction(_t("Настройки…"), self.open_settings)
 
     def show_secrets(self):

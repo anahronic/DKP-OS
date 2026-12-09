@@ -42,7 +42,7 @@ CONTRACT_MODULES: dict[str, str] = {
 CONTRACTS: dict[str, str] = {
     "commands": "1.2",      # 1.1: correlation_id, submit() и Work; 1.2: guard перед стартом фоновой части
     "events": "1.1",        # 1.1: конверт id / correlation_id / schema, области публикации
-    "storage": "1.0",
+    "storage": "1.1",
     "audit": "1.0",
     "permissions": "1.0",
     "tasks": "1.1",         # 1.1: служебные процессы модуля через порт tasks (start_process; ACE-P01)
@@ -69,7 +69,9 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
                "events:current_correlation", "events:correlation"),
     "storage": ("storage:StorageService.data_dir", "storage:StorageService.scoped",
                 "storage:StorageService.settings", "storage:StorageService.backup_paths",
-                "storage:StorageService.export_backup", "storage:ScopedStorage.data_dir",
+                "storage:StorageService.export_backup", "storage:StorageService.stage_restore",
+                "storage:StorageService.pending_restore", "storage:StorageService.cancel_pending_restore",
+                "storage:StorageService.apply_pending_restore", "storage:ScopedStorage.data_dir",
                 "storage:ScopedStorage.path", "storage:ScopedStorage.write_atomic",
                 "storage:ScopedStorage.settings", "storage:ScopedStorage.register_export",
                 "storage:ScopedStorage.register_eraser"),

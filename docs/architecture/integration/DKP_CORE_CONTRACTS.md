@@ -443,7 +443,7 @@ worktree недоверенного кода хуки отключаются **�
 **Граница.** Где и как подсистемы хранят данные: пространства имён в профиле (Stable и Development
 разделены), миграции, экспорт, удаление, резервное копирование. Не навязывает формат данных подсистемы.
 
-**Состояние DKP-OS:** IMPLEMENTED (v1, 2M) — `core/storage.py` (`StorageService`: `data_dir(namespace)` в профиле контура, `ScopedStorage` для подсистем, настройки-примитивы, экспорт, удаление, `backup_paths`, `export_backup`), атомарная запись `core/safefile.py`; QSettings хоста, черновики восстановления, снимки; `tools/backup.py` — резерв репозитория. Тесты: `tests/contracts/test_ct_storage.py`.
+**Состояние DKP-OS:** IMPLEMENTED (v1, 2M) — `core/storage.py` (`StorageService`: `data_dir(namespace)` в профиле контура, `ScopedStorage` для подсистем, настройки-примитивы, экспорт, удаление, `backup_paths`, `export_backup` с манифестом SHA-256; storage 1.1 — восстановление из копии: `stage_restore`, `pending_restore`, `cancel_pending_restore`, `apply_pending_restore` при запуске, только данные пользователя, CT-STO-005), атомарная запись `core/safefile.py`; QSettings хоста, черновики восстановления, снимки; `tools/backup.py` — резерв репозитория. Тесты: `tests/contracts/test_ct_storage.py`.
 
 ```python
 class StorageServicePort(Protocol):        # версия 1.0

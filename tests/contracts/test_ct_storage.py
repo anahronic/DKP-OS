@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 DKP OS contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Контракт 10 «Storage Service» (A2): CT-STO-001…004."""
+"""Контракт 10 «Storage Service» (A2): CT-STO-001…005."""
 import json
 import os
 import subprocess
@@ -143,3 +143,147 @@ def test_ce_v020_default_location_is_not_used(tmp_path):
     st = StorageService(tmp_path / "data")
     d = Path(st.scoped("ce").data_dir())
     assert d == tmp_path / "data" / "ce" and ".dkp-ce" not in str(d)
+
+
+# ------------------------------------------------------------------ CT-STO-005: восстановление из копии (storage 1.1)
+def _files(root: Path) -> dict:
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def _populate(st: StorageService, tag: str) -> None:
+    for rel, data in {"ce/db.sqlite": f"ce-{tag}", "court/cases/a.json": f"court-{tag}", "recovery/d.txt": f"draft-{tag}",
+                      "modules/state.json": f"grants-{tag}", "signing/trusted_publishers.json": f"trust-{tag}",
+                      "audit/day.jsonl": f"audit-{tag}", "sandbox/s1/f.txt": f"tmp-{tag}"}.items():
+        p = st.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(data, encoding="utf-8")
+
+
+def test_ct_sto_005_backup_restore_roundtrip_only_user_data(tmp_path):
+    from dkpreadeditor.core.storage import BACKUP_MANIFEST
+    st = StorageService(tmp_path / "data")
+    _populate(st, "old")
+    dest = tmp_path / "backup.zip"
+    counts = st.export_backup(dest)
+    assert "sandbox" not in counts and counts["ce"] == 1 and counts["court"] == 1   # временные сеансы не копируются
+    with zipfile.ZipFile(dest) as zf:
+        manifest = json.loads(zf.read(BACKUP_MANIFEST))
+    assert {f["path"] for f in manifest["files"]} >= {"ce/db.sqlite", "modules/state.json", "audit/day.jsonl"}
+    assert all(len(f["sha256"]) == 64 for f in manifest["files"])
+
+    _populate(st, "new")
+    (st.root / "ce" / "extra.txt").write_text("после копии", encoding="utf-8")
+    plan = st.stage_restore(dest)
+    assert plan["namespaces"] == {"ce": 1, "court": 1, "recovery": 1}
+    assert {"audit", "modules", "signing"} <= set(plan["skipped"])          # права, доверие, журнал — не из копии
+    assert st.pending_restore()["namespaces"] == plan["namespaces"]
+    assert (st.root / "ce" / "db.sqlite").read_text(encoding="utf-8") == "ce-new"   # до перезапуска ничего не меняется
+
+    result = StorageService(tmp_path / "data").apply_pending_restore()           # «следующий запуск»
+    assert result["applied"] and result["namespaces"] == ["ce", "court", "recovery"]
+    now = _files(st.root)
+    assert now["ce/db.sqlite"] == b"ce-old" and "ce/extra.txt" not in now
+    assert now["court/cases/a.json"] == b"court-old" and now["recovery/d.txt"] == b"draft-old"
+    assert now["modules/state.json"] == b"grants-new" and now["signing/trusted_publishers.json"] == b"trust-new"
+    assert now["audit/day.jsonl"] == b"audit-new"
+    previous = Path(result["previous"])
+    assert (previous / "ce" / "db.sqlite").read_text(encoding="utf-8") == "ce-new"   # прежние данные сохранены
+    assert (previous / "ce" / "extra.txt").is_file()
+    assert st.pending_restore() is None and st.apply_pending_restore() is None
+    assert "previous" not in st.namespaces() and all(n[0] != "." for n in st.namespaces())
+
+
+def _zip(path: Path, files: dict, *, manifest=None, tweak=None, raw=()):
+    import hashlib
+    entries = [{"path": k, "size": len(v), "sha256": hashlib.sha256(v).hexdigest()} for k, v in files.items()]
+    m = {"format": "dkp-os-data-backup/1", "created_at": "t", "namespaces": {}, "files": entries}
+    if tweak:
+        tweak(m)
+    with zipfile.ZipFile(path, "w") as zf:
+        for k, v in files.items():
+            zf.writestr(k, v)
+        for info, data in raw:
+            zf.writestr(info, data)
+        if manifest is not False:
+            zf.writestr("dkp-os-backup.json", json.dumps(manifest or m))
+    return path
+
+
+def _symlink_entry():
+    info = zipfile.ZipInfo("ce/link")
+    info.external_attr = (0o120777 << 16)
+    return info
+
+
+UNSAFE = {
+    "no_manifest": dict(files={"ce/a": b"1"}, manifest=False),
+    "format": dict(files={"ce/a": b"1"}, tweak=lambda m: m.update(format="other/1")),
+    "traversal": dict(files={"ce/../../evil": b"1"}),
+    "absolute": dict(files={"/etc/evil": b"1"}),
+    "drive": dict(files={"C:/evil": b"1"}),
+    "backslash": dict(files={"ce\\..\\evil": b"1"}),
+    "device": dict(files={"ce/NUL": b"1"}),
+    "device_ext": dict(files={"ce/con.txt": b"1"}),
+    "trailing_dot": dict(files={"ce/a.": b"1"}),
+    "bad_namespace": dict(files={"Ce/a": b"1"}),
+    "undeclared": dict(files={"ce/a": b"1"}, tweak=lambda m: m["files"].pop()),
+    "missing": dict(files={"ce/a": b"1"}, tweak=lambda m: m["files"].append(dict(m["files"][0], path="ce/b"))),
+    "size": dict(files={"ce/a": b"1"}, tweak=lambda m: m["files"][0].update(size=5)),
+    "sha256": dict(files={"ce/a": b"1"}, tweak=lambda m: m["files"][0].update(sha256="0" * 64)),
+    "symlink": dict(files={}, raw=[(_symlink_entry(), b"/etc/passwd")],
+                    tweak=lambda m: m["files"].append({"path": "ce/link", "size": 11, "sha256": "0" * 64})),
+}
+
+
+@pytest.mark.parametrize("case", sorted(UNSAFE))
+def test_ct_sto_005_untrusted_archive_is_rejected_without_traces(tmp_path, case):
+    st = StorageService(tmp_path / "data")
+    _populate(st, "cur")
+    before = _files(st.root)
+    src = _zip(tmp_path / "evil.zip", **UNSAFE[case])
+    with pytest.raises(ContractError):
+        st.stage_restore(src)
+    assert st.pending_restore() is None and not (st.root / ".restore-pending").exists()
+    assert _files(st.root) == before and not (tmp_path / "evil").exists()
+
+
+def test_ct_sto_005_not_a_zip_and_no_space(tmp_path):
+    import types
+    st = StorageService(tmp_path / "data")
+    junk = tmp_path / "junk.zip"
+    junk.write_bytes(b"not a zip")
+    with pytest.raises(ContractError):
+        st.stage_restore(junk)
+    st.scoped("ce").write_atomic("a.txt", b"x" * 1000)
+    dest = tmp_path / "b.zip"
+    st.export_backup(dest)
+    with pytest.raises(ContractError) as err:
+        st.stage_restore(dest, free_space=lambda p: types.SimpleNamespace(free=10))
+    assert err.value.code == "unavailable" and st.pending_restore() is None
+
+
+def test_ct_sto_005_failed_apply_rolls_back_and_keeps_the_prepared_copy(tmp_path, monkeypatch):
+    from dkpreadeditor.core import safefile
+    st = StorageService(tmp_path / "data")
+    _populate(st, "old")
+    dest = tmp_path / "backup.zip"
+    st.export_backup(dest)
+    _populate(st, "new")
+    st.stage_restore(dest)
+    current = {k: v for k, v in _files(st.root).items() if not k.startswith(".")}
+    real, calls = safefile.move_dir, []
+
+    def flaky(src, dst):
+        calls.append(src)
+        if len(calls) == 3:                    # сбой посреди замены (например, файл занят другим процессом)
+            raise PermissionError("занято")
+        real(src, dst)
+    monkeypatch.setattr(safefile, "move_dir", flaky)
+    result = st.apply_pending_restore()
+    assert result["applied"] is False and "занято" in result["error"]
+    assert {k: v for k, v in _files(st.root).items() if not k.startswith(".")} == current   # всё на месте
+    assert st.pending_restore() is not None                                           # копия ждёт
+    assert not [p for p in st.root.iterdir() if p.name.startswith(".before-restore-")]
+    monkeypatch.setattr(safefile, "move_dir", real)
+    assert st.apply_pending_restore()["applied"]
+    assert (st.root / "ce" / "db.sqlite").read_text(encoding="utf-8") == "ce-old"

@@ -154,13 +154,17 @@
    "storage:ScopedStorage.register_export": "(self, exporter: Callable[[], dict]) -> None",
    "storage:ScopedStorage.settings": "(self) -> KeyValueStore",
    "storage:ScopedStorage.write_atomic": "(self, rel: str, data: bytes) -> str",
+   "storage:StorageService.apply_pending_restore": "(self) -> dict | None",
    "storage:StorageService.backup_paths": "(self) -> list[str]",
+   "storage:StorageService.cancel_pending_restore": "(self) -> bool",
    "storage:StorageService.data_dir": "(self, namespace: str) -> str",
    "storage:StorageService.export_backup": "(self, dest) -> dict",
+   "storage:StorageService.pending_restore": "(self) -> dict | None",
    "storage:StorageService.scoped": "(self, namespace: str) -> 'ScopedStorage'",
-   "storage:StorageService.settings": "(self, namespace: str) -> KeyValueStore"
+   "storage:StorageService.settings": "(self, namespace: str) -> KeyValueStore",
+   "storage:StorageService.stage_restore": "(self, src, *, free_space: Callable | None = None) -> dict"
   },
-  "version": "1.0"
+  "version": "1.1"
  },
  "tasks": {
   "signatures": {

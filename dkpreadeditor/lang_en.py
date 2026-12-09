@@ -945,6 +945,16 @@ STRINGS = {
     'Обучение нейросетевых адаптеров DKP-ACE (PyTorch, только процессор)': 'DKP-ACE neural adapter training (PyTorch, CPU only)',
     'Сервер Community Hub DKP-CE': 'DKP-CE Community Hub server',
     'Разработка и тесты DKP OS': 'DKP OS development and tests',
+    'Резервная копия данных…': 'Data backup…',
+    'Восстановить данные из копии…': 'Restore data from backup…',
+    'Резервная копия данных DKP OS': 'DKP OS data backup',
+    'Восстановить данные DKP OS из копии': 'Restore DKP OS data from a backup',
+    'Восстановление данных DKP OS из копии': 'Restoring DKP OS data from a backup',
+    'Секреты (ключи и токены) в копию не входят: они хранятся только в системном хранилище этого компьютера. Зашифрованные материалы дел DKP Court открываются только с ключом из хранилища секретов.': "Secrets (keys and tokens) are not included in the backup: they are kept only in this computer's system store. Encrypted DKP Court case materials open only with the key from the secret store.",
+    'Данные подсистем (DKP-CE, DKP-ACE, DKP Court и других) и черновики будут заменены данными копии при следующем запуске DKP OS. Текущие данные не удаляются: они сохранятся в папке «.before-restore-…» в каталоге данных. Права подсистем, доверенные издатели, рабочие области агентов и журнал аудита из копии не берутся. Продолжить?': "Subsystem data (DKP-CE, DKP-ACE, DKP Court and others) and drafts will be replaced with the backup's data the next time DKP OS starts. Current data is not deleted: it is kept in the “.before-restore-…” folder in the data directory. Subsystem permissions, trusted publishers, agent workspaces and the audit log are not taken from the backup. Continue?",
+    'Восстановление из копии уже подготовлено и будет применено при следующем запуске DKP OS. Отменить его?': 'A restore from a backup is already prepared and will be applied the next time DKP OS starts. Cancel it?',
+    'Подготовленное восстановление отменено.': 'The prepared restore has been cancelled.',
+    'Файл уже существует. Выберите другое имя: копия не перезаписывает существующие файлы.': 'The file already exists. Choose another name: a backup never overwrites existing files.',
 }
 
 CODE_STUDIO = {  # Code Studio (Phase 2)
@@ -1503,4 +1513,11 @@ TEMPLATES = {
     '{0}. Двойной щелчок — параметры страницы': '{0}. Double-click for page setup',
     '{0}: {1} см': '{0}: {1} cm',
     '{0} ({1} × {2} мм)': '{0} ({1} × {2} mm)',
+    'Резервная копия данных создана: {0}\nФайлов: {1}.': 'Data backup created: {0}\nFiles: {1}.',
+    'Резервная копия не создана: {0}': 'Backup not created: {0}',
+    'На время копирования будут остановлены подсистемы: {0}. После копирования они запустятся снова. Продолжить?': 'These subsystems will be stopped while the backup is made: {0}. They will start again afterwards. Continue?',
+    'Восстановление подготовлено: {0}. Перезапустите DKP OS — данные будут восстановлены при запуске.': 'Restore prepared: {0}. Restart DKP OS — the data will be restored at startup.',
+    'Копия не принята: {0}': 'Backup rejected: {0}',
+    'Данные восстановлены из резервной копии: {0}. Прежние данные сохранены: {1}': 'Data restored from the backup: {0}. Previous data kept in: {1}',
+    'Восстановление данных из копии не выполнено: {0}. Копия ждёт следующего запуска; отменить — Инструменты → «Восстановить данные из копии…».': 'Restoring data from the backup failed: {0}. The backup waits for the next start; to cancel — Tools → “Restore data from backup…”.',
 }

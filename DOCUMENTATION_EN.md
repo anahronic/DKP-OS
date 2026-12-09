@@ -813,6 +813,11 @@ copy work the same way.
 
 On first start, data of the previous version (PDF Studio) is migrated automatically.
 
+**Data backup.** Tools → “Data backup…” saves subsystem data (DKP Court cases, DKP-CE contributions, DKP-ACE
+memory) and drafts into one ZIP. “Restore data from backup…” checks the archive and restores the data at the
+next start; the previous data stays in the `.before-restore-…` folder of the data directory. Keys and tokens
+are not included: they are kept in this computer's system store.
+
 ---
 
 ## 20. Limitations and tips

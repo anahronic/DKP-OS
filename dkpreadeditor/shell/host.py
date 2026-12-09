@@ -84,6 +84,7 @@ class CoreServices:
     secrets: SecretStore
     sandbox: SandboxManager
     trust: TrustStore | None = None
+    restore: dict | None = None      # итог восстановления данных из копии при этом запуске
 
 
 _SERVICES: CoreServices | None = None
@@ -95,7 +96,20 @@ def init_core_services() -> CoreServices:
     if _SERVICES is not None and _SERVICES.root == root:
         return _SERVICES
     storage = StorageService(root)
+    # восстановление данных из копии (storage 1.1): до того, как службы и подсистемы откроют свои файлы
+    restore = None
+    try:
+        restore = storage.apply_pending_restore()
+    except Exception as e:
+        log.exception("Восстановление данных из резервной копии")
+        restore = {"applied": False, "namespaces": [], "error": f"{type(e).__name__}: {e}"}
     audit = AuditService(storage.data_dir("audit"))
+    if restore is not None:
+        try:
+            audit.record("host:dkp-os", "data.restore", "storage", "done" if restore.get("applied") else "failed",
+                         namespaces=list(restore.get("namespaces", [])), error=restore.get("error", ""))
+        except Exception:
+            pass
     workspaces = WorkspaceManager(storage.data_dir("workspaces"))
     secrets = SecretStore(storage.data_dir("secrets"), audit=audit)   # только системное хранилище ОС
     MANAGER.audit, MANAGER.workspaces = audit, workspaces
@@ -128,7 +142,7 @@ def init_core_services() -> CoreServices:
     # доверенные издатели пакетов (D-083): список ведёт только пользователь, подсистемы его читают
     trust = TrustStore(Path(storage.data_dir("signing")) / "trusted_publishers.json", audit=audit)
     REGISTRY.services.update(signing=trust)
-    _SERVICES = CoreServices(root, storage, audit, workspaces, recovered, secrets, sandbox, trust)
+    _SERVICES = CoreServices(root, storage, audit, workspaces, recovered, secrets, sandbox, trust, restore)
     return _SERVICES
 
 

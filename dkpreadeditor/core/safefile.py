@@ -163,6 +163,19 @@ def is_link(path) -> bool:
     return bool(isjunction and isjunction(p))
 
 
+def move_dir(src, dst) -> None:
+    """Переместить каталог в пределах одного тома одним переименованием (восстановление данных из копии).
+
+    ``src`` — каталог, не ссылка; ``dst`` не существует (ничего не перезаписывается). При ошибке ОС ничего
+    не меняется — вызывающий откатывает уже выполненные перемещения."""
+    s, d = os.fspath(src), os.fspath(dst)
+    if is_link(s) or not os.path.isdir(s):
+        raise NotADirectoryError(s)
+    if os.path.lexists(d):
+        raise FileExistsError(d)
+    os.rename(s, d)
+
+
 def remove_links_inside(root) -> int:
     """Удалить все символические ссылки и точки соединения внутри ``root``, **не заходя по ним**.
 

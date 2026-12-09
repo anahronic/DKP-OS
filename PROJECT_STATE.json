@@ -1650,12 +1650,14 @@
       "components": [
         "dkpreadeditor/core/storage.py"
       ],
-      "commits": [],
+      "commits": [
+        "d6ed764d458a641cfeca1e052f5d4f01700d3f8b"
+      ],
       "tests": [
         "tests/contracts/test_ct_storage.py::test_every_core_namespace_is_reserved_for_the_host",
         "tests/contracts/test_ct_host.py::test_bad_manifests_are_rejected"
       ],
-      "verification": "Level 1: verify.py full before publication; CI Windows+Linux",
+      "verification": "Level 1: verify.py full on d6ed764 passed (1591 passed, 9 skipped PLATFORM); published; CI Windows+Linux",
       "limitations": []
     }
   ],

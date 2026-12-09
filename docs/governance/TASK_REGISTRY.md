@@ -736,7 +736,7 @@
 * **Зависимости:** `DKP-DEV-002`
 * **Критерии приёмки:** Manifests claiming a core namespace are rejected; Static test: every data_dir literal of the core is reserved; Host namespaces cannot be erased through StorageService.erase
 * **Компоненты:** `dkpreadeditor/core/storage.py`
-* **Коммиты:** —
+* **Коммиты:** `d6ed764d458a641cfeca1e052f5d4f01700d3f8b`
 * **Тесты:** `tests/contracts/test_ct_storage.py::test_every_core_namespace_is_reserved_for_the_host`, `tests/contracts/test_ct_host.py::test_bad_manifests_are_rejected`
-* **Результаты проверки:** Level 1: verify.py full before publication; CI Windows+Linux
+* **Результаты проверки:** Level 1: verify.py full on d6ed764 passed (1591 passed, 9 skipped PLATFORM); published; CI Windows+Linux
 * **Известные ограничения:** —
