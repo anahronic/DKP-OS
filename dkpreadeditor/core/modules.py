@@ -7,10 +7,11 @@
 * **Проверка**: схема манифеста, совместимость версий API (CT-PLG-001), конфликт идентификаторов.
 * **Включение — только решением пользователя** с показом запрошенных прав (CT-PLG-004); одобренные права
   становятся правами модуля при сборке ``HostServices``.
-* **Активация**: встроенный модуль — в процессе DKP OS, только через выданный ``HostServices``;
-  **внешний модуль в процесс ядра не загружается никогда** (только отдельный процесс в песочнице; хост
-  отдельного процесса — KL-042, пока отказ с причиной). Исключение при активации переводит модуль в
-  ``failed`` с диагностикой и не мешает DKP OS (CT-PLG-002).
+* **Активация**: встроенный модуль ``in-process-ui`` — в процессе DKP OS, только через выданный
+  ``HostServices``; модуль ``out-of-process`` (встроенный или внешний) — отдельный процесс в песочнице
+  isolated через ``process_host`` (``module_host``), его код в процесс DKP OS не загружается.
+  **Внешний модуль в процесс ядра не загружается никогда.** Исключение при активации или падение процесса
+  модуля переводит модуль в ``failed`` с диагностикой и не мешает DKP OS (CT-PLG-002).
 * **Отключение** снимает команды, подписки, задачи, права (CT-PLG-003); **удаление** — только внешних
   модулей; данные модуля удаляются только по явному решению.
 * Каждое действие — в журнал аудита.
@@ -37,6 +38,7 @@ from .api import API, ApiInfo, ContractError
 from .plugins import check_manifest, compatible, load_manifest
 
 BUNDLED, EXTERNAL = "bundled", "external"
+IN_PROCESS, OUT_OF_PROCESS = "in-process-ui", "out-of-process"
 MANIFEST = "dkp-plugin.json"
 MAX_FAILURES = 3
 MAX_PACKAGE = 200 * 1024 * 1024
@@ -57,6 +59,7 @@ class ModuleInfo:
     error: str = ""
     failures: int = 0
     activated_at: float | None = None
+    host_panel: bool = False            # у модуля out-of-process есть панель DKP OS (host_panels)
 
     def describe(self) -> dict:
         m = self.manifest
@@ -65,18 +68,22 @@ class ModuleInfo:
                 "path": self.path, "isolation": m.get("isolation", ""), "permissions": list(m.get("permissions", [])),
                 "granted": list(self.granted), "enabled": self.enabled, "state": self.state,
                 "compatible": self.compatible, "problems": list(self.problems), "reasons": list(self.reasons),
-                "error": self.error, "failures": self.failures, "widget": bool(m.get("entry_widget"))}
+                "error": self.error, "failures": self.failures,
+                "widget": self.host_panel or bool(m.get("entry_widget") and m.get("isolation") == "in-process-ui")}
 
 
 class ModuleManager:
     def __init__(self, data_dir, *, bundled_root=None, services_factory: Callable | None = None, audit=None,
-                 api: ApiInfo | None = None):
+                 api: ApiInfo | None = None, process_host=None, host_panels: dict | None = None):
         self.dir = Path(data_dir)
         self.installed = self.dir / "installed"
         self.bundled_root = Path(bundled_root) if bundled_root else None
         self.services_factory = services_factory
         self.audit = audit
         self.api = api or API
+        self.process_host = process_host               # module_host.ProcessModuleHost — модули out-of-process
+        # панели DKP OS для модулей out-of-process: id -> fn(services, parent); код модуля в них не загружается
+        self.host_panels = dict(host_panels or {})
         self._lock = threading.RLock()
         self._modules: dict[str, ModuleInfo] = {}
         self._handles: dict[str, tuple] = {}         # id -> (PluginHandle, handle модуля)
@@ -138,6 +145,7 @@ class ModuleManager:
         if not info.problems:
             info.compatible, info.reasons = compatible(info.manifest, self.api)
         info.state = "verified" if not info.problems and info.compatible else "discovered"
+        info.host_panel = info.manifest.get("isolation") == OUT_OF_PROCESS and info.id in self.host_panels
         return info
 
     def discover(self) -> list[dict]:
@@ -230,18 +238,27 @@ class ModuleManager:
                 raise ContractError("permission_denied", "модуль не включён пользователем")
             if m.problems or not m.compatible:
                 raise ContractError("unsupported_contract", "модуль не прошёл проверку")
-            if m.trust != BUNDLED:
-                raise ContractError("unavailable", "внешний модуль в процесс DKP OS не загружается; запуск в "
-                                                   "отдельном процессе песочницы ещё не реализован (KL-042)")
-            if m.manifest.get("isolation") != "in-process-ui":
-                raise ContractError("unavailable", "изоляция модуля «отдельный процесс» ещё не реализована (KL-042)")
+            isolation = m.manifest.get("isolation")
+            if isolation == OUT_OF_PROCESS:
+                if self.process_host is None:
+                    raise ContractError("unavailable", "модуль «out-of-process» в процесс DKP OS не загружается, а "
+                                                       "хост модулей в отдельном процессе не подключён")
+            elif m.trust != BUNDLED:
+                raise ContractError("unavailable", "внешний модуль в процесс DKP OS не загружается — только "
+                                                   "изоляция «out-of-process» (отдельный процесс в песочнице)")
+            elif isolation != IN_PROCESS:
+                raise ContractError("unavailable", f"неизвестная изоляция модуля: {isolation!r}")
             if self.services_factory is None:
                 raise ContractError("unavailable", "службы хоста не подключены")
             plugin = None
             try:
                 plugin = self.services_factory(m.manifest, list(m.granted), m)
-                fn = self._entry(m, m.manifest["entry"])
-                handle = fn(plugin.services)
+                if isolation == OUT_OF_PROCESS:
+                    handle = self.process_host.start(
+                        m, plugin, on_exit=lambda status, why, mid=mid: self._process_exited(mid, status, why))
+                else:
+                    fn = self._entry(m, m.manifest["entry"])
+                    handle = fn(plugin.services)
             except Exception as e:      # noqa: BLE001 — сбой модуля не роняет DKP OS (CT-PLG-002)
                 if plugin is not None:
                     try:
@@ -262,7 +279,28 @@ class ModuleManager:
         self._notify()
         return m.describe()
 
+    def _process_exited(self, mid: str, status: str, reason: str):
+        """Процесс модуля завершился не по решению DKP OS: снять команды и права, модуль — ``failed``."""
+        with self._lock:
+            item = self._handles.pop(mid, None)
+            m = self._modules.get(mid)
+            if item is not None:
+                try:
+                    item[0].deactivate()
+                except Exception:
+                    pass
+            if m is not None and item is not None:
+                m.failures += 1
+                m.error = redaction.scrub(f"процесс модуля завершился: {status}\n{reason}")[:4000]
+                m.state = "failed"
+                self._save()
+        if item is not None:
+            self._audit("module.crash", mid, "failed", status=status, reason=str(reason)[:300])
+            self._notify()
+
     def _entry(self, m: ModuleInfo, spec: str):
+        if m.manifest.get("isolation") != IN_PROCESS or m.trust != BUNDLED:
+            raise ContractError("permission_denied", "код этого модуля в процесс DKP OS не загружается")
         modname, _, func = spec.partition(":")
         path = str(Path(m.path))
         if path not in sys.path:
@@ -273,8 +311,12 @@ class ModuleManager:
     def widget_factory(self, mid: str):
         """Фабрика виджета модуля (``entry_widget``) или None. Вызывает оболочка: ``fn(services, parent)``."""
         m = self.get(mid)
+        if mid not in self._handles:
+            return None
+        if m.manifest.get("isolation") == OUT_OF_PROCESS:
+            return self.host_panels.get(mid)          # панель DKP OS (команды модуля), не код модуля
         spec = m.manifest.get("entry_widget")
-        if not spec or mid not in self._handles:
+        if not spec or m.manifest.get("isolation") != IN_PROCESS:
             return None
         return self._entry(m, spec)
 
@@ -341,6 +383,8 @@ class ModuleManager:
             d["services"] = sorted(k for k in ("commands", "events", "storage", "permissions", "audit", "tasks",
                                                "workspaces", "git", "identity", "sandbox", "ui")
                                    if getattr(s, k, None) is not None)
+            if hasattr(item[1], "diagnostics"):
+                d["process"] = item[1].diagnostics()
         return d
 
     # ------------------------------------------------------------------ установка и удаление (внешние модули)

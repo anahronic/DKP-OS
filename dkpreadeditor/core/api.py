@@ -50,7 +50,7 @@ CONTRACTS: dict[str, str] = {
     "plugins": "1.0",
     "host": "1.3",          # 1.1: порт identity (секреты), параметр secrets; 1.2: порт sandbox; 1.3: порт ui
     "identity": "1.2",      # только секреты (2I); 1.1: подробный итог delete/revoke (QA-002-002); 1.2: состояние unknown (QA-002-002-R1)
-    "sandbox": "1.0",      # 2N: Sandbox Manager (S-25 §5)
+    "sandbox": "1.1",      # 2N: Sandbox Manager (S-25 §5); 1.1: длительные сеансы start_service, Profile.writable
     "ui": "1.0",           # контракт 15 (минимум): панели модуля, язык хоста
     "api": "1.0",
 }
@@ -95,7 +95,11 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
                 "sandbox:SandboxManager.capabilities", "sandbox:SandboxManager.levels", "sandbox:SandboxManager.plan",
                 "sandbox:SandboxManager.run", "sandbox:SandboxManager.active", "sandbox:SandboxManager.history",
                 "sandbox:SandboxManager.stop", "sandbox:SandboxManager.stop_all", "sandbox:SandboxManager.recover",
-                "sandbox:ScopedSandbox.levels", "sandbox:ScopedSandbox.plan", "sandbox:ScopedSandbox.run"),
+                "sandbox:ScopedSandbox.levels", "sandbox:ScopedSandbox.plan", "sandbox:ScopedSandbox.run",
+                "sandbox:SandboxManager.start_service", "sandbox_service:ServiceSession.call",
+                "sandbox_service:ServiceSession.notify", "sandbox_service:ServiceSession.stop",
+                "sandbox_service:ServiceSession.wait", "sandbox_service:ServiceSession.describe",
+                "sandbox_service:ServiceSession.stderr_tail"),
     "ui": ("dkpreadeditor.shell.modules_ui:ScopedUi.add_dock", "dkpreadeditor.shell.modules_ui:ScopedUi.locale"),
     "api": ("api:ApiInfo.supports", "api:ContractError"),
 }

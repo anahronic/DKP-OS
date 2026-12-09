@@ -342,16 +342,26 @@ def label_low(path: str) -> bool:
 
 
 # ---------------------------------------------------------------------- запуск процесса
-class WinSandboxProcess:
-    """Процесс, запущенный ``spawn``: ожидание, завершение дерева (объект задания), вывод с ограничением."""
+STDERR_TAIL = 65536     # длительный сеанс (канал): хранится только хвост stderr
 
-    def __init__(self, h_process, pid: int, job, out_handle, err_handle, output_limit: int):
+
+class WinSandboxProcess:
+    """Процесс, запущенный ``spawn``: ожидание, завершение дерева (объект задания), вывод с ограничением.
+    С ``channel`` (длительный сеанс): stdout целиком уходит в ``channel.feed`` (пустой кусок — конец потока),
+    от stderr хранится хвост, ``write``/``close_stdin`` — запись в stdin процесса."""
+
+    def __init__(self, h_process, pid: int, job, out_handle, err_handle, output_limit: int, in_handle=None,
+                 channel=None):
         import msvcrt
         self.h_process, self.pid, self.job = h_process, pid, job
         self.own_job = True          # False — объект задания закрывает общий реестр процессов
         self.output_limit = output_limit
         self.out, self.err = bytearray(), bytearray()
         self.truncated = False
+        self.channel = channel
+        self.stdin = None
+        if in_handle is not None:
+            self.stdin = os.fdopen(msvcrt.open_osfhandle(in_handle, 0), "wb", buffering=0)
         self._lock = threading.Lock()
         self._threads = []
         for handle, buf in ((out_handle, self.out), (err_handle, self.err)):
@@ -361,19 +371,45 @@ class WinSandboxProcess:
             self._threads.append(t)
 
     def _pump(self, fd, buf):
-        with os.fdopen(fd, "rb", buffering=0) as f:
-            while True:
-                chunk = f.read(65536)
-                if not chunk:
-                    return
-                with self._lock:
-                    room = self.output_limit - len(self.out) - len(self.err)
-                    if room <= 0:
-                        self.truncated = True
-                        continue           # дочитываем, чтобы процесс не завис на записи; лишнее не храним
-                    if len(chunk) > room:
-                        self.truncated = True
-                    buf.extend(chunk[:room])
+        sink = self.channel.feed if self.channel is not None and buf is self.out else None
+        try:
+            with os.fdopen(fd, "rb", buffering=0) as f:
+                while True:
+                    chunk = f.read(65536)
+                    if not chunk:
+                        return
+                    if sink is not None:
+                        sink(chunk)
+                    elif self.channel is not None:
+                        with self._lock:
+                            buf.extend(chunk)
+                            del buf[:-STDERR_TAIL]
+                    else:
+                        with self._lock:
+                            room = self.output_limit - len(self.out) - len(self.err)
+                            if room <= 0:
+                                self.truncated = True
+                                continue   # дочитываем, чтобы процесс не завис на записи; лишнее не храним
+                            if len(chunk) > room:
+                                self.truncated = True
+                            buf.extend(chunk[:room])
+        except (OSError, ValueError):
+            return
+        finally:
+            if sink is not None:
+                sink(b"")
+
+    def write(self, data: bytes):
+        if self.stdin is None:
+            raise OSError("у процесса нет канала ввода")
+        self.stdin.write(data)
+
+    def close_stdin(self):
+        if self.stdin is not None:
+            try:
+                self.stdin.close()
+            except OSError:
+                pass
 
     def poll(self):
         a = _api()
@@ -401,6 +437,7 @@ class WinSandboxProcess:
 
     def close(self):
         a = _api()
+        self.close_stdin()
         if self.h_process:
             a["k32"].CloseHandle(self.h_process)
             self.h_process = None
@@ -417,11 +454,11 @@ def _env_block(env: dict):
 
 
 def spawn(argv: list[str], *, cwd: str, env: dict, container: AppContainer | None, memory_mb=None, cpu_share=None,
-          processes=None, output_limit: int = 4_000_000, token=None) -> WinSandboxProcess:
+          processes=None, output_limit: int = 4_000_000, token=None, channel=None) -> WinSandboxProcess:
     """Запустить ``argv`` в AppContainer ``container`` (``None`` — без него) или под первичным токеном ``token``
     (ограниченный токен restricted-process) с чистым окружением ``env``, в объекте задания с пределами.
     Процесс создаётся приостановленным, помещается в задание и только потом продолжается — все потомки
-    тоже в задании."""
+    тоже в задании. ``channel`` — длительный сеанс: stdin — канал от DKP OS, stdout — в ``channel.feed``."""
     a = _api()
     ctypes, wt, k32 = a["ctypes"], a["wt"], a["k32"]
     job = P.win_job_create(memory_mb, cpu_share, processes=processes, ui_restrict=True)
@@ -429,6 +466,7 @@ def spawn(argv: list[str], *, cwd: str, env: dict, container: AppContainer | Non
         raise OSError("не удалось создать объект задания")
     sa = a["SECURITY_ATTRIBUTES"](ctypes.sizeof(a["SECURITY_ATTRIBUTES"]), None, True)
     out_r, out_w, err_r, err_w = wt.HANDLE(), wt.HANDLE(), wt.HANDLE(), wt.HANDLE()
+    in_r, in_w = wt.HANDLE(), wt.HANDLE()
     handles_to_close = []
     try:
         for r, w in ((out_r, out_w), (err_r, err_w)):
@@ -436,7 +474,13 @@ def spawn(argv: list[str], *, cwd: str, env: dict, container: AppContainer | Non
                 raise ctypes.WinError(ctypes.get_last_error())
             k32.SetHandleInformation(r, 1, 0)        # чтение остаётся у DKP OS, не наследуется
             handles_to_close.append(w)
-        nul = k32.CreateFileW("NUL", 0x80000000, 3, ctypes.byref(sa), 3, 0, None)
+        if channel is not None:
+            if not k32.CreatePipe(ctypes.byref(in_r), ctypes.byref(in_w), ctypes.byref(sa), 0):
+                raise ctypes.WinError(ctypes.get_last_error())
+            k32.SetHandleInformation(in_w, 1, 0)     # запись остаётся у DKP OS
+            nul = in_r
+        else:
+            nul = k32.CreateFileW("NUL", 0x80000000, 3, ctypes.byref(sa), 3, 0, None)
         handles_to_close.append(nul)
         n_attr = 2 if container is not None else 1
         size = ctypes.c_size_t()
@@ -494,7 +538,7 @@ def spawn(argv: list[str], *, cwd: str, env: dict, container: AppContainer | Non
         k32.ResumeThread(pi.hThread)
         k32.CloseHandle(pi.hThread)
     except Exception:
-        for h in (out_r, err_r):
+        for h in (out_r, err_r, in_w):
             if h:
                 k32.CloseHandle(h)
         P.win_close_handle(job)
@@ -503,7 +547,8 @@ def spawn(argv: list[str], *, cwd: str, env: dict, container: AppContainer | Non
         for h in handles_to_close:
             if h:
                 k32.CloseHandle(h)
-    proc = WinSandboxProcess(pi.hProcess, int(pi.dwProcessId), job, out_r.value, err_r.value, output_limit)
+    proc = WinSandboxProcess(pi.hProcess, int(pi.dwProcessId), job, out_r.value, err_r.value, output_limit,
+                             in_handle=in_w.value if channel is not None else None, channel=channel)
     return proc
 
 

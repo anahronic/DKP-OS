@@ -104,7 +104,7 @@
   "signatures": {
    "sandbox:Capability": "(backend: str, level: str, platform: str, available: bool, reason: str, guarantees: tuple, notes: dict)",
    "sandbox:Limits": "(wall_seconds: float, memory_mb: int | None, cpu_share: float | None, processes: int | None, output_bytes: int, disk_mb: int | None, network: bool, gpu: bool)",
-   "sandbox:Profile": "(name: str, level: str, limits: Limits, runtime: tuple, read_only: tuple, inputs: tuple, env: tuple, required: tuple, allow_stronger: bool)",
+   "sandbox:Profile": "(name: str, level: str, limits: Limits, runtime: tuple, read_only: tuple, inputs: tuple, writable: tuple, env: tuple, required: tuple, allow_stronger: bool)",
    "sandbox:SandboxManager.active": "(self) -> list[dict]",
    "sandbox:SandboxManager.capabilities": "(self, refresh: bool = False) -> list[Capability]",
    "sandbox:SandboxManager.history": "(self) -> list[dict]",
@@ -112,14 +112,21 @@
    "sandbox:SandboxManager.plan": "(self, profile: Profile) -> Plan",
    "sandbox:SandboxManager.recover": "(self) -> list[str]",
    "sandbox:SandboxManager.run": "(self, profile: Profile, argv: list, *, owner: str, title: str = '', token = None, ai: bool = False, outputs: tuple = [], output_dest = None, keep: bool = False) -> SandboxResult",
+   "sandbox:SandboxManager.start_service": "(self, profile: Profile, argv: list, *, owner: str, title: str = '', ai: bool = False, on_event = None, on_request = None, on_exit = None, max_frame: int | None = None)",
    "sandbox:SandboxManager.stop": "(self, session_id: str) -> bool",
    "sandbox:SandboxManager.stop_all": "(self, reason: str = '', ai_only: bool = False) -> list[str]",
    "sandbox:SandboxResult": "(session: str, status: str, level: str, backend: str, exit_code: int | None, stdout: str, stderr: str, truncated: bool, seconds: float, reason: str, requested: dict, enforced: dict, guarantees: tuple, imported: list)",
    "sandbox:ScopedSandbox.levels": "(self) -> dict",
    "sandbox:ScopedSandbox.plan": "(self, profile: Profile) -> Plan",
-   "sandbox:ScopedSandbox.run": "(self, profile: Profile, argv: list, *, title: str = '', token = None, outputs: tuple = [], output_dest = None) -> SandboxResult"
+   "sandbox:ScopedSandbox.run": "(self, profile: Profile, argv: list, *, title: str = '', token = None, outputs: tuple = [], output_dest = None) -> SandboxResult",
+   "sandbox_service:ServiceSession.call": "(self, method: str, params: dict | None = None, timeout: float = 60.0, token = None) -> Any",
+   "sandbox_service:ServiceSession.describe": "(self) -> dict",
+   "sandbox_service:ServiceSession.notify": "(self, method: str, params: dict | None = None)",
+   "sandbox_service:ServiceSession.stderr_tail": "(self, limit: int = 8000) -> str",
+   "sandbox_service:ServiceSession.stop": "(self, grace: float = 3.0, reason: str = '') -> str",
+   "sandbox_service:ServiceSession.wait": "(self, timeout: float | None = None) -> str | None"
   },
-  "version": "1.0"
+  "version": "1.1"
  },
  "storage": {
   "signatures": {

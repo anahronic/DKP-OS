@@ -1,0 +1,36 @@
+{
+  "id": "dkp-court",
+  "name": "DKP Court",
+  "version": "0.2.0+dkp1",
+  "license": "MIT AND AGPL-3.0-or-later",
+  "description": "Правовой анализ и моделирование судебного процесса (Израиль, мелкие иски): корпус из официальных источников, проверка ссылок на нормы, дела, моделирование, мировое соглашение. Исходная реализация Z.ai (MIT), интеграция — DKP OS (AGPL). Работает только в отдельном процессе песочницы isolated, без сети; правовые данные DKP OS загружает с одобренных официальных адресов.",
+  "requires": {
+    "python": ">=3.12",
+    "dkp_api": {
+      "commands": ">=1.0,<2",
+      "events": ">=1.1,<2",
+      "storage": ">=1.0,<2"
+    }
+  },
+  "optional": {
+    "audit": ">=1.0,<2"
+  },
+  "entry": "dkp_court.dkp_os_worker:entry",
+  "namespaces": {
+    "commands": "court",
+    "events": "court",
+    "data": "court"
+  },
+  "permissions": [
+    "net.connect:knesset.gov.il",
+    "net.connect:codeload.github.com"
+  ],
+  "isolation": "out-of-process",
+  "default_enabled": false,
+  "dependencies": {
+    "required": [
+      "core"
+    ],
+    "optional": []
+  }
+}

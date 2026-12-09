@@ -47,7 +47,7 @@ from . import platform as P
 from . import redaction, safefile
 from .api import ContractError
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "1.1"
 
 TRUSTED, RESTRICTED, ISOLATED, VM = "trusted-native", "restricted-process", "isolated", "vm"
 LEVELS = (TRUSTED, RESTRICTED, ISOLATED, VM)
@@ -134,13 +134,16 @@ class Profile:
     обязательные гарантии (например, ``memory``, ``processes``); ``runtime`` — каталоги среды исполнения
     (интерпретатор, инструменты), видимые только на чтение; ``read_only`` — другие каталоги хоста на
     чтение — только по явному разрешению вызывающего; ``inputs`` — пары (файл или каталог хоста, путь в
-    рабочей области), копируются до запуска; ``env`` — явные переменные (без токенов и секретов)."""
+    рабочей области), копируются до запуска; ``env`` — явные переменные (без токенов и секретов);
+    ``writable`` — постоянные каталоги хоста на запись (данные модуля в отдельном процессе) — только по явному
+    решению хоста, право снимается при уборке сеанса."""
     name: str
     level: str = ISOLATED
     limits: Limits = field(default_factory=Limits)
     runtime: tuple = ()
     read_only: tuple = ()
     inputs: tuple = ()
+    writable: tuple = ()
     env: tuple = ()
     required: tuple = ()
     allow_stronger: bool = False
@@ -252,6 +255,20 @@ class SandboxResult:
         return self.status == "finished" and self.exit_code == 0
 
 
+@dataclass
+class _Live:
+    """Запущенный (или не запустившийся) сеанс между ``_open`` и ``_close``."""
+    session: Session
+    plan: Plan
+    profile: Profile
+    dirs: dict
+    cancel: threading.Event
+    proc: object = None
+    entry: object = None
+    status: str = ""
+    reason: str = ""
+
+
 # ---------------------------------------------------------------------- бэкенды
 class Backend:
     """Бэкенд одного уровня. ``discover`` — честная проверка на этой машине; ``prepare``/``launch``/
@@ -278,15 +295,21 @@ class Backend:
         return []
 
 
-class PipeProcess:
-    """Процесс ``ManagedProcess`` с ограниченным чтением вывода (общий для бэкендов на ``subprocess``)."""
+STDERR_TAIL = 65536     # длительный сеанс (канал): хранится только хвост stderr
 
-    def __init__(self, managed, output_limit: int):
+
+class PipeProcess:
+    """Процесс ``ManagedProcess`` с ограниченным чтением вывода (общий для бэкендов на ``subprocess``).
+    С ``channel`` (длительный сеанс): stdout целиком уходит в ``channel.feed`` (пустой кусок — конец потока),
+    от stderr хранится хвост, ``write``/``close_stdin`` — запись в stdin процесса."""
+
+    def __init__(self, managed, output_limit: int, channel=None):
         self.managed = managed
         self.pid = managed.pid
         self.output_limit = output_limit
         self.out, self.err = bytearray(), bytearray()
         self.truncated = False
+        self.channel = channel
         self._lock = threading.Lock()
         self._threads = []
         for stream, buf in ((managed.popen.stdout, self.out), (managed.popen.stderr, self.err)):
@@ -295,12 +318,20 @@ class PipeProcess:
             self._threads.append(t)
 
     def _pump(self, stream, buf):
+        sink = self.channel.feed if self.channel is not None and buf is self.out else None
         try:
             while True:
                 chunk = stream.read1(65536) if hasattr(stream, "read1") else stream.read(65536)
                 if not chunk:
                     return
+                if sink is not None:
+                    sink(chunk)
+                    continue
                 with self._lock:
+                    if self.channel is not None:
+                        buf.extend(chunk)
+                        del buf[:-STDERR_TAIL]
+                        continue
                     room = self.output_limit - len(self.out) - len(self.err)
                     if room <= 0:
                         self.truncated = True
@@ -310,6 +341,24 @@ class PipeProcess:
                     buf.extend(chunk[:room])
         except (OSError, ValueError):
             return
+        finally:
+            if sink is not None:
+                sink(b"")
+
+    def write(self, data: bytes):
+        stdin = self.managed.popen.stdin
+        if stdin is None:
+            raise OSError("у процесса нет канала ввода")
+        stdin.write(data)
+        stdin.flush()
+
+    def close_stdin(self):
+        stdin = self.managed.popen.stdin
+        if stdin is not None:
+            try:
+                stdin.close()
+            except (OSError, ValueError):
+                pass
 
     def poll(self):
         return self.managed.popen.poll()
@@ -325,12 +374,18 @@ class PipeProcess:
             t.join(timeout)
 
     def close(self):
+        self.close_stdin()
         for s in (self.managed.popen.stdout, self.managed.popen.stderr):
             try:
                 s.close()
             except Exception:
                 pass
         self.managed.close()
+
+
+def _stdin(channel):
+    """stdin запуска: канал длительного сеанса или пустой ввод."""
+    return subprocess.PIPE if channel is not None else subprocess.DEVNULL
 
 
 class TrustedNativeBackend(Backend):
@@ -354,11 +409,12 @@ class TrustedNativeBackend(Backend):
         from .tasks import Budget
         lim = profile.limits
         budget = Budget(memory_mb=lim.memory_mb, cpu_share=lim.cpu_share)
-        managed = ManagedProcess.start(argv, cwd=dirs["work"], env=env, stdin=subprocess.DEVNULL,
+        channel = dirs.get("_channel")
+        managed = ManagedProcess.start(argv, cwd=dirs["work"], env=env, stdin=_stdin(channel),
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, budget=budget,
                                        owner=session.owner, title=f"sandbox {session.id}", ai=session.ai,
                                        processes=lim.processes, registry=dirs.get("_registry"))
-        return PipeProcess(managed, lim.output_bytes)
+        return PipeProcess(managed, lim.output_bytes, channel)
 
 
 class AppContainerBackend(Backend):
@@ -405,6 +461,11 @@ class AppContainerBackend(Backend):
             if not W.acl_grant(str(path), ac.sid_string, "RX"):
                 raise ContractError("failed", f"не удалось открыть на чтение {path}")
             dirs["_granted"].append(str(path))
+        for path in profile.writable:
+            # постоянный каталог модуля: право SID этого контейнера снимается при уборке сеанса
+            if not W.acl_grant(str(path), ac.sid_string, "F"):
+                raise ContractError("failed", f"не удалось открыть на запись {path}")
+            dirs["_granted"].append(str(path))
 
     def launch(self, session, profile, argv, env, dirs):
         from . import sandbox_compat
@@ -413,7 +474,8 @@ class AppContainerBackend(Backend):
         if dirs.get("_compat"):
             env = sandbox_compat.apply(env, dirs["_compat"], dirs["tmp"])
         return W.spawn(argv, cwd=dirs["work"], env=env, container=dirs["_container"], memory_mb=lim.memory_mb,
-                       cpu_share=lim.cpu_share, processes=lim.processes, output_limit=lim.output_bytes)
+                       cpu_share=lim.cpu_share, processes=lim.processes, output_limit=lim.output_bytes,
+                       channel=dirs.get("_channel"))
 
     def cleanup(self, session, profile, dirs):
         from . import sandbox_win as W
@@ -445,14 +507,15 @@ class BubblewrapBackend(Backend):
         from .processes import ManagedProcess
         from .tasks import Budget
         lim = profile.limits
+        channel = dirs.get("_channel")
         cmd = L.bwrap_argv(argv, dirs=dirs, runtime=profile.runtime, read_only=profile.read_only,
-                           network=lim.network)
-        managed = ManagedProcess.start(cmd, cwd=dirs["work"], env=env, stdin=subprocess.DEVNULL,
+                           network=lim.network, writable=profile.writable)
+        managed = ManagedProcess.start(cmd, cwd=dirs["work"], env=env, stdin=_stdin(channel),
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                        budget=Budget(memory_mb=lim.memory_mb), owner=session.owner,
                                        title=f"sandbox {session.id}", ai=session.ai,
                                        registry=dirs.get("_registry"))
-        return PipeProcess(managed, lim.output_bytes)
+        return PipeProcess(managed, lim.output_bytes, channel)
 
 
 class WinRestrictedBackend(Backend):
@@ -481,6 +544,9 @@ class WinRestrictedBackend(Backend):
 
     def prepare(self, session, profile, dirs):
         from . import sandbox_win as W
+        if profile.writable:
+            # пометка низким уровнем целостности осталась бы на каталоге хоста и после сеанса
+            raise ContractError("unavailable", "постоянные каталоги на запись на этом уровне не выдаются")
         if not W.prepare_restricted_dir(dirs["root"]):
             raise ContractError("failed", "не удалось пометить каталог сеанса низким уровнем целостности")
         dirs["_token"] = W.restricted_low_token()
@@ -490,7 +556,7 @@ class WinRestrictedBackend(Backend):
         lim = profile.limits
         return W.spawn(argv, cwd=dirs["work"], env=env, container=None, token=dirs["_token"],
                        memory_mb=lim.memory_mb, cpu_share=lim.cpu_share, processes=lim.processes,
-                       output_limit=lim.output_bytes)
+                       output_limit=lim.output_bytes, channel=dirs.get("_channel"))
 
     def cleanup(self, session, profile, dirs):
         from . import sandbox_win as W
@@ -519,12 +585,14 @@ class LandlockBackend(Backend):
         from .tasks import Budget
         lim = profile.limits
         abi = int(self.discover().notes.get("landlock_abi") or L.landlock_abi())
-        managed = ManagedProcess.start(argv, cwd=dirs["work"], env=env, stdin=subprocess.DEVNULL,
+        channel = dirs.get("_channel")
+        writable = [dirs["work"], dirs["home"], dirs["tmp"]] + [str(w) for w in profile.writable]
+        managed = ManagedProcess.start(argv, cwd=dirs["work"], env=env, stdin=_stdin(channel),
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                        budget=Budget(memory_mb=lim.memory_mb), owner=session.owner,
                                        title=f"sandbox {session.id}", ai=session.ai, registry=dirs.get("_registry"),
-                                       preexec=L.landlock_preexec([dirs["work"], dirs["home"], dirs["tmp"]], abi))
-        return PipeProcess(managed, lim.output_bytes)
+                                       preexec=L.landlock_preexec(writable, abi))
+        return PipeProcess(managed, lim.output_bytes, channel)
 
 
 class UnavailableBackend(Backend):
@@ -635,6 +703,61 @@ class SandboxManager:
         Отказ (нет уровня или гарантий) — ``SandboxResult(status="refused")`` без запуска."""
         if not argv:
             raise ContractError("invalid_params", "пустая команда")
+        live = self._open(profile, argv, owner=owner, title=title, ai=ai)
+        if isinstance(live, SandboxResult):
+            return live
+        s, plan, proc, dirs = live.session, live.plan, live.proc, live.dirs
+        backend, cap = plan.backend, plan.capability
+        result = SandboxResult(s.id, "error", backend.level, backend.name, requested=plan.requested,
+                               enforced=plan.enforced, guarantees=tuple(cap.guarantees))
+        status, reason = live.status or "error", live.reason
+        try:
+            if proc is not None and not live.status:
+                status, reason = self._wait(s, proc, profile, live.cancel, token)
+                proc.finish()
+                code = proc.poll()
+                s.exit_code = code
+                if status == "exited":
+                    status = "finished" if code == 0 else "failed"
+                    if proc.truncated:
+                        status = "output_limit"
+                result.exit_code = code
+                result.stdout = redaction.scrub(bytes(proc.out).decode("utf-8", "replace"))   # секреты скрыты
+                result.stderr = redaction.scrub(bytes(proc.err).decode("utf-8", "replace"))
+                result.truncated = proc.truncated
+                if status in ("finished", "failed") and outputs and output_dest is not None:
+                    result.imported = self._import(dirs["work"], outputs, output_dest)
+        except ContractError as e:
+            status, reason = "error", e.message or e.code
+        except Exception as e:      # noqa: BLE001 — сеанс завершается с причиной, не роняя DKP OS
+            status, reason = "error", f"{type(e).__name__}: {e}"
+        finally:
+            self._close(live, status, reason, keep=keep)
+        result.status, result.reason = status, reason
+        result.seconds = round((s.finished or 0) - (s.started or s.finished or 0), 3) if s.started else 0.0
+        return result
+
+    def start_service(self, profile: Profile, argv: list, *, owner: str, title: str = "", ai: bool = False,
+                      on_event=None, on_request=None, on_exit=None, max_frame: int | None = None):
+        """Длительный сеанс с каналом ``dkp-module-rpc/1`` через stdin/stdout (``sandbox_service``): процесс
+        живёт до ``ServiceSession.stop`` или предела ``limits.wall_seconds``. Отказ песочницы — ``unavailable``
+        с причиной (понижения уровня нет); сбой запуска — ``failed``."""
+        from .sandbox_service import Channel, ServiceSession
+        if not argv:
+            raise ContractError("invalid_params", "пустая команда")
+        channel = Channel(max_frame or profile.limits.output_bytes)
+        live = self._open(profile, argv, owner=owner, title=title, ai=ai, channel=channel)
+        if isinstance(live, SandboxResult):
+            raise ContractError("unavailable", live.reason)
+        if live.status:
+            self._close(live, live.status, live.reason)
+            raise ContractError("failed", f"служба не запущена: {live.reason}")
+        return ServiceSession(self, live, channel, on_event=on_event, on_request=on_request,
+                              on_exit=on_exit)._start()
+
+    def _open(self, profile: Profile, argv: list, *, owner: str, title: str, ai: bool, channel=None):
+        """Подготовить и запустить сеанс. Отказ — ``SandboxResult(status="refused")``; иначе ``_Live`` (при
+        сбое подготовки или запуска — с ``status="error"`` и причиной; уборку выполняет ``_close``)."""
         plan = self.plan(profile)
         sid = uuid.uuid4().hex[:12]
         if not plan.ok:
@@ -652,81 +775,67 @@ class SandboxManager:
         dirs = self._make_dirs(s)
         dirs["_registry"] = self.registry
         dirs["_state"] = str(self.dir)
-        cancel = threading.Event()
-        proc = None
-        entry = None
-        status, reason = "error", ""
-        result = SandboxResult(sid, "error", backend.level, backend.name, requested=plan.requested,
-                               enforced=plan.enforced, guarantees=tuple(cap.guarantees))
+        if channel is not None:
+            dirs["_channel"] = channel
+        live = _Live(s, plan, profile, dirs, threading.Event())
         try:
             self._copy_inputs(profile, dirs)
             backend.prepare(s, profile, dirs)
             self._ledger_add(s)
             env = self.build_env(profile, backend, dirs)
-            s.note(f"запуск: уровень {backend.level}, бэкенд {backend.name}")
+            s.note(f"запуск: уровень {backend.level}, бэкенд {backend.name}" + (", служба" if channel else ""))
             self._audit(owner, "sandbox.run", sid, "allow", level=backend.level, backend=backend.name,
-                        profile=profile.name, title=title[:200])
-            proc = backend.launch(s, profile, list(map(str, argv)), env, dirs)
-            s.pid, s.status, s.started = proc.pid, "running", time.monotonic()
-            entry = self._register(s, proc, cancel)
+                        profile=profile.name, title=title[:200], service=channel is not None,
+                        writable=len(profile.writable))
+            live.proc = backend.launch(s, profile, list(map(str, argv)), env, dirs)
+            s.pid, s.status, s.started = live.proc.pid, "running", time.monotonic()
+            live.entry = self._register(s, live.proc, live.cancel)
             with self._lock:
-                self._active[sid] = (s, proc, cancel)
+                self._active[sid] = (s, live.proc, live.cancel)
             self._notify(s)
-            status, reason = self._wait(s, proc, profile, cancel, token)
-            proc.finish()
-            code = proc.poll()
-            s.exit_code = code
-            if status == "exited":
-                status = "finished" if code == 0 else "failed"
-                if proc.truncated:
-                    status = "output_limit"
-            result.exit_code = code
-            result.stdout = redaction.scrub(bytes(proc.out).decode("utf-8", "replace"))   # секреты скрыты
-            result.stderr = redaction.scrub(bytes(proc.err).decode("utf-8", "replace"))
-            result.truncated = proc.truncated
-            if status in ("finished", "failed") and outputs and output_dest is not None:
-                result.imported = self._import(dirs["work"], outputs, output_dest)
         except ContractError as e:
-            status, reason = "error", e.message or e.code
+            live.status, live.reason = "error", e.message or e.code
         except Exception as e:      # noqa: BLE001 — сеанс завершается с причиной, не роняя DKP OS
-            status, reason = "error", f"{type(e).__name__}: {e}"
-        finally:
-            peak = None
-            if proc is not None:
-                try:
-                    if proc.alive_tree():
-                        proc.kill_tree()
-                except Exception:
-                    pass
-                job = getattr(proc, "job", None) or getattr(getattr(getattr(proc, "managed", None), "entry", None),
-                                                            "job", None)
-                if job:
-                    b = P.win_job_memory_peak(job)
-                    peak = round(b / 1048576, 1) if b else None
-                try:
-                    proc.close()          # ManagedProcess сам снимается с учёта в реестре
-                except Exception:
-                    pass
-                if entry is not None and getattr(proc, "registry_owned", False):
-                    self.registry.forget(entry.id)      # объект задания закрывает реестр
+            live.status, live.reason = "error", f"{type(e).__name__}: {e}"
+        return live
+
+    def _close(self, live: "_Live", status: str, reason: str, keep: bool = False):
+        """Завершить сеанс: дерево процессов, учёт в реестре, уборка бэкенда (права снимаются), каталоги,
+        журнал сеансов, аудит."""
+        s, proc, dirs, backend = live.session, live.proc, live.dirs, live.plan.backend
+        peak = None
+        if proc is not None:
             try:
-                backend.cleanup(s, profile, dirs)
-            except Exception as e:      # noqa: BLE001
-                s.note(f"уборка: {e}")
-            if not keep:
-                self._remove_dirs(dirs)
-            self._ledger_remove(s)
-            with self._lock:
-                self._active.pop(sid, None)
-            s.status, s.reason, s.finished, s.memory_peak_mb = status, reason, time.monotonic(), peak
-            s.note(f"итог: {status}" + (f" ({reason})" if reason else ""))
-            self._remember(s)
-            self._notify(s)
-            self._audit(owner, "sandbox.finish", sid, "done" if status == "finished" else "failed", status=status,
-                        exit_code=s.exit_code, level=backend.level, backend=backend.name, reason=reason[:400])
-        result.status, result.reason = status, reason
-        result.seconds = round((s.finished or 0) - (s.started or s.finished or 0), 3) if s.started else 0.0
-        return result
+                if proc.alive_tree():
+                    proc.kill_tree()
+            except Exception:
+                pass
+            job = getattr(proc, "job", None) or getattr(getattr(getattr(proc, "managed", None), "entry", None),
+                                                        "job", None)
+            if job:
+                b = P.win_job_memory_peak(job)
+                peak = round(b / 1048576, 1) if b else None
+            try:
+                proc.close()          # ManagedProcess сам снимается с учёта в реестре
+            except Exception:
+                pass
+            if live.entry is not None and getattr(proc, "registry_owned", False):
+                self.registry.forget(live.entry.id)      # объект задания закрывает реестр
+        try:
+            backend.cleanup(s, live.profile, dirs)
+        except Exception as e:      # noqa: BLE001
+            s.note(f"уборка: {e}")
+        if not keep:
+            self._remove_dirs(dirs)
+        self._ledger_remove(s)
+        with self._lock:
+            self._active.pop(s.id, None)
+        s.status, s.reason, s.finished, s.memory_peak_mb = status, reason, time.monotonic(), peak
+        s.note(f"итог: {status}" + (f" ({reason})" if reason else ""))
+        self._remember(s)
+        self._notify(s)
+        self._audit(s.owner, "sandbox.finish", s.id, "done" if status == "finished" else "failed", status=status,
+                    exit_code=s.exit_code, level=backend.level, backend=backend.name, reason=reason[:400])
 
     def _wait(self, s, proc, profile, cancel, token):
         deadline = time.monotonic() + profile.limits.wall_seconds
@@ -972,8 +1081,8 @@ class ScopedSandbox:
     def _check(self, profile: Profile):
         if LEVELS.index(profile.level) < LEVELS.index(self.min_level):
             raise ContractError("permission_denied", f"модулю разрешён уровень не ниже «{self.min_level}»")
-        if profile.read_only:
-            raise ContractError("permission_denied", "каталоги хоста на чтение модулю не выдаются")
+        if profile.read_only or profile.writable:
+            raise ContractError("permission_denied", "каталоги хоста модулю не выдаются")
         for src, _rel in profile.inputs:
             p = Path(src).resolve()
             if not any(p == r or r in p.parents for r in self.allowed_roots):

@@ -38,8 +38,9 @@ def bwrap_path() -> str | None:
 
 
 def bwrap_argv(argv: list, *, dirs: dict, runtime=(), read_only=(), network: bool = False,
-               exe: str | None = None) -> list:
-    """Команда ``bwrap … -- argv`` для сеанса ``dirs`` (``work``, ``home``, ``tmp``)."""
+               exe: str | None = None, writable=()) -> list:
+    """Команда ``bwrap … -- argv`` для сеанса ``dirs`` (``work``, ``home``, ``tmp``); ``writable`` — постоянные
+    каталоги хоста на запись (данные модуля), монтируются по тому же пути."""
     cmd = [exe or bwrap_path() or "bwrap", "--unshare-user", "--unshare-ipc", "--unshare-pid", "--unshare-uts",
            "--unshare-cgroup-try", "--die-with-parent", "--new-session"]
     if not network:
@@ -65,6 +66,10 @@ def bwrap_argv(argv: list, *, dirs: dict, runtime=(), read_only=(), network: boo
         cmd += ["--ro-bind", r, r]
     for name in ("work", "home", "tmp"):
         cmd += ["--bind", dirs[name], dirs[name]]
+    for w in writable:
+        w = os.path.realpath(str(w))
+        if os.path.isdir(w):
+            cmd += ["--bind", w, w]
     cmd += ["--chdir", dirs["work"], "--"]
     return cmd + [str(a) for a in argv]
 

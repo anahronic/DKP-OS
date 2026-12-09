@@ -540,7 +540,7 @@ class NetworkServicePort(Protocol):        # версия 1.0
 загружается, отключается и удаляется. Не исполняет недоверенный код в процессе оболочки без решения
 пользователя.
 
-**Состояние DKP-OS:** PARTIAL (2M; менеджер модулей — S-25 §11, [ADR-0019](../adr/0019-subsystems-and-module-manager.md)) — манифест `dkp-plugin.json` (`core/plugins.py`, схема `docs/contracts/dkp-plugin.schema.json`), проверка совместимости, сборка `HostServices` и `PluginHandle.deactivate()` (`core/host.py`); менеджер модулей `core/modules.py`: встроенные модули (`modules/`) — в процессе через `HostServices`, внешние — установка, проверка, удаление, но не запуск (хост отдельного процесса — KL-042); окно «Подсистемы». Подписи пакетов нет. Внутренний API встроенных студий — `docs/PLUGIN_API.md`. Тесты: `tests/contracts/test_ct_host.py`.
+**Состояние DKP-OS:** PARTIAL (2M; менеджер модулей — S-25 §11, [ADR-0019](../adr/0019-subsystems-and-module-manager.md)) — манифест `dkp-plugin.json` (`core/plugins.py`, схема `docs/contracts/dkp-plugin.schema.json`), проверка совместимости, сборка `HostServices` и `PluginHandle.deactivate()` (`core/host.py`); менеджер модулей `core/modules.py`: встроенные модули (`modules/`) — в процессе через `HostServices`, модули `out-of-process` (встроенные и внешние) — отдельный процесс в песочнице isolated (`core/module_host.py`, D-080; ограничения — KL-042); окно «Подсистемы». Подписи пакетов нет. Внутренний API встроенных студий — `docs/PLUGIN_API.md`. Тесты: `tests/contracts/test_ct_host.py`.
 
 ```json
 // dkp-plugin.json — манифест, версия 1.0

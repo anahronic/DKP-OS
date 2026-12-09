@@ -27,6 +27,13 @@
   * протоколы DKP — `anahronic/World` (Apache-2.0) на закреплённом коммите с проверкой
     `SHA256SUMS.txt`;
   * тексты законов — локальный импорт.
+* **Как модуль DKP OS** Court работает только в отдельном процессе песочницы isolated (изоляция
+  `out-of-process`, [ADR-0019](../adr/0019-subsystems-and-module-manager.md), `core/module_host.py`): код
+  поставщика в процесс DKP OS не загружается; на запись — только каталог данных модуля; сети нет. Правовые
+  данные загружает DKP OS (служба `net.fetch`) — только с хостов, одобренных пользователем при включении
+  модуля (`net.connect:knesset.gov.il`, `net.connect:codeload.github.com`), и только после согласия в панели.
+  Файлы, полученные пользователем (PDF законов), DKP OS передаёт модулю содержимым. Интерфейс — панель
+  DKP OS «DKP Court» (дела, поиск, правовые данные).
 * **Для разработки и CI** корпус готовит `tools/court_corpus.py prepare` в `.court-data/` (каталог не
   отслеживается Git). CI обновляет его раз в неделю; если источник недоступен, используется прежняя
   проверенная версия из кеша.
@@ -54,7 +61,7 @@
 | COURT-F10 | MEDIUM | Мастер-ключ дел — в файле `.master_key` рядом с данными (POSIX 0600; в Windows права не задаются) или в переменной окружения | OPEN — хранилище секретов DKP OS; тесты 0600 в Windows — пропуск `PLATFORM:` |
 | COURT-F11 | MEDIUM | Веб-интерфейс хранит токен сеанса в `localStorage`: при XSS токен можно похитить | OPEN — оценить при встраивании интерфейса |
 | COURT-F12 | LOW | `dkp-court login` сохраняет токен с `chmod 0600`, в Windows это не действует | OPEN |
-| COURT-F13 | MEDIUM | DKP Court ещё не подключаемый модуль DKP OS: нет манифеста и адаптера хоста. Код поставщика до приёмки в процесс DKP OS не загружается, а хоста отдельного процесса нет (KL-042) | OPEN — следующий шаг 2Q |
+| COURT-F13 | MEDIUM | DKP Court ещё не подключаемый модуль DKP OS: нет манифеста и адаптера хоста. Код поставщика до приёмки в процесс DKP OS не загружается, а хоста отдельного процесса нет (KL-042) | **CLOSED** — модуль `out-of-process`: рабочий процесс `dkp_court/dkp_os_worker.py` в сеансе isolated, хост `core/module_host.py`, панель DKP OS `shell/court_panel.py` (`tests/test_court_module.py::test_court_runs_as_isolated_out_of_process_module`, `tests/test_court_panel.py`) |
 | COURT-F14 | INFO | Тесты ссылались на раскладку поставщика (`tests/`, `benchmarks/`); временный каталог с открытой SQLite не удалялся в Windows | **CLOSED** — правки тестов (PROVENANCE, «Изменения DKP OS») |
 
 ## 3. Замечания статической проверки v0.1.0

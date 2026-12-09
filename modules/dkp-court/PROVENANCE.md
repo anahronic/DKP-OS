@@ -59,3 +59,5 @@
 | 9 | тесты: пакет `dkp_court_tests`, запуск только в изолированной среде, корпус из `DKP_COURT_CORPUS`, маркер `court_corpus`, пути новой раскладки, пропуски `PLATFORM:` (права POSIX, CLI `z-ai`, копия движка L8), временный каталог в Windows | `dkp_court_tests/` | S-26; правила тестов DKP OS |
 | 10 | тесты доработок DKP OS; два текста законов для тестов | `dkp_court_tests/test_dkp_os_integration.py`, `dkp_court_tests/fixtures/statutes/` | — |
 | 11 | пометки `dkp-scan: allow` на синтетическом значении теста и служебных адресах организаций в отчётах | `test_red_team_v2.py`, `upstream-reports/` | ложные срабатывания проверки секретов |
+| 12 | рабочий процесс модуля DKP OS: команды `court.*` (белый список фасада `CourtApp`, локальный режим), данные — в постоянном каталоге модуля, загрузка правовых данных — только через службу DKP OS `net.fetch` | `dkp_court/dkp_os_worker.py` (AGPL-3.0-or-later) | COURT-F13 |
+| 13 | манифест модуля DKP OS: изоляция `out-of-process`, права `net.connect:knesset.gov.il`, `net.connect:codeload.github.com` | `dkp-plugin.json` | COURT-F13 |

@@ -123,3 +123,156 @@ def test_parse_junit_classifies_results(tmp_path):
     rep = parse_junit(p)
     assert rep["tests"] == 4 and rep["failed"] == ["a::bad: boom"]
     assert len(rep["platform_skips"]) == 1 and len(rep["other_skips"]) == 1
+
+
+# ---------------------------------------------------------------------- модуль DKP OS в отдельном процессе (COURT-F13)
+COMMIT = "aad3e86ca293d61c7c6d3a0a05741d23676f0e18"
+
+
+def _protocols_archive() -> bytes:
+    """Архив репозитория протоколов в виде codeload: каталог, SHA256SUMS.txt, файлы протоколов."""
+    import hashlib
+    import io
+    import tarfile
+    files = {"Dikenocracy/Protocols/DKP-0-TEST.md": "# DKP-0 test protocol\n\nПроверочный текст протокола.\n"}
+    sums = "".join(f"{hashlib.sha256(t.encode()).hexdigest()}  {p}\n" for p, t in files.items())
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for name, text in list(files.items()) + [("SHA256SUMS.txt", sums)]:
+            data = text.encode("utf-8")
+            info = tarfile.TarInfo(f"World-{COMMIT}/{name}")
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+class _Response:
+    def __init__(self, url, data):
+        self.url, self._data, self.status, self.headers = url, io_bytes(data), 200, {"Content-Type": "application/gzip"}
+
+    def geturl(self):
+        return self.url
+
+    def read(self, n=-1):
+        return self._data.read(n)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def io_bytes(data):
+    import io
+    return io.BytesIO(data)
+
+
+@pytest.fixture
+def court_host(tmp_path, monkeypatch):
+    from dkpreadeditor.core import module_host
+    from dkpreadeditor.core.audit import AuditService
+    from dkpreadeditor.core.commands import CommandRegistry
+    from dkpreadeditor.core.events import EventBus
+    from dkpreadeditor.core.host import build_host_services
+    from dkpreadeditor.core.modules import ModuleManager
+    from dkpreadeditor.core.processes import ProcessRegistry
+    from dkpreadeditor.core.storage import StorageService
+    fetched = []
+
+    def transport(url, headers, timeout, check):
+        fetched.append((url, headers.get("User-Agent")))
+        if url == f"https://codeload.github.com/anahronic/World/tar.gz/{COMMIT}":
+            return _Response(url, _protocols_archive())
+        raise OSError("нет сети в тесте")
+    monkeypatch.setattr(module_host, "urllib_transport", transport)
+    base = Path(tempfile.mkdtemp(prefix="dkpm-"))          # короткие пути (предел Windows — 260 символов)
+    bus = EventBus()
+    reg = CommandRegistry(bus)
+    audit = AuditService(base / "audit", fsync=False)
+    storage = StorageService(base / "data")
+    sandbox = S.SandboxManager(base / "sb", audit=audit, registry=ProcessRegistry())
+    if not sandbox.levels()[S.ISOLATED]:
+        reasons = "; ".join(f"{c.backend}: {c.reason}" for c in sandbox.capabilities() if c.level == S.ISOLATED)
+        if S.ISOLATED in os.environ.get("DKP_REQUIRE_SANDBOX", "").split():
+            pytest.fail(f"уровень isolated обязателен в этом окружении, но недоступен: {reasons}")
+        pytest.skip(f"PLATFORM: уровень isolated недоступен: {reasons}")
+
+    def factory(man, granted, info):
+        return build_host_services(man, registry=reg, bus=bus, storage=storage, audit=audit, granted=granted)
+    mm = ModuleManager(base / "mm", bundled_root=ROOT / "modules", services_factory=factory, audit=audit,
+                       process_host=module_host.ProcessModuleHost(sandbox))
+    mm.discover()
+    try:
+        yield mm, reg, bus, sandbox, audit, storage, fetched
+    finally:
+        mm.deactivate_all()
+        sandbox.stop_all("teardown")
+        shutil.rmtree(base, ignore_errors=True)
+
+
+@pytest.mark.timeout(600)
+def test_court_runs_as_isolated_out_of_process_module(court_host):
+    mm, reg, bus, sandbox, audit, storage, fetched = court_host
+    info = mm.get("dkp-court").describe()
+    assert info["isolation"] == "out-of-process" and info["state"] == "verified" and not info["enabled"]
+    assert info["permissions"] == ["net.connect:knesset.gov.il", "net.connect:codeload.github.com"]
+    mm.enable("dkp-court", ["net.connect:codeload.github.com"])      # реестр Кнессета пользователь не одобрил
+    mm.activate("dkp-court")
+    assert not any(m == "dkp_court" or m.startswith("dkp_court.") for m in sys.modules)   # не в процессе DKP OS
+    [sess] = sandbox.active()
+    assert sess["level"] == S.ISOLATED and sess["owner"] == "plugin:dkp-court"
+    assert {c.id for c in reg.list()} >= {"court.status", "court.case_create", "court.legal_acquire"}
+
+    status = reg.execute("court.status")
+    assert status["data_dir"].startswith(str(Path(storage.data_dir("court"))))
+    assert status["corpus"]["documents"] >= 1                         # проверенные факты поставщика
+    sources = {s["id"]: s for s in reg.execute("court.legal_sources")["sources"]}
+    assert "не подтверждено" in sources["knesset-register"]["redistribution"]
+
+    case = reg.execute("court.case_create", {"title": "Возврат залога",
+                                             "description": "Арендодатель не вернул залог 5000 шекелей "
+                                                            "после окончания аренды 01.03.2026."})
+    cid = case["case_id"]
+    assert [c["case_id"] for c in reg.execute("court.case_list")["cases"]] == [cid]
+    assert reg.execute("court.case_analyze", {"case_id": cid})["case_id"] == cid
+    from dkpreadeditor.core.commands import CommandError
+    with pytest.raises(CommandError) as e:
+        reg.execute("court.case_get", {"case_id": "CASE-0-0000"})
+    assert e.value.code in ("permission_denied", "invalid_params", "failed")
+
+    # данные — только по согласию и только с одобренного адреса; загружает DKP OS, не модуль
+    with pytest.raises(CommandError):
+        reg.execute("court.legal_acquire", {"source_id": "dkp-protocols", "consent": False})
+    with pytest.raises(CommandError) as e:
+        reg.execute("court.legal_acquire", {"source_id": "knesset-register", "consent": True})
+    assert "не одобрен" in e.value.message and not fetched
+    progress = []
+    bus.subscribe("court.legal.progress", lambda ev: progress.append(ev.data))
+    v = reg.execute("court.legal_acquire", {"source_id": "dkp-protocols", "consent": True})
+    assert v["version"] and fetched == [(f"https://codeload.github.com/anahronic/World/tar.gz/{COMMIT}",
+                                         module_host_ua())]
+    assert progress and progress[0]["source"] == "dkp-protocols"
+    refreshed = reg.execute("court.corpus_refresh")
+    assert refreshed["assembled"]["sources"] == {"dkp-protocols": v["version"]}
+    assert reg.execute("court.status")["provenance"]["kinds"]["protocols"]["source"] == "dkp-protocols"
+    hits = reg.execute("court.search", {"query": "Проверочный"})
+    assert any("DKP-0-TEST" in json_dumps(h) for h in hits["hits"])
+    ops = [(r.operation, r.decision) for r in audit.query()]
+    assert ("module.net.fetch", "allow") in ops and ("module.activate", "done") in ops
+
+    # данные модуля переживают перезапуск
+    mm.deactivate("dkp-court")
+    assert sandbox.active() == [] and reg.get("court.status") is None
+    mm.activate("dkp-court")
+    assert [c["case_id"] for c in reg.execute("court.case_list")["cases"]] == [cid]
+
+
+def module_host_ua():
+    from dkpreadeditor.core.module_host import FETCH_UA
+    return FETCH_UA
+
+
+def json_dumps(v):
+    import json
+    return json.dumps(v, ensure_ascii=False)
