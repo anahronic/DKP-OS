@@ -12,9 +12,17 @@
 * без реального сервера клиент честно сообщает недоступность — офлайн-режим
   не показывает выдуманные сетевые данные (ТЗ §3);
 * URL хаба задаётся явно настройкой (никакого hardcoded public URL).
+
+DKP OS (CE-F06, CE-F17, CE-F20):
+* только HTTPS; HTTP — лишь для адреса этого компьютера (loopback: разработка и тесты);
+* перенаправление на другой адрес (схема, хост или порт) — отказ: токен не уходит чужому серверу;
+* ответы — с пределом объёма (JSON — ``MAX_RESPONSE_BYTES``, пакет навыка — ``MAX_PACKAGE_BYTES``);
+* автоматический повтор — только безопасных запросов (GET) и запросов с ``Idempotency-Key``: повтор
+  остальных мог бы выполнить действие на Hub дважды.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import time
 import urllib.error
@@ -25,9 +33,63 @@ from typing import Optional
 from dkp_ce.domain.errors import DomainErrorCode, Error
 
 MAX_BODY_BYTES = 10 * 1024 * 1024
+MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+MAX_PACKAGE_BYTES = 50 * 1024 * 1024
 # HTTP-коды, при которых запрос повторяется (сервер временно недоступен):
 # шлюз/прокси недоступен, обслуживание, таймаут шлюза.
 RETRYABLE_STATUS = frozenset({502, 503, 504})
+
+
+def _origin(url: str) -> tuple:
+    p = urllib.parse.urlsplit(url)
+    return (p.scheme.lower(), (p.hostname or "").lower(),
+            p.port or (443 if p.scheme.lower() == "https" else 80))
+
+
+def _loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def check_hub_url(base_url: str) -> str:
+    """URL Hub: ``https://…`` или ``http://`` только для loopback; без учётных данных в адресе."""
+    p = urllib.parse.urlsplit(base_url or "")
+    scheme, host = p.scheme.lower(), (p.hostname or "").lower()
+    if scheme not in ("http", "https") or not host:
+        raise Error(DomainErrorCode.INVALID_SCHEMA, "URL Hub должен начинаться с https://")
+    if p.username or p.password:
+        raise Error(DomainErrorCode.INVALID_SCHEMA, "учётные данные в URL Hub не допускаются")
+    if scheme == "http" and not _loopback(host):
+        raise Error(DomainErrorCode.INVALID_SCHEMA,
+                    "Hub — только по HTTPS (HTTP допустим лишь для адреса этого компьютера)")
+    return base_url.rstrip("/")
+
+
+class _SameOriginRedirects(urllib.request.HTTPRedirectHandler):
+    """Перенаправление только в пределах того же адреса Hub (иначе токен ушёл бы другому серверу)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if _origin(newurl) != _origin(req.full_url):
+            raise urllib.error.HTTPError(req.full_url, code, "перенаправление на другой адрес отклонено",
+                                         headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_SameOriginRedirects)
+
+
+def _read_limited(resp, limit: int) -> bytes:
+    length = resp.headers.get("Content-Length")
+    if length and length.isdigit() and int(length) > limit:
+        raise Error(DomainErrorCode.INVALID_SCHEMA, f"ответ Hub больше {limit} байт")
+    body = resp.read(limit + 1)
+    if len(body) > limit:
+        raise Error(DomainErrorCode.INVALID_SCHEMA, f"ответ Hub больше {limit} байт")
+    return body
 
 
 class HubHTTPClient:
@@ -37,7 +99,7 @@ class HubHTTPClient:
                  max_retries: int = 2, retry_base_delay: float = 0.5):
         if not base_url:
             raise Error(DomainErrorCode.INVALID_SCHEMA, "base_url обязателен")
-        self._base = base_url.rstrip("/")
+        self._base = check_hub_url(base_url)
         self._token = token
         self._timeout = timeout_seconds
         # восстановление соединения: 0 — без повторов (немедленная ошибка)
@@ -69,7 +131,8 @@ class HubHTTPClient:
                 raise Error(DomainErrorCode.INVALID_SCHEMA,
                             f"Тело запроса превышает {MAX_BODY_BYTES} байт")
             data = encoded
-        attempts = self._max_retries + 1
+        # повтор — только безопасного запроса или запроса с ключом идемпотентности (CE-F20)
+        attempts = self._max_retries + 1 if (method == "GET" or idempotency_key) else 1
         last_error: Optional[Error] = None
         for attempt in range(attempts):
             if attempt:
@@ -99,8 +162,8 @@ class HubHTTPClient:
         if self._token:
             req.add_header("Authorization", f"Bearer {self._token}")
         try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
-                body = resp.read()
+            with _OPENER.open(req, timeout=self._timeout) as resp:
+                body = _read_limited(resp, MAX_RESPONSE_BYTES)
                 return json.loads(body.decode("utf-8")) if body else {}
         except urllib.error.HTTPError as exc:
             detail = ""
@@ -135,14 +198,16 @@ class HubHTTPClient:
         if self._token:
             req.add_header("Authorization", f"Bearer {self._token}")
         try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
-                return resp.read()
+            with _OPENER.open(req, timeout=self._timeout) as resp:
+                return _read_limited(resp, MAX_PACKAGE_BYTES)
         except urllib.error.HTTPError as exc:
             raise Error(DomainErrorCode.HUB_UNAVAILABLE,
                         f"Hub вернул HTTP {exc.code}") from exc
         except urllib.error.URLError as exc:
             raise Error(DomainErrorCode.HUB_UNAVAILABLE,
                         f"Hub недоступен: {getattr(exc, 'reason', exc)}") from exc
+        except TimeoutError as exc:
+            raise Error(DomainErrorCode.TIMEOUT, "Таймаут запроса к Hub") from exc
 
     # -- endpoints (ТЗ §7; DEV-002) ---------------------------------------------
 

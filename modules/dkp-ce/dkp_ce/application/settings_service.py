@@ -53,19 +53,19 @@ class SettingsService:
 
         При включении без явного ``hub_token`` используется ранее сохранённый
         токен входа (вход через экран Hub сохраняет его в профиле)."""
+        from dkp_ce.adapters.hub_http import check_hub_url
+        if enabled:
+            # DKP OS (CE-F06): только HTTPS, HTTP — лишь для адреса этого компьютера
+            hub_url = check_hub_url(hub_url)
         self._ctx.storage.settings.set("network_enabled", bool(enabled))
         if enabled:
-            if not hub_url.startswith(("http://", "https://")):
-                raise Error(DomainErrorCode.INVALID_SCHEMA,
-                            "URL Hub должен начинаться с http:// или https://")
             self._ctx.storage.settings.set("hub_url", hub_url)
             if not hub_token:
                 # повторное включение сети сохраняет последний токен входа
-                hub_token = str(self._ctx.storage.settings.get("hub_token", "")
-                                or "")
+                hub_token = self._ctx.hub_token()
             if hub_token:
-                # токен — в локальном профиле (не в логах; см. SECURITY_MODEL)
-                self._ctx.storage.settings.set("hub_token", hub_token)
+                # токен — в хранилище секретов DKP OS (в DKP OS) или в локальном профиле (не в логах)
+                self._ctx.save_hub_token(hub_token)
             from dkp_ce.adapters.hub_http import HubHTTPClient
             self._ctx.hub = HubHTTPClient(hub_url, token=hub_token)
         else:

@@ -131,7 +131,7 @@ RU = {
     "hub.register": "Регистрация",
     "hub.username": "Имя пользователя",
     "hub.password": "Пароль",
-    "hub.login_ok": "Вход выполнен (токен сохранён в профиле)",
+    "hub.login_ok": "Вход выполнен (токен сохранён)",
     "hub.register_ok": "Аккаунт создан и выполнен вход",
     # каталог
     "hub.search_hint": "Поиск (заголовок)",
@@ -330,7 +330,7 @@ EN = {
     "hub.register": "Register",
     "hub.username": "Username",
     "hub.password": "Password",
-    "hub.login_ok": "Logged in (token stored in profile)",
+    "hub.login_ok": "Logged in (token stored)",
     "hub.register_ok": "Account created and logged in",
     # catalog
     "hub.search_hint": "Search (title)",
@@ -526,7 +526,7 @@ HE = {
     "hub.register": "הרשמה",
     "hub.username": "שם משתמש",
     "hub.password": "סיסמה",
-    "hub.login_ok": "נכנסת (הטוקן נשמר בפרופיל)",
+    "hub.login_ok": "נכנסת (הטוקן נשמר)",
     "hub.register_ok": "החשבון נוצר ובוצעה כניסה",
     # קטלוג
     "hub.search_hint": "חיפוש (כותרת)",

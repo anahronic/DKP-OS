@@ -439,6 +439,11 @@ class SettingsRepo:
                 (key, json.dumps(value, ensure_ascii=False)))
             self._conn.commit()
 
+    def delete(self, key: str) -> None:
+        with self._lock:
+            self._conn.execute("DELETE FROM settings WHERE key=?", (key,))
+            self._conn.commit()
+
     def all(self) -> dict:
         cur = self._conn.execute("SELECT key, value_json FROM settings")
         return {row[0]: json.loads(row[1]) for row in cur.fetchall()}

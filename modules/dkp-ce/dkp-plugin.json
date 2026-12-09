@@ -68,7 +68,9 @@
     "task.publish",
     "task.read",
     "task.update",
-    "sandbox.run:isolated"
+    "sandbox.run:isolated",
+    "secret.read",
+    "secret.write"
   ],
   "isolation": "in-process-ui",
   "default_enabled": false,

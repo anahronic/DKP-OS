@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """DKP-CE как встроенный модуль DKP OS (2P, S-25 §7.1, §7.3): активация через менеджер модулей и настоящий
 HostServices; права — только от Permission Manager хоста; аудит — в журнал хоста; песочница — Sandbox Manager
-DKP OS (собственных бэкендов у CE нет); события — в шину хоста; отключение снимает всё."""
+DKP OS (собственных бэкендов у CE нет); события — в шину хоста; токен Hub — в хранилище секретов DKP OS
+(CE-F06, CE-P08); отключение снимает всё."""
 from pathlib import Path
 
 import pytest
@@ -33,11 +34,14 @@ def host(tmp_path):
     pm = PermissionManager(audit=audit)
     storage = StorageService(tmp_path / "data")
     sandbox = S.SandboxManager(tmp_path / "sbx", audit=audit, registry=ProcessRegistry())
+    from dkpreadeditor.core.secrets import MemoryBackend, SecretStore
+    secrets = SecretStore(tmp_path / "secrets", MemoryBackend(), audit=audit)
 
     def factory(man, granted, info):
         return build_host_services(man, registry=reg, bus=bus, storage=storage, permissions=pm, audit=audit,
-                                   granted=granted, sandbox=sandbox)
+                                   granted=granted, sandbox=sandbox, secrets=secrets)
     mm = ModuleManager(tmp_path / "mm", bundled_root=MODULES, services_factory=factory, audit=audit)
+    mm.test_secrets, mm.test_storage = secrets, storage
     yield mm, reg, bus, audit, pm
     mm.deactivate_all()
 
@@ -116,3 +120,26 @@ def test_ce_window_opens_as_a_panel(main_window, tmp_path, monkeypatch):
     dock = main_window.open_module_ui("dkp-ce")
     assert isinstance(dock, QDockWidget) and dock.objectName() == "dkp-ce.main"
     mm.disable("dkp-ce")
+
+
+def test_ce_hub_token_moves_to_dkp_os_secret_store(host):
+    """Токен Hub из профиля CE (SQLite) переносится в хранилище секретов DKP OS при одобренных secret.read и
+    secret.write и больше в профиль не пишется; Hub — только по HTTPS (CE-F06, CE-P08)."""
+    from dkp_ce.application.context import build_context, shutdown_context
+    from dkp_ce.domain.errors import Error
+    mm, *_ = host
+    pre = build_context(profile_dir=mm.test_storage.data_dir("ce"))          # прежний профиль с токеном
+    pre.storage.settings.set("hub_token", "legacy-token")
+    shutdown_context(pre)
+    mm.discover()
+    mm.enable("dkp-ce", BASE + ["secret.read", "secret.write"])
+    mm.activate("dkp-ce")
+    svc = ce_services(mm)
+    assert mm.test_secrets.get("ce.hub_token") == "legacy-token"
+    assert svc.ctx.storage.settings.get("hub_token") is None and svc.ctx.hub_token() == "legacy-token"
+    with pytest.raises(Error):
+        svc.settings.set_network_enabled(True, "http://hub.example.org")      # не loopback — только HTTPS
+    assert not svc.ctx.network_enabled
+    svc.settings.set_network_enabled(True, "https://hub.example.org", hub_token="new-token")
+    assert mm.test_secrets.get("ce.hub_token") == "new-token" and svc.ctx.storage.settings.get("hub_token") is None
+    assert "new-token" not in str(svc.ctx.storage.settings.all())

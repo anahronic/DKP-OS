@@ -21,8 +21,10 @@ AdaptiveHelp:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import tempfile
 import zipfile
 from typing import Optional
@@ -32,6 +34,9 @@ from dkp_ce.domain import (Contribution, Error, DomainErrorCode, EvidenceStatus,
                            to_iso, utc_now, Role)
 from dkp_ce.domain.events import DomainEvent
 from dkp_ce.adapters.ace import ManualACEProvider
+
+# DKP OS (CE-F16): идентификатор навыка Hub — без разделителей пути и «..»
+HUB_SKILL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 
 SKILL_PACKAGE_MAX_BYTES = 10 * 1024 * 1024
 ALLOWED_SKILL_ENTRIES = ("skill.json", "payload.json", "README.md", "tests.json")
@@ -134,6 +139,8 @@ def validate_skill_package(zip_path: str) -> dict:
     size = os.path.getsize(zip_path)
     if size <= 0 or size > SKILL_PACKAGE_MAX_BYTES:
         raise SkillPackageError(f"Размер пакета: 1 байт..{SKILL_PACKAGE_MAX_BYTES} байт")
+    if not zipfile.is_zipfile(zip_path):     # DKP OS: повреждённый пакет — отказ, а не исключение zipfile
+        raise SkillPackageError("Пакет навыка не является zip-архивом")
     with zipfile.ZipFile(zip_path) as zf:
         names = zf.namelist()
         for name in names:
@@ -277,7 +284,13 @@ class SkillsService:
 
         ``reviewer_verified`` — явное подтверждение пользователя, что источник
         принят (вклад merged/released с согласием skill_export).
+
+        DKP OS (CE-F16): идентификатор навыка проверяется до любого использования, а файл пакета в кэше
+        называется по хешу содержимого — ответ Hub не задаёт путь файла.
         """
+        if not isinstance(hub_skill_id, str) or not HUB_SKILL_ID.match(hub_skill_id):
+            raise Error(DomainErrorCode.INVALID_SCHEMA,
+                        "Недопустимый идентификатор навыка Hub")
         if not self._ctx.network_enabled:
             raise Error(DomainErrorCode.NETWORK_DISABLED,
                         "Сеть выключена: включите сеть в настройках")
@@ -289,7 +302,7 @@ class SkillsService:
                         "Пустой пакет навыка")
         cache_dir = os.path.join(self._ctx.profile_dir, "hub_packages")
         os.makedirs(cache_dir, exist_ok=True)
-        zip_path = os.path.join(cache_dir, f"{hub_skill_id}.zip")
+        zip_path = os.path.join(cache_dir, hashlib.sha256(package_bytes).hexdigest() + ".zip")
         with open(zip_path, "wb") as fh:
             fh.write(package_bytes)
         return self.import_package(zip_path,

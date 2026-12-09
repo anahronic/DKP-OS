@@ -41,6 +41,7 @@
 | 5 | трёхсоставные операции Hub в формате прав хоста (`hub.review.decide` → `hub.review_decide`) | `host_dkp_os.host_operation`, манифест | формат прав хоста «операция.действие» |
 | 6 | `CLAUDE_PENDING_TASKS.md` — ссылка на оригинал S-20 (копии оригиналов в репозитории не держатся) | корень модуля | правило реестра спецификаций |
 | 7 | тесты песочницы — на настоящей изолированной среде DKP OS (сеть, чужие файлы, оригинал, время) | `dkp_ce_tests/integration/test_sandbox_ace.py` | замена проверок `unshare` |
+| 8 | клиент Hub: только HTTPS (HTTP — loopback), перенаправление только в пределах адреса Hub, предел объёма ответа, повтор только GET и запросов с `Idempotency-Key`; токен Hub — в хранилище секретов DKP OS (порт `identity`, права `secret.read`/`secret.write`) с переносом из профиля; пакет навыка в кэше — по хешу содержимого, идентификатор проверяется, не-zip — отказ | `dkp_ce/adapters/hub_http.py`, `dkp_ce/application/{context,settings_service,skills}.py`, `dkp_ce/adapters/host_dkp_os.py`, `dkp_ce/storage/sqlite_storage.py`, манифест, `dkp_ce_tests/security/test_hub_transport.py` | CE-F06, CE-F16, CE-F17, CE-F20, CE-P08 |
 
 Зависимости сервера Hub: `SQLAlchemy`, `PyJWT` (MIT), `fastapi`, `uvicorn`; драйвер PostgreSQL (`psycopg`, LGPL) —
 только для развёртывания, в среду DKP OS не ставится.

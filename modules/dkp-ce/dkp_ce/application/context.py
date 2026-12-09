@@ -50,6 +50,37 @@ class AppContext:
     ace: ACEProviderRouter
     hub: object                      # HubHTTPClient | NullHubClient
     host_repos: dict = field(default_factory=dict)   # repo_id -> путь локального репозитория
+    # DKP OS (CE-F06, CE-P08): порт секретов хоста (``get``/``set``; только ключи CE). Если он выдан, токен Hub
+    # хранится в хранилище секретов DKP OS, а не в профиле (SQLite)
+    secrets: object = None
+
+    # -- токен Hub --------------------------------------------------------------
+
+    def hub_token(self) -> str:
+        """Сохранённый токен входа в Hub. Хранилище DKP OS в неизвестном состоянии — ошибка хоста, а не «нет
+        токена»."""
+        if self.secrets is not None:
+            return self.secrets.get("hub_token") or ""
+        return str(self.storage.settings.get("hub_token", "") or "")
+
+    def save_hub_token(self, token: str) -> None:
+        if self.secrets is not None:
+            self.secrets.set("hub_token", token)
+            self.storage.settings.delete("hub_token")
+        else:
+            self.storage.settings.set("hub_token", token)
+
+    def migrate_hub_token(self) -> bool:
+        """Перенести токен из профиля в хранилище секретов DKP OS; из профиля он удаляется только после
+        проверки чтением."""
+        old = self.storage.settings.get("hub_token") if self.secrets is not None else None
+        if not old:
+            return False
+        self.secrets.set("hub_token", old)
+        if self.secrets.get("hub_token") != old:
+            return False
+        self.storage.settings.delete("hub_token")
+        return True
 
     # -- пользователь ---------------------------------------------------------
 

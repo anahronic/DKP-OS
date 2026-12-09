@@ -259,6 +259,15 @@ def activate(services) -> PluginHandle:
     ctx = build_context(profile_dir=services.storage.data_dir())
     ctx.policy = HostPolicyGate(ctx.policy, getattr(services, "permissions", None), getattr(services, "audit", None))
     ctx.sandbox = DkpOsSandbox(getattr(services, "sandbox", None))
+    # DKP OS (CE-F06, CE-P08): токен Hub — в хранилище секретов DKP OS, если пользователь одобрил
+    # secret.read/secret.write; прежний токен из профиля переносится. Хранилище недоступно — токен остаётся
+    # в профиле до следующего запуска (не теряется)
+    ctx.secrets = getattr(services, "identity", None)
+    if ctx.secrets is not None:
+        try:
+            ctx.migrate_hub_token()
+        except Exception:  # noqa: BLE001 — недоступность хранилища не мешает запуску CE
+            ctx.secrets = None
     svc = Services(ctx)
     unsubscribe = _bridge_events(ctx, getattr(services, "events", None))
     services.commands.register(Command("community.status", "Состояние DKP-CE", lambda c, p: status(svc),

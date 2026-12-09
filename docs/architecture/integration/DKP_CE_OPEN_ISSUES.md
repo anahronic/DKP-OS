@@ -23,7 +23,7 @@
 | CE-F03 | HIGH | bwrap монтирует `/` целиком | то же | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
 | CE-F04 | HIGH | лимит времени не действует во время прогона | Task Scheduler + Sandbox Manager | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
 | CE-F05 | HIGH | доказательство подтверждает любой критерий | команды критерия — из утверждённой спецификации | CE-I0 | OPEN |
-| CE-F06 | HIGH | токен в SQLite, `http`, авторизация при перенаправлении | Identity Service + Network Service (контракты 11, 13) | CE-I4 | OPEN |
+| CE-F06 | HIGH | токен в SQLite, `http`, авторизация при перенаправлении | Identity Service + Network Service (контракты 11, 13) | CE-I4 | **CLOSED в DKP OS** — токен Hub в хранилище секретов DKP OS при одобренных `secret.read`/`secret.write` (прежний переносится из профиля после проверки чтением), Hub — только HTTPS (HTTP — лишь loopback), перенаправление на другой адрес — отказ, токен не уходит (`dkp_ce_tests/security/test_hub_transport.py`, `tests/test_ce_module.py::test_ce_hub_token_moves_to_dkp_os_secret_store`); CE вне DKP OS хранит токен в профиле |
 | CE-F07 | HIGH | OIDC не проверяется, HS256 | настоящая проверка OIDC в Hub | поставка Hub | OPEN |
 | CE-F08 | MEDIUM | хуки срабатывают при `worktree add` | Git Service с worktree (A5) | 2M → CE-I3 | **CORE** |
 | CE-F09 | MEDIUM | контейнер `--read-only` без tmpfs | Sandbox Manager | CE-I4 | **CLOSED** (2P: собственные бэкенды CE удалены, вклады — в Sandbox Manager DKP OS уровня isolated; `test_sandbox_ace.py::TestDkpOsSandbox`, `tests/test_ce_module.py`) |
@@ -33,11 +33,11 @@
 | CE-F13 | LOW | `PolicyGate.reload` в процессе | модель угроз | CE-I0 | OPEN |
 | CE-F14 | LOW | секреты разработки в compose | поставка Hub | поставка Hub | OPEN |
 | CE-F15 | INFO | доказательства только Linux, PySide6 не закреплён | CI CE на Windows и Linux с версиями DKP-OS | CE-I0 | OPEN |
-| CE-F16 | HIGH | `skill_id` из Hub становится путём файла | имя кэша — хеш содержимого (контракт 16) | CE-I0 | OPEN |
-| CE-F17 | MEDIUM | скачивание пакета без предела размера | Network Service (CT-NET-006) | CE-I4 | OPEN |
+| CE-F16 | HIGH | `skill_id` из Hub становится путём файла | имя кэша — хеш содержимого (контракт 16) | CE-I0 | **CLOSED** — идентификатор проверяется до использования, имя файла в кэше — SHA-256 содержимого; не-zip — отказ (`dkp_ce_tests/security/test_hub_transport.py`) |
+| CE-F17 | MEDIUM | скачивание пакета без предела размера | Network Service (CT-NET-006) | CE-I4 | **CLOSED** — предел ответа: JSON — 10 МБ, пакет — 50 МБ, проверка `Content-Length` и чтения (`dkp_ce_tests/security/test_hub_transport.py`) |
 | CE-F18 | MEDIUM | копии Hub с хешами паролей, без защиты и подписи | поставка Hub | поставка Hub | OPEN |
 | CE-F19 | MEDIUM | восстановление Hub без режима обслуживания | поставка Hub | поставка Hub | OPEN |
-| CE-F20 | LOW | повтор неидемпотентных запросов | Network Service (CT-NET-007) | CE-I4 | OPEN |
+| CE-F20 | LOW | повтор неидемпотентных запросов | Network Service (CT-NET-007) | CE-I4 | **CLOSED** — автоматически повторяются только GET и запросы с `Idempotency-Key` (`dkp_ce_tests/security/test_hub_transport.py`) |
 | CE-F21 | LOW | подтверждение источника навыка — общим «Да» | интерфейс CE | CE-I3 | OPEN |
 | CE-F22 | INFO | `MANIFEST.sha256` с самоссылкой | исключить манифест из самого себя | CE-I0 | OPEN |
 | CE-F23 | INFO | 238 предупреждений тестов | анализ и устранение источников | CE-I0 | OPEN |
@@ -67,7 +67,7 @@
 | CE-P05 | §2 | Адаптер GitHub; учётные данные — в хранилище DKP-OS | Identity Service (B3), Network Service (B2) | OPEN |
 | CE-P06 | §3 | Промышленная безопасность Hub: OIDC, TLS, Redis для ограничителя частоты, секреты, мониторинг | поставка Hub (C) | OPEN |
 | CE-P07 | §4 | Единая песочница CE ↔ DKP-OS | Sandbox Manager (B1) | OPEN |
-| CE-P08 | §5 | Токен Hub и парольная фраза — в хранилище ОС | Identity Service (B3) | OPEN |
+| CE-P08 | §5 | Токен Hub и парольная фраза — в хранилище ОС | Identity Service (B3) | **CLOSED в DKP OS** для токена (= CE-F06); парольная фраза есть только на сервере Hub — поставка Hub (CE-P06) |
 | CE-P09 | §6 | Подписи пакетов навыков, централизованный подписанный аудит, межэкземплярные зависимости | контракты 12, 16 | OPEN |
 | CE-P10 | §7 | Внешний аудит модуля, матрицы полномочий, схемы БД и миграций | CE-I2 | OPEN |
 | CE-P11 | §8 | KL-CE-006, 009, 010, 011, 012; роли Hub без прямой записи в БД | поставка Hub | OPEN |
