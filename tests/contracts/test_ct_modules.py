@@ -171,6 +171,23 @@ def test_external_module_installs_but_never_runs_in_the_core_process(env, tmp_pa
     assert ("module.install", "done") in ops(audit) and ("module.remove", "done") in ops(audit)
 
 
+def test_update_replaces_external_module_and_never_grants_new_rights(env, tmp_path):
+    """S-25 §11 «обновление»: установка новой версии поверх внешнего модуля заменяет его код; одобренные права
+    сохраняются только в пределах прежнего одобрения — новое право новой версии пользователь одобряет сам."""
+    mm, _reg, _bundled, audit = env
+    mm.install(_package(tmp_path, "ext-upd", GOOD, isolation="out-of-process", permissions=["command.read"]))
+    mm.enable("ext-upd", ["command.read"])
+    d = mm.install(_package(tmp_path, "ext-upd", GOOD, isolation="out-of-process", version="0.2.0",
+                            permissions=["command.read", "secret.read"]))
+    assert d["version"] == "0.2.0" and d["enabled"] and d["granted"] == ["command.read"]
+    assert set(d["permissions"]) == {"command.read", "secret.read"}
+    d = mm.install(_package(tmp_path, "ext-upd", GOOD, isolation="out-of-process", version="0.3.0",
+                            permissions=["secret.read"]))
+    assert d["version"] == "0.3.0" and d["granted"] == []                # снятое из манифеста право не остаётся
+    assert [op for op in ops(audit) if op[0] == "module.install"] == [("module.install", "done")] * 3
+    assert len([p for p in (mm.installed).iterdir()]) == 1                # одна копия модуля, без остатков
+
+
 def test_install_rejects_unsafe_packages_and_bundled_replacement(env, tmp_path):
     mm, _reg, bundled, _ = env
     evil = tmp_path / "evil.zip"

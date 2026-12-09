@@ -42,7 +42,7 @@ CONTRACT_MODULES: dict[str, str] = {
 CONTRACTS: dict[str, str] = {
     "commands": "1.2",      # 1.1: correlation_id, submit() и Work; 1.2: guard перед стартом фоновой части
     "events": "1.1",        # 1.1: конверт id / correlation_id / schema, области публикации
-    "storage": "1.1",
+    "storage": "1.1",      # 1.1: восстановление данных из резервной копии (stage/apply_pending_restore, D-086)
     "audit": "1.0",
     "permissions": "1.0",
     "tasks": "1.1",         # 1.1: служебные процессы модуля через порт tasks (start_process; ACE-P01)
