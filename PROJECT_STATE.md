@@ -2,12 +2,12 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-12-08 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
+**Обновлено:** 2026-12-09 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
 
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** S-25: 2Q DKP Court v0.2.0 import and integration (corpus licensing check for the Open Knesset register) -> remaining 2O/2P items -> cross-module scenarios A-F -> extended Gate 2 -> release candidate. Stable 1.5.0 unchanged; no merge to main.
+**Следующее действие:** S-25: 2Q DKP Court runs as an isolated out-of-process module (D-080) -> Court Secret Store (COURT-F09/F10) and legal validation infrastructure (S-25 §8.5) -> remaining 2O/2P items -> shared compute dispatcher -> cross-module scenarios A-F -> extended Gate 2 -> release candidate. Stable 1.5.0 unchanged; no merge to main.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -72,7 +72,7 @@
 | `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | IMPLEMENTED |
 | `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | IN_PROGRESS |
 | `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | IN_PROGRESS |
-| `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | APPROVED |
+| `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | IN_PROGRESS |
 
 ## Блокирующие проблемы
 

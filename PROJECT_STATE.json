@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-08",
+  "updated_at": "2026-12-09",
   "project": {
     "name": "DKP OS",
     "application": "DKPReadEditor",
@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "S-25: 2Q DKP Court v0.2.0 import and integration (corpus licensing check for the Open Knesset register) -> remaining 2O/2P items -> cross-module scenarios A-F -> extended Gate 2 -> release candidate. Stable 1.5.0 unchanged; no merge to main.",
+  "next_action": "S-25: 2Q DKP Court runs as an isolated out-of-process module (D-080) -> Court Secret Store (COURT-F09/F10) and legal validation infrastructure (S-25 §8.5) -> remaining 2O/2P items -> shared compute dispatcher -> cross-module scenarios A-F -> extended Gate 2 -> release candidate. Stable 1.5.0 unchanged; no merge to main.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -512,7 +512,7 @@
         {
           "id": "DKP-DEV-002.19",
           "title": "2Q DKP Court integration and completion (S-25 §8)",
-          "status": "APPROVED",
+          "status": "IN_PROGRESS",
           "note": "Court v0.2.0 as a separate pluggable application on HostServices: security, legal core, ACE interaction, legal validation infrastructure; experimental status until legal validation."
         }
       ]

@@ -236,7 +236,14 @@ def test_court_runs_as_isolated_out_of_process_module(court_host):
     cid = case["case_id"]
     assert [c["case_id"] for c in reg.execute("court.case_list")["cases"]] == [cid]
     assert reg.execute("court.case_analyze", {"case_id": cid})["case_id"] == cid
-    from dkpreadeditor.core.commands import CommandError
+    from dkpreadeditor.core.commands import Caller, CommandError
+    # материалы дел другим подсистемам и агентам автоматически не открываются (S-25 §8.1)
+    for caller in (Caller("plugin", "dkp-ace", permissions=frozenset({"read", "write", "exec", "net"})),
+                   Caller("agent", "assistant", permissions=frozenset({"read"}))):
+        with pytest.raises(CommandError) as e:
+            reg.execute("court.case_get", {"case_id": cid}, caller=caller)
+        assert e.value.code == "permission_denied"
+    assert reg.get("court.legal_acquire").permissions == frozenset({"read", "write", "net"})
     with pytest.raises(CommandError) as e:
         reg.execute("court.case_get", {"case_id": "CASE-0-0000"})
     assert e.value.code in ("permission_denied", "invalid_params", "failed")

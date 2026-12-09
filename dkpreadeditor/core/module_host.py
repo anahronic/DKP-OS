@@ -8,7 +8,9 @@
 * код модуля — только на чтение; на запись — только его постоянный каталог данных (``storage`` модуля),
   право снимается при завершении сеанса; среда — интерпретатор DKP OS, окружение с нуля;
 * команды модуля из ``dkp.hello`` регистрируются в реестре команд DKP OS **через порт модуля**
-  (``ScopedCommands``: только в его пространстве имён) и исполняются вызовом в сеанс;
+  (``ScopedCommands``: только в его пространстве имён) и исполняются вызовом в сеанс; команда, не объявленная
+  модулем общей (``"shared": true``), выполняется только по действию пользователя — данные модуля агентам и
+  другим подсистемам автоматически не открываются;
 * события модуля (``dkp.event``) публикуются через его порт ``events`` (только в его пространстве);
   журнал модуля (``dkp.log``) — кольцевой буфер для диагностики;
 * сети у модуля нет; служба хоста ``net.fetch`` загружает по HTTPS только с хостов, одобренных пользователем в
@@ -42,6 +44,8 @@ from .sandbox_service import PROTOCOL
 BOOT = Path(__file__).with_name("module_boot.py")
 HELLO_TIMEOUT = 120.0
 CALL_TIMEOUT = 300.0
+USER_CALLERS = frozenset({"ui", "shortcut", "palette", "system", "test"})   # доверенные контексты DKP OS
+MODULE_COMMAND_PERMISSIONS = frozenset({"read", "write", "net"})
 MAX_COMMANDS = 200
 LOG_LINES = 200
 DEFAULT_LIMITS = dict(wall_seconds=30 * 24 * 3600.0, memory_mb=4096, processes=64, output_bytes=32 * 1024 * 1024)
@@ -276,20 +280,31 @@ class ProcessModule:
             cid = str(spec.get("id", ""))
             timeout = spec.get("timeout", CALL_TIMEOUT)
             timeout = float(timeout) if isinstance(timeout, (int, float)) and 0 < timeout <= 24 * 3600 else CALL_TIMEOUT
+            shared = spec.get("shared") is True
+            perms = spec.get("permissions") or ["read"]
+            if not isinstance(perms, list) or not set(perms) <= MODULE_COMMAND_PERMISSIONS:
+                raise ContractError("invalid_params", f"команда модуля {cid!r}: права — из "
+                                                      f"{sorted(MODULE_COMMAND_PERMISSIONS)}")
             try:
-                cmd = Command(id=cid, title=str(spec.get("title") or cid)[:200], handler=self._handler(cid, timeout),
+                cmd = Command(id=cid, title=str(spec.get("title") or cid)[:200],
+                              handler=self._handler(cid, timeout, shared),
                               description=str(spec.get("description") or "")[:2000],
-                              params=spec.get("params") or {"type": "object"},
+                              params=spec.get("params") or {"type": "object"}, permissions=frozenset(perms),
                               category=str(spec.get("category") or self.info.manifest.get("name", self.id))[:100],
-                              cancellable=True, side_effects=f"модуль {self.id} (песочница isolated)")
+                              cancellable=True, side_effects=f"модуль {self.id} (песочница isolated)"
+                              + ("" if shared else "; только по действию пользователя"))
             except (ValueError, TypeError) as e:
                 raise ContractError("invalid_params", f"команда модуля {cid!r}: {e}") from None
             port.register(cmd)           # только в пространстве имён модуля
             self.commands.append(cid)
 
-    def _handler(self, cid: str, timeout: float):
+    def _handler(self, cid: str, timeout: float, shared: bool = False):
         """Команда модуля — длительная часть (``Work``): вызов в сеанс идёт в фоновом потоке планировщика, не
-        в потоке интерфейса. Код ошибки модуля сохраняется там, где он есть у ошибок команд."""
+        в потоке интерфейса. Код ошибки модуля сохраняется там, где он есть у ошибок команд.
+
+        Данные модуля другим подсистемам автоматически не открываются (S-25 §8.1): команда, которую модуль не
+        объявил общей (``"shared": true``), выполняется только по действию пользователя (интерфейс, клавиши,
+        палитра, служебные действия DKP OS); агентам, другим модулям и сценариям — отказ."""
         def call(tctx, params):
             if self.service is None or not self.service.alive:
                 raise CommandError("failed", f"модуль {self.id} не запущен", cid)
@@ -300,6 +315,10 @@ class ProcessModule:
                 raise CommandError(code, e.message or e.code, cid, details={"module_code": e.code}) from None
 
         def run(ctx, params):
+            caller = getattr(ctx, "caller", None)
+            if not shared and getattr(caller, "kind", None) not in USER_CALLERS:
+                raise CommandError("permission_denied", f"команда модуля {self.id} выполняется только по действию "
+                                                        "пользователя", cid)
             p = dict(params or {})
             return Work(run=lambda tctx: call(tctx, p), title=cid)
         return run

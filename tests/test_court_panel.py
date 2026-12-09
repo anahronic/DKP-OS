@@ -134,3 +134,10 @@ def test_module_failure_is_shown_not_raised(court):
     panel.registry.unregister("court.case_list")       # модуль отключён: команды сняты
     panel.refresh_cases()
     assert panel.status.text().startswith("Ошибка")
+
+
+def test_panel_states_experimental_status(court):
+    panel, _calls, _ = court
+    from PySide6.QtWidgets import QLabel
+    texts = " ".join(lbl.text() for lbl in panel.findChildren(QLabel))
+    assert "Экспериментальный инструмент" in texts and "не юридическая консультация" in texts

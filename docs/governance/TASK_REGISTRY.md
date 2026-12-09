@@ -134,7 +134,7 @@
 | `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | IMPLEMENTED |
 | `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | IN_PROGRESS |
 | `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | IN_PROGRESS |
-| `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | APPROVED |
+| `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | IN_PROGRESS |
 
 ## DKP-DEV-003
 

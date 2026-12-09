@@ -82,6 +82,11 @@ COMMANDS = [
 ]
 
 
+PERMISSIONS = {cid: ["read", "write"] for cid in (
+    "court.case_create", "court.evidence_add", "court.legal_import", "court.legal_rollback", "court.corpus_refresh")}
+PERMISSIONS["court.legal_acquire"] = ["read", "write", "net"]
+
+
 class CourtWorker:
     def __init__(self, ctx):
         self.ctx = ctx
@@ -93,7 +98,9 @@ class CourtWorker:
 
     # ------------------------------------------------------------------ протокол загрузчика
     def commands(self):
-        return [{"id": cid, "title": title, "params": params, "timeout": timeout, "category": "DKP Court"}
+        # ни одна команда не объявлена общей: материалы дел и данные Court — только по действию пользователя
+        return [{"id": cid, "title": title, "params": params, "timeout": timeout, "category": "DKP Court",
+                 "permissions": PERMISSIONS.get(cid, ["read"])}
                 for cid, title, params, timeout in COMMANDS]
 
     def call(self, method, params):

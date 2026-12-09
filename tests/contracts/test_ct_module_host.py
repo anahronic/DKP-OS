@@ -37,7 +37,7 @@ class Handler:
     def commands(self):
         two_ints = {"type": "object", "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}},
                     "required": ["a", "b"]}
-        return [{"id": "NS.add", "title": "Add", "params": two_ints, "timeout": 60},
+        return [{"id": "NS.add", "title": "Add", "params": two_ints, "timeout": 60, "shared": True},
                 {"id": "NS.save", "title": "Save"}, {"id": "NS.load", "title": "Load"},
                 {"id": "NS.where", "title": "Where"}, {"id": "NS.boom", "title": "Boom"},
                 {"id": "NS.crash", "title": "Crash"}, {"id": "NS.chatty", "title": "Chatty"},
@@ -291,3 +291,23 @@ def test_host_panel_is_dkp_os_code_given_only_to_active_process_module(env):
     mm.enable("proc-mod", ["command.read"])
     mm.activate("proc-mod")
     assert mm.widget_factory("proc-mod") is panel
+
+
+def test_module_data_is_not_opened_to_agents_or_other_modules(env):
+    from dkpreadeditor.core.commands import Caller
+    mm, reg, _bus, bundled, audit, _sandbox, _storage = env
+    ns, _ = make_module(bundled, "proc-mod")
+    mm.discover()
+    mm.enable("proc-mod", ["command.read"])
+    mm.activate("proc-mod")
+    other = Caller("plugin", "other-module", permissions=frozenset({"read", "write", "exec", "net"}))
+    agent = Caller("agent", "assistant", permissions=frozenset({"read"}))
+    for caller in (other, agent):
+        with pytest.raises(CommandError) as e:
+            reg.execute(f"{ns}.save", {"text": "чужой"}, caller=caller)
+        assert e.value.code == "permission_denied" and "по действию пользователя" in e.value.message
+    assert reg.execute(f"{ns}.add", {"a": 1, "b": 2}, caller=agent) == 3        # объявленная общей — по правам
+    assert reg.get(f"{ns}.save").permissions == frozenset({"read"})
+    with pytest.raises(CommandError):
+        reg.execute(f"{ns}.add", {"a": 1, "b": 2}, caller=Caller("agent", "nobody"))   # без права read
+    assert reg.execute(f"{ns}.save", {"text": "своё"}) is True                    # пользователь
