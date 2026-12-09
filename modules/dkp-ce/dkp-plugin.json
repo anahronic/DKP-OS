@@ -45,8 +45,6 @@
     "data.delete",
     "data.export",
     "evidence.record",
-    "github.create_pr",
-    "github.read",
     "hub.admin",
     "hub.discuss",
     "hub.moderate",

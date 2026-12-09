@@ -49,6 +49,7 @@
 | [`DKP-BUG-014`](#dkp-bug-014) | Autosave overwrote a DOCX with Word formulas (OMML) without confirmation | Claude Code | HIGH | **ACCEPTED** | `DKP-BUG-006` |
 | [`DKP-ARCH-002`](#dkp-arch-002) | Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS | Claude Code | HIGH | **ACCEPTED** | `DKP-DEV-002` |
 | [`DKP-ARCH-003`](#dkp-arch-003) | DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues | Claude Code | HIGH | **ACCEPTED** | `DKP-ARCH-002` |
+| [`DKP-BUG-015`](#dkp-bug-015) | A module could claim a DKP OS data namespace (modules, signing, sandbox, deps) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-002` |
 
 ## DKP-DEV-000
 
@@ -725,3 +726,17 @@
 * **Тесты:** —
 * **Результаты проверки:** Static analysis only. S-21: package DKP-ARCH-003.zip verified by the coordinator (14 files match FILE_MANIFEST.json); artifact v0.2.0 stays frozen; CE-F01..F24 kept in the open issue register. Accepted: coordinator, S-21
 * **Известные ограничения:** PostgreSQL and Dockerfile.hub not verified: requires the isolated check CE-I2
+
+## DKP-BUG-015
+
+**A module could claim a DKP OS data namespace (modules, signing, sandbox, deps)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Описание:** Found in the extended Gate 2 evidence review. HOST_NAMESPACES listed only part of the namespaces the core uses: a manifest with namespaces.data = modules, signing, sandbox or deps passed check_manifest, and the module's storage port pointed at the host directory (module state with grants, trusted publishers, sandbox sessions, dependency records). An untrusted module could grant itself permissions at the next start. Fix: every namespace the core opens is reserved; a static test compares HOST_NAMESPACES with data_dir() calls of the core.
+* **Зависимости:** `DKP-DEV-002`
+* **Критерии приёмки:** Manifests claiming a core namespace are rejected; Static test: every data_dir literal of the core is reserved; Host namespaces cannot be erased through StorageService.erase
+* **Компоненты:** `dkpreadeditor/core/storage.py`
+* **Коммиты:** —
+* **Тесты:** `tests/contracts/test_ct_storage.py::test_every_core_namespace_is_reserved_for_the_host`, `tests/contracts/test_ct_host.py::test_bad_manifests_are_rejected`
+* **Результаты проверки:** Level 1: verify.py full before publication; CI Windows+Linux
+* **Известные ограничения:** —

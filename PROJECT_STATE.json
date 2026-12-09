@@ -1631,6 +1631,32 @@
       "limitations": [
         "PostgreSQL and Dockerfile.hub not verified: requires the isolated check CE-I2"
       ]
+    },
+    {
+      "id": "DKP-BUG-015",
+      "title": "A module could claim a DKP OS data namespace (modules, signing, sandbox, deps)",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "IMPLEMENTED",
+      "description": "Found in the extended Gate 2 evidence review. HOST_NAMESPACES listed only part of the namespaces the core uses: a manifest with namespaces.data = modules, signing, sandbox or deps passed check_manifest, and the module's storage port pointed at the host directory (module state with grants, trusted publishers, sandbox sessions, dependency records). An untrusted module could grant itself permissions at the next start. Fix: every namespace the core opens is reserved; a static test compares HOST_NAMESPACES with data_dir() calls of the core.",
+      "depends_on": [
+        "DKP-DEV-002"
+      ],
+      "acceptance": [
+        "Manifests claiming a core namespace are rejected",
+        "Static test: every data_dir literal of the core is reserved",
+        "Host namespaces cannot be erased through StorageService.erase"
+      ],
+      "components": [
+        "dkpreadeditor/core/storage.py"
+      ],
+      "commits": [],
+      "tests": [
+        "tests/contracts/test_ct_storage.py::test_every_core_namespace_is_reserved_for_the_host",
+        "tests/contracts/test_ct_host.py::test_bad_manifests_are_rejected"
+      ],
+      "verification": "Level 1: verify.py full before publication; CI Windows+Linux",
+      "limitations": []
     }
   ],
   "closed_questions": [

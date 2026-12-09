@@ -13,8 +13,9 @@
 * ``backup_paths()`` и ``export_backup(dest)`` включают все пространства, в том числе подсистем
   (CT-STO-004); черновики восстановления (``recovery``) — тоже, это данные пользователя.
 
-Пространства хоста: ``agents``, ``audit``, ``workspaces``, ``tasks``, ``history``, ``recovery``,
-``theme``, ``tools``, ``signatures``, ``certificates``. Подсистемы: ``ce``, ``ace`` и другие по манифесту.
+Пространства хоста (``HOST_NAMESPACES``; модулю не выдаются): ``agents``, ``audit``, ``workspaces``,
+``tasks``, ``history``, ``recovery``, ``theme``, ``tools``, ``signatures``, ``certificates``, ``secrets``,
+``modules``, ``deps``, ``sandbox``, ``signing``. Подсистемы: ``ce``, ``ace``, ``court`` и другие по манифесту.
 
 Модуль не импортирует Qt.
 """
@@ -34,8 +35,11 @@ from .api import ContractError
 
 CONTRACT_VERSION = "1.0"
 NAMESPACE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+# Все пространства, которые использует ядро (DKP-BUG-015): модуль, объявивший такое пространство своим, получил
+# бы каталог хоста — состояние и гранты модулей (``modules``), доверенных издателей (``signing``), сеансы
+# песочницы (``sandbox``), учёт зависимостей (``deps``). Тест сверяет список с вызовами ``data_dir`` ядра.
 HOST_NAMESPACES = frozenset({"agents", "audit", "workspaces", "tasks", "history", "recovery", "theme", "tools",
-                             "signatures", "certificates", "secrets"})
+                             "signatures", "certificates", "secrets", "modules", "deps", "sandbox", "signing"})
 PRIMITIVES = (str, int, float, bool, type(None))
 SETTINGS_FILE = "settings.json"
 MAX_SETTINGS_BYTES = 256 * 1024

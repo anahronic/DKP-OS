@@ -59,6 +59,9 @@ def test_manifest_schema_file_matches_validator():
 @pytest.mark.parametrize("over,needle", [
     ({"default_enabled": True}, "default_enabled"), ({"id": "Bad Id"}, "id"),
     ({"namespaces": {"commands": "git"}}, "занято"), ({"namespaces": {"data": "agents"}}, "занято"),
+    # DKP-BUG-015: каталоги ядра с грантами модулей и доверенными издателями
+    ({"namespaces": {"data": "modules"}}, "занято"), ({"namespaces": {"data": "signing"}}, "занято"),
+    ({"namespaces": {"data": "sandbox"}}, "занято"), ({"namespaces": {"data": "deps"}}, "занято"),
     ({"isolation": "kernel"}, "isolation"), ({"entry": "rm -rf"}, "entry"),
     ({"requires": {"dkp_api": {"commands": ">=x"}}}, "dkp_api"),
 ])

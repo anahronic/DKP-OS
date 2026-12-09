@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 DKP OS contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Контракт 10 «Storage Service» (A2): CT-STO-001…004."""
+import json
 import os
 import subprocess
 import sys
@@ -98,6 +99,28 @@ def test_ct_sto_003_export_and_erase(tmp_path):
     assert erased == [True] and not (tmp_path / "data" / "ce").exists() and host_file.read_text() == "host"
     with pytest.raises(ContractError):
         st.erase("agents")   # пространство хоста так не удаляется
+
+
+def test_every_core_namespace_is_reserved_for_the_host(tmp_path):
+    """DKP-BUG-015: пространство, которое ядро открывает через ``data_dir("…")``, модуль своим объявить не может.
+    Иначе модуль получил бы каталог хоста: гранты модулей (``modules/state.json``), доверенных издателей
+    (``signing``) — и выдал бы права себе сам."""
+    import re
+    from dkpreadeditor.core.plugins import check_manifest
+    from dkpreadeditor.core.storage import HOST_NAMESPACES
+    used = set()
+    for path in (ROOT / "dkpreadeditor").rglob("*.py"):
+        used |= set(re.findall(r"""data_dir\(\s*["']([a-z][a-z0-9_-]*)["']\s*\)""", path.read_text(encoding="utf-8")))
+    assert {"audit", "modules", "signing", "sandbox", "deps", "secrets", "tasks", "workspaces"} <= used
+    assert used <= HOST_NAMESPACES, sorted(used - HOST_NAMESPACES)
+    manifest = json.loads((ROOT / "modules" / "dkp-ce" / "dkp-plugin.json").read_text(encoding="utf-8"))
+    for ns in sorted(used):
+        problems = check_manifest(dict(manifest, namespaces={"commands": "community", "events": "ce", "data": ns}))
+        assert any("занято" in p for p in problems), ns
+    st = StorageService(tmp_path / "data")
+    for ns in ("modules", "signing"):
+        with pytest.raises(ContractError):
+            st.erase(ns)
 
 
 def test_ct_sto_004_backup_includes_subsystem_namespaces(tmp_path):

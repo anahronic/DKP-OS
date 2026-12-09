@@ -280,14 +280,83 @@ def status(services) -> dict:
     return out
 
 
+# Z-EVT-01, CE-P02: чтение задач и состояния вкладов — командами общего реестра DKP OS (палитра, сценарии,
+# агенты с правом read). Только сведения каталога и статусы: ни кода вклада, ни автора, ни путей.
+def _task_summary(task) -> dict:
+    return {"task_id": task.task_id, "title": task.title, "module": task.module, "state": task.state.value,
+            "risk_class": task.risk_class.value, "contribution_type": task.contribution_type.value,
+            "language": task.language, "estimated_minutes": task.estimated_minutes}
+
+
+def task_list(services, params: dict) -> dict:
+    filters = {k: params[k] for k in ("state", "module", "language", "query") if params.get(k)}
+    tasks = services.catalog.list_tasks(filters)
+    limit = params.get("limit", 50)
+    return {"tasks": [_task_summary(t) for t in tasks[:limit]], "total": len(tasks)}
+
+
+def task_get(services, params: dict) -> dict:
+    task = services.catalog.get_task(params["task_id"])
+    out = _task_summary(task)
+    out.update(objective=task.objective, base_commit=task.base_commit, license=task.license,
+               acceptance=[{"criterion_id": c.criterion_id, "description": c.description,
+                            "mandatory": c.mandatory, "verification_method": c.verification_method}
+                           for c in task.acceptance])
+    return out
+
+
+def contribution_status(services, params: dict) -> dict:
+    contrib = services.workspace.get_contribution(params["contribution_id"])
+    cp = services.workspace.cp(contrib.contribution_id)
+    return {"contribution_id": contrib.contribution_id, "task_id": contrib.task_id, "state": contrib.state,
+            "cp": {"passed": cp.passed, "total": cp.total},
+            "criteria": [{"criterion_id": c.criterion_id, "mandatory": c.mandatory, "passing": c.passing,
+                          "status": c.status} for c in cp.breakdown],
+            "reviews": len(contrib.review_refs)}
+
+
+_TEXT = {"type": "string", "maxLength": 200}
+_ID = {"type": "string", "minLength": 1, "maxLength": 64}
+
+
+def _register_commands(commands, svc) -> None:
+    from dkpreadeditor.core.commands import Command
+    from dkpreadeditor.core.schema import object_schema
+    commands.register(Command("community.status", "Состояние DKP-CE", lambda c, p: status(svc),
+                              params=object_schema({}), permissions=frozenset({"read"}),
+                              category="DKP-CE",
+                              description="Песочница, сеть, число задач DKP-CE (без содержимого)"))
+    commands.register(Command(
+        "community.task_list", "Задачи DKP-CE", lambda c, p: task_list(svc, p),
+        params=object_schema({"state": {"type": "string", "enum": ["published", "draft", "any"]},
+                              "module": _TEXT, "language": {"type": "string", "enum": ["ru", "en", "he"]},
+                              "query": _TEXT,
+                              "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 50}}),
+        result=object_schema({"tasks": {"type": "array"}, "total": {"type": "integer"}}, required=("tasks", "total")),
+        permissions=frozenset({"read"}), category="DKP-CE",
+        description="Задачи каталога DKP-CE (по умолчанию опубликованные): название, модуль, риск, состояние"))
+    commands.register(Command(
+        "community.task_get", "Задача DKP-CE", lambda c, p: task_get(svc, p),
+        params=object_schema({"task_id": _ID}, required=("task_id",)),
+        result=object_schema({"task_id": {"type": "string"}, "acceptance": {"type": "array"}},
+                             required=("task_id", "acceptance"), additional=True),
+        permissions=frozenset({"read"}), category="DKP-CE",
+        description="Задача DKP-CE: цель, базовая версия, критерии приёмки"))
+    commands.register(Command(
+        "community.contribution_status", "Состояние вклада DKP-CE", lambda c, p: contribution_status(svc, p),
+        params=object_schema({"contribution_id": _ID}, required=("contribution_id",)),
+        result=object_schema({"state": {"type": "string"}, "cp": {"type": "object"}, "criteria": {"type": "array"}},
+                             required=("state", "cp", "criteria"), additional=True),
+        permissions=frozenset({"read"}), category="DKP-CE",
+        description="Состояние вклада и критериев приёмки (CP); без кода вклада и сведений об авторе"))
+
+
 def activate(services) -> PluginHandle:
     """Точка входа модуля (dkp-plugin.json → entry)."""
     services.require("commands", "1.0")
     services.require("storage", "1.0")
     from dkp_ce.application import Services
     from dkp_ce.application.context import build_context
-    from dkpreadeditor.core.commands import Command
-    from dkpreadeditor.core.schema import object_schema
     ctx = build_context(profile_dir=services.storage.data_dir())
     ctx.policy = HostPolicyGate(ctx.policy, getattr(services, "permissions", None), getattr(services, "audit", None))
     ctx.sandbox = DkpOsSandbox(getattr(services, "sandbox", None))
@@ -318,10 +387,7 @@ def activate(services) -> PluginHandle:
                                 host_provider=DkpOsACEProvider(services.commands))
     svc = Services(ctx)
     unsubscribe = _bridge_events(ctx, getattr(services, "events", None))
-    services.commands.register(Command("community.status", "Состояние DKP-CE", lambda c, p: status(svc),
-                                       params=object_schema({}), permissions=frozenset({"read"}),
-                                       category="DKP-CE",
-                                       description="Песочница, сеть, число задач DKP-CE (без содержимого)"))
+    _register_commands(services.commands, svc)
     _ACTIVE["services"] = svc
     return PluginHandle(ctx, svc, unsubscribe)
 

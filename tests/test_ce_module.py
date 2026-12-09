@@ -105,6 +105,57 @@ def test_ce_sandbox_without_grant_is_honestly_unavailable(host):
     assert not sbx.available() and "sandbox.run:isolated" in sbx.unavailable_reason()
 
 
+def test_ce_tasks_and_contribution_status_are_dkp_os_commands(host):
+    """CE-P02 (Z-EVT-01): задачи и состояние вкладов — команды общего реестра со схемами и правом read;
+    вызывающий без read получает отказ; ни кода вклада, ни автора в ответе."""
+    import json
+    from dkpreadeditor.core.commands import Caller, CommandError
+    mm, reg, bus, audit, pm = host
+    manifest = json.loads((MODULES / "dkp-ce" / "dkp-plugin.json").read_text(encoding="utf-8"))
+    mm.discover()
+    mm.enable("dkp-ce", [p for p in manifest["permissions"] if not p.startswith(("hub.", "github."))])
+    mm.activate("dkp-ce")
+    svc = ce_services(mm)
+    for cid in ("community.status", "community.task_list", "community.task_get", "community.contribution_status"):
+        cmd = reg.get(cid)
+        assert cmd is not None and cmd.permissions == frozenset({"read"}) and cmd.category == "DKP-CE"
+    task = svc.catalog.create_task(dict(TASK))
+    assert reg.execute("community.task_list", {}, caller=USER) == {"tasks": [], "total": 0}   # черновик
+    svc.catalog.publish_task(task.task_id)
+    listed = reg.execute("community.task_list", {"query": "тишины"}, caller=USER)
+    assert listed["total"] == 1 and listed["tasks"][0]["task_id"] == task.task_id
+    assert listed["tasks"][0]["state"] == "published" and listed["tasks"][0]["risk_class"] == "low"
+    assert reg.execute("community.task_list", {"module": "other"}, caller=USER)["total"] == 0
+    got = reg.execute("community.task_get", {"task_id": task.task_id}, caller=USER)
+    assert got["objective"] == TASK["objective"] and [c["criterion_id"] for c in got["acceptance"]] == ["m1"]
+
+    from dkp_ce.application.ideas import IdeaDraft
+    idea = IdeaDraft(title=task.title, problem=task.objective, expected_behavior="тишина удалена")
+    spec = dict(svc.ideas.propose_spec(idea), base_commit=task.base_commit, approved_by_human=True,
+                task_id=task.task_id)
+    contrib = svc.ideas.create_contribution_from_idea(idea, spec, author_alias="volunteer")
+    st = reg.execute("community.contribution_status", {"contribution_id": contrib.contribution_id}, caller=USER)
+    assert st["task_id"] == task.task_id and st["cp"] == {"passed": 0, "total": 1}
+    assert st["criteria"] == [{"criterion_id": "m1", "mandatory": True, "passing": False, "status": "no_evidence"}]
+    text = json.dumps(st, ensure_ascii=False)
+    assert "volunteer" not in text and contrib.author_local_id not in text and "artifact" not in text
+
+    reader = Caller("agent", "reader", permissions={"read"})
+    assert reg.execute("community.task_get", {"task_id": task.task_id}, caller=reader)["task_id"] == task.task_id
+    with pytest.raises(CommandError) as err:
+        reg.execute("community.task_list", {}, caller=Caller("agent", "nobody", permissions=set()))
+    assert err.value.code == "permission_denied"
+    with pytest.raises(CommandError) as err:
+        reg.execute("community.task_get", {"task_id": "missing-task"}, caller=USER)
+    assert err.value.code == "failed" and "не найдена" in str(err.value)
+    with pytest.raises(CommandError) as err:
+        reg.execute("community.task_list", {"limit": 0}, caller=USER)
+    assert err.value.code == "invalid_params"
+    mm.deactivate("dkp-ce")
+    assert all(reg.get(c) is None for c in ("community.task_list", "community.task_get",
+                                            "community.contribution_status"))
+
+
 def test_ce_deactivation_removes_commands_and_grants(host):
     mm, reg, bus, audit, pm = host
     mm.discover()
