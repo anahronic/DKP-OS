@@ -1,0 +1,4 @@
+# Необязательно: DKP Graphics Studio (2R-D, S-28 §4) — вычисления над изображениями и чтение PSD.
+# Лицензии: SciPy — BSD-3-Clause, psd-tools — MIT. SVG — через QtSvg (PySide6), без cairo.
+scipy==1.18.1
+psd-tools==1.27.0

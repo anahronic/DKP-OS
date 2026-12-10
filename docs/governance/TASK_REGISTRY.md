@@ -137,10 +137,10 @@
 | `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | ACCEPTED |
 | `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | ACCEPTED |
 | `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | ACCEPTED |
-| `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IN_PROGRESS |
+| `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IMPLEMENTED |
 | `DKP-DEV-002.21` | 2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel | IMPLEMENTED |
 | `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | IMPLEMENTED |
-| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | APPROVED |
+| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | BLOCKED |
 | `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | APPROVED |
 
 ## DKP-DEV-003

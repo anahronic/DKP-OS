@@ -5,7 +5,7 @@
 | Документ | учёт функциональной основы DKP Graphics Studio (Z.ai) |
 | Дата | 2026-12-08 |
 | Основа | [S-26](../../specifications/2026-12-08_PHASE-2-EXTENDED-CONTINUATION_DEPENDENCIES_GRAPHICS-STUDIO.md), [S-27](../../specifications/2026-12-05_DKP-GRAPHICS-MEGA-TZ.md) |
-| Этап интеграции | Phase 5 — Graphics and Animation (не раньше завершения расширенной Phase 2) |
+| Этап интеграции | предрелизный этап 2R (S-28, D-088; прежде — Phase 5); проверка поставки — [DKP_GS_AUDIT_2R](DKP_GS_AUDIT_2R.md) |
 
 Архивы хранятся вне Git, в папке основателя «Z.ai DKP-OS дополнения», каталог `artifacts\DKP-GS\<версия>\` (только для чтения, `SHA256SUMS.txt`, `SUPPLIER_SHA256SUMS.txt`, `README.md`).
 

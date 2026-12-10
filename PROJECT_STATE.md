@@ -75,15 +75,15 @@
 | `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | ACCEPTED |
 | `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | ACCEPTED |
 | `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | ACCEPTED |
-| `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IN_PROGRESS |
+| `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IMPLEMENTED |
 | `DKP-DEV-002.21` | 2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel | IMPLEMENTED |
 | `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | IMPLEMENTED |
-| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | APPROVED |
+| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | BLOCKED |
 | `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | APPROVED |
 
 ## Блокирующие проблемы
 
-* **BLK-GS-001** — DKP Graphics Studio v0.1.1: the archive with SHA-256 855d513d9a53c342977aaa47e8cae611a7d1f4e50dd06865031e9502edb78249 (S-26, coordinator's preliminary acceptance) is not in the artifact store or the founder's folder; only 50e0ee20935f99c7cbaad98b53343f97954108c612f346381ceecaa90abee295 (5 327 765 bytes, matches the supplier's checksum file). Audit, build and tests are repeated on it in a separate working copy; it is not imported as accepted until the provenance is confirmed (ждёт: owner: the file with SHA-256 855d513d... or confirmation that the 50e0ee20... copy is the accepted one; задача `DKP-DEV-002`)
+* **BLK-GS-001** — DKP Graphics Studio v0.1.1: the archive with SHA-256 855d513d9a53c342977aaa47e8cae611a7d1f4e50dd06865031e9502edb78249 (S-26, coordinator's preliminary acceptance) is not in the artifact store or the founder's folder; only 50e0ee20935f99c7cbaad98b53343f97954108c612f346381ceecaa90abee295 (5 327 765 bytes, matches the supplier's checksum file). Audit, build and tests are repeated on it in a separate working copy; it is not imported as accepted until the provenance is confirmed. Audit of 50e0ee20...: core dump in the archive, pickle in project files, 44 of 148 supplier tests fail on Windows (docs/architecture/integration/DKP_GS_AUDIT_2R.md) (ждёт: owner: the file with SHA-256 855d513d... or confirmation that the 50e0ee20... copy is the accepted one; задача `DKP-DEV-002`)
 
 ## Непринятые ADR и открытые вопросы
 

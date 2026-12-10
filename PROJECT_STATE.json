@@ -159,7 +159,7 @@
   "blockers": [
     {
       "id": "BLK-GS-001",
-      "description": "DKP Graphics Studio v0.1.1: the archive with SHA-256 855d513d9a53c342977aaa47e8cae611a7d1f4e50dd06865031e9502edb78249 (S-26, coordinator's preliminary acceptance) is not in the artifact store or the founder's folder; only 50e0ee20935f99c7cbaad98b53343f97954108c612f346381ceecaa90abee295 (5 327 765 bytes, matches the supplier's checksum file). Audit, build and tests are repeated on it in a separate working copy; it is not imported as accepted until the provenance is confirmed",
+      "description": "DKP Graphics Studio v0.1.1: the archive with SHA-256 855d513d9a53c342977aaa47e8cae611a7d1f4e50dd06865031e9502edb78249 (S-26, coordinator's preliminary acceptance) is not in the artifact store or the founder's folder; only 50e0ee20935f99c7cbaad98b53343f97954108c612f346381ceecaa90abee295 (5 327 765 bytes, matches the supplier's checksum file). Audit, build and tests are repeated on it in a separate working copy; it is not imported as accepted until the provenance is confirmed. Audit of 50e0ee20...: core dump in the archive, pickle in project files, 44 of 148 supplier tests fail on Windows (docs/architecture/integration/DKP_GS_AUDIT_2R.md)",
       "waiting_for": "owner: the file with SHA-256 855d513d... or confirmation that the 50e0ee20... copy is the accepted one",
       "task": "DKP-DEV-002"
     }
@@ -539,7 +539,7 @@
         {
           "id": "DKP-DEV-002.20",
           "title": "2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check",
-          "status": "IN_PROGRESS",
+          "status": "IMPLEMENTED",
           "note": "S-28 §0, §4.1; backup E:/DKP-OS-backups e9f4a8b verified; GS archive 855d513d... not found, only 50e0ee20... (BLK-GS-001)"
         },
         {
@@ -557,8 +557,8 @@
         {
           "id": "DKP-DEV-002.23",
           "title": "2R-D DKP Graphics Studio provenance, completion and integration",
-          "status": "APPROVED",
-          "note": "S-28 §4, D-088, GS-01..10; Phase 5 keeps the professional graphics extension"
+          "status": "BLOCKED",
+          "note": "S-28 §4, D-088, GS-01..10: provenance BLOCKED (BLK-GS-001). Audit of the found archive 50e0ee20... (docs/architecture/integration/DKP_GS_AUDIT_2R.md): ELF core dump of unknown origin in the archive (excluded), pickle.loads of project history, Linux-only paths; supplier tests in the DKP OS isolated sandbox on Windows: 148, 90 passed, 44 failed, 14 skipped. Not imported; integration waits for the owner's file 855d513d... or confirmation of 50e0ee20..."
         },
         {
           "id": "DKP-DEV-002.24",

@@ -56,6 +56,17 @@
         "dkp-os"
       ],
       "purpose": "pytest, проверка схем, инвентаризация лицензий"
+    },
+    {
+      "id": "graphics",
+      "title": "DKP Graphics Studio: вычисления над изображениями и PSD",
+      "required": false,
+      "consent": false,
+      "file": "requirements-graphics.txt",
+      "required_by": [
+        "dkp-graphics"
+      ],
+      "purpose": "Фильтры и преобразования (SciPy), чтение слоёв PSD (psd-tools); около 40 МБ"
     }
   ]
 }
