@@ -26,7 +26,19 @@ from . import languages
 from .lsp import LspManager
 from .tab import CodeTab
 
-__all__ = ["CodeStudio", "CodeTab", "languages"]
+__all__ = ["CodeStudio", "CodeTab", "folder_problem", "languages"]
+
+
+def folder_problem(folder):
+    """Почему папку нельзя открыть как проект (пустая строка — можно): нет такой папки, нет доступа."""
+    if not os.path.isdir(folder):
+        return _t("папки нет")
+    try:
+        with os.scandir(folder) as it:
+            next(it, None)           # чтение содержимого: дерево файлов, Git и агент работают с ним
+    except OSError as e:
+        return _t("нет доступа: ") + (e.strerror or str(e))
+    return ""
 
 
 class CodeStudio:
@@ -78,9 +90,12 @@ class CodeStudio:
             debug.apply_to(tab)  # точки останова файла и строка остановки отладки
         return tab
 
-    def new_file(self, language_id=None):
+    def new_file(self, language_id=None, project_root=None):
+        """Новая несохранённая вкладка кода; ``project_root`` — папка, которую предложит «Сохранить как»."""
         lang = language_id or settings().value("code/last_language", "python")
-        return self.win.add_text_tab(CodeTab.new_document(self.win, language_id=lang))
+        tab = CodeTab.new_document(self.win, language_id=lang)
+        tab.project_root = project_root or self.project_root
+        return self.win.add_text_tab(tab)
 
     def open_as_code(self):
         """Переоткрыть текущий текстовый документ (Markdown, HTML, текст) в редакторе кода."""
@@ -98,19 +113,37 @@ class CodeStudio:
         return self.open_file(path)
 
     # ------------------------------------------------ папка проекта
-    def open_folder(self, folder=None):
+    def open_folder(self, folder=None, workspace=None):
+        """Открыть папку проекта. Действие пользователя (выбор в диалоге) — одна транзакция (S-28 §2):
+        выбор, проверка доступа, привязка рабочей области, затем терминал, Git, агент и новая вкладка
+        кода. Отмена или ошибка доступа ничего не меняют. ``workspace`` — показать рабочую среду
+        (по умолчанию — только при выборе в диалоге; вызов из кода меняет только папку проекта)."""
+        if workspace is None:
+            workspace = not folder
         if not folder:
             start = self.project_root or settings().value("code/project_root", "") or settings().value("last_dir", "")
             folder = QFileDialog.getExistingDirectory(self.win, _t("Открыть папку проекта"), start)
-        if not folder or not os.path.isdir(folder):
+        if not folder:
             return None
-        self.project_root = os.path.abspath(folder)
+        folder = os.path.abspath(folder)
+        problem = folder_problem(folder)
+        if problem:
+            QMessageBox.warning(self.win, APP_NAME, _t(f"Не удалось открыть папку проекта «{folder}»: ") + problem)
+            return None
+        previous = self.project_root
+        devspace = getattr(self.win, "devspace", None)
+        if workspace and previous and devspace is not None:
+            devspace.save_layout(previous)   # раскладка прежнего проекта — до смены
+        self.project_root = folder
         settings().setValue("code/project_root", self.project_root)
         self._sync_workspace()
         files = self.win.workspace.files
         files.pin_root(self.project_root)
         files.show()
-        files.raise_()
+        if workspace and devspace is not None:
+            devspace.open_project(self.project_root, previous)
+        else:
+            files.raise_()
         self.win.status.showMessage(_t(f"Папка проекта: {self.project_root}"), 6000)
         return self.project_root
 
@@ -191,6 +224,7 @@ class CodeStudio:
                                  perms={"ui", "read"}, run=lambda mw, p: mw.code.open_folder() is not None)
         self.act_close_folder = A(_t("Закрыть папку проекта"), None, cmd="code.close_folder", perms={"ui"},
                                   run=lambda mw, p: mw.code.close_folder())
+        self.act_dev_workspace = getattr(getattr(self.win, "devspace", None), "action", None)
         self.act_find = A(_t("Найти в проекте…"), None, "Ctrl+Shift+F", cmd="code.find_in_project",
                           perms={"ui", "read"}, run=lambda mw, p: mw.code.find_in_project() is not None)
         self.act_as_code = A(_t("Открыть как код"), None, cmd="code.open_as_code", context=("tab.document",),
@@ -237,7 +271,8 @@ class CodeStudio:
                                       "серьёзность, сообщение"),
                        params=object_schema({"path": {"type": "string"}}))
         m = menubar.addMenu(_t("&Код"))
-        for a in (self.act_new, self.act_open_folder, self.act_close_folder, self.act_find, None, self.act_as_code, None,
+        for a in (self.act_new, self.act_open_folder, self.act_close_folder, self.act_dev_workspace, self.act_find, None,
+                  self.act_as_code, None,
                   self.act_diff, self.act_goto, self.act_comment, None, self.act_definition, self.act_problems,
                   self.act_lsp, self.act_lsp_restart):
             m.addSeparator() if a is None else m.addAction(a)

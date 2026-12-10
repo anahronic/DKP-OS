@@ -1956,6 +1956,10 @@ class TextDocTab(QWidget):
             self.omml_formulas = 0  # файл сохранён программой: исходных формул в нём больше нет
         return ok
 
+    def _untitled_save_dir(self):
+        """Папка, которую «Сохранить как» предлагает документу без имени."""
+        return settings().value("last_dir", "")
+
     def save_as(self):
         if self.path:
             base = os.path.splitext(self.path)[0]
@@ -1965,7 +1969,7 @@ class TextDocTab(QWidget):
                 ext0 = bookio.book_ext(self.path) if bookio.is_book(self.path) else officeio.ext_of(self.path)
             suggested = base + (".fb2" if ext0 == ".fbz" else ext0)
         else:
-            suggested = os.path.join(settings().value("last_dir", ""), self._untitled_file_name())
+            suggested = os.path.join(self._untitled_save_dir(), self._untitled_file_name())
         filters = self._save_filters()
         sel = None
         ext = officeio.ext_of(suggested)

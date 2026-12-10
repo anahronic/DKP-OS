@@ -848,6 +848,25 @@ are not included: they are kept in this computer's system store.
 
 ## 21. For developers
 
+**Development workspace.** **Code → Open project folder…** (Ctrl+K) opens everything needed for a
+project at once: a terminal in the project folder (bottom), the Git panel (left, next to the file
+tree), the agent panel (right) and a new code tab in the center. The new file exists only in the
+program until you save it; **Save as** suggests the project folder. Opening a project runs nothing:
+the agent does not start and receives nothing, Git does not fetch or push, no command is executed in
+the terminal. Reopening the same project does not add tabs or terminals; another project gets its
+own terminal and tab while the processes of the previous project keep running. Panels can be moved,
+resized and hidden; the layout is remembered per project. **Code → Development workspace** (or
+**View → Panels and session**) hides and shows the Git, agent and terminal panels without closing
+tabs.
+
+If the project folder is not a repository, the Git panel offers **Create Git repository…** (`git init`
+only after confirmation). If the repository settings (a `.git` folder from someone else's archive)
+define external programs that Git runs when reading the status (filters, external diff), the panel
+shows no status and runs nothing until you click **Trust repository…** and confirm.
+
+**Help → About** shows the version, the channel (Stable, Development or Testing) and the commit of the
+running copy.
+
 Technologies: Python 3.12, PySide6 (Qt 6), PyMuPDF (MuPDF), pyHanko, python-docx, olefile, lxml,
 Tectonic.
 

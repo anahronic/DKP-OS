@@ -419,7 +419,7 @@ class ScopedTasks:                 # порт HostServices.tasks; 1.1: служ�
 **Граница.** Операции с репозиториями через официальный `git`: состояние, различия, подготовка,
 коммит, ветки, история, сеть, worktree. Не обходит хуки и защиту веток.
 
-**Состояние DKP-OS:** IMPLEMENTED, версия 1.1 — `core/git.py` (`GitRepo` с worktree без хуков, исполнитель процессов задачи; прежний путь `studios/git/repo.py` — совместимость), панель «Git», команды `git.*` с фоновой частью (D-057, D-065). Тесты: `tests/test_git.py`, `tests/contracts/test_ct_git_workspaces.py`; CT-GIT-005 — хук `verify.py pre-push-hook` в репозитории DKP OS (`tests/test_verify.py`).
+**Состояние DKP-OS:** IMPLEMENTED, версия 1.2 — `core/git.py` (`GitRepo` с worktree без хуков, исполнитель процессов задачи; 1.2 (C-022): `core.fsmonitor` всегда выключен, чтение не пишет индекс, `command_config` — репозиторий с внешними программами в настройках не читается без доверия пользователя, `init_repository`; прежний путь `studios/git/repo.py` — совместимость), панель «Git», команды `git.*` с фоновой частью (D-057, D-065). Тесты: `tests/test_git.py`, `tests/contracts/test_ct_git_workspaces.py`; CT-GIT-005 — хук `verify.py pre-push-hook` в репозитории DKP OS (`tests/test_verify.py`).
 
 ```python
 class GitServicePort(Protocol):            # версия 1.0

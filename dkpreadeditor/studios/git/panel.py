@@ -74,6 +74,7 @@ class GitPanel(QDockWidget):
         self.studio = studio
         self.setObjectName("dock.git")
         self.repo = None
+        self.untrusted_root = None
         self.status = None
         self.job = None
         body = QWidget()
@@ -82,6 +83,18 @@ class GitPanel(QDockWidget):
         self.repo_label = QLabel()
         self.repo_label.setWordWrap(True)
         lay.addWidget(self.repo_label)
+        row = QHBoxLayout()
+        self.init_btn = QPushButton(_t("Создать репозиторий Git…"))
+        self.init_btn.setToolTip(_t("git init в папке проекта — после подтверждения"))
+        self.init_btn.clicked.connect(lambda: self.studio.init_repo())
+        self.trust_btn = QPushButton(_t("Доверять репозиторию…"))
+        self.trust_btn.setToolTip(_t("Разрешить Git запускать программы из настроек этого репозитория"))
+        self.trust_btn.clicked.connect(lambda: self.untrusted_root and self.studio.trust(self.untrusted_root))
+        for b in (self.init_btn, self.trust_btn):
+            b.hide()
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
         row = QHBoxLayout()
         row.addWidget(QLabel(_t("Ветка:")))
         self.branch_combo = QComboBox()
@@ -156,17 +169,36 @@ class GitPanel(QDockWidget):
         self.refresh()
         return self.repo
 
+    def _blank(self, text):
+        self.repo_label.setText(text)
+        self.status = None
+        self.tree.clear()
+        self.branch_combo.clear()
+        self.sync_label.clear()
+        for w in (*self.net_buttons, self.commit_btn):
+            w.setEnabled(False)
+
     def refresh(self):
         if self.repo is None:
             self.set_root_from_project(refresh=False)
+        project = getattr(getattr(self.studio.win, "code", None), "project_root", None)
+        self.init_btn.setVisible(self.repo is None and bool(project) and os.path.isdir(project))
+        self.trust_btn.hide()
         if self.repo is None:
-            self.repo_label.setText(_t("Папка проекта не в репозитории Git. Откройте папку проекта "
-                                       "(Код → Открыть папку проекта…)."))
-            self.tree.clear()
-            self.branch_combo.clear()
-            self.sync_label.clear()
-            for w in (*self.net_buttons, self.commit_btn):
-                w.setEnabled(False)
+            self._blank(_t("Папка проекта не в репозитории Git. Создайте репозиторий кнопкой ниже или откройте "
+                           "папку репозитория (Код → Открыть папку проекта…).") if self.init_btn.isVisible() else
+                        _t("Папка проекта не в репозитории Git. Откройте папку проекта "
+                           "(Код → Открыть папку проекта…)."))
+            return None
+        keys = self.studio.untrusted_keys(self.repo.root)
+        if keys:
+            # фильтры и внешние различия из чужой папки .git не исполняются без решения пользователя
+            self.trust_btn.show()
+            self.untrusted_root, root = self.repo.root, self.repo.root
+            self.repo = None   # действия панели недоступны: каждое проверяет self.repo
+            self._blank(f"<b>{os.path.basename(root)}</b> — {root}<br>" +
+                        _t("Настройки репозитория запускают внешние программы при чтении состояния (") +
+                        ", ".join(keys) + _t("). Состояние не показывается, пока вы не доверите репозиторий."))
             return None
         try:
             st = self.repo.status()

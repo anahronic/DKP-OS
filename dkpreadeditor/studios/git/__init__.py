@@ -12,13 +12,15 @@ from __future__ import annotations
 import os
 
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QMessageBox
 
 from ...core.schema import object_schema
 from ...i18n import _t
 from ...shell.commands_ui import ensure_command
+from ...utils import APP_NAME, settings
 from .panel import GitPanel
-from ...core.commands import Work
-from ...core.git import GitError, GitRepo, find_root, task_runner
+from ...core.commands import CommandError, Work
+from ...core.git import GitError, GitRepo, command_config, find_root, init_repository, task_runner
 
 __all__ = ["GitStudio", "GitPanel", "GitRepo", "GitError", "find_root"]
 
@@ -74,11 +76,61 @@ class GitStudio:
             self.panel.set_root_from_project()
         return on
 
+    # ------------------------------------------------------------------ доверие и создание репозитория
+    @staticmethod
+    def _key(root):
+        return os.path.normcase(os.path.abspath(root))
+
+    def untrusted_keys(self, root):
+        """Ключи конфигурации репозитория, запускающие внешние программы, если пользователь не доверил
+        репозиторий (пустой список — состояние можно читать)."""
+        trusted = settings().value("git/trusted_repos", [], type=list) or []
+        if self._key(root) in trusted:
+            return []
+        return command_config(root)
+
+    def trust(self, root):
+        keys = command_config(root)
+        r = QMessageBox.question(
+            self.win, APP_NAME,
+            _t("В настройках репозитория заданы внешние программы, которые Git запускает при чтении состояния:") +
+            "\n" + "\n".join(keys) + "\n\n" +
+            _t(f"Доверять репозиторию «{root}» и показывать его состояние? Эти программы будут выполняться."))
+        if r != QMessageBox.Yes:
+            return False
+        trusted = settings().value("git/trusted_repos", [], type=list) or []
+        settings().setValue("git/trusted_repos", sorted(set(trusted) | {self._key(root)}))
+        self._journal("git_trust", repo=root, keys=keys)
+        self.panel.refresh()
+        return True
+
+    def init_repo(self):
+        """Создать репозиторий в папке проекта — только после подтверждения пользователя."""
+        folder = getattr(getattr(self.win, "code", None), "project_root", None)
+        if not folder or not os.path.isdir(folder) or find_root(folder):
+            return None
+        if QMessageBox.question(self.win, APP_NAME, _t(f"Создать репозиторий Git в папке «{folder}»?\n"
+                                                       "В ней появится служебная папка .git.")) != QMessageBox.Yes:
+            return None
+        try:
+            root = init_repository(folder)
+        except GitError as e:
+            QMessageBox.warning(self.win, APP_NAME, _t("Не удалось создать репозиторий: ") + str(e))
+            return None
+        self._journal("git_init", repo=root)
+        self.panel.set_root(root)
+        return root
+
     # ------------------------------------------------------------------ команды
     def _need_repo(self):
         repo = self.repo()
         if repo is None:
             raise GitError(("status",), -1, "", _t("папка проекта не в репозитории Git"))
+        keys = self.untrusted_keys(repo.root)
+        if keys:
+            raise CommandError("permission_denied", _t("репозиторий запускает внешние программы при чтении "
+                                                       "состояния (") + ", ".join(keys) +
+                               _t("); сначала доверьте его в панели Git"))
         return repo
 
     @staticmethod
@@ -120,6 +172,8 @@ class GitStudio:
                                              (_t("Забрать изменения (pull)"), "pull", {"net", "write"}),
                                              (_t("Отправить коммиты (push)"), "push", {"ui", "net"}))]
         self.act_fetch, self.act_pull, self.act_push = acts_net
+        self.act_init = A(_t("Создать репозиторий Git…"), None, cmd="git.init", perms={"ui", "write"},
+                          run=lambda mw, p: mw.git.init_repo() is not None)
 
         # команды с параметрами — для скриптов, палитры и агентов (MCP)
         ensure_command("git.status", _t("Состояние репозитория Git"),
@@ -156,7 +210,7 @@ class GitStudio:
 
         m = menubar.addMenu(_t("&Git"))
         for a in (self.act_panel, None, self.act_commit, self.act_branch, self.act_history, None,
-                  self.act_fetch, self.act_pull, self.act_push):
+                  self.act_fetch, self.act_pull, self.act_push, None, self.act_init):
             m.addSeparator() if a is None else m.addAction(a)
         return m
 

@@ -47,7 +47,7 @@ CONTRACTS: dict[str, str] = {
     "permissions": "1.0",
     "tasks": "1.1",         # 1.1: служебные процессы модуля через порт tasks (start_process; ACE-P01)
     "workspaces": "1.0",
-    "git": "1.1",           # 1.1: worktree без хуков
+    "git": "1.2",           # 1.1: worktree без хуков; 1.2: command_config, init_repository, fsmonitor выключен
     "plugins": "1.0",
     "host": "1.4",          # 1.1: порт identity (секреты), параметр secrets; 1.2: порт sandbox; 1.3: порт ui;
                             # 1.4: порт signing (D-083)
@@ -91,7 +91,7 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
                    "workspaces:WorkspaceManager.changes", "workspaces:WorkspaceManager.restore",
                    "workspaces:WorkspaceManager.dispose"),
     "git": ("git:GitRepo.status", "git:GitRepo.diff", "git:GitRepo.commit", "git:GitRepo.worktree_add",
-            "git:GitRepo.worktree_remove", "git:find_root"),
+            "git:GitRepo.worktree_remove", "git:find_root", "git:command_config", "git:init_repository"),
     "plugins": ("plugins:load_manifest", "plugins:check_manifest", "plugins:compatible"),
     "host": ("host:HostServices", "host:HostServices.require", "host:build_host_services"),
     "identity": ("secrets:SecretStore.set", "secrets:SecretStore.get", "secrets:SecretStore.delete",

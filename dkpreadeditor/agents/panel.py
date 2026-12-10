@@ -22,6 +22,7 @@ from .bridge import ApprovalBridge
 from .changes import ChangeTracker, edit_paths, preview_diff
 from .claude import TOOLS_PREFIX
 from .tools import ToolHost
+from .tools import level as tools_level
 from .journal import AgentJournal
 from .events import DENIED, ERROR, INFO, LIMITS, RESULT, RETRY, SESSION, TEXT, TOOL, TOOL_RESULT, RunOptions
 from .run import AgentRun
@@ -236,6 +237,8 @@ class AgentPanel(QDockWidget):
         self.bridge = None
         self.tools = ToolHost(self)     # инструменты DKP OS для агента (MCP, 2H)
         self.run = None
+        self.run_cwd = None      # папка текущего хода: смена проекта ход не перепривязывает
+        self.bound_cwd = None    # папка, к которой относится разговор
         self.session_id = None
         self.tracker = None
         self.rules = set()
@@ -387,14 +390,35 @@ class AgentPanel(QDockWidget):
         return self.studio.cwd()
 
     def _session_key(self):
-        return f"agents/{self.provider.ID}/session/" + quote(os.path.normcase(self.cwd()), safe="")
+        cwd = self.run_cwd or self.cwd()
+        return f"agents/{self.provider.ID}/session/" + quote(os.path.normcase(cwd), safe="")
+
+    def project_changed(self, root):
+        """Открыт другой проект (S-28 §2): разговор относится к папке, поэтому начинается новый. Идущий
+        ход не перепривязывается — он завершается в своей папке, новый разговор — после него."""
+        root = os.path.abspath(root)
+        if self.bound_cwd and os.path.normcase(self.bound_cwd) != os.path.normcase(root):
+            if self.running:
+                self.note(html.escape(_t(f"Ход агента продолжается в папке «{self.run_cwd}». Новый проект — "
+                                         f"«{root}»: следующее задание начнёт в нём новый разговор.")), "#e0a000")
+                return False
+            if self.session_id or not self.log.document().isEmpty():
+                self.new_conversation()
+        self.bound_cwd = root
+        self.refresh_state()
+        return True
 
     def file_tools(self):
         return getattr(self.provider, "FILE_TOOLS", claude.FILE_TOOLS)
 
     def refresh_state(self):
         cwd = self.cwd()
-        self.folder_label.setText(_t("Папка: ") + cwd)
+        text = _t("Папка: ") + cwd
+        if self.running and self.run_cwd and os.path.normcase(self.run_cwd) != os.path.normcase(cwd):
+            text = _t("Папка хода: ") + self.run_cwd + "\n" + _t("Папка проекта: ") + cwd
+        levels = {"off": _t("выключены"), "read": _t("только чтение"), "full": _t("чтение и изменения")}
+        text += "\n" + _t("Инструменты DKP OS: ") + levels[tools_level()]
+        self.folder_label.setText(text)
         self.send_btn.setEnabled(not self.running)
         self.provider_combo.setEnabled(not self.running)
         self.stop_btn.setEnabled(self.running)
@@ -475,6 +499,11 @@ class AgentPanel(QDockWidget):
         if not self.version:
             self.version = self.provider.version(exe)
         cwd = self.cwd()
+        moved = self.bound_cwd and os.path.normcase(self.bound_cwd) != os.path.normcase(os.path.abspath(cwd))
+        if moved and self.session_id:
+            self.new_conversation()   # разговор прошлого проекта в новой папке не продолжается
+        self.bound_cwd = os.path.abspath(cwd)
+        self.run_cwd = cwd
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             if self.tracker is None or os.path.normcase(self.tracker.root) != os.path.normcase(os.path.abspath(cwd)):
@@ -638,6 +667,7 @@ class AgentPanel(QDockWidget):
 
     def _on_done(self, info):
         self.run = None
+        self.run_cwd = None
         changed = []
         if self.turn_snapshot is not None:
             try:
@@ -683,7 +713,8 @@ class AgentPanel(QDockWidget):
 
     def assess(self, req):
         own = getattr(req, "risk", None)        # инструмент DKP OS оценивает риск сам (права команды)
-        return own if own is not None else policy.assess(req.tool_name, req.input, self.cwd(), protected=(APP_ROOT,))
+        return own if own is not None else policy.assess(req.tool_name, req.input, self.run_cwd or self.cwd(),
+                                                         protected=(APP_ROOT,))
 
     def unsaved_tabs(self, req):
         """Вкладки с несохранёнными правками файлов, которые меняет запрос."""

@@ -32,6 +32,7 @@ from .core.tabs import capabilities as tab_capabilities, tab_info
 from .core.commands import REGISTRY as COMMANDS
 from .shell.commands_ui import bind, ensure_command, register_contexts
 from .shell.workspace import Workspace
+from .shell.devspace import DevWorkspace
 from .shell.contextual import ContextualToolbars
 from .shell.autosave_ui import AutoSaveController
 from .shell.diskwatch import DiskWatcher
@@ -98,6 +99,7 @@ class MainWindow(QMainWindow):
         self.code.init_panels()  # панель «Проблемы» (языковые серверы) — рядом с терминалом
         self.debug = DebugStudio(self)  # отладчик (DAP): точки останова, шаги, панель «Отладка»
         self.devtask = DevTaskStudio(self)  # задача разработки в отдельной рабочей копии (2J)
+        self.devspace = DevWorkspace(self)  # рабочая среда: открытие папки проекта (S-28 §2)
         self._build_menus()
         self._build_toolbars()
         self.status = self.statusBar()
@@ -397,6 +399,8 @@ class MainWindow(QMainWindow):
         panels = m.addMenu(_t("Панели и сеанс"))
         for a in self.workspace.menu_actions():
             panels.addAction(a)
+        panels.addSeparator()
+        panels.addAction(self.devspace.make_action())
 
         self.view_pdf_actions = [self.act_sidebar, self.act_fields]
         m = mb.addMenu(_t("&Комментарии"))
@@ -909,6 +913,7 @@ class MainWindow(QMainWindow):
             e.ignore()
             return
         self.workspace.save()  # вкладки сеанса и раскладка панелей — до закрытия вкладок
+        self.devspace.save_layout(self.code.project_root)  # раскладка открытого проекта
         while self.tabs.count():
             if not self.close_tab(self.tabs.count() - 1):
                 e.ignore()
@@ -1762,6 +1767,18 @@ class MainWindow(QMainWindow):
         d.setModal(False)
         d.show()
 
+    @staticmethod
+    def _build_html():
+        """Что запущено: версия, канал, коммит (S-28 §1)."""
+        from .buildinfo import build_info
+        info = build_info()
+        commit = info["commit"] or _t("неизвестен (не рабочая копия Git)")
+        if info["dirty"]:
+            commit += " " + _t("(есть незафиксированные изменения)")
+        profile = _t("отдельный профиль") if info["isolated_profile"] else _t("обычный профиль пользователя")
+        return (f"<p>{_t('Версия')}: {info['version']}<br>{_t('Канал')}: {info['channel']} ({profile})<br>"
+                f"{_t('Коммит')}: <code>{commit}</code></p>")
+
     def about(self):
         QMessageBox.about(self, _t("О программе"),
                           _t(f"<h3>{APP_NAME} {APP_VERSION}</h3>"
@@ -1770,4 +1787,5 @@ class MainWindow(QMainWindow):
                           "Редактирование документов Word/ODT/RTF/HTML и текста, редактор LaTeX, "
                           "чтение и редактирование электронных книг.</p>"
                           f"<p>MuPDF/PyMuPDF {pdfengine.info()['version']}, Qt (PySide6), pyHanko.</p>")
+                          + self._build_html()
                           + license_notice_html())

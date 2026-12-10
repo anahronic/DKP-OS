@@ -52,9 +52,11 @@
    "git:GitRepo.status": "(self)",
    "git:GitRepo.worktree_add": "(self, path, branch, base = 'HEAD', run_hooks = False, new_branch = True)",
    "git:GitRepo.worktree_remove": "(self, path, force = False)",
-   "git:find_root": "(path)"
+   "git:command_config": "(root) -> list[str]",
+   "git:find_root": "(path)",
+   "git:init_repository": "(folder)"
   },
-  "version": "1.1"
+  "version": "1.2"
  },
  "host": {
   "signatures": {

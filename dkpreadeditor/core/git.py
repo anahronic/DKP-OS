@@ -26,7 +26,7 @@ import subprocess
 import tempfile
 from dataclasses import dataclass, field
 
-CONTRACT_VERSION = "1.1"
+CONTRACT_VERSION = "1.2"
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _NO_HOOKS_DIR = None
 
@@ -118,9 +118,59 @@ def find_root(path):
     return os.path.abspath(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else None
 
 
+def _config_list(root, scope):
+    try:
+        r = subprocess.run(["git", "-c", "core.fsmonitor=false", "config", scope, "--includes", "--null", "--list"],
+                           cwd=root, capture_output=True, timeout=15, env=git_env(), creationflags=_NO_WINDOW)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    out = []
+    for item in r.stdout.split(b"\0") if r.returncode == 0 else []:
+        key, _, value = item.partition(b"\n")
+        if key:
+            out.append((key.decode("utf-8", "replace").lower(), value.decode("utf-8", "replace")))
+    return out
+
+
+# ключи конфигурации, которые запускают внешние программы при чтении состояния (status, diff, log)
+_COMMAND_KEY = re.compile(r"^(filter\..+\.(clean|smudge|process)|diff\.external|diff\..+\.(command|textconv)|"
+                          r"gpg(\..+)?\.program)$")
+_FALSE = {"false", "no", "off", "0", ""}
+
+
+def command_config(root) -> list[str]:
+    """Ключи локальной конфигурации репозитория (с подключаемыми файлами и конфигурацией рабочей копии),
+    которые запускают внешние программы при чтении состояния: фильтры ``clean``/``smudge``, внешние
+    различия, ``textconv``, программа подписи при ``log.showSignature``. Такие настройки приходят вместе с
+    чужой папкой ``.git`` (архив проекта), поэтому автоматически DKP OS их не исполняет (S-28 §2).
+    ``core.fsmonitor`` в DKP OS всегда выключен (``GitRepo.argv``)."""
+    items = _config_list(root, "--local")
+    if any(k == "extensions.worktreeconfig" and v.lower() not in _FALSE for k, v in items):
+        items += _config_list(root, "--worktree")
+    keys = {k for k, _v in items if _COMMAND_KEY.match(k)}
+    if not any(k == "log.showsignature" and v.lower() not in _FALSE for k, v in items):
+        keys = {k for k in keys if not k.startswith("gpg")}   # подпись проверяется только при showSignature
+    return sorted(keys)
+
+
+def init_repository(folder):
+    """``git init`` в папке (только по явному решению пользователя). Возвращает корень репозитория."""
+    folder = os.path.abspath(folder)
+    try:
+        r = subprocess.run(["git", "init"], cwd=folder, capture_output=True, timeout=60, env=git_env(),
+                           creationflags=_NO_WINDOW)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise GitError(("init",), -1, "", str(e)) from e
+    if r.returncode != 0:
+        raise GitError(("init",), r.returncode, r.stdout.decode("utf-8", "replace"),
+                       r.stderr.decode("utf-8", "replace"))
+    return find_root(folder) or folder
+
+
 def git_env():
     env = dict(os.environ)
-    env.update({"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C.UTF-8", "LANG": "C.UTF-8"})
+    # GIT_OPTIONAL_LOCKS=0: чтение состояния не переписывает .git/index (открытие проекта ничего не пишет)
+    env.update({"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C.UTF-8", "LANG": "C.UTF-8", "GIT_OPTIONAL_LOCKS": "0"})
     for k in ("CLAUDECODE", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
         env.pop(k, None)
     return env
@@ -148,7 +198,8 @@ class GitRepo:
 
     # ------------------------------------------------------------------ вызов git
     def argv(self, *args):
-        extra = [] if self.hooks else no_hooks_args()
+        # core.fsmonitor — программа из конфигурации репозитория, запускаемая при чтении состояния: всегда выключен
+        extra = ["-c", "core.fsmonitor=false"] if self.hooks else no_hooks_args()
         return ["git", "-c", "core.quotepath=off", "-c", "color.ui=false", *extra, *args]
 
     def run(self, *args, input=None, check=True, timeout=120, ok_codes=(0,)):

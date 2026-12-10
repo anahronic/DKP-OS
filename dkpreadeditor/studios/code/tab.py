@@ -27,6 +27,8 @@ from .highlighter import CodeHighlighter
 
 
 class CodeTab(TextDocTab):
+    project_root = None   # папка проекта новой вкладки (рабочая среда разработки, S-28 §2)
+
     def __init__(self, main, path=None, language=None):
         self.language = language or languages.for_path(path)
         self.highlighter = None
@@ -166,6 +168,11 @@ class CodeTab(TextDocTab):
         return tab
 
     # ------------------------------------------------ сохранение
+    def _untitled_save_dir(self):
+        """Новый файл проекта сохраняется в папку проекта (S-28 §2), а не в последнюю папку."""
+        root = getattr(self, "project_root", None)
+        return root if root and os.path.isdir(root) else super()._untitled_save_dir()
+
     def _untitled_file_name(self):
         ext = self.language.extensions[0] if self.language.extensions else ".txt"
         return _t("Без имени") + ext
@@ -215,12 +222,14 @@ class CodeTab(TextDocTab):
     # ------------------------------------------------ восстановление (S-15)
     def recovery_snapshot(self):
         meta = {"studio": "code", "language": self.language.id, "title": self.title.lstrip("*"), "path": self.path,
-                "format": "text", "encoding": self.encoding, "newline": self.newline}
+                "format": "text", "encoding": self.encoding, "newline": self.newline, "project_root": self.project_root}
         return meta, self.editor.toPlainText()
 
     @classmethod
     def from_recovery(cls, main, meta, content):
         tab = cls.new_document(main, language_id=meta.get("language") or "python")
+        root = meta.get("project_root")
+        tab.project_root = root if isinstance(root, str) and os.path.isdir(root) else None
         tab.editor.setPlainText(content)
         tab.encoding = meta.get("encoding") or tab.encoding
         tab.newline = meta.get("newline") or tab.newline

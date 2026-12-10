@@ -1521,3 +1521,41 @@ TEMPLATES = {
     'Данные восстановлены из резервной копии: {0}. Прежние данные сохранены: {1}': 'Data restored from the backup: {0}. Previous data kept in: {1}',
     'Восстановление данных из копии не выполнено: {0}. Копия ждёт следующего запуска; отменить — Инструменты → «Восстановить данные из копии…».': 'Restoring data from the backup failed: {0}. The backup waits for the next start; to cancel — Tools → “Restore data from backup…”.',
 }
+
+# Рабочая среда разработки, Git, «О программе» (S-28 §1–§2)
+STRINGS.update({k: v for k, v in {
+    'Создать репозиторий Git…': 'Create Git repository…',
+    'git init в папке проекта — после подтверждения': 'git init in the project folder — after confirmation',
+    'Доверять репозиторию…': 'Trust repository…',
+    'Разрешить Git запускать программы из настроек этого репозитория': "Allow Git to run programs from this repository's settings",
+    'Папка проекта не в репозитории Git. Создайте репозиторий кнопкой ниже или откройте папку репозитория (Код → Открыть папку проекта…).': 'The project folder is not in a Git repository. Create a repository with the button below or open a repository folder (Code → Open project folder…).',
+    'Настройки репозитория запускают внешние программы при чтении состояния (': 'The repository settings run external programs when reading the status (',
+    '). Состояние не показывается, пока вы не доверите репозиторий.': '). The status is not shown until you trust the repository.',
+    'В настройках репозитория заданы внешние программы, которые Git запускает при чтении состояния:': 'The repository settings define external programs that Git runs when reading the status:',
+    'Не удалось создать репозиторий: ': 'Could not create the repository: ',
+    'репозиторий запускает внешние программы при чтении состояния (': 'the repository runs external programs when reading the status (',
+    '); сначала доверьте его в панели Git': '); trust it in the Git panel first',
+    'папки нет': 'the folder does not exist',
+    'нет доступа: ': 'access denied: ',
+    'Рабочая среда разработки': 'Development workspace',
+    'Показать или скрыть панели Git, агента и терминала': 'Show or hide the Git, agent and terminal panels',
+    'Папка хода: ': 'Turn folder: ',
+    'Папка проекта: ': 'Project folder: ',
+    'Инструменты DKP OS: ': 'DKP OS tools: ',
+    'выключены': 'off',
+    'только чтение': 'read only',
+    'чтение и изменения': 'read and change',
+    'неизвестен (не рабочая копия Git)': 'unknown (not a Git working copy)',
+    '(есть незафиксированные изменения)': '(uncommitted changes)',
+    'отдельный профиль': 'separate profile',
+    'обычный профиль пользователя': 'regular user profile',
+    'Версия': 'Version',
+    'Канал': 'Channel',
+    'Коммит': 'Commit',
+}.items() if k not in STRINGS})
+TEMPLATES.update({
+    'Доверять репозиторию «{0}» и показывать его состояние? Эти программы будут выполняться.': 'Trust repository “{0}” and show its status? These programs will run.',
+    'Создать репозиторий Git в папке «{0}»?\nВ ней появится служебная папка .git.': 'Create a Git repository in “{0}”?\nA service folder .git will appear in it.',
+    'Не удалось открыть папку проекта «{0}»: ': 'Could not open project folder “{0}”: ',
+    'Ход агента продолжается в папке «{0}». Новый проект — «{1}»: следующее задание начнёт в нём новый разговор.': 'The agent turn continues in “{0}”. New project — “{1}”: the next task starts a new conversation there.',
+})

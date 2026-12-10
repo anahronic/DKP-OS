@@ -60,10 +60,11 @@ class AgentStudio:
         return root if root and os.path.isdir(root) else os.path.expanduser("~")
 
     def choose_folder(self):
+        """«Папка…» — то же действие «Открыть папку проекта»: рабочая среда и новый разговор для другой
+        папки (``AgentPanel.project_changed``)."""
         code = getattr(self.win, "code", None)
-        if code is not None and code.open_folder() is not None:
-            if self.panel.session_id and not self.panel.running:
-                self.panel.new_conversation()  # разговор привязан к папке
+        if code is not None:
+            code.open_folder()
         self.panel.refresh_state()
 
     # ------------------------------------------------------------------ действия
