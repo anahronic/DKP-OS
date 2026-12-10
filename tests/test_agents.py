@@ -144,6 +144,24 @@ def test_bridge_round_trip_and_token(app, qtbot):
     bridge.close()
 
 
+def test_bridge_does_not_depend_on_a_single_socket_notification(app, qtbot):
+    """DKP-BUG-016: в длинном сеансе соединение MCP-сервера подтверждений принималось ОС, но Qt не сообщал о нём
+    (newConnection не приходил) — запрос агента ждал без конца, карточки не было (Linux CI на b172fa7, полный
+    прогон на Windows). Мост проверяет соединения и данные по таймеру: потерянное уведомление не останавливает
+    подтверждение."""
+    from dkpreadeditor.agents.bridge import ApprovalBridge
+    bridge = ApprovalBridge()
+    got, answers = [], []
+    bridge.requested.connect(lambda r: (got.append(r), r.allow()))
+    bridge.server.blockSignals(True)          # уведомление о входящем соединении потеряно
+    t = threading.Thread(target=lambda: answers.append(approval_server.ask_host(
+        {"tool_name": "Write", "input": {}}, port=bridge.port, token=bridge.token)), daemon=True)
+    t.start()
+    qtbot.waitUntil(lambda: bool(answers), timeout=10000)
+    assert answers == [{"behavior": "allow"}] and len(got) == 1
+    bridge.close()
+
+
 def test_approval_server_process_end_to_end(app, qtbot):
     """Настоящий процесс MCP-сервера (python -I), как его запускает Claude Code."""
     from dkpreadeditor.agents.bridge import ApprovalBridge, console_python

@@ -18,7 +18,7 @@ import os
 import secrets
 import sys
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtNetwork import QHostAddress, QTcpServer
 
 from .events import ApprovalEndpoint
@@ -38,6 +38,8 @@ def console_python():
             return cand
     return exe
 
+
+POLL_MS = 250       # проверка входящих соединений и данных без уведомления Qt (DKP-BUG-016)
 
 class ApprovalRequest:
     def __init__(self, bridge, sock, request):
@@ -117,6 +119,14 @@ class ApprovalBridge(QObject):
         self.server.newConnection.connect(self._accept)
         self.pending = []
         self._bufs = {}
+        self._socks = []
+        # DKP-BUG-016: в длинном сеансе уведомление о входящем соединении могло не прийти (соединение
+        # принято ОС, newConnection нет) — запрос агента ждал бы без конца. Неблокирующая проверка по
+        # таймеру принимает такие соединения и дочитывает данные; одно уведомление больше не обязательно.
+        self._poll = QTimer(self)
+        self._poll.setInterval(POLL_MS)
+        self._poll.timeout.connect(self._poll_once)
+        self._poll.start()
 
     @property
     def port(self):
@@ -131,6 +141,7 @@ class ApprovalBridge(QObject):
         while self.server.hasPendingConnections():
             sock = self.server.nextPendingConnection()
             self._bufs[id(sock)] = b""
+            self._socks.append(sock)
             sock.readyRead.connect(lambda s=sock: self._read(s))
             sock.disconnected.connect(lambda s=sock: self._closed(s))
 
@@ -163,6 +174,16 @@ class ApprovalBridge(QObject):
         self.pending.append(req)
         self.requested.emit(req)
 
+    def _poll_once(self):
+        if self.server.isListening() and self.server.waitForNewConnection(0):
+            self._accept()             # обычно уже вызван сигналом newConnection
+        for sock in list(self._socks):
+            try:
+                if sock.bytesAvailable() > 0 or sock.waitForReadyRead(0):
+                    self._read(sock)
+            except RuntimeError:      # сокет уже удалён Qt
+                self._socks.remove(sock)
+
     def _closed(self, sock):
         for req in list(self.pending):
             if req.sock is sock and not req.answered:
@@ -170,6 +191,8 @@ class ApprovalBridge(QObject):
                 self._forget(req)
                 (self.tool_cancelled if isinstance(req, ToolCall) else self.cancelled).emit(req)
         self._bufs.pop(id(sock), None)
+        if sock in self._socks:
+            self._socks.remove(sock)
         sock.deleteLater()
 
     def _forget(self, req):
@@ -185,4 +208,5 @@ class ApprovalBridge(QObject):
 
     def close(self):
         self.deny_all()
+        self._poll.stop()
         self.server.close()
