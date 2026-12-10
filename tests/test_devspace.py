@@ -163,7 +163,9 @@ def test_ws03_unreadable_folder_is_refused(win, qtbot, monkeypatch, tmp_path, di
     real = os.scandir
 
     def scandir(path="."):
-        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(str(locked)):
+        # в Linux shutil.rmtree передаёт дескриптор каталога (int) — его не подменяем
+        if isinstance(path, (str, os.PathLike)) and \
+                os.path.normcase(os.path.abspath(path)) == os.path.normcase(str(locked)):
             raise PermissionError(13, "Permission denied", str(path))
         return real(path)
 
