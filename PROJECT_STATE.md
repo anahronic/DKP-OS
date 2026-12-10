@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Extended Gate 2 ACCEPTED by the coordinator in the S-25 scope for b7543a4 (S-28 §0, D-087); owner confirmation of merge and release still required. Pre-release stage 2R (S-28, DKP-DEV-002-RELEASE-EXT): 2R-B development workspace IMPLEMENTED (WS-01..08, D-089, D-091) -> 2R-C external model profiles and frozen local code agent -> 2R-D DKP Graphics Studio (provenance blocker BLK-GS-001: only the 50e0ee20... archive found) -> 2R-E Gate 2R (docs/acceptance/RELEASE_1_6_GATE2R.md) -> 1.6.0-rc.1 -> PR to main after the owner's approval. Stable 1.5.0, main and tags unchanged; Phase 3 not started.
+**Следующее действие:** Extended Gate 2 ACCEPTED by the coordinator in the S-25 scope for b7543a4 (S-28 §0, D-087); owner confirmation of merge and release still required. Pre-release stage 2R (S-28, DKP-DEV-002-RELEASE-EXT): 2R-B development workspace IMPLEMENTED (WS-01..08, D-089, D-091) -> 2R-C external model profiles and frozen local code agent IMPLEMENTED (AI-12 real API NOT_RUN without the owner's key); DKP-BUG-016 approval bridge fixed -> 2R-D DKP Graphics Studio (provenance blocker BLK-GS-001: only the 50e0ee20... archive found) -> 2R-E Gate 2R (docs/acceptance/RELEASE_1_6_GATE2R.md) -> 1.6.0-rc.1 -> PR to main after the owner's approval. Stable 1.5.0, main and tags unchanged; Phase 3 not started.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -50,6 +50,7 @@
 | `DKP-INFRA-006` | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-BUG-015` | A module could claim a DKP OS data namespace (modules, signing, sandbox, deps) | Claude Code | HIGH | **IMPLEMENTED** |
+| `DKP-BUG-016` | Agent approval request could hang: the bridge missed the incoming-connection notification | Claude Code | HIGH | **IMPLEMENTED** |
 
 ### Подзадачи `DKP-DEV-002`
 
@@ -76,7 +77,7 @@
 | `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | ACCEPTED |
 | `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IN_PROGRESS |
 | `DKP-DEV-002.21` | 2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel | IMPLEMENTED |
-| `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | APPROVED |
+| `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | IMPLEMENTED |
 | `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | APPROVED |
 | `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | APPROVED |
 

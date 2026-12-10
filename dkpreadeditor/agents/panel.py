@@ -26,6 +26,7 @@ from .tools import level as tools_level
 from .journal import AgentJournal
 from .events import DENIED, ERROR, INFO, LIMITS, RESULT, RETRY, SESSION, TEXT, TOOL, TOOL_RESULT, RunOptions
 from .run import AgentRun
+from .apimodels import FROZEN, providers
 
 PROVIDERS = {claude.ID: claude, codex_app.ID: codex_app}
 FILE_SCHEME = "dkp-file"
@@ -256,8 +257,8 @@ class AgentPanel(QDockWidget):
         lay.setContentsMargins(4, 4, 4, 4)
         row = QHBoxLayout()
         self.provider_combo = QComboBox()
-        for pid, mod in PROVIDERS.items():
-            self.provider_combo.addItem(mod.NAME, pid)
+        self._providers = providers()
+        self._fill_providers()
         self.mode_combo = QComboBox()
         self.mode_combo.currentIndexChanged.connect(self._mode_changed)
         self.model_combo = QComboBox()
@@ -269,6 +270,11 @@ class AgentPanel(QDockWidget):
             lambda _: self.set_provider(self.provider_combo.currentData()))
         for w in (self.provider_combo, self.mode_combo, self.model_combo):
             row.addWidget(w)
+        self.connect_btn = QPushButton(_t("Подключить модель…"))
+        self.connect_btn.setToolTip(_t("Профили внешних моделей: тип API, адрес, Model ID, ключ в хранилище "
+                                       "секретов, лимиты"))
+        self.connect_btn.clicked.connect(lambda: self.connect_model())
+        row.addWidget(self.connect_btn)
         lay.addLayout(row)
         row = QHBoxLayout()
         self.folder_label = QLabel()
@@ -317,12 +323,12 @@ class AgentPanel(QDockWidget):
         lay.addLayout(row)
         self.setWidget(body)
         want = settings().value("agents/provider", claude.ID)
-        self.set_provider(want if want in PROVIDERS else claude.ID)
+        self.set_provider(want if want in self._providers else claude.ID)
 
     # ------------------------------------------------------------------ поставщик
     def set_provider(self, pid):
         """Сменить поставщика (Claude Code, Codex): свои режимы, модели и разговоры."""
-        if pid not in PROVIDERS or self.running:
+        if pid not in self._providers or self.running:
             k = self.provider_combo.findData(self.provider.ID)
             self.provider_combo.blockSignals(True)
             self.provider_combo.setCurrentIndex(max(k, 0))
@@ -330,7 +336,7 @@ class AgentPanel(QDockWidget):
             return False
         changed = getattr(self, "_provider_id", None) not in (None, pid)
         self._provider_id = pid
-        self.provider = PROVIDERS[pid]
+        self.provider = self._providers[pid]
         settings().setValue("agents/provider", pid)
         self._filling = True
         self.provider_combo.blockSignals(True)
@@ -360,6 +366,40 @@ class AgentPanel(QDockWidget):
             self.new_conversation()
         self.refresh_state()
         return True
+
+    def _fill_providers(self):
+        """Встроенные поставщики, профили внешних моделей и замороженный локальный агент (не выбирается)."""
+        self.provider_combo.blockSignals(True)
+        self.provider_combo.clear()
+        for pid, mod in self._providers.items():
+            self.provider_combo.addItem(mod.NAME, pid)
+        for key, (title, tip) in FROZEN.items():
+            self.provider_combo.addItem(_t(title), key)
+            k = self.provider_combo.count() - 1
+            self.provider_combo.model().item(k).setEnabled(False)
+            self.provider_combo.setItemData(k, _t(tip), Qt.ToolTipRole)
+        cur = getattr(getattr(self, "provider", None), "ID", None)
+        if cur is not None:
+            self.provider_combo.setCurrentIndex(max(self.provider_combo.findData(cur), 0))
+        self.provider_combo.blockSignals(False)
+
+    def reload_providers(self, select=None):
+        """После изменения профилей: обновить список; удалённый профиль заменяется Claude Code."""
+        self._providers = providers()
+        self._fill_providers()
+        if self.running:
+            return self.provider.ID
+        want = select or self.provider.ID
+        self.set_provider(want if want in self._providers else claude.ID)
+        return self.provider.ID
+
+    def connect_model(self):
+        from .apimodels.dialog import ModelProfilesDialog
+        dlg = ModelProfilesDialog(self)
+        dlg.setAttribute(Qt.WA_DeleteOnClose)
+        dlg.show()
+        self._profiles_dialog = dlg
+        return dlg
 
     def _mode_changed(self, _i):
         if not self._filling and self.mode_combo.count():
@@ -660,6 +700,18 @@ class AgentPanel(QDockWidget):
             self.note("✖ " + html.escape(_t("Ход завершён с ошибкой: ") + str(reason)), "#e53935")
             for err in d.get("errors") or []:
                 self.note(html.escape(str(err))[:500], "#e53935")
+        prov = d.get("provenance")
+        if isinstance(prov, dict):
+            u = d.get("usage") or {}
+            price = (f"${d['cost']:.4f}" if isinstance(d.get("cost"), (int, float)) else _t("неизвестна"))
+            self.note(html.escape(_t("Источник: ") + f"{prov.get('provider')} · {prov.get('endpoint')} · " +
+                                  _t("модель ") + str(prov.get("actual_model") or prov.get("requested_model")) +
+                                  _t(" · токены ") + f"{u.get('input_tokens', 0)}/{u.get('output_tokens', 0)}" +
+                                  _t(" · стоимость ") + price))
+            self.journal.write("api_turn", provider=self.provider.ID, api_provider=prov.get("provider"),
+                               **{k: prov.get(k) for k in ("endpoint", "requested_model", "actual_model",
+                                                           "adapter_version", "profile")},
+                usage=u, cost=d.get("cost"), subtype=d.get("subtype"))
         denials = d.get("denials") or []
         if denials:
             names = ", ".join(sorted({str(x.get("tool_name")) for x in denials if isinstance(x, dict)}))

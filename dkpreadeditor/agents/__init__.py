@@ -212,6 +212,9 @@ class AgentStudio:
                                  run=lambda mw, p: mw.agents.claude_in_terminal(True) is not None)
         self.act_codex_term = A(_t("Codex в терминале"), None, cmd="agent.codex_terminal", perms={"exec", "net"},
                                 run=lambda mw, p: mw.agents.codex_in_terminal() is not None)
+        self.act_connect_model = A(_t("Подключить модель…"), None, cmd="agent.connect_model", perms={"ui"},
+                                   run=lambda mw, p: (mw.agents.toggle(True),
+                                                      mw.agents.panel.connect_model())[1] is not None)
         ensure_command("agent.send", _t("Дать задание агенту"),
                        lambda mw, p: mw.agents.send(p["prompt"]), permissions={"exec", "net", "write"},
                        category=_t("Агенты"), description=_t("Отправляет задание ИИ-агенту в панели «Агент»"),
@@ -220,7 +223,7 @@ class AgentStudio:
                        params=object_schema({"prompt": {"type": "string", "minLength": 1}}, required=["prompt"]))
         m = menubar.addMenu(_t("&Агенты"))
         for a in (self.act_panel, self.act_new, self.act_changes, self.act_journal, self.act_stop,
-                  self.act_stop_all, None,
+                  self.act_stop_all, None, self.act_connect_model, None,
                   self.act_claude_term,
                   self.act_claude_cont, self.act_codex_term):
             m.addSeparator() if a is None else m.addAction(a)

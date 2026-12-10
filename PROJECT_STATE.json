@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Extended Gate 2 ACCEPTED by the coordinator in the S-25 scope for b7543a4 (S-28 §0, D-087); owner confirmation of merge and release still required. Pre-release stage 2R (S-28, DKP-DEV-002-RELEASE-EXT): 2R-B development workspace IMPLEMENTED (WS-01..08, D-089, D-091) -> 2R-C external model profiles and frozen local code agent -> 2R-D DKP Graphics Studio (provenance blocker BLK-GS-001: only the 50e0ee20... archive found) -> 2R-E Gate 2R (docs/acceptance/RELEASE_1_6_GATE2R.md) -> 1.6.0-rc.1 -> PR to main after the owner's approval. Stable 1.5.0, main and tags unchanged; Phase 3 not started.",
+  "next_action": "Extended Gate 2 ACCEPTED by the coordinator in the S-25 scope for b7543a4 (S-28 §0, D-087); owner confirmation of merge and release still required. Pre-release stage 2R (S-28, DKP-DEV-002-RELEASE-EXT): 2R-B development workspace IMPLEMENTED (WS-01..08, D-089, D-091) -> 2R-C external model profiles and frozen local code agent IMPLEMENTED (AI-12 real API NOT_RUN without the owner's key); DKP-BUG-016 approval bridge fixed -> 2R-D DKP Graphics Studio (provenance blocker BLK-GS-001: only the 50e0ee20... archive found) -> 2R-E Gate 2R (docs/acceptance/RELEASE_1_6_GATE2R.md) -> 1.6.0-rc.1 -> PR to main after the owner's approval. Stable 1.5.0, main and tags unchanged; Phase 3 not started.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -551,8 +551,8 @@
         {
           "id": "DKP-DEV-002.22",
           "title": "2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen",
-          "status": "APPROVED",
-          "note": "S-28 §3, D-090, AI-01..12"
+          "status": "IMPLEMENTED",
+          "note": "S-28 §3, D-090, D-092, AI-01..AI-11 (tests/test_api_models.py, contract fixtures on a local server): provider registry (Claude Code, Codex, API profiles, frozen local agent shown disabled); adapters OpenAI Responses, OpenAI-compatible Chat Completions, Anthropic Messages (2026-10-21), Gemini; Connect a model dialog (key in the Secret Store, any model ID, paged model lists, connection check without generation, test request only after confirmation); model actions only through DKP OS (project files with panel approval, DKP OS commands through ToolHost); core/egress.py (approved origin, pinned DNS, no private addresses for remote profiles, no redirects, TLS always, cancellable reads); limits, budget, unknown price, provenance. Local code agent frozen (DKP-ACE LLM lab analysis refused in DKP OS). AI-12 real provider test: NOT_RUN (needs the owner's profile and key). Limits KL-046"
         },
         {
           "id": "DKP-DEV-002.23",
@@ -1710,6 +1710,35 @@
       ],
       "verification": "Level 1: verify.py full on d6ed764 passed (1591 passed, 9 skipped PLATFORM); published; CI Windows+Linux",
       "limitations": []
+    },
+    {
+      "id": "DKP-BUG-016",
+      "title": "Agent approval request could hang: the bridge missed the incoming-connection notification",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "IMPLEMENTED",
+      "description": "Root cause of the Linux CI timeout on b172fa7 (test_unsaved_editor_changes_block_auto_approval) and of the full-suite failure of test_ws05 on Windows: the MCP approval server connected to the ApprovalBridge port (accepted by the OS), but Qt never emitted QTcpServer.newConnection, so the request never reached the agent panel and the turn waited until stopped. Found with diagnostics (panel state, journal) and a bridge trace in suite order. Why Qt lost the notification is not established; DKP OS no longer depends on it: the bridge polls waitForNewConnection(0) and pending socket data every 250 ms.",
+      "depends_on": [
+        "DKP-DEV-002"
+      ],
+      "acceptance": [
+        "Approval request reaches the panel even if the Qt connection notification is lost",
+        "Agent safety test repeat series (S-28 §5) on Windows and Linux"
+      ],
+      "components": [
+        "dkpreadeditor/agents/bridge.py"
+      ],
+      "commits": [
+        "4202ee599982baad2458e9b193aef1d675c3591d"
+      ],
+      "tests": [
+        "tests/test_agents.py::test_bridge_does_not_depend_on_a_single_socket_notification",
+        "tests/test_devspace.py::test_ws05_two_projects_do_not_share_terminal_git_agent_or_tab"
+      ],
+      "verification": "regression test fails without the fix and passes with it; suite-order reproduction (tests/contracts, core, scenarios, test_[a-d]*) fails before and passes after",
+      "limitations": [
+        "Root cause inside the Qt socket notification is not established"
+      ]
     }
   ],
   "closed_questions": [

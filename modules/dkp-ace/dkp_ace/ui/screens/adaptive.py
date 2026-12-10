@@ -478,6 +478,12 @@ class LabScreen(QWidget):
         analysis_row.addStretch(1)
         root.addLayout(analysis_row)
         root.addWidget(self._analysis_note)
+        frozen = getattr(getattr(services, "lab", None), "llm_frozen", "")
+        if frozen:                       # DKP OS, S-28 §3.3: «Заморожен» — кнопка недоступна
+            analyze_btn.setEnabled(False)
+            self._task_selector.setEnabled(False)
+            self._analysis_note.setText(frozen)
+        self.analyze_btn = analyze_btn
 
         self._view = QTextBrowser()
         self._state = StateView(self._view)

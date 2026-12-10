@@ -304,3 +304,20 @@ def test_ace_engine_process_is_started_and_stopped_by_dkp_os(host, tmp_path):
         time.sleep(0.05)
     assert P.process_start_time(pid) is None
     assert [e for e in sched.processes.list() if e.owner == "plugin:dkp-ace"] == []
+
+
+def test_local_code_agent_is_frozen_in_dkp_os(host):
+    """S-28 §3.3, D-092, AI-11: в DKP OS LLM-анализ кода лабораторией ACE заморожен — без вызова модели и без
+    скачиваний; принятые службы ACE (ace.generate, ace.task, память) работают."""
+    mm, reg, bus, audit, pm = host
+    mm.discover()
+    mm.enable("dkp-ace", ["command.read", "command.exec", "memory.read", "memory.write", "settings.read", "lab.run"])
+    assert mm.activate("dkp-ace")["state"] == "active"
+    services = mm._handles["dkp-ace"][1]
+    services = getattr(services, "_services", services)
+    from dkp_ace.domain.errors import Error, ErrorCode      # модуль подключается при включении
+    with pytest.raises(Error) as e:
+        services.lab.run_llm_analysis("stale_scan", trials=1)
+    assert e.value.code == ErrorCode.POLICY_DENIED and "S-28" in str(e.value)
+    assert reg.get("ace.generate") is not None and reg.get("ace.task") is not None
+    assert services.memory.observe(services.ctx.user_space, "работает").content == "работает"

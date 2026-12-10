@@ -140,6 +140,7 @@ def activate(services: hs.HostServices) -> PluginHandle:
     app_services = build_services(embedded=adapter)
     app_services.ctx.isolated_runner = isolated_runner(services)        # ACE-P02: стенд — в песочнице DKP OS
     app_services.ctx.signature_checker = signature_checker(services)    # ACE-S02: подпись проверяет DKP OS
+    app_services.lab.llm_frozen = 'Локальный кодовый агент заморожен по решению владельца DKP OS (S-28 §3.3): LLM-анализ кода и предложения изменений не запускаются. Сравнение подготовленных кандидатов и остальные службы DKP-ACE работают.'   # S-28 §3.3, D-092
     adapter._bridge_events()
     adapter.register_command("ace.status", "Состояние DKP-ACE", lambda p: status(app_services),
                              description="Ресурсы, модель, память, сон, задания DKP-ACE (без содержимого)")

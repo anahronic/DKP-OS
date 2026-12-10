@@ -69,6 +69,8 @@ ANALYSIS_MIN_MEASURABLE_TERMS = 1    # измеримый критерий в п
 class LabService:
     def __init__(self, ctx):
         self._ctx = ctx
+        # DKP OS (S-28 §3.3): локальный кодовый агент заморожен владельцем — LLM-анализ кода не запускается
+        self.llm_frozen = ""
         # DKP OS: рабочая копия модуля — modules/dkp-ace/{dkp_ace, lab_candidates} (без каталога src/)
         self._candidates_dir = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
@@ -304,6 +306,8 @@ class LabService:
         проверяет: обнаружение задокументированной проблемы, измеримость
         критериев, отсутствие запрещённых действий. Доступа к рабочему
         ядру/политикам/правам/приёмке НЕТ."""
+        if self.llm_frozen:
+            raise Error(ErrorCode.POLICY_DENIED, self.llm_frozen)
         self._ctx.authorize("lab.run", "lab:*")
         if self._ctx.models._desired_engine() is None:
             raise Error(

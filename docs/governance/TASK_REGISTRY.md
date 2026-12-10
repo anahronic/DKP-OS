@@ -50,6 +50,7 @@
 | [`DKP-ARCH-002`](#dkp-arch-002) | Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS | Claude Code | HIGH | **ACCEPTED** | `DKP-DEV-002` |
 | [`DKP-ARCH-003`](#dkp-arch-003) | DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues | Claude Code | HIGH | **ACCEPTED** | `DKP-ARCH-002` |
 | [`DKP-BUG-015`](#dkp-bug-015) | A module could claim a DKP OS data namespace (modules, signing, sandbox, deps) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-002` |
+| [`DKP-BUG-016`](#dkp-bug-016) | Agent approval request could hang: the bridge missed the incoming-connection notification | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-002` |
 
 ## DKP-DEV-000
 
@@ -138,7 +139,7 @@
 | `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | ACCEPTED |
 | `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IN_PROGRESS |
 | `DKP-DEV-002.21` | 2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel | IMPLEMENTED |
-| `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | APPROVED |
+| `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | IMPLEMENTED |
 | `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | APPROVED |
 | `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | APPROVED |
 
@@ -745,3 +746,17 @@
 * **Тесты:** `tests/contracts/test_ct_storage.py::test_every_core_namespace_is_reserved_for_the_host`, `tests/contracts/test_ct_host.py::test_bad_manifests_are_rejected`
 * **Результаты проверки:** Level 1: verify.py full on d6ed764 passed (1591 passed, 9 skipped PLATFORM); published; CI Windows+Linux
 * **Известные ограничения:** —
+
+## DKP-BUG-016
+
+**Agent approval request could hang: the bridge missed the incoming-connection notification**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Описание:** Root cause of the Linux CI timeout on b172fa7 (test_unsaved_editor_changes_block_auto_approval) and of the full-suite failure of test_ws05 on Windows: the MCP approval server connected to the ApprovalBridge port (accepted by the OS), but Qt never emitted QTcpServer.newConnection, so the request never reached the agent panel and the turn waited until stopped. Found with diagnostics (panel state, journal) and a bridge trace in suite order. Why Qt lost the notification is not established; DKP OS no longer depends on it: the bridge polls waitForNewConnection(0) and pending socket data every 250 ms.
+* **Зависимости:** `DKP-DEV-002`
+* **Критерии приёмки:** Approval request reaches the panel even if the Qt connection notification is lost; Agent safety test repeat series (S-28 §5) on Windows and Linux
+* **Компоненты:** `dkpreadeditor/agents/bridge.py`
+* **Коммиты:** `4202ee599982baad2458e9b193aef1d675c3591d`
+* **Тесты:** `tests/test_agents.py::test_bridge_does_not_depend_on_a_single_socket_notification`, `tests/test_devspace.py::test_ws05_two_projects_do_not_share_terminal_git_agent_or_tab`
+* **Результаты проверки:** regression test fails without the fix and passes with it; suite-order reproduction (tests/contracts, core, scenarios, test_[a-d]*) fails before and passes after
+* **Известные ограничения:** Root cause inside the Qt socket notification is not established

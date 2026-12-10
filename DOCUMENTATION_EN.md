@@ -867,6 +867,31 @@ shows no status and runs nothing until you click **Trust repository…** and con
 **Help → About** shows the version, the channel (Stable, Development or Testing) and the commit of the
 running copy.
 
+**External models (API).** **Agents → Connect a model…** (or the button in the agent panel) adds a model that
+is not in the list: a profile with an API type (OpenAI Responses; OpenAI-compatible Chat Completions — for
+OpenAI, Z.ai, DeepSeek, OpenRouter, Mistral and other compatible providers per their documentation; Anthropic
+Messages; Google Gemini), an address, an authentication method, a key and any model ID the provider supports.
+The key is entered in this window and stored only in the DKP OS secret store. **Get model list** and **Check
+connection** only read the model list; **Test request…** sends one short generation after confirmation (its
+cost depends on the provider's pricing). Saving a profile sends nothing. If the provider does not have the
+model ID, DKP OS says so and does not substitute another model.
+
+The profile appears in the provider list of the agent panel. The model only proposes actions: read or list a
+project file, write or edit a file, call an allowed DKP OS command (level: **Agents → DKP OS tools for the
+agent**). Every action is confirmed like Claude Code's, reading too, because the file content goes to the
+provider. Files outside the project folder are never given to the model, and the model does not run shell
+commands. A model without tool calling works in **Chat only** mode. A profile sets the output limit, requests
+per turn, a budget and token prices; without prices the cost is shown as unknown. After a turn the panel shows
+which provider and which actual model answered and how many tokens were used.
+
+Addresses of this computer and the local network (a local model server) are reachable only with the profile's
+"local or private network" option; a remote profile never reaches them, redirects are not followed and TLS is
+always verified.
+
+**The DKP-ACE local code agent is frozen** by the owner's decision: it is shown as frozen in the provider list
+and cannot be selected; code analysis by the model in the DKP-ACE lab does not run. DKP-ACE services for DKP
+Court, DKP-CE and compute tasks keep working.
+
 Technologies: Python 3.12, PySide6 (Qt 6), PyMuPDF (MuPDF), pyHanko, python-docx, olefile, lxml,
 Tectonic.
 
