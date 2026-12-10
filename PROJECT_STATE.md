@@ -2,16 +2,16 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-12-09 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
+**Обновлено:** 2026-12-10 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
 
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** S-25: 2Q DKP Court runs as an isolated out-of-process module (D-080); case master keys in the DKP OS Secret Store (COURT-F10); legal validation programme infrastructure (S-25 §8.5, COURT-F16..F18); AI for subsystems only through DKP OS (COURT-F15, D-082); DKP-ACE lab stand in the DKP OS isolated sandbox (ACE-P02); DKP-CE Hub transport, evidence and Git fixes (CE-F05/F06/F08/F10/F12/F13/F16/F17/F20/F25); signed skill packages via the shared DKP OS signing service (D-083); shared compute dispatcher: DKP-ACE tasks and DKP-CE background work in the DKP OS Task Scheduler, DKP-CE AI only via ace.task, CE worktrees in the CE data dir (D-084, CE-F26/F27); cross-module scenarios A-F pass (tests/scenarios); Court reports name the legal data versions (COURT-F19); DKP-ACE engine processes started by DKP OS through the tasks port (ACE-P01, D-085, tasks 1.1); DKP-BUG-015 fixed (core data namespaces reserved); DKP-CE read commands in the DKP OS registry (CE-P02); DKP OS data backup and restore at next start (storage 1.1, D-086); registries verified against code. Extended Gate 2 evidence summary: docs/acceptance/PHASE_2_EXTENDED_GATE2.md (verified code b7543a4) -> founder's single comprehensive acceptance (S-25 §13) -> 1.6.0-rc.1 -> PR to main. Stable 1.5.0 unchanged; no merge to main.
+**Следующее действие:** Extended Gate 2 ACCEPTED by the coordinator in the S-25 scope for b7543a4 (S-28 §0, D-087); owner confirmation of merge and release still required. Pre-release stage 2R (S-28, DKP-DEV-002-RELEASE-EXT): 2R-B development workspace (open project folder -> terminal, Git, agent, new code tab; About with version/commit/channel) -> 2R-C external model profiles and frozen local code agent -> 2R-D DKP Graphics Studio (provenance blocker BLK-GS-001: only the 50e0ee20... archive found) -> 2R-E Gate 2R (docs/acceptance/RELEASE_1_6_GATE2R.md) -> 1.6.0-rc.1 -> PR to main after the owner's approval. Stable 1.5.0, main and tags unchanged; Phase 3 not started.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
-Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP_GPT.md](docs/specifications/MASTER_ROADMAP_GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.5. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
+Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP_GPT.md](docs/specifications/MASTER_ROADMAP_GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.13. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
 
 ## Последний прогон тестов
 
@@ -70,14 +70,19 @@
 | `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
 | `DKP-DEV-002.14` | External changes of open files (coordinator decision D-051) | IMPLEMENTED |
 | `DKP-DEV-002.15` | 2M Core contracts v1 (A1-A9, HostServices) | IMPLEMENTED |
-| `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | IMPLEMENTED |
-| `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | IN_PROGRESS |
-| `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | IN_PROGRESS |
-| `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | IN_PROGRESS |
+| `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | ACCEPTED |
+| `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | ACCEPTED |
+| `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | ACCEPTED |
+| `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | ACCEPTED |
+| `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IN_PROGRESS |
+| `DKP-DEV-002.21` | 2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel | IN_PROGRESS |
+| `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | APPROVED |
+| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | APPROVED |
+| `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | APPROVED |
 
 ## Блокирующие проблемы
 
-* нет
+* **BLK-GS-001** — DKP Graphics Studio v0.1.1: the archive with SHA-256 855d513d9a53c342977aaa47e8cae611a7d1f4e50dd06865031e9502edb78249 (S-26, coordinator's preliminary acceptance) is not in the artifact store or the founder's folder; only 50e0ee20935f99c7cbaad98b53343f97954108c612f346381ceecaa90abee295 (5 327 765 bytes, matches the supplier's checksum file). Audit, build and tests are repeated on it in a separate working copy; it is not imported as accepted until the provenance is confirmed (ждёт: owner: the file with SHA-256 855d513d... or confirmation that the 50e0ee20... copy is the accepted one; задача `DKP-DEV-002`)
 
 ## Непринятые ADR и открытые вопросы
 
@@ -105,6 +110,8 @@
 | M-2 | Phase 1 complete: release v1.5.0 (rc.1 -> rc.2 -> 1.5.0) | MASTER_ROADMAP Phase 1 criteria | ACCEPTED |
 | M-3 | Independent audit DKP-QA-001 and architectural acceptance DKP-ARCH-001 | no open CRITICAL/HIGH findings — final check docs/acceptance/PHASE_1_ACCEPTANCE.md | CLOSED |
 | M-4 | Founder final approval of Phase 1 (merge PR #1) and start of Phase 2 | founder approved Phase 1 and Phase 2 (S-14) | CLOSED |
+| M-5 | Extended Phase 2: Gate 2 in the S-25 scope | accepted by the coordinator for b7543a4 (S-28 §0, D-087): docs/acceptance/PHASE_2_EXTENDED_GATE2.md; owner confirmation of merge and release still required | ACCEPTED |
+| M-6 | Pre-release stage 2R and Gate 2R, release candidate 1.6.0-rc.1 | S-28 §5: WS-01..08, AI-01..12, GS-01..10 mandatory items closed; full suites Windows and Linux green on one commit; docs/acceptance/RELEASE_1_6_GATE2R.md; PR to main only after the owner's approval | IN_PROGRESS |
 
 ## Контуры
 

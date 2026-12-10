@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-09",
+  "updated_at": "2026-12-10",
   "project": {
     "name": "DKP OS",
     "application": "DKPReadEditor",
@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "S-25: 2Q DKP Court runs as an isolated out-of-process module (D-080); case master keys in the DKP OS Secret Store (COURT-F10); legal validation programme infrastructure (S-25 §8.5, COURT-F16..F18); AI for subsystems only through DKP OS (COURT-F15, D-082); DKP-ACE lab stand in the DKP OS isolated sandbox (ACE-P02); DKP-CE Hub transport, evidence and Git fixes (CE-F05/F06/F08/F10/F12/F13/F16/F17/F20/F25); signed skill packages via the shared DKP OS signing service (D-083); shared compute dispatcher: DKP-ACE tasks and DKP-CE background work in the DKP OS Task Scheduler, DKP-CE AI only via ace.task, CE worktrees in the CE data dir (D-084, CE-F26/F27); cross-module scenarios A-F pass (tests/scenarios); Court reports name the legal data versions (COURT-F19); DKP-ACE engine processes started by DKP OS through the tasks port (ACE-P01, D-085, tasks 1.1); DKP-BUG-015 fixed (core data namespaces reserved); DKP-CE read commands in the DKP OS registry (CE-P02); DKP OS data backup and restore at next start (storage 1.1, D-086); registries verified against code. Extended Gate 2 evidence summary: docs/acceptance/PHASE_2_EXTENDED_GATE2.md (verified code b7543a4) -> founder's single comprehensive acceptance (S-25 §13) -> 1.6.0-rc.1 -> PR to main. Stable 1.5.0 unchanged; no merge to main.",
+  "next_action": "Extended Gate 2 ACCEPTED by the coordinator in the S-25 scope for b7543a4 (S-28 §0, D-087); owner confirmation of merge and release still required. Pre-release stage 2R (S-28, DKP-DEV-002-RELEASE-EXT): 2R-B development workspace (open project folder -> terminal, Git, agent, new code tab; About with version/commit/channel) -> 2R-C external model profiles and frozen local code agent -> 2R-D DKP Graphics Studio (provenance blocker BLK-GS-001: only the 50e0ee20... archive found) -> 2R-E Gate 2R (docs/acceptance/RELEASE_1_6_GATE2R.md) -> 1.6.0-rc.1 -> PR to main after the owner's approval. Stable 1.5.0, main and tags unchanged; Phase 3 not started.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -115,7 +115,7 @@
     "baseline": "docs/specifications/MASTER_ROADMAP_GPT.md",
     "baseline_version": "1.0",
     "working_edition": "MASTER_ROADMAP.md",
-    "working_version": "1.5"
+    "working_version": "1.13"
   },
   "contours": [
     {
@@ -156,7 +156,14 @@
       "responsibility": "research, isolated prototypes; small isolated research tasks while unavailable (D-036); Level 2 audit temporarily performed by ChatGPT"
     }
   ],
-  "blockers": [],
+  "blockers": [
+    {
+      "id": "BLK-GS-001",
+      "description": "DKP Graphics Studio v0.1.1: the archive with SHA-256 855d513d9a53c342977aaa47e8cae611a7d1f4e50dd06865031e9502edb78249 (S-26, coordinator's preliminary acceptance) is not in the artifact store or the founder's folder; only 50e0ee20935f99c7cbaad98b53343f97954108c612f346381ceecaa90abee295 (5 327 765 bytes, matches the supplier's checksum file). Audit, build and tests are repeated on it in a separate working copy; it is not imported as accepted until the provenance is confirmed",
+      "waiting_for": "owner: the file with SHA-256 855d513d... or confirmation that the 50e0ee20... copy is the accepted one",
+      "task": "DKP-DEV-002"
+    }
+  ],
   "expected_research": [
     {
       "task": "DKP-RD-001",
@@ -196,6 +203,18 @@
       "title": "Founder final approval of Phase 1 (merge PR #1) and start of Phase 2",
       "status": "CLOSED",
       "criteria": "founder approved Phase 1 and Phase 2 (S-14)"
+    },
+    {
+      "id": "M-5",
+      "title": "Extended Phase 2: Gate 2 in the S-25 scope",
+      "status": "ACCEPTED",
+      "criteria": "accepted by the coordinator for b7543a4 (S-28 §0, D-087): docs/acceptance/PHASE_2_EXTENDED_GATE2.md; owner confirmation of merge and release still required"
+    },
+    {
+      "id": "M-6",
+      "title": "Pre-release stage 2R and Gate 2R, release candidate 1.6.0-rc.1",
+      "status": "IN_PROGRESS",
+      "criteria": "S-28 §5: WS-01..08, AI-01..12, GS-01..10 mandatory items closed; full suites Windows and Linux green on one commit; docs/acceptance/RELEASE_1_6_GATE2R.md; PR to main only after the owner's approval"
     }
   ],
   "tasks": [
@@ -395,7 +414,9 @@
       "acceptance": [
         "Functional completion S-13 §14",
         "Gate 2 mandatory items (S-11 §27, MASTER_ROADMAP v1.5 §4)",
-        "Full independent audit of Phase 2 after functional completion"
+        "Full independent audit of Phase 2 after functional completion",
+        "Extended Gate 2 (S-25 §14) — ACCEPTED by the coordinator for b7543a4 (S-28 §0, D-087)",
+        "Pre-release Gate 2R (S-28 §5) before 1.6.0"
       ],
       "components": [],
       "commits": [],
@@ -494,26 +515,56 @@
         {
           "id": "DKP-DEV-002.16",
           "title": "2N Sandbox Manager (S-25 §5)",
-          "status": "IMPLEMENTED",
-          "note": "Sandbox Manager (ADR-0018, contract sandbox 1.0): levels trusted-native, restricted-process (Windows restricted low-integrity token, Linux Landlock), isolated (Windows AppContainer, Linux bubblewrap), vm (discovery only); guarantees confirmed by probes; no downgrade; requested vs enforced limits; sandbox panel; dev task tests and CE contributions run in it; HostServices.sandbox port. CI Windows and Linux green. Limits: KL-041 (VM execution, Linux process/CPU limits, AppContainer devnull)."
+          "status": "ACCEPTED",
+          "note": "Sandbox Manager (ADR-0018, contract sandbox 1.0): levels trusted-native, restricted-process (Windows restricted low-integrity token, Linux Landlock), isolated (Windows AppContainer, Linux bubblewrap), vm (discovery only); guarantees confirmed by probes; no downgrade; requested vs enforced limits; sandbox panel; dev task tests and CE contributions run in it; HostServices.sandbox port. CI Windows and Linux green. Limits: KL-041 (VM execution, Linux process/CPU limits, AppContainer devnull).; Gate 2 accepted (S-28 §0, D-087)"
         },
         {
           "id": "DKP-DEV-002.17",
           "title": "2O DKP-ACE integration and completion (S-25 §6)",
-          "status": "IN_PROGRESS",
-          "note": "DKP-ACE v0.2.0 imported to modules/dkp-ace (PROVENANCE.md) and integrated: ACE-C01..C07, S01, U01 closed, host-issued grants, panel in the main window; 216 ACE tests in the common suite (torch CPU learning engine). Next: managed service processes via host (P01), lab and executable skills in the Sandbox Manager (P02), compute/memory/sleep/learning completion checks (S-25 §6.2-6.5)."
+          "status": "ACCEPTED",
+          "note": "DKP-ACE v0.2.0 imported to modules/dkp-ace (PROVENANCE.md) and integrated: ACE-C01..C07, S01, U01 closed, host-issued grants, panel in the main window; 216 ACE tests in the common suite (torch CPU learning engine). Next: managed service processes via host (P01), lab and executable skills in the Sandbox Manager (P02), compute/memory/sleep/learning completion checks (S-25 §6.2-6.5).; Gate 2 accepted (S-28 §0, D-087)"
         },
         {
           "id": "DKP-DEV-002.18",
           "title": "2P DKP-CE integration and completion (S-25 §7)",
-          "status": "IN_PROGRESS",
-          "note": "DKP-CE v0.2.0 imported to modules/dkp-ce and integrated: host permissions and audit, contributions in the DKP OS Sandbox Manager (CE-F01..F04, F09 closed), panel; 296 CE tests and ACE<->CE interop in the common suite. Next: remaining CE-F findings (F05 evidence, F06 tokens via Secret Store, F10 reviewer independence...), GitHub adapter, Hub (PostgreSQL, migrations, backup), skill exchange."
+          "status": "ACCEPTED",
+          "note": "DKP-CE v0.2.0 imported to modules/dkp-ce and integrated: host permissions and audit, contributions in the DKP OS Sandbox Manager (CE-F01..F04, F09 closed), panel; 296 CE tests and ACE<->CE interop in the common suite. Next: remaining CE-F findings (F05 evidence, F06 tokens via Secret Store, F10 reviewer independence...), GitHub adapter, Hub (PostgreSQL, migrations, backup), skill exchange.; Gate 2 accepted (S-28 §0, D-087)"
         },
         {
           "id": "DKP-DEV-002.19",
           "title": "2Q DKP Court integration and completion (S-25 §8)",
+          "status": "ACCEPTED",
+          "note": "Court v0.2.0 as a separate pluggable application on HostServices: security, legal core, ACE interaction, legal validation infrastructure; experimental status until legal validation.; Gate 2 accepted (S-28 §0, D-087)"
+        },
+        {
+          "id": "DKP-DEV-002.20",
+          "title": "2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check",
           "status": "IN_PROGRESS",
-          "note": "Court v0.2.0 as a separate pluggable application on HostServices: security, legal core, ACE interaction, legal validation infrastructure; experimental status until legal validation."
+          "note": "S-28 §0, §4.1; backup E:/DKP-OS-backups e9f4a8b verified; GS archive 855d513d... not found, only 50e0ee20... (BLK-GS-001)"
+        },
+        {
+          "id": "DKP-DEV-002.21",
+          "title": "2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel",
+          "status": "IN_PROGRESS",
+          "note": "S-28 §1-§2, D-089, WS-01..08"
+        },
+        {
+          "id": "DKP-DEV-002.22",
+          "title": "2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen",
+          "status": "APPROVED",
+          "note": "S-28 §3, D-090, AI-01..12"
+        },
+        {
+          "id": "DKP-DEV-002.23",
+          "title": "2R-D DKP Graphics Studio provenance, completion and integration",
+          "status": "APPROVED",
+          "note": "S-28 §4, D-088, GS-01..10; Phase 5 keeps the professional graphics extension"
+        },
+        {
+          "id": "DKP-DEV-002.24",
+          "title": "2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate",
+          "status": "APPROVED",
+          "note": "S-28 §5; docs/acceptance/RELEASE_1_6_GATE2R.md"
         }
       ]
     },
@@ -664,7 +715,7 @@
       "assignee": "Claude Code",
       "priority": "MEDIUM",
       "status": "PROPOSED",
-      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010). S-28 (D-088): DKP Graphics Studio completion and functional integration moved to the pre-release stage 2R (DKP-DEV-002.23); Phase 5 remains for the professional extension of graphics features.",
       "depends_on": [
         "DKP-DEV-003"
       ],
@@ -1701,6 +1752,15 @@
       "location": "local, outside the repository (E:/DKP-OS-backups)",
       "file": "DKP-OS-20261202T074600Z-e2c9c29acc.bundle",
       "sha256": "8af0b1f3c057eaf80d7bffdd3f229eea4e30c0d763521c9a651950b005927ba0",
+      "verified": "tools/backup.py verify: OK"
+    },
+    {
+      "date": "2026-12-10",
+      "commit": "e9f4a8b067369fd65d709b636b318e78e2f1200d",
+      "reason": "checkpoint before the pre-release stage 2R (S-28 §0.6); baseline: verify.py full 1613 passed, 9 skipped PLATFORM; CI run 48423241838 green on Windows and Linux",
+      "location": "local, outside the repository (E:/DKP-OS-backups)",
+      "file": "DKP-OS-20261210T101945Z-e9f4a8b067.bundle",
+      "sha256": "ff85581cd1749ae19a91c3eee683ff53432bc5b58990c6e364c2e2377dc1cd63",
       "verified": "tools/backup.py verify: OK"
     }
   ],

@@ -108,7 +108,7 @@
 * **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
 * **Описание:** Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).
 * **Зависимости:** `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001`
-* **Критерии приёмки:** Functional completion S-13 §14; Gate 2 mandatory items (S-11 §27, MASTER_ROADMAP v1.5 §4); Full independent audit of Phase 2 after functional completion
+* **Критерии приёмки:** Functional completion S-13 §14; Gate 2 mandatory items (S-11 §27, MASTER_ROADMAP v1.5 §4); Full independent audit of Phase 2 after functional completion; Extended Gate 2 (S-25 §14) — ACCEPTED by the coordinator for b7543a4 (S-28 §0, D-087); Pre-release Gate 2R (S-28 §5) before 1.6.0
 * **Компоненты:** —
 * **Коммиты:** —
 * **Тесты:** —
@@ -132,10 +132,15 @@
 | `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
 | `DKP-DEV-002.14` | External changes of open files (coordinator decision D-051) | IMPLEMENTED |
 | `DKP-DEV-002.15` | 2M Core contracts v1 (A1-A9, HostServices) | IMPLEMENTED |
-| `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | IMPLEMENTED |
-| `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | IN_PROGRESS |
-| `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | IN_PROGRESS |
-| `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | IN_PROGRESS |
+| `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | ACCEPTED |
+| `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | ACCEPTED |
+| `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | ACCEPTED |
+| `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | ACCEPTED |
+| `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IN_PROGRESS |
+| `DKP-DEV-002.21` | 2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel | IN_PROGRESS |
+| `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | APPROVED |
+| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | APPROVED |
+| `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | APPROVED |
 
 ## DKP-DEV-003
 
@@ -192,7 +197,7 @@
 **Phase 5 — Graphics and Animation (5A-5C)**
 
 * **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
-* **Описание:** Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).
+* **Описание:** Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010). S-28 (D-088): DKP Graphics Studio completion and functional integration moved to the pre-release stage 2R (DKP-DEV-002.23); Phase 5 remains for the professional extension of graphics features.
 * **Зависимости:** `DKP-DEV-003`
 * **Критерии приёмки:** Gate defined in MASTER_ROADMAP_GPT.md §4
 * **Компоненты:** —
