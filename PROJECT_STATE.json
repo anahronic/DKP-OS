@@ -1717,7 +1717,7 @@
       "assignee": "Claude Code",
       "priority": "HIGH",
       "status": "IMPLEMENTED",
-      "description": "Root cause of the Linux CI timeout on b172fa7 (test_unsaved_editor_changes_block_auto_approval) and of the full-suite failure of test_ws05 on Windows: the MCP approval server connected to the ApprovalBridge port (accepted by the OS), but Qt never emitted QTcpServer.newConnection, so the request never reached the agent panel and the turn waited until stopped. Found with diagnostics (panel state, journal) and a bridge trace in suite order. Why Qt lost the notification is not established; DKP OS no longer depends on it: the bridge polls waitForNewConnection(0) and pending socket data every 250 ms.",
+      "description": "Root cause of the Linux CI timeout on b172fa7 (test_unsaved_editor_changes_block_auto_approval) and of the full-suite failure of test_ws05 on Windows: the MCP approval server connected to the ApprovalBridge port (accepted by the OS), but Qt never emitted QTcpServer.newConnection, and the bridge's own QTimer did not fire either, so the request never reached the agent panel and the turn waited until stopped. Found with diagnostics (panel state, journal) and bridge traces in suite order; the failure is sensitive to Qt event-loop state (extra probes made it pass). Why Qt stopped delivering these notifications is not established. Fix: the bridge accepts and reads connections in its own thread (select) and hands complete requests to the GUI through a queued signal; Qt socket notifiers and timers are no longer involved.",
       "depends_on": [
         "DKP-DEV-002"
       ],
@@ -1735,7 +1735,7 @@
         "tests/test_agents.py::test_bridge_does_not_depend_on_a_single_socket_notification",
         "tests/test_devspace.py::test_ws05_two_projects_do_not_share_terminal_git_agent_or_tab"
       ],
-      "verification": "regression test fails without the fix and passes with it; suite-order reproduction (tests/contracts, core, scenarios, test_[a-d]*) fails before and passes after",
+      "verification": "regression test (requests arrive while the event loop excludes socket notifiers) fails with the previous bridge and passes; suite-order reproduction (tests/contracts, core, scenarios, test_[a-d]*) failed 5 of 5 times before and passes after",
       "limitations": [
         "Root cause inside the Qt socket notification is not established"
       ]

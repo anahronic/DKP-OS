@@ -79,6 +79,15 @@ jobs:
         if: always()
         run: python tools/ci_annotate.py test-results.xml
 
+      - name: Agent approval repeat series (S-28 §5)
+        # 20 повторов тестов подтверждения действий агента (DKP-BUG-016) — каждый отдельным процессом; итог и
+        # нагрузка — аннотацией; нестабильность не скрывается (любой неуспех — ошибка шага)
+        if: always()
+        run: >-
+          python tools/repeat_test.py --count 20 --annotate
+          tests/test_agent_safety.py::test_unsaved_editor_changes_block_auto_approval
+          tests/test_api_models.py::test_ai05_tool_call_needs_approval_and_runs_exactly_once
+
       - name: Secret store with a real Secret Service (Linux)
         # 2I: системное хранилище секретов проверяется настоящим GNOME Keyring (libsecret, secret-tool);
         # DKP_REQUIRE_SECRET_BACKEND — без хранилища тесты падают, а не пропускаются

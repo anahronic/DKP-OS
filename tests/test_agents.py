@@ -6,9 +6,11 @@
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import threading
+import time
 import types
 from pathlib import Path
 
@@ -144,21 +146,35 @@ def test_bridge_round_trip_and_token(app, qtbot):
     bridge.close()
 
 
-def test_bridge_does_not_depend_on_a_single_socket_notification(app, qtbot):
+def test_bridge_does_not_depend_on_qt_socket_notifications(app, qtbot):
     """DKP-BUG-016: в длинном сеансе соединение MCP-сервера подтверждений принималось ОС, но Qt не сообщал о нём
-    (newConnection не приходил) — запрос агента ждал без конца, карточки не было (Linux CI на b172fa7, полный
-    прогон на Windows). Мост проверяет соединения и данные по таймеру: потерянное уведомление не останавливает
-    подтверждение."""
+    (newConnection не приходил, таймер моста тоже не срабатывал) — запрос агента ждал без конца, карточки не было
+    (Linux CI на b172fa7, полный прогон на Windows). Мост принимает и читает соединения своим потоком: запрос
+    доходит, даже когда цикл событий не обрабатывает уведомления сокетов."""
+    from PySide6.QtCore import QCoreApplication, QEventLoop
     from dkpreadeditor.agents.bridge import ApprovalBridge
     bridge = ApprovalBridge()
     got, answers = [], []
     bridge.requested.connect(lambda r: (got.append(r), r.allow()))
-    bridge.server.blockSignals(True)          # уведомление о входящем соединении потеряно
     t = threading.Thread(target=lambda: answers.append(approval_server.ask_host(
         {"tool_name": "Write", "input": {}}, port=bridge.port, token=bridge.token)), daemon=True)
     t.start()
-    qtbot.waitUntil(lambda: bool(answers), timeout=10000)
+    deadline = time.monotonic() + 10
+    while not answers and time.monotonic() < deadline:
+        QCoreApplication.processEvents(QEventLoop.ExcludeSocketNotifiers)     # уведомления сокетов не приходят
+        time.sleep(0.01)
     assert answers == [{"behavior": "allow"}] and len(got) == 1
+    # закрытое клиентом соединение отменяет ожидающий запрос
+    cancelled = []
+    bridge.requested.disconnect()
+    bridge.requested.connect(got.append)
+    bridge.cancelled.connect(cancelled.append)
+    c = socket.create_connection(("127.0.0.1", bridge.port))
+    c.sendall((json.dumps({"token": bridge.token, "request": {"tool_name": "Bash", "input": {}}}) + "\n").encode())
+    qtbot.waitUntil(lambda: len(got) == 2, timeout=5000)
+    c.close()
+    qtbot.waitUntil(lambda: bool(cancelled), timeout=5000)
+    assert cancelled[0] is got[1] and not bridge.pending
     bridge.close()
 
 

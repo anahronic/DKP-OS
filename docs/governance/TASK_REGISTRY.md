@@ -752,11 +752,11 @@
 **Agent approval request could hang: the bridge missed the incoming-connection notification**
 
 * **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
-* **Описание:** Root cause of the Linux CI timeout on b172fa7 (test_unsaved_editor_changes_block_auto_approval) and of the full-suite failure of test_ws05 on Windows: the MCP approval server connected to the ApprovalBridge port (accepted by the OS), but Qt never emitted QTcpServer.newConnection, so the request never reached the agent panel and the turn waited until stopped. Found with diagnostics (panel state, journal) and a bridge trace in suite order. Why Qt lost the notification is not established; DKP OS no longer depends on it: the bridge polls waitForNewConnection(0) and pending socket data every 250 ms.
+* **Описание:** Root cause of the Linux CI timeout on b172fa7 (test_unsaved_editor_changes_block_auto_approval) and of the full-suite failure of test_ws05 on Windows: the MCP approval server connected to the ApprovalBridge port (accepted by the OS), but Qt never emitted QTcpServer.newConnection, and the bridge's own QTimer did not fire either, so the request never reached the agent panel and the turn waited until stopped. Found with diagnostics (panel state, journal) and bridge traces in suite order; the failure is sensitive to Qt event-loop state (extra probes made it pass). Why Qt stopped delivering these notifications is not established. Fix: the bridge accepts and reads connections in its own thread (select) and hands complete requests to the GUI through a queued signal; Qt socket notifiers and timers are no longer involved.
 * **Зависимости:** `DKP-DEV-002`
 * **Критерии приёмки:** Approval request reaches the panel even if the Qt connection notification is lost; Agent safety test repeat series (S-28 §5) on Windows and Linux
 * **Компоненты:** `dkpreadeditor/agents/bridge.py`
 * **Коммиты:** `4202ee599982baad2458e9b193aef1d675c3591d`
 * **Тесты:** `tests/test_agents.py::test_bridge_does_not_depend_on_a_single_socket_notification`, `tests/test_devspace.py::test_ws05_two_projects_do_not_share_terminal_git_agent_or_tab`
-* **Результаты проверки:** regression test fails without the fix and passes with it; suite-order reproduction (tests/contracts, core, scenarios, test_[a-d]*) fails before and passes after
+* **Результаты проверки:** regression test (requests arrive while the event loop excludes socket notifiers) fails with the previous bridge and passes; suite-order reproduction (tests/contracts, core, scenarios, test_[a-d]*) failed 5 of 5 times before and passes after
 * **Известные ограничения:** Root cause inside the Qt socket notification is not established
