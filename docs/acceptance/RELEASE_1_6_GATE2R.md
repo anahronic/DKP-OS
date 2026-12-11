@@ -7,7 +7,7 @@
 | Gate 2 (S-25) | принят координатором для `b7543a4` ([сводка](PHASE_2_EXTENDED_GATE2.md)) |
 | Состояние Gate 2R | **не закрыт**: Graphics Studio заблокирована происхождением исходной поставки (BLK-GS-001). Остальные обязательные программные требования выполнены |
 | Stable | `v1.5.0` = `e2c9c29`, `main` = `c8a488a`, рабочая копия `.stable` без изменений; теги не менялись |
-| Проверенный код и CI | @CODE@ — полный прогон `tools/verify.py tests --scope full` и CI Windows/Linux (§5) |
+| Проверенный код и CI | d34fe4a — полный прогон `tools/verify.py tests --scope full` и CI Windows/Linux (§5) |
 
 Статусы: **PASS** — выполнено и проверено тестами; **FAIL** — проверка выполнена, требование не выполнено;
 **BLOCKED** — нельзя выполнить без решения или файла владельца; **NOT_RUN** — проверка не выполнялась (указано,
@@ -47,7 +47,9 @@
 
 ## 3. DKP Graphics Studio (S-28 §4, D-088)
 
-Подробно — [аудит поставки](../architecture/integration/DKP_GS_AUDIT_2R.md).
+Подробно — [аудит поставки](../architecture/integration/DKP_GS_AUDIT_2R.md); после решения владельца —
+[план интеграции](../architecture/integration/DKP_GS_INTEGRATION_PLAN.md) (исполнитель в изолированной среде,
+вкладка DKP OS, тайлы, без pickle, исправления поставки).
 
 | Проверка | Статус | Основание |
 |----------|--------|-----------|
@@ -65,7 +67,8 @@
 | §0 решение по Gate 2 и границы зафиксированы; S-26 изменено в части срока GS | PASS | D-087, D-088, MASTER_ROADMAP 1.13, PROJECT_STATE, реестр ТЗ (S-28, S-29) |
 | §0.6 контрольная точка до изменений | PASS | `E:/DKP-OS-backups/DKP-OS-20261210T101945Z-e9f4a8b067.bundle`, SHA-256 `ff85581c…`, `tools/backup.py verify`: OK |
 | §0.7 Audio Studio в основную ветку не импортирована | PASS | архивы Audio Studio не распаковывались и не подключались |
-| §5 серия повторов теста агентной безопасности | PASS | причина единичного сбоя найдена и устранена: DKP-BUG-016 (мост подтверждений не получал уведомления Qt о соединении). Серия 20 повторов на CI (`tools/repeat_test.py`, шаг workflow): Windows 20/20 и Linux 20/20 для `test_unsaved_editor_changes_block_auto_approval` и `test_ai05_*` (прогон 48543046706, `29ac77a`); проверяется реальный отказ (файл не изменён), а не только карточка |
+| §5 серия повторов теста агентной безопасности | PASS | причина единичного сбоя найдена и устранена: DKP-BUG-016 (мост подтверждений не получал уведомления Qt о соединении). Серия 20 повторов на CI (`tools/repeat_test.py`, шаг workflow, каждый повтор — отдельный процесс, записаны время и нагрузка): прогон 48867114704 на `d34fe4a` — Windows и Linux по 20/20 для `test_unsaved_editor_changes_block_auto_approval`, `test_ai05_tool_call_needs_approval_and_runs_exactly_once` и `test_codex_app_session_rule_uses_accept_for_session`; проверяется реальный отказ (файл не изменён), а не только карточка |
+| §5 прочие наблюдавшиеся сбои | наблюдается | Windows CI `5b9995a` (прогон 48861821270): `test_codex_app_session_rule_uses_accept_for_session` — поддельный Codex App Server завершился с кодом 1 до запроса подтверждения; текст ошибки процесса тогда терялся. Исправлено: при завершении процессов агентов дочитывается и stderr (`d34fe4a`); тест добавлен в серию повторов CI: 20/20 на Windows и Linux (прогон 48867114704). Локально 10/10. Тест не ослаблялся; при повторе причина будет видна |
 | §5 резервная копия: секретов нет, другой компьютер | PASS | CT-STO-005 (`test_ct_sto_005_backup_holds_no_key_files`), Court отказывает без ключа и не создаёт новый (`dkp_court_tests/test_v02_security.py`, набор выполняется в изолированной среде); предупреждение перед восстановлением; [RECOVERY.md](../../RECOVERY.md) |
 | §5 Stable сохранён, профили раздельны, скрытой миграции нет | PASS | §заголовок; Development — `.dkp-profile/dev` и канал Development, Stable — обычный профиль (`tests/test_contours.py`) |
 
@@ -73,9 +76,9 @@
 
 | Прогон | Всего | Прошло | Упало | Пропущено |
 |--------|------:|-------:|------:|----------:|
-| Локально, Windows 10, `--scope full`, @CODE@ | @TOTAL@ | @PASSED@ | 0 | @SKIPPED@ (`PLATFORM:`) |
-| CI Windows, @CODE@, задание @CIWIN@ | @CIWIN_TOTAL@ | @CIWIN_PASSED@ | 0 | @CIWIN_SKIPPED@ |
-| CI Linux, @CODE@, задание @CILIN@ | @CILIN_TOTAL@ | @CILIN_PASSED@ | 0 | @CILIN_SKIPPED@ |
+| Локально, Windows 10, `--scope full`, d34fe4a | 1666 | 1656 | 0 | 10 (`PLATFORM:`) |
+| CI Windows, d34fe4a, задание 150273324796 | 1665 | 1662 | 0 | 3 |
+| CI Linux, d34fe4a, задание 150273325190 | 1665 | 1659 | 0 | 6 |
 
 ## 6. Запуск Development и что нужно от владельца
 

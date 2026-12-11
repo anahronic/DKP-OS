@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Extended Gate 2 ACCEPTED by the coordinator in the S-25 scope for b7543a4 (S-28 §0, D-087); owner confirmation of merge and release still required. Pre-release stage 2R (S-28, DKP-DEV-002-RELEASE-EXT): 2R-B development workspace IMPLEMENTED (WS-01..08, D-089, D-091) -> 2R-C external model profiles and frozen local code agent IMPLEMENTED (AI-12 real API NOT_RUN without the owner's key); DKP-BUG-016 approval bridge fixed -> 2R-D DKP Graphics Studio (provenance blocker BLK-GS-001: only the 50e0ee20... archive found) -> 2R-E Gate 2R (docs/acceptance/RELEASE_1_6_GATE2R.md) -> 1.6.0-rc.1 -> PR to main after the owner's approval. Stable 1.5.0, main and tags unchanged; Phase 3 not started.
+**Следующее действие:** Gate 2 ACCEPTED (S-25 scope, b7543a4). Pre-release stage 2R (S-28): 2R-B workspace and 2R-C external models with frozen local code agent IMPLEMENTED; DKP-BUG-016 approval bridge fixed (repeat series 20/20 Windows and Linux); backup holds no key files, Court never hides a lost key. Gate 2R summary docs/acceptance/RELEASE_1_6_GATE2R.md (verified code d34fe4a) — NOT closed: 2R-D DKP Graphics Studio BLOCKED (BLK-GS-001: owner's file 855d513d... or decision on 50e0ee20...; audit docs/architecture/integration/DKP_GS_AUDIT_2R.md). AI-12 real API test NOT_RUN (owner's key). After the owner's decision: GS integration -> Gate 2R -> 1.6.0-rc.1 -> PR to main after approval. Stable 1.5.0, main and tags unchanged; Phase 3 not started.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -79,7 +79,7 @@
 | `DKP-DEV-002.21` | 2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel | IMPLEMENTED |
 | `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | IMPLEMENTED |
 | `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | BLOCKED |
-| `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | APPROVED |
+| `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | IN_PROGRESS |
 
 ## Блокирующие проблемы
 
