@@ -343,6 +343,7 @@ class CodexAppRun(QObject):
 
     def _on_finished(self, code, _status):
         self._stdout()
+        self._stderr()      # текст ошибки процесса мог не успеть прийти сигналом — не терять его
         self._finish(code)
 
     def _finish(self, code):

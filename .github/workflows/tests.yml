@@ -87,6 +87,7 @@ jobs:
           python tools/repeat_test.py --count 20 --annotate
           tests/test_agent_safety.py::test_unsaved_editor_changes_block_auto_approval
           tests/test_api_models.py::test_ai05_tool_call_needs_approval_and_runs_exactly_once
+          tests/test_agent_safety.py::test_codex_app_session_rule_uses_accept_for_session
 
       - name: Secret store with a real Secret Service (Linux)
         # 2I: системное хранилище секретов проверяется настоящим GNOME Keyring (libsecret, secret-tool);
