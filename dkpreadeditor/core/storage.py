@@ -57,6 +57,9 @@ HOST_NAMESPACES = frozenset({"agents", "audit", "workspaces", "tasks", "history"
 BACKUP_FORMAT = "dkp-os-data-backup/1"
 BACKUP_MANIFEST = "dkp-os-backup.json"
 BACKUP_SKIP = frozenset({"sandbox"})                 # временные сеансы песочницы
+# файлы ключей в каталогах подсистем в копию не входят (S-28 §5: секретов в копии нет); DKP Court без
+# хранилища секретов держит ключ дел в файле .master_key
+BACKUP_SECRET_FILES = frozenset({".master_key"})
 RESTORABLE_HOST = frozenset({"recovery", "history"})  # пространства хоста с данными пользователя
 PENDING_RESTORE = ".restore-pending"
 BEFORE_RESTORE = ".before-restore-"
@@ -244,7 +247,7 @@ class StorageService:
                         dirnames[:] = sorted(d for d in dirnames if not safefile.is_link(os.path.join(dirpath, d)))
                         for name in sorted(filenames):
                             full = os.path.join(dirpath, name)
-                            if safefile.is_link(full):
+                            if safefile.is_link(full) or name in BACKUP_SECRET_FILES:
                                 continue
                             arc = os.path.relpath(full, self.root).replace(os.sep, "/")
                             digest, size = hashlib.sha256(), 0

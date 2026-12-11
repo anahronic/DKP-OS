@@ -162,11 +162,32 @@ class SecureVault:
         return out
 
 
+def _has_encrypted_rows(db_path: str) -> bool:
+    """DKP OS: the database already holds encrypted case data (unknown -> True)."""
+    if not os.path.exists(db_path):
+        return False
+    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        return any(con.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone()
+                   for t in ("cases", "case_files", "validation_cases", "validation_reviews") if t in tables)
+    except sqlite3.Error:
+        return True
+    finally:
+        con.close()
+
+
 class SecureCaseStore:
     """SQLite-backed case persistence; payloads are always encrypted."""
 
     def __init__(self, db_path: str, data_dir: str, key_store=None):
         os.makedirs(os.path.dirname(os.path.abspath(db_path)) or ".", exist_ok=True)
+        # DKP OS (S-28 §5): the key file is missing (e.g. a data backup restored on another computer) while
+        # encrypted cases exist — a new key would hide the loss of the old one: refuse instead.
+        if (key_store is None and not os.environ.get("DKP_COURT_MASTER_KEY")
+                and not os.path.exists(os.path.join(data_dir, KEYFILE_NAME)) and _has_encrypted_rows(db_path)):
+            raise RuntimeError("case master key is missing while encrypted cases exist: the saved cases cannot "
+                               "be decrypted; no new key is created (restore the key file or the secret store)")
         self.keyring = KeyRing(data_dir, store=key_store)
         self.vault = SecureVault(self.keyring)
         self._lock = threading.RLock()

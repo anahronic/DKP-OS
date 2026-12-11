@@ -159,6 +159,21 @@ def _populate(st: StorageService, tag: str) -> None:
         p.write_text(data, encoding="utf-8")
 
 
+def test_ct_sto_005_backup_holds_no_key_files(tmp_path):
+    """S-28 §5: секретов в копии нет — файл ключа дел DKP Court (режим без хранилища секретов) в неё не входит;
+    метка «ключи в хранилище секретов» входит: на другом компьютере Court откажет, а не создаст новый ключ."""
+    st = StorageService(tmp_path / "data")
+    court = Path(st.data_dir("court"))
+    (court / ".master_key").write_bytes(b"DKPK1" + bytes(33))
+    (court / ".key_store").write_text("dkp-secrets\n", encoding="utf-8")
+    (court / "cases.db").write_bytes(b"encrypted")
+    st.export_backup(tmp_path / "b.zip")
+    with zipfile.ZipFile(tmp_path / "b.zip") as zf:
+        names = zf.namelist()
+    assert "court/cases.db" in names and "court/.key_store" in names
+    assert not any(n.endswith(".master_key") for n in names)
+
+
 def test_ct_sto_005_backup_restore_roundtrip_only_user_data(tmp_path):
     from dkpreadeditor.core.storage import BACKUP_MANIFEST
     st = StorageService(tmp_path / "data")

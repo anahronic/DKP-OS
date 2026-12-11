@@ -36,6 +36,21 @@ class TestEncryptionByDefault:
         assert loaded is not None
         assert "hello" in loaded.user_description
 
+    def test_missing_key_with_saved_cases_is_refused_not_replaced(self, tmp_path):
+        """DKP OS (S-28 §5): the key file is missing (data restored on another computer) while encrypted
+        cases exist: no new key is created over them, so the loss is not hidden."""
+        store = SecureCaseStore(str(tmp_path / "cases.db"), str(tmp_path))
+        store.save_case(make_case("C1", "kept"), "U1")
+        store.db.close()
+        os.remove(tmp_path / ".master_key")
+        with pytest.raises(RuntimeError, match="no new key"):
+            SecureCaseStore(str(tmp_path / "cases.db"), str(tmp_path))
+        assert not (tmp_path / ".master_key").exists()
+        fresh = tmp_path / "fresh"
+        fresh.mkdir()
+        SecureCaseStore(str(fresh / "cases.db"), str(fresh))      # без дел новый ключ создаётся
+        assert (fresh / ".master_key").exists()
+
     def test_evidence_file_encrypted(self, tmp_path):
         store = SecureCaseStore(str(tmp_path / "cases.db"), str(tmp_path))
         blob = "contract contents secret text"
