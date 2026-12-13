@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-10",
+  "updated_at": "2026-12-13",
   "project": {
     "name": "DKP OS",
     "application": "DKPReadEditor",
@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Gate 2 ACCEPTED (S-25 scope, b7543a4). Pre-release stage 2R (S-28): 2R-B workspace and 2R-C external models with frozen local code agent IMPLEMENTED; DKP-BUG-016 approval bridge fixed (repeat series 20/20 Windows and Linux); backup holds no key files, Court never hides a lost key. Gate 2R summary docs/acceptance/RELEASE_1_6_GATE2R.md (verified code d34fe4a) — NOT closed: 2R-D DKP Graphics Studio BLOCKED (BLK-GS-001: owner's file 855d513d... or decision on 50e0ee20...; audit docs/architecture/integration/DKP_GS_AUDIT_2R.md). AI-12 real API test NOT_RUN (owner's key). After the owner's decision: GS integration -> Gate 2R -> 1.6.0-rc.1 -> PR to main after approval. Stable 1.5.0, main and tags unchanged; Phase 3 not started.",
+  "next_action": "DKP-DEV-011 (S-30, coordinator's DKP-DEV-003): stage A done except provenance docs of the imported trees; next stage B targeted checks, then C Graphics Studio (modules/dkp-graphics from 50e0ee20..., GS-01..10, Gate 2R checkpoint), D Audio Studio (modules/dkp-as from v0.7.0, AS8R-01..09 first), E, F, G red-team, H rc + report. Stable 1.5.0, main and tags unchanged; Phase 3 not started; local code agent frozen.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -156,14 +156,7 @@
       "responsibility": "research, isolated prototypes; small isolated research tasks while unavailable (D-036); Level 2 audit temporarily performed by ChatGPT"
     }
   ],
-  "blockers": [
-    {
-      "id": "BLK-GS-001",
-      "description": "DKP Graphics Studio v0.1.1: the archive with SHA-256 855d513d9a53c342977aaa47e8cae611a7d1f4e50dd06865031e9502edb78249 (S-26, coordinator's preliminary acceptance) is not in the artifact store or the founder's folder; only 50e0ee20935f99c7cbaad98b53343f97954108c612f346381ceecaa90abee295 (5 327 765 bytes, matches the supplier's checksum file). Audit, build and tests are repeated on it in a separate working copy; it is not imported as accepted until the provenance is confirmed. Audit of 50e0ee20...: core dump in the archive, pickle in project files, 44 of 148 supplier tests fail on Windows (docs/architecture/integration/DKP_GS_AUDIT_2R.md)",
-      "waiting_for": "owner: the file with SHA-256 855d513d... or confirmation that the 50e0ee20... copy is the accepted one",
-      "task": "DKP-DEV-002"
-    }
-  ],
+  "blockers": [],
   "expected_research": [
     {
       "task": "DKP-RD-001",
@@ -557,8 +550,8 @@
         {
           "id": "DKP-DEV-002.23",
           "title": "2R-D DKP Graphics Studio provenance, completion and integration",
-          "status": "BLOCKED",
-          "note": "S-28 §4, D-088, GS-01..10: provenance BLOCKED (BLK-GS-001). Audit of the found archive 50e0ee20... (docs/architecture/integration/DKP_GS_AUDIT_2R.md): ELF core dump of unknown origin in the archive (excluded), pickle.loads of project history, Linux-only paths; supplier tests in the DKP OS isolated sandbox on Windows: 148, 90 passed, 44 failed, 14 skipped. Not imported; integration waits for the owner's file 855d513d... or confirmation of 50e0ee20..."
+          "status": "IN_PROGRESS",
+          "note": "BLK-GS-001 removed by the owner (D-094, S-31): archive 50e0ee20... is the authorized source base (not accepted quality). Integration continues as DKP-DEV-011 stage C (GS-01..10)"
         },
         {
           "id": "DKP-DEV-002.24",
@@ -1739,6 +1732,81 @@
       "limitations": [
         "Root cause inside the Qt socket notification is not established"
       ]
+    },
+    {
+      "id": "DKP-DEV-011",
+      "title": "Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30)",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "IN_PROGRESS",
+      "description": "S-30/S-31: one working DKP-OS application with Code Studio, DKP-ACE services, DKP-CE, DKP Court, Graphics Studio and Audio Studio; stages A..H; unified gates U01..U26; Gate 2R (GS-01..10) closes inside stage C; release candidate 1.6.0-rc.1 only if all mandatory software gates pass; final report docs/acceptance/DKP-DEV-011_FINAL_REPORT.txt. Local code agent stays frozen.",
+      "depends_on": [
+        "DKP-DEV-002"
+      ],
+      "acceptance": [
+        "S-30 §9.1 U01..U26",
+        "S-28 Gate 2R (WS, AI, GS)",
+        "Audio DEV-001..007 AT/AS criteria"
+      ],
+      "components": [
+        "tools/vendor_import.py"
+      ],
+      "commits": [],
+      "tests": [
+        "tests/test_vendor_import.py"
+      ],
+      "verification": "",
+      "limitations": [],
+      "subtasks": [
+        {
+          "id": "DKP-DEV-011.01",
+          "title": "Stage A: Supplier archives, provenance, backup",
+          "status": "IN_PROGRESS",
+          "note": "SHA verified: GS 50e0ee20..., AS v0.7.0 7b5fd4c3..., AS input f6fcd94f...; tools/vendor_import.py (hash, paths, duplicates, case collisions, symlinks, limits, CRC; dumps/binaries excluded by signature); repository bundle E:/DKP-OS-backups/DKP-OS-20261213T174033Z-1e40d284fa.bundle verified and restored; Development data backup DKP-OS-dev-data-20261213T174121Z.zip (no key files)"
+        },
+        {
+          "id": "DKP-DEV-011.02",
+          "title": "Stage B: Targeted check of Phase 2/2R (IDE, external models, Git trust, BUG-015, Court key, backups)",
+          "status": "APPROVED",
+          "note": ""
+        },
+        {
+          "id": "DKP-DEV-011.03",
+          "title": "Stage C: Graphics Studio GS-01..10, Gate 2R checkpoint",
+          "status": "APPROVED",
+          "note": ""
+        },
+        {
+          "id": "DKP-DEV-011.04",
+          "title": "Stage D: Audio Studio AS8R-01..09 (P0), D10..D13",
+          "status": "APPROVED",
+          "note": ""
+        },
+        {
+          "id": "DKP-DEV-011.05",
+          "title": "Stage E: Targeted stabilization of ACE, CE, Court and earlier modules",
+          "status": "APPROVED",
+          "note": ""
+        },
+        {
+          "id": "DKP-DEV-011.06",
+          "title": "Stage F: Unified product shell",
+          "status": "APPROVED",
+          "note": ""
+        },
+        {
+          "id": "DKP-DEV-011.07",
+          "title": "Stage G: Final verification and self red-team",
+          "status": "APPROVED",
+          "note": ""
+        },
+        {
+          "id": "DKP-DEV-011.08",
+          "title": "Stage H: Release candidate 1.6.0-rc.1, PR, final TXT report",
+          "status": "APPROVED",
+          "note": ""
+        }
+      ]
     }
   ],
   "closed_questions": [
@@ -1791,6 +1859,24 @@
       "file": "DKP-OS-20261210T101945Z-e9f4a8b067.bundle",
       "sha256": "ff85581cd1749ae19a91c3eee683ff53432bc5b58990c6e364c2e2377dc1cd63",
       "verified": "tools/backup.py verify: OK"
+    },
+    {
+      "date": "2026-12-13",
+      "commit": "1e40d284fa389cf5ff8f458886693e34236278fd",
+      "reason": "checkpoint before DKP-DEV-011 (S-30 §2 stage A); uncommitted DKP-BUG-017 fix in the patch",
+      "location": "local, outside the repository (E:/DKP-OS-backups)",
+      "file": "DKP-OS-20261213T174033Z-1e40d284fa.bundle",
+      "sha256": "fc1e754e09e5201bd0d1ebbf3a0c8ed0a9ad763d47bbd52ffc3c8f679085a163",
+      "verified": "tools/backup.py verify: OK; restore-test: fsck OK, refs match"
+    },
+    {
+      "date": "2026-12-13",
+      "commit": "1e40d284fa389cf5ff8f458886693e34236278fd",
+      "reason": "Development profile data (.dkp-profile/dev) through StorageService.export_backup; no key files; stage_restore into a new root checked",
+      "location": "local, outside the repository (E:/DKP-OS-backups)",
+      "file": "DKP-OS-dev-data-20261213T174121Z.zip",
+      "sha256": "c69f9614c4c7f250dc7dd9e929fdd8071d8d4f052f968c56838b218a263ee274",
+      "verified": "manifest SHA-256; stage_restore OK"
     }
   ],
   "backup_policy": "RECOVERY.md §2 (D-029): local checkpoints before major reorganisation or irreversible operations, after each phase, after stable acceptance; storage = local working copy + GitHub"

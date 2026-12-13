@@ -49,6 +49,7 @@ class AgentStudio:
         self.panel.hide()
         sync_grants()   # уровень доступа к инструментам DKP OS — гранты единой модели прав
         self.last_stop_report = None
+        self._stop_targets = frozenset()
 
     # ------------------------------------------------------------------ папка
     def cwd(self):
@@ -113,8 +114,12 @@ class AgentStudio:
             report["panel"] = bool(self.panel.stop())
         report["tool_calls"] = self.panel.tools.cancel_all(reason)
         report["tasks"] = len(TASKS.cancel_where(lambda st: st.ai))
-        report["processes"] = PROCESSES.stop_where(lambda e: e.ai, kill=False)
-        QTimer.singleShot(STOP_GRACE_MS, self._stop_all_finish)
+        # Позднее принудительное завершение касается только остановленных сейчас процессов: ход,
+        # начатый после остановки, не завершается (DKP-BUG-017). Таймер привязан к панели.
+        targets = frozenset(e.id for e in PROCESSES.list(ai=True))
+        self._stop_targets = targets
+        report["processes"] = PROCESSES.stop_where(lambda e: e.id in targets, kill=False)
+        QTimer.singleShot(STOP_GRACE_MS, self.panel, lambda ids=targets: self._stop_all_finish(ids))
         term = getattr(self.win, "terminal", None)
         if term is not None:
             report["not_managed"] = [v.label for v in term.sessions()
@@ -140,9 +145,12 @@ class AgentStudio:
         self.last_stop_report = report
         return report
 
-    def _stop_all_finish(self):
-        """Через STOP_GRACE_MS: завершить деревья ИИ-процессов, которые ещё работают (без сирот)."""
-        return PROCESSES.kill_where(lambda e: e.ai)
+    def _stop_all_finish(self, ids=None):
+        """Через STOP_GRACE_MS: завершить деревья остановленных ИИ-процессов, которые ещё работают
+        (без сирот). ``ids`` — записи реестра, остановленные вызовом ``stop_all`` (по умолчанию —
+        последним); процессы, запущенные позже, не затрагиваются."""
+        ids = self._stop_targets if ids is None else ids
+        return PROCESSES.kill_where(lambda e: e.ai and e.id in ids)
 
     def show_journal(self):
         """Журнал действий агентов (все поставщики, независимо от панели)."""

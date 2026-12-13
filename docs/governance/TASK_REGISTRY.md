@@ -51,6 +51,7 @@
 | [`DKP-ARCH-003`](#dkp-arch-003) | DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues | Claude Code | HIGH | **ACCEPTED** | `DKP-ARCH-002` |
 | [`DKP-BUG-015`](#dkp-bug-015) | A module could claim a DKP OS data namespace (modules, signing, sandbox, deps) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-002` |
 | [`DKP-BUG-016`](#dkp-bug-016) | Agent approval request could hang: the bridge missed the incoming-connection notification | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-002` |
+| [`DKP-DEV-011`](#dkp-dev-011) | Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30) | Claude Code | HIGH | **IN_PROGRESS** | `DKP-DEV-002` |
 
 ## DKP-DEV-000
 
@@ -140,7 +141,7 @@
 | `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IMPLEMENTED |
 | `DKP-DEV-002.21` | 2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel | IMPLEMENTED |
 | `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | IMPLEMENTED |
-| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | BLOCKED |
+| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | IN_PROGRESS |
 | `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | IN_PROGRESS |
 
 ## DKP-DEV-003
@@ -760,3 +761,28 @@
 * **Тесты:** `tests/test_agents.py::test_bridge_does_not_depend_on_a_single_socket_notification`, `tests/test_devspace.py::test_ws05_two_projects_do_not_share_terminal_git_agent_or_tab`
 * **Результаты проверки:** regression test (requests arrive while the event loop excludes socket notifiers) fails with the previous bridge and passes; suite-order reproduction (tests/contracts, core, scenarios, test_[a-d]*) failed 5 of 5 times before and passes after
 * **Известные ограничения:** Root cause inside the Qt socket notification is not established
+
+## DKP-DEV-011
+
+**Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
+* **Описание:** S-30/S-31: one working DKP-OS application with Code Studio, DKP-ACE services, DKP-CE, DKP Court, Graphics Studio and Audio Studio; stages A..H; unified gates U01..U26; Gate 2R (GS-01..10) closes inside stage C; release candidate 1.6.0-rc.1 only if all mandatory software gates pass; final report docs/acceptance/DKP-DEV-011_FINAL_REPORT.txt. Local code agent stays frozen.
+* **Зависимости:** `DKP-DEV-002`
+* **Критерии приёмки:** S-30 §9.1 U01..U26; S-28 Gate 2R (WS, AI, GS); Audio DEV-001..007 AT/AS criteria
+* **Компоненты:** `tools/vendor_import.py`
+* **Коммиты:** —
+* **Тесты:** `tests/test_vendor_import.py`
+* **Результаты проверки:** —
+* **Известные ограничения:** —
+
+| Подзадача | Название | Статус |
+|-----------|----------|--------|
+| `DKP-DEV-011.01` | Stage A: Supplier archives, provenance, backup | IN_PROGRESS |
+| `DKP-DEV-011.02` | Stage B: Targeted check of Phase 2/2R (IDE, external models, Git trust, BUG-015, Court key, backups) | APPROVED |
+| `DKP-DEV-011.03` | Stage C: Graphics Studio GS-01..10, Gate 2R checkpoint | APPROVED |
+| `DKP-DEV-011.04` | Stage D: Audio Studio AS8R-01..09 (P0), D10..D13 | APPROVED |
+| `DKP-DEV-011.05` | Stage E: Targeted stabilization of ACE, CE, Court and earlier modules | APPROVED |
+| `DKP-DEV-011.06` | Stage F: Unified product shell | APPROVED |
+| `DKP-DEV-011.07` | Stage G: Final verification and self red-team | APPROVED |
+| `DKP-DEV-011.08` | Stage H: Release candidate 1.6.0-rc.1, PR, final TXT report | APPROVED |

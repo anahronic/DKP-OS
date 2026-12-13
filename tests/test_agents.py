@@ -583,3 +583,33 @@ def test_stop_all_stops_registered_ai_and_reports_unmanaged(panel, qtbot, tmp_pa
     wait_done(qtbot, panel)
     user_view.terminate()
     qtbot.waitUntil(lambda: not user_view.running and not ai_view.running, timeout=10000)
+
+
+def test_stop_all_grace_kill_spares_processes_started_later(main_window, qtbot, monkeypatch):
+    """DKP-BUG-017: отложенное завершение после «Остановить всю ИИ-активность» касается только
+    остановленных процессов. Ход агента, начатый после остановки, продолжается (раньше таймер
+    завершал все ИИ-процессы реестра — в CI так погибал агент следующего теста с кодом 9/1)."""
+    import dkpreadeditor.agents as agents_mod
+    from dkpreadeditor.core import platform as P
+    from dkpreadeditor.core.processes import REGISTRY as PROCESSES
+    from dkpreadeditor.shell.host import adopt_pid
+    monkeypatch.setattr(agents_mod, "STOP_GRACE_MS", 200)
+    w = main_window
+    old = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=os.name != "nt")
+    old_entry = adopt_pid(old.pid, owner="agent:test", title="old", ai=True,
+                          pgid=old.pid if os.name != "nt" else None)
+    w.agents.stop_all("test")
+    new = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=os.name != "nt")
+    new_entry = adopt_pid(new.pid, owner="agent:test", title="new", ai=True,
+                          pgid=new.pid if os.name != "nt" else None)
+    try:
+        qtbot.waitUntil(lambda: old.poll() is not None, timeout=10000)   # остановленный — завершён
+        qtbot.wait(600)                                                  # таймер уже сработал
+        assert new.poll() is None, "процесс, запущенный после остановки, завершён таймером"
+        assert P.process_start_time(new.pid) is not None
+    finally:
+        for p, e in ((old, old_entry), (new, new_entry)):
+            if p.poll() is None:
+                p.kill()
+            p.wait(10)
+            PROCESSES.forget(e.id)

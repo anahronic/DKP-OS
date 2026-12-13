@@ -2,12 +2,12 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-12-10 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
+**Обновлено:** 2026-12-13 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
 
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Gate 2 ACCEPTED (S-25 scope, b7543a4). Pre-release stage 2R (S-28): 2R-B workspace and 2R-C external models with frozen local code agent IMPLEMENTED; DKP-BUG-016 approval bridge fixed (repeat series 20/20 Windows and Linux); backup holds no key files, Court never hides a lost key. Gate 2R summary docs/acceptance/RELEASE_1_6_GATE2R.md (verified code d34fe4a) — NOT closed: 2R-D DKP Graphics Studio BLOCKED (BLK-GS-001: owner's file 855d513d... or decision on 50e0ee20...; audit docs/architecture/integration/DKP_GS_AUDIT_2R.md). AI-12 real API test NOT_RUN (owner's key). After the owner's decision: GS integration -> Gate 2R -> 1.6.0-rc.1 -> PR to main after approval. Stable 1.5.0, main and tags unchanged; Phase 3 not started.
+**Следующее действие:** DKP-DEV-011 (S-30, coordinator's DKP-DEV-003): stage A done except provenance docs of the imported trees; next stage B targeted checks, then C Graphics Studio (modules/dkp-graphics from 50e0ee20..., GS-01..10, Gate 2R checkpoint), D Audio Studio (modules/dkp-as from v0.7.0, AS8R-01..09 first), E, F, G red-team, H rc + report. Stable 1.5.0, main and tags unchanged; Phase 3 not started; local code agent frozen.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -51,6 +51,7 @@
 | `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-BUG-015` | A module could claim a DKP OS data namespace (modules, signing, sandbox, deps) | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-BUG-016` | Agent approval request could hang: the bridge missed the incoming-connection notification | Claude Code | HIGH | **IMPLEMENTED** |
+| `DKP-DEV-011` | Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30) | Claude Code | HIGH | **IN_PROGRESS** |
 
 ### Подзадачи `DKP-DEV-002`
 
@@ -78,12 +79,12 @@
 | `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IMPLEMENTED |
 | `DKP-DEV-002.21` | 2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel | IMPLEMENTED |
 | `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | IMPLEMENTED |
-| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | BLOCKED |
+| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | IN_PROGRESS |
 | `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | IN_PROGRESS |
 
 ## Блокирующие проблемы
 
-* **BLK-GS-001** — DKP Graphics Studio v0.1.1: the archive with SHA-256 855d513d9a53c342977aaa47e8cae611a7d1f4e50dd06865031e9502edb78249 (S-26, coordinator's preliminary acceptance) is not in the artifact store or the founder's folder; only 50e0ee20935f99c7cbaad98b53343f97954108c612f346381ceecaa90abee295 (5 327 765 bytes, matches the supplier's checksum file). Audit, build and tests are repeated on it in a separate working copy; it is not imported as accepted until the provenance is confirmed. Audit of 50e0ee20...: core dump in the archive, pickle in project files, 44 of 148 supplier tests fail on Windows (docs/architecture/integration/DKP_GS_AUDIT_2R.md) (ждёт: owner: the file with SHA-256 855d513d... or confirmation that the 50e0ee20... copy is the accepted one; задача `DKP-DEV-002`)
+* нет
 
 ## Непринятые ADR и открытые вопросы
 
