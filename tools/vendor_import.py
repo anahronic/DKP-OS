@@ -127,6 +127,18 @@ def exclusion(path: str, head: bytes) -> str | None:
     return None
 
 
+def entry_name(info: zipfile.ZipInfo) -> str:
+    """Имя записи. Без флага UTF-8 (бит 11) zipfile читает имя как cp437; многие архиваторы пишут UTF-8
+    без флага — тогда имя перекодируется (иначе «ИНСТРУКЦИИ» превращается в «╨ÿ╨¥…»)."""
+    name = info.filename
+    if not info.flag_bits & 0x800:
+        try:
+            name = name.encode("cp437").decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass
+    return name
+
+
 def _check_mode(info: zipfile.ZipInfo):
     mode = (info.external_attr >> 16) & 0xFFFF
     if not mode:
@@ -153,7 +165,8 @@ def inspect(archive, expected_sha: str, case_conflicts: str = "reject") -> dict:
         if len(infos) > MAX_ENTRIES:
             raise ArchiveRejected(f"слишком много записей: {len(infos)}")
         for info in infos:
-            name = check_name(info.filename.rstrip("/") if info.is_dir() else info.filename)
+            raw = entry_name(info)
+            name = check_name(raw.rstrip("/") if info.is_dir() else raw)
             if name in seen:
                 raise ArchiveRejected(f"повторяющаяся запись: {name!r}")
             seen.add(name)
@@ -213,7 +226,7 @@ def extract(archive, dest, expected_sha: str, strip: str = "", case_conflicts: s
     prefix = strip.strip("/") + "/" if strip else ""
     included, excluded = [], []
     with zipfile.ZipFile(archive) as zf:
-        by_name = {check_name(i.filename): i for i in zf.infolist() if not i.is_dir()}
+        by_name = {check_name(entry_name(i)): i for i in zf.infolist() if not i.is_dir()}
         for item in report["items"]:
             if item["excluded"]:
                 excluded.append({k: item[k] for k in ("path", "size", "sha256", "excluded")})

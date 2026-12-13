@@ -119,6 +119,25 @@ def test_decompression_bomb_and_corrupted_crc_rejected(tmp_path, monkeypatch):
         vi.inspect(k, sha)
 
 
+def test_utf8_name_without_flag_is_decoded(tmp_path):
+    """Имя в UTF-8 без флага (бит 11) — частый случай архиваторов: не превращается в «╨ÿ╨¥…»."""
+    z = tmp_path / "u.zip"
+    utf8 = "ИНСТРУКЦИИ_R1.md".encode("utf-8")
+    placeholder = b"A" * len(utf8)
+    with zipfile.ZipFile(z, "w") as zf:              # ASCII-имя той же длины: флаг 0x800 не ставится
+        zf.writestr(placeholder.decode("ascii"), b"text")
+    raw = z.read_bytes()
+    assert raw.count(placeholder) == 2               # локальный заголовок и центральный каталог
+    raw = raw.replace(placeholder, utf8)
+    z.write_bytes(raw)
+    sha = hashlib.sha256(raw).hexdigest()
+    rep = vi.inspect(z, sha)
+    assert [i["path"] for i in rep["items"]] == ["ИНСТРУКЦИИ_R1.md"]
+    out = vi.extract(z, tmp_path / "o", sha)
+    assert (tmp_path / "o" / "ИНСТРУКЦИИ_R1.md").read_bytes() == b"text"
+    assert out["included"][0]["path"] == "ИНСТРУКЦИИ_R1.md"
+
+
 def test_extract_refuses_non_empty_destination_and_cli_reports(tmp_path, capsys):
     z = tmp_path / "a.zip"
     sha = make_zip(z, [("p/a.txt", b"1")])
