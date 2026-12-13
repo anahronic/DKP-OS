@@ -413,7 +413,7 @@ class TrustedNativeBackend(Backend):
         managed = ManagedProcess.start(argv, cwd=dirs["work"], env=env, stdin=_stdin(channel),
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, budget=budget,
                                        owner=session.owner, title=f"sandbox {session.id}", ai=session.ai,
-                                       processes=lim.processes, registry=dirs.get("_registry"))
+                                       processes=lim.processes, registry=dirs.get("_registry"), stop=dirs.get("_cancel"))
         return PipeProcess(managed, lim.output_bytes, channel)
 
 
@@ -514,7 +514,7 @@ class BubblewrapBackend(Backend):
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                        budget=Budget(memory_mb=lim.memory_mb), owner=session.owner,
                                        title=f"sandbox {session.id}", ai=session.ai,
-                                       registry=dirs.get("_registry"))
+                                       registry=dirs.get("_registry"), stop=dirs.get("_cancel"))
         return PipeProcess(managed, lim.output_bytes, channel)
 
 
@@ -591,7 +591,7 @@ class LandlockBackend(Backend):
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                        budget=Budget(memory_mb=lim.memory_mb), owner=session.owner,
                                        title=f"sandbox {session.id}", ai=session.ai, registry=dirs.get("_registry"),
-                                       preexec=L.landlock_preexec(writable, abi))
+                                       preexec=L.landlock_preexec(writable, abi), stop=dirs.get("_cancel"))
         return PipeProcess(managed, lim.output_bytes, channel)
 
 
@@ -778,6 +778,9 @@ class SandboxManager:
         if channel is not None:
             dirs["_channel"] = channel
         live = _Live(s, plan, profile, dirs, threading.Event())
+        # DKP-BUG-018: процесс попадает в реестр уже с остановкой сеанса — «Остановить всё» в момент запуска
+        # отменяет сеанс («cancelled»), а не убивает процесс в обход него («failed»)
+        dirs["_cancel"] = live.cancel.set
         try:
             self._copy_inputs(profile, dirs)
             backend.prepare(s, profile, dirs)

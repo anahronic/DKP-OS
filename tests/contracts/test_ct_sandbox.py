@@ -167,6 +167,21 @@ def test_sbx_stop_all_via_process_registry(mgr):
     assert out["r"].status == "cancelled"
 
 
+def test_sbx_process_registered_with_session_stop(mgr, monkeypatch):
+    """DKP-BUG-018: процесс сеанса попадает в реестр уже с остановкой сеанса. Прежде остановка привязывалась
+    после регистрации, и «Остановить всё» в этот момент убивало процесс в обход сеанса — итог «failed» вместо
+    «cancelled» (так падал test_sbx_stop_all_via_process_registry под нагрузкой полного прогона)."""
+    seen = []
+    orig = mgr.registry._add
+
+    def spy(entry):
+        seen.append(entry.stop)
+        return orig(entry)
+    monkeypatch.setattr(mgr.registry, "_add", spy)
+    res = mgr.run(native(), py("print(1)"), owner="agent", ai=True)
+    assert res.ok and seen and all(callable(s) for s in seen)
+
+
 def test_ct_sbx_005_inputs_are_copies_and_results_imported_safely(mgr, tmp_path):
     src = tmp_path / "project"
     src.mkdir()

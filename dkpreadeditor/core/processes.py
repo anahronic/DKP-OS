@@ -205,7 +205,7 @@ class ManagedProcess:
     def start(cls, argv, *, cwd=None, env=None, stdin=None, stdout=None, stderr=None, budget=None,
               owner: str = "", title: str = "", ai: bool = False, low_priority: bool = False,
               registry: ProcessRegistry | None = None, processes: int | None = None,
-              preexec=None) -> "ManagedProcess":
+              preexec=None, stop=None) -> "ManagedProcess":
         registry = registry if registry is not None else REGISTRY
         memory = getattr(budget, "memory_mb", None) if budget is not None else None
         cpu = getattr(budget, "cpu_share", None) if budget is not None else None
@@ -239,7 +239,8 @@ class ManagedProcess:
             P.win_resume_process(handle)
         entry = registry._add(ProcEntry(0, popen.pid, owner, title or os.path.basename(str(argv[0])), ai, "managed",
                                         start_time=P.process_start_time(popen.pid),
-                                        pgid=popen.pid if P.os_name() != "windows" else None, job=job))
+                                        pgid=popen.pid if P.os_name() != "windows" else None, job=job,
+                                        stop=stop))   # остановка — с момента регистрации (DKP-BUG-018)
         return cls(popen, entry, registry)
 
     def alive_tree(self) -> bool:
