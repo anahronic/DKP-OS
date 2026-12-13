@@ -1,0 +1,646 @@
+{
+ "archive": "DKP-GRAPHICS-STUDIO_v0.1.1.zip",
+ "archive_sha256": "50e0ee20935f99c7cbaad98b53343f97954108c612f346381ceecaa90abee295",
+ "zip_entries": 121,
+ "files_in_archive": 106,
+ "imported": [
+  {
+   "source": "FEATURE_REGISTRY.md",
+   "module": "FEATURE_REGISTRY.md",
+   "size": 42233,
+   "sha256": "de21bfe1c6cf6533516d90d611eda380f5745bbbe99e674f2fc0bb8f56b6d8a8"
+  },
+  {
+   "source": "dkpgraphics/__init__.py",
+   "module": "dkpgraphics/__init__.py",
+   "size": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "source": "dkpgraphics/__main__.py",
+   "module": "dkpgraphics/__main__.py",
+   "size": 163,
+   "sha256": "8626c2d7baf71247c8faf2c218f78168883c32adfe61a29909cd5799db876bb3"
+  },
+  {
+   "source": "dkpgraphics/adapters/__init__.py",
+   "module": "dkpgraphics/adapters/__init__.py",
+   "size": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "source": "dkpgraphics/adapters/dkpos.py",
+   "module": "dkpgraphics/adapters/dkpos.py",
+   "size": 1954,
+   "sha256": "3dd0d7e78996f913611697e6fe6330e3a83a30a5567cc57e6c3766327ad7a217"
+  },
+  {
+   "source": "dkpgraphics/adapters/dkpos_tab.py",
+   "module": "dkpgraphics/adapters/dkpos_tab.py",
+   "size": 14114,
+   "sha256": "7c23925583e199aef70b0ab60b151af5e683377233a00c164dd007464f77ad85"
+  },
+  {
+   "source": "dkpgraphics/api.py",
+   "module": "dkpgraphics/api.py",
+   "size": 4882,
+   "sha256": "45737fd43425896a8a9adf4997eb74e744ac7cd27757e64691d60c652e19d641"
+  },
+  {
+   "source": "dkpgraphics/cli.py",
+   "module": "dkpgraphics/cli.py",
+   "size": 3871,
+   "sha256": "f863aa451c2c881d0b8b9df3662e881e1bfa7da00aaf7d3e59c4c1300c147ab1"
+  },
+  {
+   "source": "dkpgraphics/core/__init__.py",
+   "module": "dkpgraphics/core/__init__.py",
+   "size": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "source": "dkpgraphics/core/ai.py",
+   "module": "dkpgraphics/core/ai.py",
+   "size": 14000,
+   "sha256": "f44c9f3d478f4ecee50aeee1a6780bbc6d5a0f8f99020bd64b50db2ff370819c"
+  },
+  {
+   "source": "dkpgraphics/core/anim.py",
+   "module": "dkpgraphics/core/anim.py",
+   "size": 5990,
+   "sha256": "f10ec3d262c4d47cabe66b579dfc7e53c7d4c65855cbc9d6e25006b09e5e450b"
+  },
+  {
+   "source": "dkpgraphics/core/automation.py",
+   "module": "dkpgraphics/core/automation.py",
+   "size": 9716,
+   "sha256": "ea7a2787f1a9cfc2ffb53eea7a03e433535b6e2e327972dfcb0ca4e0419235c3"
+  },
+  {
+   "source": "dkpgraphics/core/brush.py",
+   "module": "dkpgraphics/core/brush.py",
+   "size": 10425,
+   "sha256": "51651db3fe6b49e48f38eb6106d827d9a1caab16389c9e170fcce2a0be67e784"
+  },
+  {
+   "source": "dkpgraphics/core/color.py",
+   "module": "dkpgraphics/core/color.py",
+   "size": 6950,
+   "sha256": "c9c3ccf974f37159e873f7472d138488c54e039c84cd2694aea8a4cb7c025ac1"
+  },
+  {
+   "source": "dkpgraphics/core/commands.py",
+   "module": "dkpgraphics/core/commands.py",
+   "size": 13238,
+   "sha256": "c802dd1ea8bdb2c85c5a1d2bdbf21d264225bf26f8c1d02897b343123618fe87"
+  },
+  {
+   "source": "dkpgraphics/core/compositor.py",
+   "module": "dkpgraphics/core/compositor.py",
+   "size": 10536,
+   "sha256": "31660e29ce976919126bcbb53a7dbdf9505ceb044bfba5562ee1c615b9b5dd74"
+  },
+  {
+   "source": "dkpgraphics/core/document.py",
+   "module": "dkpgraphics/core/document.py",
+   "size": 10281,
+   "sha256": "5d52c39715ab9b2cafdc219a0a1de8b60a46f7276f5eb947ea5af2fb5f7a61ed"
+  },
+  {
+   "source": "dkpgraphics/core/filters.py",
+   "module": "dkpgraphics/core/filters.py",
+   "size": 11785,
+   "sha256": "a8405e28fabae7db6fbea3d453a1f165998e32636a81582cddbedc078c18b66b"
+  },
+  {
+   "source": "dkpgraphics/core/rawproc.py",
+   "module": "dkpgraphics/core/rawproc.py",
+   "size": 11513,
+   "sha256": "44e203f6ccac6536b66dcd3c44b83eb51d7cbc31eed99fc014841191d10e3895"
+  },
+  {
+   "source": "dkpgraphics/core/selection.py",
+   "module": "dkpgraphics/core/selection.py",
+   "size": 7596,
+   "sha256": "ffe442624def40460487dda8688b4a630aecaaa8b0258e7e03e69ff0d8b885f2"
+  },
+  {
+   "source": "dkpgraphics/core/text.py",
+   "module": "dkpgraphics/core/text.py",
+   "size": 10217,
+   "sha256": "53751e63ac351c4657a66d47c10853ea46ef24c3daaeb9154dd56626e8223ee5"
+  },
+  {
+   "source": "dkpgraphics/core/transform.py",
+   "module": "dkpgraphics/core/transform.py",
+   "size": 6175,
+   "sha256": "6718a70f078d4b4b0d1b36137ae0543db3664bf81e7356108525bd7bfc029771"
+  },
+  {
+   "source": "dkpgraphics/core/vector.py",
+   "module": "dkpgraphics/core/vector.py",
+   "size": 14885,
+   "sha256": "a31f1ba756f134ff0d1c3060cc55a3ced561dd7c53c653837b59fa97e58fe62b"
+  },
+  {
+   "source": "dkpgraphics/io/__init__.py",
+   "module": "dkpgraphics/io/__init__.py",
+   "size": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "source": "dkpgraphics/io/exchange.py",
+   "module": "dkpgraphics/io/exchange.py",
+   "size": 21148,
+   "sha256": "13150b5ac8a05c69e370bbde72b73acc668434a345efca784e97b31c2cdae0c2"
+  },
+  {
+   "source": "dkpgraphics/io/native.py",
+   "module": "dkpgraphics/io/native.py",
+   "size": 23846,
+   "sha256": "ffb25072ae1b7d87195966c0799d3c2452b737c2a8d3e03aeb6946f4191a153f"
+  },
+  {
+   "source": "dkpgraphics/io/pdfx.py",
+   "module": "dkpgraphics/io/pdfx.py",
+   "size": 5291,
+   "sha256": "90e2b34d722d86db3d89f49a924d87f61b5146b4ad437a60310e5777722fe1c4"
+  },
+  {
+   "source": "dkpgraphics/io/raster.py",
+   "module": "dkpgraphics/io/raster.py",
+   "size": 7219,
+   "sha256": "fc9c426afd54801d276182a7ad751eec15709defd46d83406446bf41e95c64a1"
+  },
+  {
+   "source": "dkpgraphics/studio/__init__.py",
+   "module": "dkpgraphics/studio/__init__.py",
+   "size": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "source": "dkpgraphics/studio/app.py",
+   "module": "dkpgraphics/studio/app.py",
+   "size": 34885,
+   "sha256": "f8ed5810ef51db0eaa48355e46ec05ed270949f67697339c55baab872623c00e"
+  },
+  {
+   "source": "dkpgraphics/studio/dialogs.py",
+   "module": "dkpgraphics/studio/dialogs.py",
+   "size": 5054,
+   "sha256": "33147142acee7a87495819ad5bcd521350769e1633ea5c3a0edf3915473ab09c"
+  },
+  {
+   "source": "dkpgraphics/studio/theme.py",
+   "module": "dkpgraphics/studio/theme.py",
+   "size": 881,
+   "sha256": "2dd1ddc31707942071c3d365096acf2c136236bacb1d41709a5c667642be5bcd"
+  },
+  {
+   "source": "tests/__init__.py",
+   "module": "dkpgraphics_tests/__init__.py",
+   "size": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "source": "tests/test_advanced.py",
+   "module": "dkpgraphics_tests/test_advanced.py",
+   "size": 12182,
+   "sha256": "44f830aa4cbc7a5dabaa7fd0801cd208c30be5c2ef2bc6d0dbd06eb9a7707764"
+  },
+  {
+   "source": "tests/test_core.py",
+   "module": "dkpgraphics_tests/test_core.py",
+   "size": 5395,
+   "sha256": "450ccb2a2ad2032dc0c98808afc07db4f5f95b4ce14c9c246f5695ff7b4a22e8"
+  },
+  {
+   "source": "tests/test_formats.py",
+   "module": "dkpgraphics_tests/test_formats.py",
+   "size": 8292,
+   "sha256": "7d91e039990b177c2488a447b3c45c62547fcebb1e664cb302a1434e4bbe4783"
+  },
+  {
+   "source": "tests/test_formats_r14.py",
+   "module": "dkpgraphics_tests/test_formats_r14.py",
+   "size": 4992,
+   "sha256": "25eab1965f751b9cc309f365766f0539fb103d84f60360e9b726f6b1bfbf719d"
+  },
+  {
+   "source": "tests/test_recovery_r13.py",
+   "module": "dkpgraphics_tests/test_recovery_r13.py",
+   "size": 11380,
+   "sha256": "7e5562b7cb62420cc95b1c0811f05aa4a4966150a2ea4dd89298494b36a5ca18"
+  },
+  {
+   "source": "tests/test_registry_r14.py",
+   "module": "dkpgraphics_tests/test_registry_r14.py",
+   "size": 5683,
+   "sha256": "1f3bb9d4dbbe1d9f02cee9eaeaa4279b50655c0c91ce713ecf6f7e6413885efe"
+  },
+  {
+   "source": "tests/test_shell_r1.py",
+   "module": "dkpgraphics_tests/test_shell_r1.py",
+   "size": 19191,
+   "sha256": "b232d7efda852bfb653717514bd412423cb19cfd746a5c9fcb4a2fac7847a0f5"
+  },
+  {
+   "source": "tests/test_tools.py",
+   "module": "dkpgraphics_tests/test_tools.py",
+   "size": 13034,
+   "sha256": "e9c3ad3a779f1a53c51138ba26e43d5429831dda9eb0399c712743e890edae11"
+  },
+  {
+   "source": "tests/test_ui.py",
+   "module": "dkpgraphics_tests/test_ui.py",
+   "size": 3814,
+   "sha256": "da7fc1534496c963bebe4cfb793469d8b26ba1ba41d3097391382d4e5e42e1b5"
+  },
+  {
+   "source": "ACCEPTANCE_REPORT.md",
+   "module": "docs/upstream/ACCEPTANCE_REPORT.md",
+   "size": 6983,
+   "sha256": "73591378dcbe97055ac38dbcd3a6ed00e1c10dc3c0bf4f1d5e6edcc354850337"
+  },
+  {
+   "source": "docs/API.md",
+   "module": "docs/upstream/API.md",
+   "size": 1172,
+   "sha256": "21041a278affd1f87982c31e2eddab373a34af0065ffd9c2c5494d774dd98a39"
+  },
+  {
+   "source": "FINAL_REPORT_RU.md",
+   "module": "docs/upstream/FINAL_REPORT_RU.md",
+   "size": 1745,
+   "sha256": "e29c0770022d579bcd7d5503f7f3ba41ec14f578a558b471fc4ceb57d88263c9"
+  },
+  {
+   "source": "FORMAT_MATRIX.md",
+   "module": "docs/upstream/FORMAT_MATRIX.md",
+   "size": 7050,
+   "sha256": "62f737001d855f07454163b6362b18127bf435f0c91453edfbf064ceceb7a641"
+  },
+  {
+   "source": "docs/FORMAT_SPEC.md",
+   "module": "docs/upstream/FORMAT_SPEC.md",
+   "size": 2289,
+   "sha256": "f3af13a08bd64cf1599534004c7d6edc0ce19b772b1b1fe6f48b051419464939"
+  },
+  {
+   "source": "INTEGRATION_DKPOS.md",
+   "module": "docs/upstream/INTEGRATION_DKPOS.md",
+   "size": 2210,
+   "sha256": "297b8b7a8ae1152165a785668fd73ff2850ae80fb8cd0782493d7f4bfff4a70a"
+  },
+  {
+   "source": "KNOWN_ISSUES.md",
+   "module": "docs/upstream/KNOWN_ISSUES.md",
+   "size": 2857,
+   "sha256": "546293b74f596e457f538bcfc6fbfd950db8164f7de38a653347c79cf39489bd"
+  },
+  {
+   "source": "LICENSES_NOTE.md",
+   "module": "docs/upstream/LICENSES_NOTE.md",
+   "size": 234,
+   "sha256": "1c5d3e78af46bfd245f41ce93829aa9cc6ad5a47469395e65df7b128c9dcd2cf"
+  },
+  {
+   "source": "MAC_READY_MATRIX.md",
+   "module": "docs/upstream/MAC_READY_MATRIX.md",
+   "size": 1712,
+   "sha256": "fc799dd22edbc7355563e4c26772cb08e562728a8bc961c2a280b94b32eb576b"
+  },
+  {
+   "source": "MARKET_AUDIT.md",
+   "module": "docs/upstream/MARKET_AUDIT.md",
+   "size": 4616,
+   "sha256": "c0f7fe88f70cfbbf53a04bec1548426e4bd6154c3fdc62eddfaea8d775b83cb6"
+  },
+  {
+   "source": "R1_REPORT.md",
+   "module": "docs/upstream/R1_REPORT.md",
+   "size": 11674,
+   "sha256": "5040f312b30eed2028bdec9c87ce371e1069b6914ad511eda289567949d92181"
+  },
+  {
+   "source": "README.md",
+   "module": "docs/upstream/README.md",
+   "size": 4206,
+   "sha256": "72f570f62ea84d46f8c0ab0c0f85de2e9409d99fe8983aeb26caebe299a0d3b7"
+  },
+  {
+   "source": "SBOM.md",
+   "module": "docs/upstream/SBOM.md",
+   "size": 5107,
+   "sha256": "a901055d294000198ae2e34aa1b0dcacd1ce467013bca0900d89205de705bd7a"
+  },
+  {
+   "source": "ИНСТРУКЦИИ_R1.md",
+   "module": "docs/upstream/ИНСТРУКЦИИ_R1.md",
+   "size": 986,
+   "sha256": "7b08dcce6091f587efa1917ee402836b109ea033507784a25e58ae6d03c72196"
+  },
+  {
+   "source": "registry/registry.json",
+   "module": "registry/registry.json",
+   "size": 54232,
+   "sha256": "4662d2201a2e49aff2843b47158afbd816ed171a69c179f025c07c90e015b2cb"
+  },
+  {
+   "source": "scripts/build_registry.py",
+   "module": "tools/build_registry.py",
+   "size": 41768,
+   "sha256": "af9b484b7e3b0d0ea07937f1bb27b347cdf25b7d2ea6a30a533aae25f660773b"
+  },
+  {
+   "source": "scripts/demo_scenarios.py",
+   "module": "tools/demo_scenarios.py",
+   "size": 9654,
+   "sha256": "568f7ec2469977010f3ca7694e8bf057ef3e7c487f692b50b133cc9c7ac20335"
+  },
+  {
+   "source": "scripts/gen_registry.py",
+   "module": "tools/gen_registry.py",
+   "size": 4955,
+   "sha256": "627f1963cf6a57a4cc21915d6e1f2b3418faf2393994463544487387d726a41e"
+  },
+  {
+   "source": "scripts/measure_p95.py",
+   "module": "tools/measure_p95.py",
+   "size": 8614,
+   "sha256": "46cb82e0d49b5ac483268b98abfc3406c8c6edede13cb99e1924d0f2aff8de0f"
+  },
+  {
+   "source": "scripts/run_benchmarks.py",
+   "module": "tools/run_benchmarks.py",
+   "size": 8451,
+   "sha256": "298587e08910c57ab433801509c9a8d3ebc81ac827afe2737adcce57bc6b0a8b"
+  },
+  {
+   "source": "pyproject.toml",
+   "module": "upstream-pyproject.toml",
+   "size": 815,
+   "sha256": "93037fbfb2577b46e50059a08c798b7377de30cb1859308217320a9600349f1e"
+  }
+ ],
+ "not_imported": [
+  {
+   "path": ".github/workflows/ci.yml",
+   "size": 934,
+   "sha256": "2e4ab1cb631a7e1566a707df413a4554abd88585895e9b5d90f8f1986a5a76ec",
+   "reason": "CI поставщика (другая среда); проверка — CI DKP OS"
+  },
+  {
+   "path": "DIFF_v0.1.0_v0.1.1.patch",
+   "size": 338271,
+   "sha256": "28a17899f7642f233d873f46a156cef133d61c87c50d90d1efdb7f0515c2bf8d",
+   "reason": "различия версий поставщика — в архиве"
+  },
+  {
+   "path": "LICENSES/README.md",
+   "size": 177,
+   "sha256": "9be65b3ac8f1a845b5b52cb8885645cf8d9fce3bdb113d59335fb63f4e6cdd5f",
+   "reason": "заглушка вместо текста лицензии — заменена полным текстом AGPL-3.0 (LICENSE)"
+  },
+  {
+   "path": "benchmarks/benchmark_results.json",
+   "size": 668,
+   "sha256": "3757f3a92edce76fc6a482c456eed510d896454e3f3c46a0d9195e12f1437732",
+   "reason": "заявленные поставщиком измерения (JSON) — не доказательство; новые измерения GS-05 выполняются заново на одинаковом наборе данных"
+  },
+  {
+   "path": "benchmarks/p95_raw_achieved.json",
+   "size": 2300,
+   "sha256": "9f44ada43a3f5cddcabcd004308dccc9331b26500890b90fa77119609c298674",
+   "reason": "заявленные поставщиком измерения (JSON) — не доказательство; новые измерения GS-05 выполняются заново на одинаковом наборе данных"
+  },
+  {
+   "path": "conftest.py",
+   "size": 884,
+   "sha256": "7b7db9df8fdd678b9c8ffe363fed3d5274c1b4ebf99438ab6d91ca373fe30787",
+   "reason": "заменён собственным conftest (без предзагрузки libEGL по чужим путям)"
+  },
+  {
+   "path": "core",
+   "size": 16236544,
+   "sha256": "c6447b35ebb1f3426aee48b08263fb73080f3c4c8f845340d0be13bd78a41cfc",
+   "reason": "дамп памяти ELF (ET_CORE)"
+  },
+  {
+   "path": "demo/anim-frames/frame-0000.png",
+   "size": 2036,
+   "sha256": "3ffd43ceddcc44802bc4f335b62659be966be36316ea2cd669cbc556b1be327c",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/anim-frames/frame-0001.png",
+   "size": 2002,
+   "sha256": "129eb044a299b3859a3d4ea39fa154029787158088f535da2adee8908bd5bb19",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/anim-frames/frame-0002.png",
+   "size": 2000,
+   "sha256": "8bf566d0c150451e84900c0c704f4ca7277b39924861220340f4b7a96e85a7fe",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/anim-frames/frame-0003.png",
+   "size": 1998,
+   "sha256": "987db03837a493c98bae708a8a61f87789935a3f96bff1462d568f945ff5063c",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/anim-frames/frame-0004.png",
+   "size": 2002,
+   "sha256": "a8c39bd406680589fd9980a73172817663ed46444aaa75bbbd8fa6feacdae77a",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/anim-frames/frame-0005.png",
+   "size": 2008,
+   "sha256": "2da2d6cac248c0198a21299f12c65d5e22c468185a92eedd80c4311fa4eff1a2",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/anim.apng",
+   "size": 5861,
+   "sha256": "940ba055d9d25f8371747774b8cb4f66121529d3ffefb328fdebe28fbb90c250",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-0.dkpg",
+   "size": 1480,
+   "sha256": "d6600461c6e2a63a1edf540c7fc594095bdf37b66657c54781826119426dde60",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-0.png",
+   "size": 386,
+   "sha256": "d334183505a2b85cc9ad30b7ee693457917888eec53f4c6c74ec2a4be6a09cda",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-1.dkpg",
+   "size": 1485,
+   "sha256": "cfef1be19ab296620b8c7400dc868b9ae5cfc56443b0a82b0494c1145adb1449",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-1.png",
+   "size": 388,
+   "sha256": "9caf9f86b5313ab254e2ca84acc02e1cdfd865b1e3887925d6aea6a6d6f4428f",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-2.dkpg",
+   "size": 1484,
+   "sha256": "9dfc74150100454413177b519a140106bcfa2ea6401586eaf5b22ed07d517fc5",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-2.png",
+   "size": 388,
+   "sha256": "c0c9750de70528a6b50393efce6fa0333eeb8729f37f4f89a0dc15f116cc2abb",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-3.dkpg",
+   "size": 1487,
+   "sha256": "a72484ebb15838648d24e69c5d4684c6aa306eace1a80638043c51571e1c69d5",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-3.png",
+   "size": 388,
+   "sha256": "303fade89d56176ca4fe9dd794e2dd31aee4201a19c555a6446c009429f70a3a",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-4.dkpg",
+   "size": 1487,
+   "sha256": "22a717d623e88034199c66043b80b5720976e607d14e8b1411a19f4c0dea6440",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-4.png",
+   "size": 386,
+   "sha256": "afd99634b04cea2c6cd46d10d2e18d1e8af38ffdd51e1e5085eabb8368f53cb2",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-out-0.png",
+   "size": 596,
+   "sha256": "2e71048879d0c986395e95ab25035155a04bbca033a9b8e453f25ae040bc8e42",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-out-1.png",
+   "size": 386,
+   "sha256": "d56b8619cb6f388ff98bc45391ecf88fbd75338f128230b313ebed49da498f4b",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-out-2.png",
+   "size": 386,
+   "sha256": "d56b8619cb6f388ff98bc45391ecf88fbd75338f128230b313ebed49da498f4b",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-out-3.png",
+   "size": 386,
+   "sha256": "d56b8619cb6f388ff98bc45391ecf88fbd75338f128230b313ebed49da498f4b",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/batch-out-4.png",
+   "size": 386,
+   "sha256": "d56b8619cb6f388ff98bc45391ecf88fbd75338f128230b313ebed49da498f4b",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/poster-logo.svg",
+   "size": 1149,
+   "sha256": "2a94305d71e3c17174725a42ae98f9109cdb6ea65e4e4053527e1627c8f25a8c",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/poster-print.pdf",
+   "size": 52691,
+   "sha256": "a68c39ea7881c2f8ed9afa0e44f1e5b5fddf07d93d7beb026fd6f920c10db0ed",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/poster.dkpg",
+   "size": 2531216,
+   "sha256": "a42e516925d2536de5f0d5f31b66b71b41a1baae80b60187035dda320c4aeb25",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/poster.png",
+   "size": 6019,
+   "sha256": "92c82da1f01407d6be7f884d42a53e1a84c52c30481a7b33b2e206b38295b511",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/retouch-before.png",
+   "size": 316547,
+   "sha256": "29d926081bdf6a077b3d188887f39841acad92c823d19513cbcb8f215ef7c0c5",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/retouch-matted.png",
+   "size": 321052,
+   "sha256": "34ff61b357bd0724ad9a9ce624eb458dd427646f3a8162c63df436e59e290338",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/retouch-removed.png",
+   "size": 323978,
+   "sha256": "1bcc9917b9afac5a0b5e113661eb28a1ee68b4f349ccdf999244c2d00ab307ac",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/scene.psd",
+   "size": 14154,
+   "sha256": "8fb6024d32567eaddde0752800f3438d85c1d3c916e181d6af3197b334c6de67",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/shell-tabs.png",
+   "size": 30373,
+   "sha256": "1f73a3b08b3fbe322e58e3de274d5b453fd679b99b3f40fcbd35c7d1ec5cfea8",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "demo/tablet-strokes.png",
+   "size": 37715,
+   "sha256": "8bf3a0733b05404c9e9e5c2ce8773a5c5f6cea16d9cb049f2f47e28e4eeae8e7",
+   "reason": "результаты демонстрационных сценариев поставщика (PNG, PSD, PDF, DKPG): не нужны для работы, происхождение — запуск скриптов поставщика; остаются в неизменяемом архиве"
+  },
+  {
+   "path": "integration-dkpos-graphics-studio.patch",
+   "size": 55313,
+   "sha256": "bd4a20239e1c60b1381a850577188e030b3eb72ca18ae4f75ad60331bb0ffd0e",
+   "reason": "патч к c8a488a (222 файла) — не применяется (S-26, S-30 C1)"
+  },
+  {
+   "path": "integration-dkpos-r1.patch",
+   "size": 15425,
+   "sha256": "ce2861c8484818d50d0d26ca125d421916a8a554aa624c1bae0ba9a80258c6b0",
+   "reason": "патч к c8a488a — не применяется (S-26, S-30 C1); нужные части перенесены вручную"
+  },
+  {
+   "path": "scripts/qt_preload.py",
+   "size": 923,
+   "sha256": "dd6601f34f94328f5b6c92a2fef3f739bc7f92bf682a5b172045d69d27cda8e8",
+   "reason": "предзагрузка libEGL по путям окружения поставщика"
+  },
+  {
+   "path": "scripts/setup_headless_egl.sh",
+   "size": 1029,
+   "sha256": "6f6409399bdff3c45c2bda4b0a00e0fb341ad97b5529e6efbfb40a4db080946f",
+   "reason": "настройка окружения поставщика (пути /home/z/…)"
+  }
+ ]
+}
