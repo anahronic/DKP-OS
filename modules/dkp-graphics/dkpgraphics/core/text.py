@@ -11,21 +11,58 @@ PIL.  Двунаправленный текст: простой bidi-алгор�
 """
 from __future__ import annotations
 
+import functools
 import os
 import re
 from typing import List, Optional, Tuple
 
 import numpy as np
 
-FONT_DIRS = [
-    "/usr/share/fonts/truetype/chinese",
-    "/usr/share/fonts/truetype/dejavu",
-    "/usr/share/fonts/truetype/english",
-    "/usr/share/fonts/truetype/noto-serif-sc",
-    "/usr/share/fonts/truetype/wqy",
-    "/usr/share/fonts/truetype/liberation",
-    os.path.expanduser("~/.fonts"),
-]
+# Каталоги шрифтов (DKP OS: системные каталоги — через Qt, без путей одной ОС; DKPG_FONT_DIRS — свои каталоги)
+_EXTRA_FONT_DIRS = ("/usr/share/fonts", "/usr/local/share/fonts", "~/.fonts", "~/.local/share/fonts")
+_FONT_EXT = (".ttf", ".otf")
+_MAX_FONT_FILES = 5000
+
+
+def font_dirs() -> List[str]:
+    """Каталоги шрифтов этой системы: заданные DKPG_FONT_DIRS, стандартные каталоги Qt (Windows, macOS,
+    Linux), общие каталоги Unix. Только существующие, без повторов."""
+    dirs = [d for d in os.environ.get("DKPG_FONT_DIRS", "").split(os.pathsep) if d]
+    try:
+        from PySide6.QtCore import QStandardPaths
+        dirs += QStandardPaths.standardLocations(QStandardPaths.StandardLocation.FontsLocation)
+    except Exception:       # Qt недоступен — остаются общие каталоги
+        pass
+    dirs += [os.path.expanduser(d) for d in _EXTRA_FONT_DIRS]
+    out, seen = [], set()
+    for d in dirs:
+        key = os.path.normcase(os.path.abspath(d))
+        if key not in seen and os.path.isdir(d):
+            seen.add(key)
+            out.append(d)
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def font_catalog() -> Tuple[Tuple[str, str, str], ...]:
+    """(путь, семейство, начертание) каждого читаемого шрифта .ttf/.otf; имена — из самого файла."""
+    from PIL import ImageFont
+    found = []
+    for d in font_dirs():
+        for root, subdirs, files in os.walk(d):
+            if root[len(d):].count(os.sep) >= 4:
+                subdirs[:] = []
+            for fn in sorted(files):
+                if not fn.lower().endswith(_FONT_EXT) or len(found) >= _MAX_FONT_FILES:
+                    continue
+                path = os.path.join(root, fn)
+                try:
+                    family, style = ImageFont.truetype(path, 12).getname()
+                except Exception:
+                    continue
+                found.append((path, family or "", style or ""))
+    return tuple(found)
+
 
 _RTL_RANGES = (
     (0x0590, 0x05FF),   # иврит
@@ -76,31 +113,39 @@ def _bidi_reorder(text: str) -> str:
     return out
 
 
+_DEFAULT_FAMILIES = ("Noto Sans", "DejaVu Sans", "Liberation Sans", "Arial", "Segoe UI", "Tahoma")
+
+
+def _norm(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
 def find_font(family_hint: str = "", bold: bool = False,
               italic: bool = False) -> Optional[str]:
-    """Найти файл шрифта по семье/стилю из FONT_DIRS."""
-    hints = [h for h in [family_hint, "NotoSans", "DejaVuSans", "LiberationSans"]
-             if h]
-    want_bold = "Bold" if bold else ""
-    for d in FONT_DIRS:
-        if not os.path.isdir(d):
-            continue
-        for fn in sorted(os.listdir(d)):
-            if not fn.lower().endswith((".ttf", ".otf")):
-                continue
-            if want_bold and want_bold.lower() not in fn.lower():
-                continue
-            if italic and "italic" not in fn.lower():
-                continue
-            for h in hints:
-                if h.lower() in fn.lower():
-                    return os.path.join(d, fn)
-    for d in FONT_DIRS:
-        if os.path.isdir(d):
-            for fn in sorted(os.listdir(d)):
-                if fn.lower().endswith((".ttf", ".otf")):
-                    return os.path.join(d, fn)
-    return None
+    """Файл шрифта по семейству и начертанию. Порядок: заданное семейство, затем семейства с кириллицей и
+    ивритом (Noto Sans, DejaVu Sans, Liberation Sans, Arial, Segoe UI, Tahoma), затем любой шрифт. Начертание
+    сравнивается с данными самого шрифта: сначала точное совпадение (полужирный, курсив), затем любое."""
+    catalog = font_catalog()
+    if not catalog:
+        return None
+
+    def style_ok(style: str) -> bool:
+        st = style.lower()
+        return (("bold" in st) == bool(bold)) and (("italic" in st or "oblique" in st) == bool(italic))
+
+    hints = [h for h in (family_hint, *_DEFAULT_FAMILIES) if h]
+    for hint in hints:
+        want = _norm(hint)
+        exact = [c for c in catalog if _norm(c[1]) == want]
+        prefix = [c for c in catalog if _norm(c[1]).startswith(want)]
+        for group in (exact, prefix):
+            styled = [c for c in group if style_ok(c[2])]
+            if styled:
+                return styled[0][0]
+            if group:
+                return group[0][0]
+    styled = [c for c in catalog if style_ok(c[2])]
+    return (styled or list(catalog))[0][0]
 
 
 def _shape_harfbuzz(text: str, font_path: str, size: float):
@@ -235,6 +280,21 @@ def make_text_payload(text: str, size: float = 48.0, family: str = "",
         "tracking": tracking, "line_spacing": line_spacing,
         "align": align, "direction": direction, "max_width": max_width,
     }
+
+
+def render_text_payload_rgba(payload: dict) -> Optional[np.ndarray]:
+    """Растр текста по размеру самого текста (float32 RGBA) или None (нет шрифта)."""
+    r = render_text(
+        payload.get("text", ""), size=payload.get("size", 48),
+        family=payload.get("family", ""),
+        color=tuple(payload.get("color", (0, 0, 0, 1))),
+        bold=payload.get("bold", False), italic=payload.get("italic", False),
+        tracking=payload.get("tracking", 0.0),
+        line_spacing=payload.get("line_spacing", 1.2),
+        align=payload.get("align", "left"),
+        direction=payload.get("direction"),
+        max_width=payload.get("max_width"))
+    return r.get("rgba")
 
 
 def render_text_payload(payload: dict, w: int, h: int) -> Optional[np.ndarray]:

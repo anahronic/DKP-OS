@@ -157,38 +157,38 @@ class TestAutomation:
         assert doc1.layers[-1].payload["text"] == \
             doc2.layers[-1].payload["text"]
 
-    def test_batch_queue_dry_run(self):
+    def test_batch_queue_dry_run(self, tmp_path):
         from dkpgraphics.io.native import save_document
         doc = Document(32, 32)
         doc.new_raster("L")
-        p = save_document(doc, "/tmp/t-auto.dkpg")["path"]
+        p = save_document(doc, str(tmp_path / "t-auto.dkpg"))["path"]
         q = automation.BatchQueue("t")
         q.open(p).action("exposure", {"stops": 0.2}).export(
-            "/tmp/t-auto-out.png").close()
+            str(tmp_path / "t-auto-out.png")).close()
         lines = q.dry_run()
         assert all(l.startswith("ok") for l in lines)
 
-    def test_batch_run_with_errors_reported(self):
+    def test_batch_run_with_errors_reported(self, tmp_path):
         from dkpgraphics.io.native import save_document
         doc = Document(32, 32)
         doc.new_raster("L")
-        p = save_document(doc, "/tmp/t-auto2.dkpg")["path"]
+        p = save_document(doc, str(tmp_path / "t-auto2.dkpg"))["path"]
         q = automation.BatchQueue("t")
         q.open(p).action("exposure", {"stops": 0.2}).action(
-            "nonexistent_action").export("/tmp/t-auto2-out.png").close()
+            "nonexistent_action").export(str(tmp_path / "t-auto2-out.png")).close()
         rep = q.run()
         assert rep["completed"] >= 1
         assert any(r.get("error") for r in rep["results"])
-        assert os.path.exists("/tmp/t-auto2-out.png")
+        assert os.path.exists(str(tmp_path / "t-auto2-out.png"))
 
-    def test_batch_cancel_saves_completed_only(self):
+    def test_batch_cancel_saves_completed_only(self, tmp_path):
         from dkpgraphics.io.native import save_document
         doc = Document(32, 32)
         doc.new_raster("L")
-        p = save_document(doc, "/tmp/t-auto3.dkpg")["path"]
+        p = save_document(doc, str(tmp_path / "t-auto3.dkpg"))["path"]
         q = automation.BatchQueue("t")
-        q.open(p).action("exposure").export("/tmp/t-cancel1.png")
-        q.open(p).action("sharpen").export("/tmp/t-cancel2.png")
+        q.open(p).action("exposure").export(str(tmp_path / "t-cancel1.png"))
+        q.open(p).action("sharpen").export(str(tmp_path / "t-cancel2.png"))
         q.cancel_requested = True
         rep = q.run()
         assert rep["cancelled"] is True
@@ -196,18 +196,18 @@ class TestAutomation:
 
 
 class TestRaw:
-    def test_params_sidecar_roundtrip(self):
+    def test_params_sidecar_roundtrip(self, tmp_path):
         p = RawDevelopParams(exposure_stops=0.7, highlights=0.4,
                              noise_reduction=0.5)
-        path = save_params("/tmp/t-raw.dng", p)
+        path = save_params(str(tmp_path / "t-raw.dng"), p)
         assert os.path.exists(path)
-        back = load_params("/tmp/t-raw.dng")
+        back = load_params(str(tmp_path / "t-raw.dng"))
         assert back.exposure_stops == 0.7
         assert back.noise_reduction == 0.5
 
-    def test_original_not_touched(self):
+    def test_original_not_touched(self, tmp_path):
         """RAW-оригинал не изменяется: sidecar пишется рядом."""
-        raw = "/tmp/t-orig.dng"
+        raw = str(tmp_path / "t-orig.dng")
         with open(raw, "wb") as f:
             f.write(b"FAKERAW")
         before = os.path.getmtime(raw)
@@ -224,12 +224,12 @@ class TestRaw:
         assert out.shape == px.shape
         assert not np.allclose(out, px)
 
-    def test_catalog_ratings(self):
-        cat = RawCatalog("/tmp/t-cat")
-        cat.add("/tmp/f1.dng")
-        cat.rate("/tmp/f1.dng", 4)
-        cat2 = RawCatalog("/tmp/t-cat")
-        assert cat2.db["frames"]["/tmp/f1.dng"]["rating"] == 4
+    def test_catalog_ratings(self, tmp_path):
+        cat = RawCatalog(str(tmp_path / "t-cat"))
+        cat.add(str(tmp_path / "f1.dng"))
+        cat.rate(str(tmp_path / "f1.dng"), 4)
+        cat2 = RawCatalog(str(tmp_path / "t-cat"))
+        assert cat2.frame(str(tmp_path / "f1.dng"))["rating"] == 4
 
     def test_tethering_honest_status(self):
         t = automation.__name__ and __import__(
@@ -240,26 +240,59 @@ class TestRaw:
 
 
 class TestPrintPdf:
-    def test_pdf_with_bleed_and_marks(self):
+    def test_pdf_with_bleed_and_marks(self, tmp_path):
+        """Страница = обрезной формат по dpi документа + вылеты; метки реза только в вылетах; независимая
+        проверка PyMuPDF (размер страницы, цвет изображения, метки вне обрезного формата)."""
+        import pymupdf as fitz
         from dkpgraphics.io.pdfx import export_print_pdf, verify_pdf
-        doc = Document(200, 100, dpi=300)
+        doc = Document(300, 150, dpi=300)          # 1 × 0.5 дюйма
         doc.new_raster("L")
         doc.layers[0].pixels[..., 3] = 1.0
         doc.layers[0].pixels[..., :3] = 0.5
-        rep = export_print_pdf(doc, "/tmp/t-print.pdf", dpi=300,
-                               bleed_mm=3.0, crop_marks=True)
+        out = tmp_path / "print.pdf"
+        rep = export_print_pdf(doc, str(out), dpi=300, bleed_mm=3.0, crop_marks=True)
         assert rep["pages"] == 1 and rep["bleed_mm"] == 3.0
-        ok = verify_pdf("/tmp/t-print.pdf")
+        ok = verify_pdf(str(out))
         assert ok["valid_header"] and ok["valid_eof"]
+        pdf = fitz.open(str(out))
+        assert pdf.page_count == 1
+        page = pdf[0]
+        w_mm, h_mm = page.rect.width / 72 * 25.4, page.rect.height / 72 * 25.4
+        assert abs(w_mm - (25.4 + 6.0)) < 0.2 and abs(h_mm - (12.7 + 6.0)) < 0.2
+        dpi = 600
+        pix = page.get_pixmap(dpi=dpi)
+        px = lambda x_mm, y_mm: pix.pixel(int(x_mm / 25.4 * dpi), int(y_mm / 25.4 * dpi))
 
-    def test_pdf_metadata_preserved(self):
-        from dkpgraphics.io.pdfx import verify_pdf
-        ok = verify_pdf("/tmp/t-print.pdf")
-        assert "valid_header" in ok
+        def darkest(x_mm, y_mm, r=3):
+            cx, cy = int(x_mm / 25.4 * dpi), int(y_mm / 25.4 * dpi)
+            return min(pix.pixel(x, y)[0] for x in range(cx - r, cx + r + 1) for y in range(cy - r, cy + r + 1))
+        center = px(3.0 + 12.7, 3.0 + 6.35)
+        assert all(abs(c - 128) <= 3 for c in center[:3]), center
+        # метка у левого верхнего угла — в вылете (над углом и слева от него), не внутри изображения
+        assert darkest(3.0, 1.2) < 90, "нет вертикальной метки реза в вылете"
+        assert darkest(1.2, 3.0) < 90, "нет горизонтальной метки реза в вылете"
+        assert darkest(1.2, 1.2) > 240, "метка реза вне линий обрезного формата"
+        inside = px(3.6, 3.6)
+        assert all(abs(c - 128) <= 3 for c in inside[:3]), "метка реза заходит на изображение"
+
+    def test_failed_write_keeps_previous_file(self, tmp_path, monkeypatch):
+        from dkpgraphics.io import pdfx
+        doc = Document(32, 32, dpi=96)
+        doc.new_raster("L")
+        out = tmp_path / "keep.pdf"
+        out.write_bytes(b"%PDF-old")
+
+        def boom(*a, **k):
+            raise RuntimeError("сбой записи")
+        monkeypatch.setattr(pdfx, "_write_pdf", boom)
+        with pytest.raises(RuntimeError):
+            pdfx.export_print_pdf(doc, str(out))
+        assert out.read_bytes() == b"%PDF-old"
+        assert [x.name for x in tmp_path.iterdir()] == ["keep.pdf"]
 
 
 class TestAPI:
-    def test_script_flow(self):
+    def test_script_flow(self, tmp_path):
         api = StudioAPI()
         api.new(64, 64)
         lid = api.add_raster("Фон")
@@ -270,7 +303,7 @@ class TestAPI:
                         {"x": 40, "y": 30, "pressure": 0.6}],
                   {"size": 12, "color": (0, 0, 1, 1)})
         api.run_action("watermark", {"text": "© API"})
-        rep = api.export_png("/tmp/t-api.png")
+        rep = api.export_png(str(tmp_path / "t-api.png"))
         assert os.path.getsize(rep["path"]) > 100
         assert api.doc.layers[-1].payload["text"] == "© API"
 

@@ -208,7 +208,7 @@ def _act_watermark(doc, engine, p):
                    size=p.get("size", 32), color=(1, 1, 1, 0.7)))
     wm.offset_x = p.get("x", 24)
     wm.offset_y = p.get("y", doc.height - 80)
-    doc.layers.append(wm)
+    doc.add_layer(wm)
 
 
 def _act_export_png(doc, engine, p):

@@ -32,7 +32,19 @@ class TestCompositor:
         s = np.zeros((1, 1, 4), dtype=np.float32)
         s[..., 0], s[..., 3] = 1.0, 0.5
         out = composite_rgba(b, s)
-        assert abs(float(out[..., 3]) - 0.5) < 1e-6
+        # numpy 2: в скаляр преобразуется только элемент, не массив формы (1, 1) (DKP OS)
+        assert abs(float(out[0, 0, 3]) - 0.5) < 1e-6
+        assert abs(float(out[0, 0, 0]) - 1.0) < 1e-6      # непрозрачный фон отсутствует: цвет источника
+
+    def test_alpha_half_over_opaque_numeric(self):
+        """Source-over с прямой альфой: 50 % красного поверх непрозрачного синего — (0.5, 0, 0.5, 1)."""
+        b = np.zeros((2, 3, 4), dtype=np.float32)
+        b[..., 2], b[..., 3] = 1.0, 1.0
+        s = np.zeros((2, 3, 4), dtype=np.float32)
+        s[..., 0], s[..., 3] = 1.0, 0.5
+        out = composite_rgba(b, s)
+        assert out.shape == (2, 3, 4) and out.dtype == np.float32
+        assert np.allclose(out, np.array([0.5, 0.0, 0.5, 1.0], dtype=np.float32), atol=1e-6)
 
     def test_all_blend_modes_run(self):
         b = np.random.rand(3, 3, 4).astype(np.float32)

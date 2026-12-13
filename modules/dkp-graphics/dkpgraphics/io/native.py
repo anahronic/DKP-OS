@@ -259,7 +259,7 @@ def load_document(path: str, strict: bool = False) -> Document:
                 if prefix + ".payload.json" in names:
                     l.payload = json.loads(
                         z.read(prefix + ".payload.json").decode("utf-8"))
-                doc.layers.append(l)
+                doc.add_layer(l)
     except zipfile.BadZipFile as e:
         # попытка спасения композита из повреждённого файла
         raise ProjectCorruptionError(f"архив повреждён: {e}")

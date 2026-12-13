@@ -294,5 +294,5 @@ def ai_layer_result(doc, rgba: np.ndarray, name: str = "ИИ результат"
         if base is not None and base.pixels is not None:
             layer.pixels = base.pixels.copy()
             layer.mask = rgba[..., 0] if rgba.ndim == 3 else rgba
-    doc.layers.append(layer)
+    doc.add_layer(layer)
     return layer

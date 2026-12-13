@@ -116,31 +116,183 @@ def shape_star(cx, cy, r_out, r_in, points=5) -> VectorPath:
     return p
 
 
-# ------------------------------------------------------- булевы операции
+# ------------------------------------------------------- Qt-геометрия (DKP OS)
+# Растеризация, булевы операции и обводка в контур — средствами QPainterPath (точные кривые Безье,
+# сглаживание, градиенты, пунктир). Прежняя растеризация рисовала фигуру в абсолютных координатах в
+# изображение размером с рамку и вставляла его со смещением рамки (сдвиг и обрезка), а градиентная
+# заливка не рисовалась вовсе.
 
-def boolean_op(a: VectorPath, b: VectorPath, op: str, w: int, h: int) -> VectorPath:
-    """Булевы операции (union/subtract/intersect) через растеризацию
-    even-odd + маски: результат — плоский полигон (контур из маски)."""
-    ma = rasterize_path(a, w, h, fill=True)[..., 3]
-    mb = rasterize_path(b, w, h, fill=True)[..., 3]
+def to_qpath(path: VectorPath):
+    from PySide6 import QtGui
+    qp = QtGui.QPainterPath()
+    if not path.nodes:
+        return qp
+    first = path.nodes[0]
+    qp.moveTo(first.x, first.y)
+    for _p0, c1, c2, p1 in path.segments():
+        if c1 == _p0 and c2 == p1:
+            qp.lineTo(p1[0], p1[1])
+        else:
+            qp.cubicTo(c1[0], c1[1], c2[0], c2[1], p1[0], p1[1])
+    if path.closed:
+        qp.closeSubpath()
+    return qp
+
+
+def from_qpath(qp, style: Optional[VectorPath] = None) -> List[VectorPath]:
+    """QPainterPath -> контуры VectorPath (по одному на подпуть); стиль — от ``style``."""
+    from PySide6 import QtGui
+    E = QtGui.QPainterPath.ElementType
+    out: List[VectorPath] = []
+    cur: Optional[VectorPath] = None
+    i, n = 0, qp.elementCount()
+    while i < n:
+        e = qp.elementAt(i)
+        if e.type == E.MoveToElement:
+            cur = VectorPath(closed=True)
+            if style is not None:
+                cur.stroke_color, cur.stroke_width = style.stroke_color, style.stroke_width
+                cur.stroke_dash, cur.fill_color = list(style.stroke_dash), style.fill_color
+            cur.nodes.append(PathNode(e.x, e.y))
+            out.append(cur)
+            i += 1
+        elif e.type == E.LineToElement:
+            cur.nodes.append(PathNode(e.x, e.y))
+            i += 1
+        elif e.type == E.CurveToElement:
+            c1, c2, p1 = e, qp.elementAt(i + 1), qp.elementAt(i + 2)
+            prev = cur.nodes[-1]
+            prev.handle_out = (c1.x - prev.x, c1.y - prev.y)
+            cur.nodes.append(PathNode(p1.x, p1.y, handle_in=(c2.x - p1.x, c2.y - p1.y)))
+            i += 3
+        else:
+            i += 1
+    for p in out:            # замыкающий узел, совпадающий с первым, не дублировать
+        if len(p.nodes) > 2 and abs(p.nodes[-1].x - p.nodes[0].x) < 1e-6 and abs(p.nodes[-1].y - p.nodes[0].y) < 1e-6:
+            last = p.nodes.pop()
+            p.nodes[0].handle_in = last.handle_in
+    return [p for p in out if len(p.nodes) >= 2]
+
+
+def path_bounds(path: VectorPath) -> Optional[Tuple[int, int, int, int]]:
+    """Целочисленная рамка (x0, y0, x1, y1) пути с ручками и половиной толщины обводки (с запасом)."""
+    if not path.nodes:
+        return None
+    from .qtutil import ensure_app
+    ensure_app()
+    r = to_qpath(path).controlPointRect()
+    pad = (path.stroke_width or 0) / 2.0 + 2.0
+    import math
+    return (math.floor(r.left() - pad), math.floor(r.top() - pad),
+            math.ceil(r.right() + pad) + 1, math.ceil(r.bottom() + pad) + 1)
+
+
+def _paint_path(painter, path: VectorPath, fill: bool, stroke_width: Optional[float]):
+    from PySide6 import QtCore, QtGui
+    from .qtutil import qcolor
+    qp = to_qpath(path)
+    qp.setFillRule(QtCore.Qt.FillRule.OddEvenFill)
+    if fill and path.closed and (path.fill_color is not None or path.fill_gradient):
+        g = path.fill_gradient
+        if g:
+            x0, y0 = g.get("p0", (0, 0))
+            x1, y1 = g.get("p1", (1, 1))
+            grad = QtGui.QLinearGradient(float(x0), float(y0), float(x1), float(y1))
+            for pos, c in g.get("stops", [(0.0, (0, 0, 0, 1)), (1.0, (1, 1, 1, 1))]):
+                grad.setColorAt(min(1.0, max(0.0, float(pos))), qcolor(c))
+            painter.fillPath(qp, QtGui.QBrush(grad))
+        else:
+            painter.fillPath(qp, qcolor(path.fill_color))
+    sw = stroke_width if stroke_width is not None else path.stroke_width
+    if sw and sw > 0:
+        pen = QtGui.QPen(qcolor(path.stroke_color))
+        pen.setWidthF(float(sw))
+        pen.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
+        if path.stroke_dash:
+            dash = [max(0.01, float(d) / float(sw)) for d in path.stroke_dash]
+            if len(dash) % 2:
+                dash = dash * 2
+            pen.setDashPattern(dash)
+            pen.setCapStyle(QtCore.Qt.PenCapStyle.FlatCap)
+        painter.strokePath(qp, pen)
+
+
+def rasterize_path(path: VectorPath, w: int, h: int, fill: bool = True,
+                   stroke_width: Optional[float] = None,
+                   origin: Tuple[float, float] = (0.0, 0.0)) -> np.ndarray:
+    """Растеризовать путь на холст w×h (float32 RGBA, прямая альфа); ``origin`` — координаты холста,
+    соответствующие левому верхнему пикселю результата."""
+    from PySide6 import QtGui
+    from .qtutil import ensure_app, image_to_rgba, new_image
+    ensure_app()
+    img = new_image(w, h)
+    painter = QtGui.QPainter(img)
+    try:
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
+        painter.translate(-float(origin[0]), -float(origin[1]))
+        _paint_path(painter, path, fill, stroke_width)
+    finally:
+        painter.end()
+    return image_to_rgba(img)
+
+
+def boolean_op_paths(a: VectorPath, b: VectorPath, op: str) -> List[VectorPath]:
+    """Булевы операции над контурами (union/subtract/intersect/exclude) — точно, по кривым (QPainterPath)."""
+    from PySide6 import QtCore
+    from .qtutil import ensure_app
+    ensure_app()
+    qa, qb = to_qpath(a), to_qpath(b)
+    for q in (qa, qb):
+        q.setFillRule(QtCore.Qt.FillRule.WindingFill)
     if op == "union":
-        m = np.maximum(ma, mb)
+        r = qa.united(qb)
     elif op == "subtract":
-        m = np.clip(ma - mb, 0, 1)
+        r = qa.subtracted(qb)
     elif op == "intersect":
-        m = ma * mb
+        r = qa.intersected(qb)
+    elif op == "exclude":
+        r = qa.united(qb).subtracted(qa.intersected(qb))
     else:
         raise ValueError(f"unknown boolean op: {op}")
-    return path_from_mask(m, threshold=0.5)
+    return from_qpath(r.simplified(), style=a)
+
+
+def boolean_op(a: VectorPath, b: VectorPath, op: str, w: int = 0, h: int = 0) -> VectorPath:
+    """Совместимость: результат одним контуром (наибольший по площади рамки); ``w``/``h`` не нужны."""
+    paths = boolean_op_paths(a, b, op)
+    if not paths:
+        return VectorPath(closed=True)
+
+    def area(p):
+        x0, y0, x1, y1 = p.bbox()
+        return (x1 - x0) * (y1 - y0)
+    return max(paths, key=area)
+
+
+def stroke_to_path(path: VectorPath, width: float) -> VectorPath:
+    """Преобразование обводки в контур (VEC): QPainterPathStroker, затем объединение подпутей."""
+    from PySide6 import QtCore, QtGui
+    from .qtutil import ensure_app
+    ensure_app()
+    stroker = QtGui.QPainterPathStroker()
+    stroker.setWidth(float(width))
+    stroker.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
+    stroker.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
+    outline = stroker.createStroke(to_qpath(path)).simplified()
+    paths = from_qpath(outline, style=path)
+    if not paths:
+        return VectorPath(closed=True)
+    out = paths[0]
+    out.fill_color, out.stroke_width = path.stroke_color, 0.0
+    return out
 
 
 def path_from_mask(mask: np.ndarray, threshold=0.5) -> VectorPath:
-    """Трассировка маски в полигон (marching squares упрощённый: контур
-    по границе через cv2.findContours)."""
-    import cv2
+    """Трассировка маски в полигон (наибольший внешний контур). Нужен необязательный OpenCV."""
+    cv2 = _require_cv2("трассировка маски")
     m8 = ((mask > threshold) * 255).astype(np.uint8)
-    contours, _ = cv2.findContours(m8, cv2.RETR_EXTERNAL,
-                                    cv2.CHAIN_APPROX_SIMPLE)
+    contours, _ = cv2.findContours(m8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     p = VectorPath(closed=True)
     if not contours:
         return p
@@ -150,126 +302,24 @@ def path_from_mask(mask: np.ndarray, threshold=0.5) -> VectorPath:
     return p
 
 
-def stroke_to_path(path: VectorPath, width: float) -> VectorPath:
-    """Преобразование обводки в контур (VEC): расширение маски пути."""
-    x0, y0, x1, y1 = path.bbox() or (0, 0, 1, 1)
-    w = max(8, int(x1 - x0) + 4)
-    h = max(8, int(y1 - y0) + 4)
-    m = rasterize_path(path, w, h, fill=False, stroke_width=width)[..., 3]
-    import cv2
-    dilated = cv2.dilate((m * 255).astype(np.uint8),
-                         cv2.getStructuringElement(
-                             cv2.MORPH_ELLIPSE,
-                             (max(1, int(width)), max(1, int(width)))))
-    out = path_from_mask(dilated / 255.0)
-    for n in out.nodes:
-        n.x += x0 - 2
-        n.y += y0 - 2
-    return out
+class FeatureUnavailable(RuntimeError):
+    """Функция недоступна в этой установке (нет необязательного компонента) — с объяснением."""
+
+    def __init__(self, feature: str, component: str, group: str):
+        super().__init__(f"{feature}: нужен необязательный компонент {component} (группа зависимостей «{group}»)")
+        self.feature, self.component, self.group = feature, component, group
 
 
-# ----------------------------------------------------------- растеризация
-
-def rasterize_path(path: VectorPath, w: int, h: int, fill: bool = True,
-                   stroke_width: Optional[float] = None) -> np.ndarray:
-    """Растеризовать путь на холст w×h (float32 RGBA)."""
-    from PIL import Image, ImageDraw
-    img = Image.new("RGBA", (max(1, w), max(1, h)), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    pts = [(p[0], p[1]) for p in flatten_path(path)]
-    if not pts:
-        return np.asarray(img, dtype=np.float32) / 255.0
-    if fill and path.fill_color is not None:
-        color = tuple(int(round(c * 255)) for c in path.fill_color[:4])
-        if path.fill_gradient:
-            _fill_gradient(draw, path, pts, w, h)
-        else:
-            draw.polygon(pts, fill=color)
-    sw = stroke_width if stroke_width is not None else path.stroke_width
-    if sw and sw > 0:
-        color = tuple(int(round(c * 255)) for c in path.stroke_color[:4])
-        if path.stroke_dash:
-            _dashed_line(draw, pts, color, sw, path.stroke_dash)
-        else:
-            draw.line(pts, fill=color, width=int(round(sw)),
-                      joint="curve")
-        if path.closed:
-            draw.line([pts[-1], pts[0]], fill=color, width=int(round(sw)))
-    return np.asarray(img, dtype=np.float32) / 255.0
-
-
-def _fill_gradient(draw, path, pts, w, h):
-    """Линейный градиент: заливка полосами вдоль p0->p1."""
-    g = path.fill_gradient
-    stops = g.get("stops", [(0.0, (0, 0, 0, 1)), (1.0, (1, 1, 1, 1))])
-    x0, y0 = g.get("p0", (0, 0))
-    x1, y1 = g.get("p1", (w, h))
-    import math
-    length = max(1e-6, math.hypot(x1 - x0, y1 - y0))
-    dx, dy = (x1 - x0) / length, (y1 - y0) / length
-    # маска заливки
-    from PIL import Image as I
-    mask = I.new("L", (w, h), 0)
-    mdraw = ImageDraw.Draw(mask)
-    mdraw.polygon(pts, fill=255)
-    # градиентное поле
-    yy, xx = np.mgrid[0:h, 0:w]
-    t = ((xx - x0) * dx + (yy - y0) * dy) / length
-    t = np.clip(t, 0, 1)
-    base = np.zeros((h, w, 4), dtype=np.float32)
-    for (t0, c0), (t1, c1) in zip(stops[:-1], stops[1:]):
-        sel = (t >= t0) & (t <= t1)
-        frac = (t - t0) / max(1e-6, (t1 - t0))
-        for k in range(4):
-            base[..., k][sel] = (c0[k] + (c1[k] - c0[k]) * frac)[sel]
-    sel = t >= stops[-1][0]
-    for k in range(4):
-        base[..., k][sel] = stops[-1][1][k]
-    base = np.clip(base, 0, 1)
-    pil = I.fromarray((base * 255 + 0.5).astype(np.uint8), "RGBA")
-    pil.putalpha(mask)
-    img = Image.alpha_composite(np.asarray(img), pil) if False else None
-    # композит поверх уже созданного img (alpha_composite с массивом ниже)
-    arr = np.asarray(img, dtype=np.float32) / 255.0
-    out = np.asarray(pil, dtype=np.float32) / 255.0
-    a = out[..., 3:4] + arr[..., 3:4] * (1 - out[..., 3:4])
-    with np.errstate(divide="ignore", invalid="ignore"):
-        rgb = (out[..., :3] * out[..., 3:4] +
-               arr[..., :3] * arr[..., 3:4] * (1 - out[..., 3:4])) / np.maximum(a, 1e-12)
-    result = np.concatenate([np.where(a > 1e-12, rgb, 0), a], axis=-1)
-    # заменить содержимое исходного img нельзя — возвращаем композит
-    return np.clip(result, 0, 1).astype(np.float32)
-
-
-def _dashed_line(draw, pts, color, width, dash):
-    import math
-    on, off = dash[0], dash[1] if len(dash) > 1 else dash[0]
-    dist = 0.0
-    drawing = True
-    seg_start = pts[0]
-    for p0, p1 in zip(pts[:-1], pts[1:]):
-        seg_len = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
-        if seg_len < 1e-9:
-            continue
-        ux, uy = (p1[0] - p0[0]) / seg_len, (p1[1] - p0[1]) / seg_len
-        pos = 0.0
-        while pos < seg_len:
-            remain = (on - dist) if drawing else (off - dist)
-            step = min(remain, seg_len - pos)
-            end = (p0[0] + ux * (pos + step), p0[1] + uy * (pos + step))
-            if drawing:
-                draw.line([seg_start, end], fill=color, width=int(round(width)))
-                seg_start = end
-            else:
-                seg_start = end
-            dist += step
-            pos += step
-            if dist >= (on if drawing else off):
-                dist = 0.0
-                drawing = not drawing
+def _require_cv2(feature: str):
+    try:
+        import cv2
+    except ImportError:
+        raise FeatureUnavailable(feature, "OpenCV (opencv-python-headless)", "graphics") from None
+    return cv2
 
 
 # ------------------------------------------------------- payload-модель
+
 
 def make_vector_payload(paths: List[VectorPath], name: str = "Vector") -> dict:
     """Векторный слой: редактируемый payload (сериализация — в io/native)."""
@@ -309,36 +359,41 @@ def deserialize_path(d: dict) -> VectorPath:
 
 
 def rasterize_payload(payload: Optional[dict], w: int, h: int,
-                       kind: str = "vector") -> Optional[np.ndarray]:
-    """Растеризация векторного/текстового payload слоя (вызывается
-    композитором)."""
+                      kind: str = "vector") -> Optional[np.ndarray]:
+    """Плотная растеризация payload на холст w×h (совместимость; композитор использует тайловую)."""
+    img = rasterize_payload_tiled(payload, w, h, kind)
+    return None if img is None else img.to_dense()
+
+
+def rasterize_payload_tiled(payload: Optional[dict], w: int, h: int, kind: str = "vector"):
+    """Векторный или текстовый payload -> TiledImage w×h: каждый контур растеризуется только в своей
+    рамке и накладывается поверх предыдущих (память — по размеру фигур, не холста)."""
+    from .color import composite_rgba
+    from .tiles import TiledImage
     if not payload:
         return None
     if kind == "vector" or payload.get("type") == "vector":
-        canvas = np.zeros((h, w, 4), dtype=np.float32)
+        img = TiledImage(w, h, 4)
         for pd in payload.get("paths", []):
             path = deserialize_path(pd)
-            x0, y0, x1, y1 = path.bbox() or (0, 0, 0, 0)
-            pw = max(1, int(x1 - x0) + 1)
-            ph = max(1, int(y1 - y0) + 1)
-            rgba = rasterize_path(path, pw, ph)
-            # градиентная заливка возвращается уже составленным кадром
-            if path.fill_gradient:
-                full = np.zeros((h, w, 4), dtype=np.float32)
-            else:
-                full = np.zeros((h, w, 4), dtype=np.float32)
-            iy, ix = int(max(0, y0)), int(max(0, x0))
-            hh = min(ph, h - iy)
-            ww = min(pw, w - ix)
-            if hh > 0 and ww > 0:
-                full[iy:iy + hh, ix:ix + ww] = np.maximum(
-                    full[iy:iy + hh, ix:ix + ww], rgba[:hh, :ww])
-            from ..core.color import composite_rgba
-            canvas = composite_rgba(canvas, full)
-        return canvas
+            box = path_bounds(path)
+            if box is None:
+                continue
+            x0, y0, x1, y1 = max(0, box[0]), max(0, box[1]), min(w, box[2]), min(h, box[3])
+            if x1 <= x0 or y1 <= y0:
+                continue
+            rgba = rasterize_path(path, x1 - x0, y1 - y0, origin=(x0, y0))
+            if rgba[..., 3].any():
+                img.write(x0, y0, composite_rgba(img.read(x0, y0, x1 - x0, y1 - y0), rgba), notify=False)
+        return img
     if kind == "text" or payload.get("type") == "text":
-        from .text import render_text_payload
-        return render_text_payload(payload, w, h)
+        from .text import render_text_payload_rgba
+        rgba = render_text_payload_rgba(payload)
+        if rgba is None:
+            return None
+        img = TiledImage(w, h, 4)
+        img.write(0, 0, rgba[:h, :w], notify=False)
+        return img
     return None
 
 
@@ -346,7 +401,7 @@ def trace_bitmap(rgba: np.ndarray, threshold: float = 0.5) -> List[VectorPath]:
     """Генерация вектора из растра (VEC): пороговая трассировка контуров
     (для логотипов/силуэтов — редактируемые полигоны)."""
     from .color import rgb_to_grayscale
-    import cv2
+    cv2 = _require_cv2("трассировка растра в вектор")
     g = rgb_to_grayscale(rgba[..., :3])[..., 0]
     m = ((g < threshold) * 255).astype(np.uint8)
     contours, _ = cv2.findContours(m, cv2.RETR_EXTERNAL,

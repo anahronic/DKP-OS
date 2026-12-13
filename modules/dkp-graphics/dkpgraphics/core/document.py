@@ -21,7 +21,29 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
-FORMAT_VERSION = 3   # нативный формат .dkpg (миграции в io/native.py)
+from .tiles import TILE, TiledImage, as_tiled
+
+FORMAT_VERSION = 4   # нативный формат .dkpg (миграции в io/native.py); 4 — тайлы, без pickle (DKP OS)
+
+# атрибуты слоя, изменение которых меняет изображение (перерисовка области слоя)
+_RENDER_ATTRS = frozenset({"visible", "opacity", "fill_opacity", "blend", "clip_to_below", "mask_enabled",
+                           "offset_x", "offset_y", "payload", "filter_stack", "anim", "kind", "instance_of"})
+
+
+def new_layer_pixels(w: int, h: int, fill=(0, 0, 0, 0)) -> TiledImage:
+    """Пиксели нового растрового слоя: тайлы; сплошная заливка не занимает памяти под пиксели."""
+    return TiledImage.filled(w, h, tuple(fill), 4)
+
+
+def diff_tile_rects(old, new):
+    """Прямоугольники тайлов, различающихся у двух изображений (по идентичности неизменяемых тайлов)."""
+    if old is None or new is None or not isinstance(old, TiledImage) or not isinstance(new, TiledImage):
+        return None
+    if (old.width, old.height) != (new.width, new.height):
+        return None
+    a, b = old.tile_identity(), new.tile_identity()
+    keys = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
+    return [(tx * TILE, ty * TILE, TILE, TILE) for tx, ty in keys]
 
 
 def new_pixels(w: int, h: int, fill=(0, 0, 0, 0)) -> np.ndarray:
@@ -66,6 +88,64 @@ class Layer:
     instance_of: Optional[str] = None
     tags: List[str] = field(default_factory=list)
 
+    # ---------------------------------------------------------------- тайлы (DKP OS)
+    def __setattr__(self, name, value):
+        if name in ("pixels", "mask"):
+            value = as_tiled(value, 4 if name == "pixels" else 1)
+            old = self.__dict__.get(name)
+            object.__setattr__(self, name, value)
+            if value is not None:
+                value.listener = self._pixels_dirty if name == "pixels" else self._mask_dirty
+            if old is not value:
+                rects = diff_tile_rects(old, value)
+                if rects is None:
+                    self._notify_all()
+                else:
+                    sink = self.__dict__.get("_doc_sink")
+                    for r in rects:
+                        if sink is not None:
+                            sink(self, *(self._to_canvas(*r) if name == "pixels" else r))
+            self.__dict__.pop("_fx_cache", None)
+            return
+        object.__setattr__(self, name, value)
+        if name in _RENDER_ATTRS:
+            self.__dict__.pop("_fx_cache", None)
+            self._notify_all()
+
+    def _to_canvas(self, x, y, w, h):
+        return x + int(self.__dict__.get("offset_x", 0)), y + int(self.__dict__.get("offset_y", 0)), w, h
+
+    def _pixels_dirty(self, x, y, w, h):
+        self.__dict__.pop("_fx_cache", None)
+        sink = self.__dict__.get("_doc_sink")
+        if sink is not None:
+            sink(self, *self._to_canvas(x, y, w, h))
+
+    def _mask_dirty(self, x, y, w, h):
+        sink = self.__dict__.get("_doc_sink")
+        if sink is not None:
+            sink(self, x, y, w, h)
+
+    def _notify_all(self):
+        sink = self.__dict__.get("_doc_sink")
+        if sink is not None:
+            sink(self, None, None, None, None)
+
+    def __deepcopy__(self, memo):
+        new = object.__new__(type(self))
+        for k, v in self.__dict__.items():
+            if k.startswith("_"):
+                continue                      # служебные ссылки (документ, кэш) не копируются
+            if k in ("pixels", "mask"):
+                object.__setattr__(new, k, None if v is None else v.snapshot())
+            else:
+                object.__setattr__(new, k, copy.deepcopy(v, memo))
+        for k in ("pixels", "mask"):
+            img = new.__dict__.get(k)
+            if img is not None:
+                img.listener = new._pixels_dirty if k == "pixels" else new._mask_dirty
+        return new
+
     # ---------------------------------------------------------------- api
     def duplicate(self, new_id: Optional[str] = None) -> "Layer":
         d = copy.deepcopy(self)
@@ -76,11 +156,14 @@ class Layer:
         return copy.deepcopy(self)
 
     def restore(self, snap: "Layer") -> None:
-        self.__dict__.update(copy.deepcopy(snap.__dict__))
+        dup = copy.deepcopy(snap)
+        for k, v in dup.__dict__.items():
+            if not k.startswith("_"):
+                setattr(self, k, v)
 
     def as_meta(self) -> dict:
         d = {k: v for k, v in self.__dict__.items()
-             if k not in ("pixels", "mask", "parent_id")}
+             if k not in ("pixels", "mask", "parent_id") and not k.startswith("_")}
         if self.pixels is not None:
             d["pixels_shape"] = list(self.pixels.shape)
         return d
@@ -108,6 +191,8 @@ class Document:
         self.notes: List[dict] = []           # DOC: заметки-аннотации
         self.selection_channel: Optional[np.ndarray] = None  # сохранённая альфа
         self.journal: List[dict] = []         # журнал правок (recovery)
+        # слушатели изменённых областей холста: fn(x, y, w, h); None — весь холст (DKP OS, тайловый экран)
+        self.region_listeners: List = []
         self.saved_path: Optional[str] = None
         self.dirty = False
         self.created_at = time.time()
@@ -125,20 +210,36 @@ class Document:
         if index is None:
             index = len(self.layers)
         self.layers.insert(index, layer)
+        object.__setattr__(layer, "_doc_sink", self._layer_region)
         self._touch(f"add_layer:{layer.name}")
+        self.notify_region(None)
         return layer
+
+    def _layer_region(self, layer, x, y, w, h) -> None:
+        if x is None:
+            self.notify_region(None)
+        else:
+            self.notify_region((x, y, w, h))
+
+    def notify_region(self, rect) -> None:
+        """Сообщить слушателям об изменении области холста (None — весь холст)."""
+        for fn in list(self.region_listeners):
+            fn(rect)
 
     def new_raster(self, name: str = "Слой", fill=None) -> Layer:
         l = Layer(layer_id=f"L-{uuid.uuid4().hex[:10]}", name=name,
-                  kind="raster", pixels=new_pixels(self.width, self.height,
-                                                  fill or (0, 0, 0, 0)))
+                  kind="raster", pixels=new_layer_pixels(self.width, self.height,
+                                                        fill or (0, 0, 0, 0)))
         return self.add_layer(l)
 
     def remove_layer(self, layer_id: str) -> Optional[Layer]:
         for i, l in enumerate(self.layers):
             if l.layer_id == layer_id:
                 self._touch(f"remove_layer:{layer_id}")
-                return self.layers.pop(i)
+                removed = self.layers.pop(i)
+                removed.__dict__.pop("_doc_sink", None)
+                self.notify_region(None)
+                return removed
         return None
 
     def layer(self, layer_id: str) -> Optional[Layer]:
@@ -150,7 +251,7 @@ class Document:
     def reorder(self, layer_id: str, new_index: int) -> None:
         l = self.remove_layer(layer_id)
         if l is not None:
-            self.layers.insert(max(0, min(new_index, len(self.layers))), l)
+            self.add_layer(l, max(0, min(new_index, len(self.layers))))
             self._touch("reorder")
 
     # группы: плоский список с parent_id; дети хранятся подряд за группой
@@ -185,28 +286,33 @@ class Document:
 
     def resize_canvas(self, w: int, h: int, anchor: str = "center",
                       fill=(0, 0, 0, 0)) -> None:
-        """Расширить/сузить холст с якорем (top-left|center|bottom-right)."""
-        canvas = new_pixels(w, h, fill)
+        """Расширить/сузить холст с якорем (top-left|center|bottom-right). Слои переносятся по тайлам полосами
+        высотой в тайл (DKP OS: без плотной копии холста; прежняя версия обрезала содержимое неверно)."""
         dx = {"left": 0, "center": (w - self.width) // 2,
               "right": w - self.width}[anchor.split("-")[-1]]
         dy = {"top": 0, "center": (h - self.height) // 2,
               "bottom": h - self.height}[anchor.split("-")[0]]
         for l in self.layers:
             if l.pixels is not None:
-                placed = new_pixels(w, h)
-                x0, y0 = l.offset_x + dx, l.offset_y + dy
-                sx0, sy0 = max(0, -x0), max(0, -y0)
-                x1 = min(w, x0 + l.pixels.shape[1])
-                y1 = min(h, y0 + l.pixels.shape[0])
-                if x1 > x0 and y1 > y0:
-                    placed[sy0:y1 - max(0, y0) + 0, sx0:x1] = 0
-                    placed[sy0:sy0 + min(l.pixels.shape[0], y1 - sy0 - 0),
-                           sx0:sx0 + min(l.pixels.shape[1], x1 - sx0)] = \
-                        l.pixels[max(0, -y0):, max(0, -x0):][:y1 - sy0, x1 - sx0]
-                l.pixels = placed
+                src, x0, y0 = l.pixels, l.offset_x + dx, l.offset_y + dy
+                placed = TiledImage(w, h, 4)
+                for sy in range(0, src.height, TILE):
+                    band_h = min(TILE, src.height - sy)
+                    band = src.read(0, sy, src.width, band_h)
+                    if band.any():
+                        placed.write(x0, y0 + sy, band, notify=False)
                 l.offset_x, l.offset_y = 0, 0
+                l.pixels = placed
+            if l.mask is not None:
+                src, placed = l.mask, TiledImage(w, h, 1)
+                for sy in range(0, src.height, TILE):
+                    band = src.read(0, sy, src.width, min(TILE, src.height - sy))
+                    if band.any():
+                        placed.write(dx, dy + sy, band, notify=False)
+                l.mask = placed
         self.width, self.height = int(w), int(h)
         self._touch("resize_canvas")
+        self.notify_region(None)
 
     def summary(self) -> dict:
         return {

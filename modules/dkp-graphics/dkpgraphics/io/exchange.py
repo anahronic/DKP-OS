@@ -3,7 +3,7 @@
 PSD/PSB: импорт слоёв (растровые пиксели, маски, группы, текстовые — как
 композит; смарт-объекты — как экземпляры), экспорт PSD с композитом;
 непрочитанные блоки фиксируются в отчёте импорта (§3: отчёт об утрате
-редактируемости).  ORA: полный round trip.  SVG: импорт (cairosvg →
+редактируемости).  ORA: полный round trip.  SVG: импорт (QtSvg →
 растровый слой) и экспорт (векторный слой → SVG).  EXR: float32 RGBA
 (OpenEXR-библиотека при наличии; HDR/RGBE — через Pillow).
 """
@@ -53,12 +53,12 @@ def import_psd(path: str) -> tuple:
             name = getattr(item, "name", "") or "Layer"
             if item.is_group():
                 g = Layer(layer_id=layer_id + "-g", name=name, kind="group")
-                doc.layers.append(g)
+                doc.add_layer(g)
                 report["groups"] += 1
                 walk(item, depth + 1)
                 end = Layer(layer_id=layer_id + "-end", kind="group_end",
                             name=name + " (end)")
-                doc.layers.append(end)
+                doc.add_layer(end)
                 continue
             pixels = None
             try:
@@ -96,7 +96,7 @@ def import_psd(path: str) -> tuple:
                              "size": 32, "color": [0, 0, 0, 1],
                              "non_editable_reason":
                                  "PSD text imported as composite"}
-            doc.layers.append(l)
+            doc.add_layer(l)
             report["layers"] += 1
     walk(psd)
     if not doc.layers:
@@ -312,7 +312,7 @@ def import_ora(path: str) -> Document:
                     if m and m in z.namelist():
                         mi = Image.open(io.BytesIO(z.read(m))).convert("L")
                         l.mask = np.asarray(mi, dtype=np.float32) / 255.0
-                    doc.layers.insert(0, l)
+                    doc.add_layer(l, 0)
                 elif tag == "stack":
                     gid = f"ORA-{len(doc.layers):03d}-g"
                     g = Layer(layer_id=gid, kind="group",
@@ -322,8 +322,8 @@ def import_ora(path: str) -> Document:
                     add_stack(child)
                     # вставляем группу и терминатор вокруг детей
                     idx = len(doc.layers)
-                    doc.layers.insert(idx, end)
-                    doc.layers.insert(idx, g)
+                    doc.add_layer(end, idx)
+                    doc.add_layer(g, idx)
         add_stack(root)
     return doc
 
@@ -374,31 +374,24 @@ def _rgba_css(c) -> str:
 
 
 def import_svg(path: str, rasterize_dpi: float = 96.0) -> Document:
-    """SVG-импорт: растеризация в слой (cairosvg) + векторные пути из
-    собственных фигур (прямоугольники/круги/эллипсы/линии — редактируемые
-    VectorPath); произвольные path — растровым композитом (отчёт)."""
-    import cairosvg
-    from PIL import Image
+    """SVG-импорт: растровый слой (QtSvg, проверки ``io/svgsafe``) + редактируемые фигуры из
+    ``<rect>``/``<circle>`` (VectorPath). Произвольные ``<path>`` — в растровом слое (DKP OS: без cairosvg)."""
     import re
-    with open(path, encoding="utf-8") as f:
-        xml = f.read()
-    w = int(float(re.search(r'width="([\d.]+)"', xml).group(1)))
-    h = int(float(re.search(r'height="([\d.]+)"', xml).group(1)))
-    doc = Document(max(1, w), max(1, h), name=os.path.splitext(
-        os.path.basename(path))[0])
-    png = cairosvg.svg2png(bytestring=xml.encode("utf-8"),
-                           output_width=w, output_height=h)
+    from .svgsafe import MAX_SVG_BYTES, rasterize_svg
+    with open(path, "rb") as f:
+        data = f.read(MAX_SVG_BYTES + 1)
+    rgba = rasterize_svg(data)
+    h, w = rgba.shape[:2]
+    xml = data.decode("utf-8")
+    doc = Document(w, h, name=os.path.splitext(os.path.basename(path))[0])
     base = doc.new_raster("SVG")
-    base.pixels = u8_to_f32(np.asarray(
-        Image.open(io.BytesIO(png)).convert("RGBA"), dtype=np.uint8))
-    # редактируемые фигуры из <rect>/<circle>/<ellipse>/<line>
+    base.pixels = u8_to_f32(rgba)
     vec = Layer(layer_id="SVG-vec", kind="vector", name="SVG вектор")
     paths = []
     for m in re.finditer(r'<circle [^>]*cx="([\d.]+)" [^>]*cy="([\d.]+)" '
                          r'[^>]*r="([\d.]+)"', xml):
-        p = shape_ellipse(float(m.group(1)), float(m.group(2)),
-                          float(m.group(3)), float(m.group(3)))
-        paths.append(p)
+        paths.append(shape_ellipse(float(m.group(1)), float(m.group(2)),
+                                   float(m.group(3)), float(m.group(3))))
     for m in re.finditer(r'<rect [^>]*x="([\d.]+)" [^>]*y="([\d.]+)" '
                          r'[^>]*width="([\d.]+)" [^>]*height="([\d.]+)"', xml):
         x, y = float(m.group(1)), float(m.group(2))

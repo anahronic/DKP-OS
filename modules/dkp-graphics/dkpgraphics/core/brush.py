@@ -201,10 +201,12 @@ class BrushEngine:
         if cx1 <= cx0 or cy1 <= cy0:
             return
         sub = tip[cy0 - y0:cy1 - y0, cx0 - x0:cx1 - x0]
-        region = layer.pixels[cy0:cy1, cx0:cx1]
+        # DKP OS: область — копия (тайлы), изменения записываются явно (прежде — запись в представление массива)
+        region = np.asarray(layer.pixels[cy0:cy1, cx0:cx1], dtype=np.float32)
         mode = self.params.mode
         if mode == "erase":
             region[..., 3] = np.clip(region[..., 3] * (1.0 - sub), 0, 1)
+            layer.pixels[cy0:cy1, cx0:cx1] = region
         elif mode == "smudge":
             if self._smudge_buffer is None or \
                     self._smudge_buffer.shape != region.shape:
@@ -213,7 +215,7 @@ class BrushEngine:
             self._smudge_buffer = (self._smudge_buffer * (1 - k) +
                                    region * k).astype(np.float32)
             m = sub[..., None]
-            region[...] = region * (1 - m) + self._smudge_buffer * m
+            layer.pixels[cy0:cy1, cx0:cx1] = region * (1 - m) + self._smudge_buffer * m
         else:
             color = np.zeros((sub.shape[0], sub.shape[1], 4),
                              dtype=np.float32)

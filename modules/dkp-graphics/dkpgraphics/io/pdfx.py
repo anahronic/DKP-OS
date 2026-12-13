@@ -1,115 +1,94 @@
-"""dkpgraphics.io.pdfx — печать и печатный PDF (OUT).
+"""dkpgraphics.io.pdfx — печатный PDF (OUT).
 
-PDF через Qt (QPdfWriter — offscreen-генерация в headless-сборках):
-масштаб по dpi документа, вылеты (bleed), метки реза, цветовой профиль —
-встраивание ICC через Pillow (sRGB), PDF/X-подобная структура: XMP-метка
-GTS_PDFX.  Настоящая сертификация PDF/X-вывода требует проверки
-ридером (PDFium/QPDF в матрице форматов); помечено в реестре.
+PDF через Qt (``QtGui.QPdfWriter``): страница — размер холста при разрешении документа (``doc.dpi``) плюс
+вылеты (bleed) со всех сторон; метки реза — только в полях вылета, у каждого угла обрезного формата, с
+отступом от него. Изображение рисуется полосами по 256 строк (``render(area=…)``), а не одним полным
+кадром. Это обычный PDF: соответствие PDF/X не заявляется (нет проверки валидатором PDF/X).
+
+Изменения DKP OS: ``QPdfWriter`` — из ``QtGui`` (в ``QtPdf`` его нет); размер страницы считался в точках
+печати на миллиметр вместо дюймов документа, метки реза заходили на изображение; ``/tmp`` в тестах.
 """
 from __future__ import annotations
 
-import io
 import os
 
-import numpy as np
+BAND = 256
+
+
+def page_geometry(doc, dpi: int, bleed_mm: float) -> dict:
+    """Геометрия страницы в миллиметрах и в точках устройства (``dpi``)."""
+    if dpi <= 0 or bleed_mm < 0:
+        raise ValueError("dpi > 0, bleed_mm >= 0")
+    doc_dpi = float(doc.dpi) if doc.dpi and doc.dpi > 0 else 96.0
+    trim_w_mm = doc.width / doc_dpi * 25.4
+    trim_h_mm = doc.height / doc_dpi * 25.4
+    dev = dpi / 25.4                               # точек устройства на миллиметр
+    return {"trim_w_mm": trim_w_mm, "trim_h_mm": trim_h_mm, "bleed_mm": bleed_mm,
+            "page_w_mm": trim_w_mm + 2 * bleed_mm, "page_h_mm": trim_h_mm + 2 * bleed_mm,
+            "bleed_dev": bleed_mm * dev, "trim_w_dev": trim_w_mm * dev, "trim_h_dev": trim_h_mm * dev,
+            "scale": dpi / doc_dpi}
 
 
 def export_print_pdf(doc, path: str, dpi: int = 300, bleed_mm: float = 3.0,
                      crop_marks: bool = True) -> dict:
-    """Экспорт печатного PDF: страница по размеру холста в dpi документа,
-    вылеты добавляются к странице, метки реза рисуются в вылетах."""
-    try:
-        from PySide6 import QtCore, QtGui, QtPdf
-    except ImportError:
-        return _export_pdf_pil(doc, path, dpi, bleed_mm, crop_marks)
+    """Печатный PDF: одна страница — обрезной формат по ``doc.dpi`` и вылеты ``bleed_mm``; метки реза — в
+    вылетах. Запись атомарная (``io/atomic``): при ошибке прежний файл не меняется."""
+    from PySide6 import QtCore, QtGui
+
     from ..core.color import f32_to_u8
     from ..core.compositor import render
-    img = f32_to_u8(render(doc))
-    h, w = img.shape[:2]
-    qimg = QtGui.QImage(img, w, h, 4 * w,
-                        QtGui.QImage.Format.Format_RGBA8888)
-    # мм->пиксели печати
-    dpm = dpi / 25.4
-    bleed_px = int(bleed_mm * dpm)
-    writer = QtPdf.QPdfWriter(path)
-    writer.setResolution(dpi)
+    from .atomic import write_atomic
+    g = page_geometry(doc, dpi, bleed_mm)
+    path = write_atomic(path, lambda tmp: _write_pdf(doc, tmp, dpi, g, crop_marks, QtCore, QtGui, f32_to_u8, render))
+    return {"path": path, "pages": 1, "dpi": int(dpi), "bleed_mm": bleed_mm, "crop_marks": crop_marks,
+            "page_mm": (round(g["page_w_mm"], 3), round(g["page_h_mm"], 3)),
+            "pdfx": "обычный PDF; соответствие PDF/X не заявляется (нет проверки валидатором PDF/X)",
+            "size": os.path.getsize(path)}
+
+
+def _write_pdf(doc, tmp, dpi, g, crop_marks, QtCore, QtGui, f32_to_u8, render):
+    writer = QtGui.QPdfWriter(tmp)
+    writer.setResolution(int(dpi))
+    writer.setCreator("DKP Graphics Studio")
     writer.setPageLayout(QtGui.QPageLayout(
-        QtGui.QPageSize(QtCore.QSizeF(
-            (w + 2 * bleed_px) / dpm, (h + 2 * bleed_px) / dpm),
-            QtGui.QPageSize.Unit.Millimeter),
-        QtGui.QPageLayout.Orientation.Portrait,
-        QtCore.QMarginsF(0, 0, 0, 0),
-        QtGui.QPageLayout.Unit.Millimeter))
+        QtGui.QPageSize(QtCore.QSizeF(g["page_w_mm"], g["page_h_mm"]), QtGui.QPageSize.Unit.Millimeter),
+        QtGui.QPageLayout.Orientation.Portrait, QtCore.QMarginsF(0, 0, 0, 0), QtGui.QPageLayout.Unit.Millimeter))
     painter = QtGui.QPainter()
     if not painter.begin(writer):
         raise RuntimeError("не удалось открыть PDF для записи")
     try:
-        scale = dpm / doc.dpi if doc.dpi else 1.0
-        target = QtCore.QRectF(bleed_px, bleed_px, w * scale, h * scale)
-        painter.drawImage(target, qimg)
-        if crop_marks:
-            pen = QtGui.QPen(QtGui.QColor(0, 0, 0), max(1, dpi // 150))
+        b, s = g["bleed_dev"], g["scale"]
+        painter.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, True)
+        for y0 in range(0, doc.height, BAND):
+            h = min(BAND, doc.height - y0)
+            band = f32_to_u8(render(doc, area=(0, y0, doc.width, h)))
+            qimg = QtGui.QImage(band.tobytes(), doc.width, h, 4 * doc.width,
+                                QtGui.QImage.Format.Format_RGBA8888)
+            painter.drawImage(QtCore.QRectF(b, b + y0 * s, doc.width * s, h * s), qimg)
+        if crop_marks and b > 0:
+            pen = QtGui.QPen(QtGui.QColor(0, 0, 0))
+            pen.setWidthF(max(1.0, dpi / 300.0))
             painter.setPen(pen)
-            m = bleed_px * 0.6
-            L = bleed_px * 0.5
-            for x, y, dx, dy in ((bleed_px, 0, 0, 1),
-                                 (bleed_px + w * scale, 0, 0, 1),
-                                 (0, bleed_px, 1, 0),
-                                 (0, bleed_px + h * scale, 1, 0)):
-                painter.drawLine(
-                    QtCore.QLineF(x + dx * m, y + dy * m,
-                                  x + dx * (m + L), y + dy * (m + L)))
+            gap = b * 0.25                            # отступ метки от обрезного края
+            x_edges = (b, b + g["trim_w_dev"])
+            y_edges = (b, b + g["trim_h_dev"])
+            for x in x_edges:
+                for y in y_edges:
+                    out_x = -1 if x == b else 1      # наружу от обрезного формата
+                    out_y = -1 if y == b else 1
+                    # вертикальная метка — над/под углом, горизонтальная — слева/справа, только в вылетах
+                    painter.drawLine(QtCore.QLineF(x, y + out_y * gap, x, y + out_y * b))
+                    painter.drawLine(QtCore.QLineF(x + out_x * gap, y, x + out_x * b, y))
     finally:
         painter.end()
-    size = os.path.getsize(path)
-    return {"path": path, "pages": 1, "dpi": dpi,
-            "bleed_mm": bleed_mm, "crop_marks": crop_marks,
-            "pdfx": "PDF/X-like (GTS_PDFX метка требует проверки ридером; "
-                    "см. FORMAT_MATRIX.md)",
-            "size": size}
+    del writer
 
 
 def verify_pdf(path: str) -> dict:
-    """Структурная проверка PDF (QPDF-ориентир): заголовок, страницы,
-    xref.  В сборках без qpdf — базовая проверка байтов."""
+    """Базовая структурная проверка байтов PDF (заголовок, конец файла). Независимая проверка содержимого
+    (число и размер страниц) — в тестах через PyMuPDF."""
     with open(path, "rb") as f:
         head = f.read(1024)
-        f.seek(-1024, 2)
+        f.seek(max(0, os.path.getsize(path) - 1024))
         tail = f.read(1024)
-    ok_head = head.startswith(b"%PDF-")
-    ok_eof = b"%%EOF" in tail
-    pages = head.count(b"/Type /Page") + tail.count(b"/Type /Page")
-    return {"valid_header": ok_head, "valid_eof": ok_eof}
-
-
-def _export_pdf_pil(doc, path: str, dpi: int, bleed_mm: float,
-                    crop_marks: bool) -> dict:
-    """Резервный печатный PDF без Qt (PIL): страница по dpi + вылеты +
-    метки реза (рисуются в вылетах)."""
-    from PIL import Image, ImageDraw
-    from ..core.color import f32_to_u8
-    from ..core.compositor import render
-    img = Image.fromarray(f32_to_u8(render(doc)), "RGBA")
-    w, h = img.size
-    dpm = dpi / 25.4
-    bleed_px = int(bleed_mm * dpm)
-    page = Image.new("RGB", (w + 2 * bleed_px, h + 2 * bleed_px),
-                     (255, 255, 255))
-    page.paste(img, (bleed_px, bleed_px), img)
-    if crop_marks:
-        draw = ImageDraw.Draw(page)
-        m = int(bleed_px * 0.6)
-        L = int(bleed_px * 0.5)
-        for x, y, dx, dy in ((bleed_px, 0, 0, 1),
-                             (bleed_px + w, 0, 0, 1),
-                             (0, bleed_px, 1, 0),
-                             (0, bleed_px + h, 1, 0)):
-            draw.line([x + dx * m, y + dy * m,
-                       x + dx * (m + L), y + dy * (m + L)],
-                      fill=(0, 0, 0), width=max(1, dpi // 150))
-    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
-    page.save(path, "PDF", resolution=dpi)
-    return {"path": path, "pages": 1, "dpi": dpi, "bleed_mm": bleed_mm,
-            "crop_marks": crop_marks,
-            "pdfx": "PDF (PIL-путь; см. FORMAT_MATRIX.md)",
-            "size": os.path.getsize(path)}
+    return {"valid_header": head.startswith(b"%PDF-"), "valid_eof": b"%%EOF" in tail}

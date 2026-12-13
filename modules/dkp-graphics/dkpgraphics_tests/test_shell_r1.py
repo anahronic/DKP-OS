@@ -302,7 +302,7 @@ class TestR12Workspace:
     def test_screenshot_two_tabs(self, shell, tmp_path):
         """Снимок экрана со вкладками (R1.2 — для отчёта)."""
         out = os.environ.get("DKPG_SHELL_SHOT",
-                             "/tmp/dkp-shell-tabs.png")
+                             str(tmp_path / "dkp-shell-tabs.png"))
         p1 = _make_png(str(tmp_path / "s1.png"))
         p2 = _make_png(str(tmp_path / "s2.png"), color=(0.9, 0.3, 0.2))
         shell.open_path(p1)

@@ -186,8 +186,16 @@ class RawCatalog:
         else:
             self.db = {"frames": {}}
 
+    @staticmethod
+    def key(raw_path: str) -> str:
+        """Ключ кадра: абсолютный путь, на Windows — без учёта регистра (DKP OS)."""
+        return os.path.normcase(os.path.abspath(raw_path))
+
+    def frame(self, raw_path: str) -> dict | None:
+        return self.db["frames"].get(self.key(raw_path))
+
     def add(self, raw_path: str) -> dict:
-        key = os.path.abspath(raw_path)
+        key = self.key(raw_path)
         if key not in self.db["frames"]:
             self.db["frames"][key] = {
                 "rating": 0, "color_label": None, "flag": None,
@@ -204,8 +212,8 @@ class RawCatalog:
         self._save()
 
     def _save(self):
-        with open(self.db_path, "w", encoding="utf-8") as f:
-            json.dump(self.db, f, ensure_ascii=False, indent=1)
+        from ..io.atomic import write_bytes
+        write_bytes(self.db_path, json.dumps(self.db, ensure_ascii=False, indent=1).encode("utf-8"))
 
     def contact_sheet(self, paths: List[str], cols: int = 6,
                       thumb: int = 160) -> "np.ndarray":

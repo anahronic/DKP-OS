@@ -182,6 +182,38 @@ class TestVector:
             assert rgba[..., 3].max() == pytest.approx(1.0)
             assert rgba[..., 3].mean() > 0.02
 
+    def test_shape_position_and_gradient_oracle(self):
+        """DKP OS: фигура на своём месте (прежде сдвигалась на свою рамку и обрезалась), градиент рисуется."""
+        from dkpgraphics.core.vector import make_vector_payload, rasterize_payload
+        e = shape_ellipse(40, 30, 25, 20)
+        e.stroke_width = 0
+        px = rasterize_payload(make_vector_payload([e]), 80, 60)
+        assert px[30, 40, 3] == pytest.approx(1.0)          # центр
+        assert px[30, 40 + 23, 3] > 0.99                     # внутри у правого края
+        assert px[30, 40 + 27, 3] == 0.0                     # снаружи
+        assert px[30, 40 - 27, 3] == 0.0
+        g = shape_rect(0, 0, 100, 10)
+        g.stroke_width = 0
+        g.fill_gradient = {"p0": (0, 0), "p1": (100, 0),
+                           "stops": [(0.0, (1, 0, 0, 1)), (1.0, (0, 0, 1, 1))]}
+        gp = rasterize_payload(make_vector_payload([g]), 100, 10)
+        assert gp[5, 1, 0] > 0.9 and gp[5, 1, 2] < 0.1      # слева красный
+        assert gp[5, 98, 2] > 0.9 and gp[5, 98, 0] < 0.1    # справа синий
+        assert 0.4 < gp[5, 50, 0] < 0.6
+
+    def test_boolean_union_area_exact(self):
+        from dkpgraphics.core.vector import boolean_op_paths
+        a, b = shape_rect(10, 10, 40, 40), shape_rect(30, 30, 40, 40)
+        u = boolean_op_paths(a, b, "union")
+        i = boolean_op_paths(a, b, "intersect")
+        assert len(u) == 1 and len(i) == 1
+
+        def area(p):                                          # площадь многоугольника (формула Гаусса)
+            pts = [(n.x, n.y) for n in p.nodes]
+            return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))) / 2
+        assert area(u[0]) == pytest.approx(40 * 40 * 2 - 20 * 20)
+        assert area(i[0]) == pytest.approx(20 * 20)
+
     def test_bezier_nodes(self):
         p = shape_ellipse(50, 50, 40, 40)
         pts = flatten_path(p, steps=12)
@@ -269,13 +301,13 @@ class TestFilters:
                                      "opacity": 1.0})
         assert out[..., :3].max() > img[..., :3].max()
 
-    def test_stack_survives_save_reopen(self):
+    def test_stack_survives_save_reopen(self, tmp_path):
         from dkpgraphics.io.native import load_document, save_document
         doc = Document(32, 32)
         l = doc.new_raster("L")
         l.filter_stack = [{"op": "gaussian_blur",
                             "params": {"radius": 2}, "enabled": True}]
-        p = save_document(doc, "/tmp/t-filters.dkpg")["path"]
+        p = save_document(doc, str(tmp_path / "t-filters.dkpg"))["path"]
         d2 = load_document(p)
         assert d2.layers[0].filter_stack[0]["params"]["radius"] == 2
         d2.layers[0].filter_stack[0]["params"]["radius"] = 5   # правка

@@ -21,16 +21,18 @@ import numpy as np
 
 def op_gaussian_blur(rgba, radius=3.0):
     from scipy.ndimage import gaussian_filter
-    out = rgba.copy()
+    rgba = np.asarray(rgba, dtype=np.float32)
     sigma = max(0.01, float(radius) / 2.0)
+    # DKP OS: размывается цвет, умноженный на альфу (premultiplied), затем делится на размытую альфу;
+    # прежняя версия размывала прямой цвет — прозрачные (чёрные) пиксели давали тёмную кайму у краёв
+    pre = np.concatenate([rgba[..., :3] * rgba[..., 3:4], rgba[..., 3:4]], axis=-1)
+    out = np.empty_like(pre)
     for c in range(4):
-        out[..., c] = gaussian_filter(out[..., c], sigma, mode="nearest")
-    # blur сохраняет straight-alpha корректно при делении на размытую альфу
+        out[..., c] = gaussian_filter(pre[..., c], sigma, mode="nearest")
     a = out[..., 3:4]
     with np.errstate(divide="ignore", invalid="ignore"):
-        rgb = out[..., :3] / np.maximum(a, 1e-12)
-    rgb = np.where(a > 1e-4, rgb, 0.0)
-    return np.concatenate([rgb * a, a], axis=-1).astype(np.float32)
+        rgb = np.where(a > 1e-6, out[..., :3] / np.maximum(a, 1e-12), 0.0)
+    return np.concatenate([np.clip(rgb, 0, 1), np.clip(a, 0, 1)], axis=-1).astype(np.float32)
 
 
 def op_box_blur(rgba, radius=3):
@@ -275,6 +277,54 @@ OPERATIONS = {
     "grayscale": op_grayscale,
     "threshold": op_threshold,
 }
+
+
+_POINTWISE = frozenset({"curves", "levels", "exposure", "brightness_contrast", "invert", "hsl", "color_balance",
+                        "grayscale", "threshold"})
+
+
+def op_margin(op: str, params: dict) -> Optional[int]:
+    """Поле окрестности фильтра в пикселях: 0 — точечный, N — зависит от соседей на расстоянии ≤ N,
+    None — зависит от геометрии всего изображения (центр, сетка, шум по координатам) или неизвестен."""
+    params = params or {}
+    try:
+        if op in _POINTWISE:
+            return 0
+        if op == "gaussian_blur":
+            return int(np.ceil(2.0 * float(params.get("radius", 3.0)))) + 2
+        if op == "unsharp_mask":
+            return int(np.ceil(2.0 * float(params.get("radius", 2.0)))) + 2
+        if op == "sharpen":
+            return 6
+        if op == "box_blur":
+            return int(params.get("radius", 3)) + 1
+        if op == "motion_blur":
+            return 2 * int(params.get("length", 10)) + 1
+        if op == "morphology":
+            return int(params.get("radius", 3)) + 1
+        if op == "emboss":
+            return 2
+        if op == "convolve":
+            k = np.asarray(params.get("kernel") or [[0]])
+            return max(k.shape) // 2 + 1
+    except (TypeError, ValueError):
+        return None
+    return None
+
+
+def stack_margin(stack) -> Optional[int]:
+    """Суммарное поле стека фильтров (см. ``op_margin``); фильтр с маской — None."""
+    total = 0
+    for f in stack or []:
+        if not f.get("enabled", True):
+            continue
+        if f.get("mask") is not None:
+            return None
+        m = op_margin(f.get("op"), f.get("params", {}))
+        if m is None:
+            return None
+        total += m
+    return total
 
 
 def apply_filter_stack(rgba: np.ndarray, stack: List[dict]) -> np.ndarray:
