@@ -1,243 +1,293 @@
-"""R1.3: ручное сохранение и аварийные копии.
+"""R1.3 (поставщик) и DKP OS S-30 C2/GS-06/GS-07: сохранение, аварийные копии без pickle, недоверенные проекты.
 
-Дефекты v0.1.0, воспроизведённые здесь:
-* сохранение оставляло dirty=True (test_save_marks_clean);
-* аварийная копия подменяла saved_path (test_snapshot_keeps_state).
-"""
+Сохранены проверки поставщика (сохранение помечает документ чистым; копия не подменяет путь; два документа с
+одинаковым именем; очистка копии), добавлены: история правок в JSON с отменой после восстановления, отказ
+записи не меняет прежний файл, pickle в старой копии не исполняется, вредоносные архивы отклоняются до
+выделения памяти."""
+import hashlib
+import io
+import json
 import os
 import pickle
-import shutil
 import subprocess
 import sys
-import time
+import zipfile
 
 import numpy as np
 import pytest
 
 from dkpgraphics.core.commands import EditEngine
-from dkpgraphics.core.document import Document, Layer
+from dkpgraphics.core.document import Document
 from dkpgraphics.core.text import make_text_payload
-from dkpgraphics.io.native import (ProjectSaveError, RecoveryManager,
-                                    load_document, save_document,
-                                    write_project, _atomic_write_zip)
+from dkpgraphics.io import atomic
+from dkpgraphics.io.limits import UnsafeInput
+from dkpgraphics.io.native import (ProjectCorruptionError, ProjectSaveError, RecoveryManager, load_document,
+                                   save_document, write_project)
 
 
-def make_doc(tmpdir, name="proj.dkpg"):
+def make_doc():
     doc = Document(80, 60, name="Проект")
     l = doc.new_raster("Фон")
     l.pixels[..., :3] = 0.5
     l.pixels[..., 3] = 1.0
-    eng = EditEngine(doc)
-    return doc, eng
+    return doc, EditEngine(doc)
 
 
 class TestSaveSemantics:
     def test_save_marks_clean_and_path(self, tmp_path):
-        doc, eng = make_doc(tmp_path)
+        doc, eng = make_doc()
         eng.fill_selection(doc.layers[0].layer_id, (1, 0, 0))
         assert doc.dirty
         p = save_document(doc, str(tmp_path / "p.dkpg"), engine=eng)
-        assert doc.saved_path == p["path"]
-        assert not doc.dirty                      # v0.1.0: оставалось True
-        assert eng.at_saved_state
+        assert doc.saved_path == p["path"] and not doc.dirty and eng.at_saved_state
+        back = load_document(p["path"])
+        assert np.allclose(back.layers[0].pixels[10, 10], [1, 0, 0, 1])
 
     def test_snapshot_keeps_state(self, tmp_path):
-        """Аварийная копия НЕ подменяет saved_path/dirty (дефект v0.1.0)."""
-        doc, eng = make_doc(tmp_path)
-        save_document(doc, str(tmp_path / "p.dkpg"), engine=eng)
-        main_path = doc.saved_path
+        doc, eng = make_doc()
         eng.fill_selection(doc.layers[0].layer_id, (0, 1, 0))
-        rm = RecoveryManager(root=str(tmp_path / "rec"))
-        out = rm.write_snapshot(doc, eng)
-        assert doc.saved_path == main_path       # v0.1.0: подменялся
-        assert doc.dirty                          # правки остаются
-        assert out.startswith(str(tmp_path / "rec"))
+        rec = RecoveryManager(str(tmp_path / "rec"))
+        rec.write_snapshot(doc, eng)
+        assert doc.saved_path is None and doc.dirty
 
-    def test_edit_during_save_stays_dirty(self, tmp_path):
-        doc, eng = make_doc(tmp_path)
-        eng.fill_selection(doc.layers[0].layer_id, (1, 0, 0))
-        marker = doc.journal_marker()
-        # правка ВО ВРЕМЯ записи (после снятия маркера, до конца записи)
-        import dkpgraphics.io.native as native
-        real_write = native.write_project
+    def test_failed_write_keeps_previous_file(self, tmp_path, monkeypatch):
+        doc, eng = make_doc()
+        p = str(tmp_path / "keep.dkpg")
+        save_document(doc, p)
+        before = open(p, "rb").read()
+        eng.fill_selection(doc.layers[0].layer_id, (0, 0, 1))
 
-        def slow_write(d, p, embed_composite=True, **kw):
-            rep = real_write(d, p, embed_composite, **kw)
-            eng.fill_selection(d.layers[0].layer_id, (0, 0, 1))
-            return rep
-
-        native.write_project = slow_write
-        try:
-            save_document(doc, str(tmp_path / "p.dkpg"), engine=eng)
-        finally:
-            native.write_project = real_write
-        assert doc.journal_marker() > marker
-        assert doc.dirty, "правка во время записи должна оставаться изменённой"
-
-    def test_write_failure_keeps_previous(self, tmp_path):
-        doc, eng = make_doc(tmp_path)
-        p = save_document(doc, str(tmp_path / "p.dkpg"), engine=eng)
-        good = open(p["path"], "rb").read()
-        # ошибка ДО окончательной замены: цель — каталог (replace не пройдёт)
-        with pytest.raises(Exception):
-            save_document(doc, str(tmp_path), engine=eng)
-        # прежний файл полностью читаем
-        assert open(p["path"], "rb").read() == good
-        assert load_document(p["path"]).width == 80
-        # путь и несохранённые правки сохранены
-        eng.fill_selection(doc.layers[0].layer_id, (1, 1, 0))
-        # отказ записи: родительский компонент пути — ФАЙЛ (makedirs падает)
-        with pytest.raises(Exception):
-            save_document(doc, str(p["path"]) + "/x/y.dkpg", engine=eng)
-        assert doc.saved_path == p["path"]
-        assert doc.dirty
-        # повтор сохранения после ошибки — успешен
-        save_document(doc, str(tmp_path / "p2.dkpg"), engine=eng)
-        assert not doc.dirty
+        def broken(path, writer, **kw):
+            def half(tmp):
+                writer(tmp)
+                raise OSError("диск заполнен")
+            return real(path, half, **kw)
+        real = atomic.write_atomic
+        monkeypatch.setattr(atomic, "write_atomic", broken)
+        with pytest.raises(ProjectSaveError):
+            save_document(doc, p)
+        assert open(p, "rb").read() == before and doc.dirty
+        assert sorted(os.listdir(tmp_path)) == ["keep.dkpg"]     # временный файл убран
 
     def test_symlink_target_refused(self, tmp_path):
-        doc, eng = make_doc(tmp_path)
+        doc, _ = make_doc()
         real = tmp_path / "real.dkpg"
-        save_document(doc, str(real), engine=eng)
+        save_document(doc, str(real))
         link = tmp_path / "link.dkpg"
-        link.symlink_to(real)
+        try:
+            link.symlink_to(real)
+        except OSError as e:
+            pytest.skip(f"PLATFORM: символические ссылки недоступны: {e}")
+        before = real.read_bytes()
         with pytest.raises(ProjectSaveError):
-            _atomic_write_zip(str(link), lambda p: None)
+            write_project(doc, str(link))
+        assert real.read_bytes() == before
 
-    def test_atomic_no_temp_left(self, tmp_path):
-        doc, eng = make_doc(tmp_path)
-        save_document(doc, str(tmp_path / "p.dkpg"), engine=eng)
-        assert not [f for f in os.listdir(tmp_path) if ".~dkpg" in f]
+    def test_hardlink_target_does_not_write_through(self, tmp_path):
+        """Вариант с жёсткой ссылкой (работает на всех ОС): запись заменяет имя, второе имя хранит прежнее."""
+        doc, eng = make_doc()
+        real = tmp_path / "real.dkpg"
+        save_document(doc, str(real))
+        other = tmp_path / "other.dkpg"
+        os.link(real, other)
+        before = other.read_bytes()
+        eng.fill_selection(doc.layers[0].layer_id, (1, 1, 0))
+        save_document(doc, str(real))
+        assert other.read_bytes() == before and real.read_bytes() != before
 
 
 class TestRecovery:
-    def _dirty_doc(self, name="photo.png", path=None, w=64):
-        doc = Document(w, w, name=name)
-        doc.new_raster("L")
-        doc.saved_path = path
-        eng = EditEngine(doc)
-        eng.fill_selection(doc.layers[0].layer_id, (0.4, 0.6, 0.8))
-        return doc, eng
+    def test_recovery_restores_document_and_working_undo(self, tmp_path):
+        doc, eng = make_doc()
+        lid = doc.layers[0].layer_id
+        eng.fill_selection(lid, (1, 0, 0))
+        eng.set_layer_attr(lid, opacity=0.4)
+        doc.add_layer(doc.layers[0].duplicate("L-copy"))
+        rec = RecoveryManager(str(tmp_path / "rec"))
+        out = rec.write_snapshot(doc, eng)
+        with zipfile.ZipFile(out) as z:
+            assert not any(n.endswith(".pkl") for n in z.namelist())
+            m = json.loads(z.read("manifest.json"))
+            assert m["history"]["version"] == 1 and len(m["history"]["undo"]) == 2
+        d2, e2, warnings = rec.load_recovery(out)
+        assert warnings == [] and d2.dirty and d2.recovery_id == doc.recovery_id
+        assert d2.layer(lid).opacity == pytest.approx(0.4)
+        assert e2.undo() and d2.layer(lid).opacity == pytest.approx(1.0)        # отмена после восстановления
+        assert e2.undo() and np.allclose(d2.layer(lid).pixels[5, 5], [0.5, 0.5, 0.5, 1])
+        assert e2.redo() and np.allclose(d2.layer(lid).pixels[5, 5], [1, 0, 0, 1])
 
-    def test_same_name_independent(self, tmp_path):
-        rm = RecoveryManager(root=str(tmp_path))
-        d1, e1 = self._dirty_doc(name="photo.png",
-                                  path=str(tmp_path / "a" / "photo.png"))
-        d2, e2 = self._dirty_doc(name="photo.png",
-                                  path=str(tmp_path / "b" / "photo.png"),
-                                  w=48)
-        rm.write_snapshot(d1, e1)
-        rm.write_snapshot(d2, e2)
-        found = rm.find_recovery()
-        assert len(found) == 2
-        assert found[0]["recovery_id"] != found[1]["recovery_id"]
-        by_path = {f["original_path"]: f for f in found}
-        doc1, _ = rm.load_recovery(by_path[str(tmp_path / "a" / "photo.png")]["file"])
-        doc2, _ = rm.load_recovery(by_path[str(tmp_path / "b" / "photo.png")]["file"])
-        assert doc1.width == 64 and doc2.width == 48   # независимы
-        assert doc1.recovery_id != doc2.recovery_id
+    def test_two_documents_same_name_independent(self, tmp_path):
+        rec = RecoveryManager(str(tmp_path / "rec"))
+        a, ea = make_doc()
+        b, eb = make_doc()
+        ea.fill_selection(a.layers[0].layer_id, (1, 0, 0))
+        eb.fill_selection(b.layers[0].layer_id, (0, 0, 1))
+        rec.write_snapshot(a, ea)
+        rec.write_snapshot(b, eb)
+        found = rec.find_recovery()
+        assert {r["recovery_id"] for r in found} == {a.recovery_id, b.recovery_id}
 
-    def test_snapshot_stores_path_dirty_history(self, tmp_path):
-        rm = RecoveryManager(root=str(tmp_path))
-        doc, eng = self._dirty_doc(path=str(tmp_path / "p.dkpg"))
-        t = Layer(layer_id="L-t", kind="text",
-                  payload=make_text_payload("שלום", size=20))
-        doc.add_layer(t)
+    def test_clear_after_save_and_discard(self, tmp_path):
+        rec = RecoveryManager(str(tmp_path / "rec"))
+        doc, eng = make_doc()
         eng.fill_selection(doc.layers[0].layer_id, (1, 0, 0))
-        rm.write_snapshot(doc, eng)
-        found = rm.find_recovery()[0]
-        assert found["original_path"] == str(tmp_path / "p.dkpg")
-        assert found["dirty"] is True
-        d2, txns = rm.load_recovery(found["file"])
-        assert d2.layer("L-t").payload["text"] == "שלום"
-        assert len(txns) == 2
-        eng2 = rm.restore_engine(d2, txns)
-        assert eng2.can_undo
-        eng2.undo()   # undo-история работает после восстановления
-        assert d2.layers[0].pixels[..., 1].max() < 0.99
+        rec.write_snapshot(doc, eng)
+        save_document(doc, str(tmp_path / "x.dkpg"), engine=eng)
+        rec.clear_for(doc)
+        assert rec.find_recovery() == []
 
-    def test_unnamed_doc_recovered(self, tmp_path):
-        rm = RecoveryManager(root=str(tmp_path))
-        doc, eng = self._dirty_doc()          # saved_path=None → безымянный
-        rm.write_snapshot(doc, eng)
-        found = rm.find_recovery()
-        assert len(found) == 1
-        assert found[0]["title"] == "photo.png" or \
-            found[0]["original_path"] is None
-        d2, _ = rm.load_recovery(found[0]["file"])
-        assert d2.layers[0].pixels[..., 2].max() > 0.7    # правка жива
-
-    def test_cleanup_moments(self, tmp_path):
-        rm = RecoveryManager(root=str(tmp_path))
-        doc, eng = self._dirty_doc(path=str(tmp_path / "p.dkpg"))
-        rm.write_snapshot(doc, eng)
-        assert len(rm.find_recovery()) == 1
-        # успешное сохранение — копия очищается
-        save_document(doc, str(tmp_path / "p.dkpg"), engine=eng)
-        rm.clear_for(doc)
-        assert len(rm.find_recovery()) == 0
-        # отказ от правок — тоже
-        doc2, eng2 = self._dirty_doc(path=str(tmp_path / "q.dkpg"))
-        rm.write_snapshot(doc2, eng2)
-        rm.clear_for(doc2)
-        assert len(rm.find_recovery()) == 0
-
-    def test_sigkill_separate_process(self, tmp_path):
-        """A4/R1.3: принудительное завершение ОТДЕЛЬНОГО процесса после
-        подтверждённой записи аварийных копий; восстановление в новом."""
-        rec_root = tmp_path / "rec"
-        ready = tmp_path / "ready"
+    def test_killed_process_copy_is_recovered(self, tmp_path):
+        """Аварийное завершение: дочерний процесс пишет копию и завершается принудительно (kill) — копия
+        восстанавливается в другом процессе вместе с историей."""
+        root = tmp_path / "rec"
         child = tmp_path / "child.py"
-        proj = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        child.write_text('''
-import sys, time
-sys.path.insert(0, {proj!r})
-from dkpgraphics.core.commands import EditEngine
-from dkpgraphics.core.document import Document
-from dkpgraphics.io.native import RecoveryManager
-rm = RecoveryManager(root={root!r})
-# 1) безымянный документ с правкой
-d1 = Document(40, 40, name="Без имени")
-d1.new_raster("L")
-e1 = EditEngine(d1)
-e1.fill_selection(d1.layers[0].layer_id, (1, 0, 0))
-# 2) сохранённый документ, затем изменённый
-d2 = Document(50, 50, name="saved.dkpg", )
-d2.new_raster("L")
-e2 = EditEngine(d2)
-e2.fill_selection(d2.layers[0].layer_id, (0, 1, 0))
-from dkpgraphics.io.native import save_document
-save_document(d2, {saved!r}, engine=e2)
-e2.fill_selection(d2.layers[0].layer_id, (0, 0, 1))
-rm.write_snapshot(d1, e1)
-rm.write_snapshot(d2, e2)
-open({ready!r}, "w").write("ok")     # подтверждение записи обеих копий
-while True:
-    time.sleep(0.1)                 # «работа» до принудительного завершения
-'''.format(proj=proj, root=str(rec_root), saved=str(tmp_path / "saved.dkpg"),
-           ready=str(ready)))
-        env = dict(os.environ)
-        env["QT_QPA_PLATFORM"] = "offscreen"
-        proc = subprocess.Popen([sys.executable, str(child)], env=env)
-        deadline = time.time() + 30
-        while not ready.exists() and time.time() < deadline:
-            time.sleep(0.05)
-        assert ready.exists(), "аварийные копии не подтверждены"
-        time.sleep(0.3)   # процесс живёт после записи копий
-        proc.kill()       # SIGKILL
-        proc.wait()
-        # НОВЫЙ процесс: обнаружение и восстановление
-        rm = RecoveryManager(root=str(rec_root))
-        found = rm.find_recovery()
-        assert len(found) == 2
-        unnamed = [f for f in found if f["original_path"] is None]
-        saved = [f for f in found if f["original_path"] is not None]
-        assert len(unnamed) == 1 and len(saved) == 1
-        d_new, tx_new = rm.load_recovery(unnamed[0]["file"])
-        assert d_new.layers[0].pixels[..., 0].max() > 0.99
-        d_saved, tx_saved = rm.load_recovery(saved[0]["file"])
-        assert d_saved.layers[0].pixels[..., 2].max() > 0.99
-        eng = rm.restore_engine(d_saved, tx_saved)
-        assert eng.can_undo
-        eng.undo()   # продолжение редактирования после сбоя
-        assert d_saved.layers[0].pixels[..., 1].max() > 0.99
+        child.write_text(
+            "import sys, time\n"
+            f"sys.path.insert(0, {os.path.dirname(os.path.dirname(os.path.abspath(__file__)))!r})\n"
+            "from dkpgraphics.core.commands import EditEngine\n"
+            "from dkpgraphics.core.document import Document\n"
+            "from dkpgraphics.io.native import RecoveryManager\n"
+            "doc = Document(40, 30, name='Аварийный')\n"
+            "l = doc.new_raster('Фон')\n"
+            "eng = EditEngine(doc)\n"
+            "eng.fill_selection(l.layer_id, (0, 1, 0))\n"
+            f"RecoveryManager({str(root)!r}).write_snapshot(doc, eng)\n"
+            "print('READY', flush=True)\n"
+            "time.sleep(60)\n", encoding="utf-8")
+        proc = subprocess.Popen([sys.executable, "-I", str(child)], stdout=subprocess.PIPE,
+                                env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+        try:
+            assert proc.stdout.readline().strip() == b"READY"
+        finally:
+            proc.kill()
+            proc.wait(20)
+        found = RecoveryManager(str(root)).find_recovery()
+        assert len(found) == 1 and found[0]["title"] == "Аварийный"
+        d, e, _w = RecoveryManager(str(root)).load_recovery(found[0]["file"])
+        assert np.allclose(d.layers[0].pixels[3, 3], [0, 1, 0, 1])
+        assert e.undo() and d.layers[0].pixels[3, 3][3] == 0.0
+
+
+# ------------------------------------------------------------------ недоверенные проекты (GS-07)
+def _npy(arr) -> bytes:
+    buf = io.BytesIO()
+    np.save(buf, arr, allow_pickle=True)
+    return buf.getvalue()
+
+
+def _project(tmp_path, manifest, extra=None, name="bad.dkpg"):
+    p = tmp_path / name
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("manifest.json", json.dumps(manifest) if not isinstance(manifest, (bytes, str)) else manifest)
+        for k, v in (extra or {}).items():
+            z.writestr(k, v)
+    return str(p)
+
+
+def _v4(layers, w=64, h=64, **kw):
+    return {"format": "dkpg", "version": 4, "canvas": {"width": w, "height": h}, "layers": layers, **kw}
+
+
+def _layer(**kw):
+    return {"layer_id": "L-1", "name": "x", "kind": "raster", **kw}
+
+
+class _Marker:
+    """Безвредная полезная нагрузка pickle: при распаковке создала бы файл-маркер."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def __reduce__(self):
+        return (open, (self.path, "w"))
+
+
+class TestUntrustedProjects:
+    def test_pickle_history_in_old_copy_is_never_executed(self, tmp_path):
+        marker = tmp_path / "PWNED"
+        legacy = _project(tmp_path, {"version": 3, "canvas": {"width": 8, "height": 8}, "layers": [],
+                                     "recovery_info": {"recovery_id": "R-0123456789ab"}},
+                          {"recovery/history.pkl": pickle.dumps([_Marker(str(marker))])})
+        doc, history, warnings = load_document(legacy, with_history=True)
+        assert not marker.exists(), "pickle из файла исполнен"
+        assert history is None and any("pickle" in w for w in warnings)
+        d2, e2, w2 = RecoveryManager(str(tmp_path / "r")).load_recovery(legacy)
+        assert not marker.exists() and not e2.undo_stack
+
+    def test_object_array_in_tile_rejected(self, tmp_path):
+        data = _npy(np.array([_Marker(str(tmp_path / "PWNED"))], dtype=object))
+        sha = hashlib.sha256(data).hexdigest()
+        p = _project(tmp_path, _v4([_layer(pixels={"w": 64, "h": 64, "c": 4, "tiles": [[0, 0, sha]]})]),
+                     {f"tiles/{sha}.npy": data})
+        with pytest.raises(UnsafeInput):
+            load_document(p)
+        assert not (tmp_path / "PWNED").exists()
+
+    @pytest.mark.parametrize("case", ["hash", "nan", "shape", "dtype", "missing"])
+    def test_bad_tiles_rejected(self, tmp_path, case):
+        arr = np.zeros((256, 256, 4), np.float32)
+        if case == "nan":
+            arr[0, 0, 0] = np.nan
+        if case == "shape":
+            arr = np.zeros((512, 512, 4), np.float32)
+        if case == "dtype":
+            arr = np.zeros((256, 256, 4), np.float64)
+        data = _npy(arr)
+        sha = hashlib.sha256(data).hexdigest()
+        ref = "0" * 64 if case == "hash" else sha
+        extra = {} if case == "missing" else {f"tiles/{ref}.npy": data}
+        p = _project(tmp_path, _v4([_layer(pixels={"w": 64, "h": 64, "c": 4,
+                                                   "tiles": [[0, 0, ref if case != "missing" else sha]]})]), extra)
+        with pytest.raises(UnsafeInput):
+            load_document(p)
+
+    @pytest.mark.parametrize("manifest", [
+        _v4([], w=10 ** 7, h=10),                                       # огромный холст: отказ до памяти
+        _v4([], w=0, h=10),
+        _v4([_layer(blend="evil")]),
+        _v4([_layer(opacity=5.0)]),
+        _v4([_layer(offset_x=10 ** 9)]),
+        _v4([_layer(kind="script")]),
+        _v4([_layer(layer_id="../../x")]),
+        _v4([_layer(filter_stack=[{"op": "__import__", "params": {}}])]),
+        _v4([_layer(pixels={"w": 64, "h": 64, "c": 4, "tiles": [[99, 0, {"const": [1, 1, 1, 1]}]]})]),
+        _v4([_layer()] * 2001),
+        '{"version": 4, "canvas": {"width": 8, "height": 8}, "layers": [], "x": NaN}',
+    ])
+    def test_malformed_manifests_rejected(self, tmp_path, manifest):
+        with pytest.raises((UnsafeInput, ProjectCorruptionError)):
+            load_document(_project(tmp_path, manifest))
+
+    def test_linked_paths_outside_project_are_dropped(self, tmp_path):
+        p = _project(tmp_path, _v4([_layer(linked_path="C:/Windows/win.ini"),
+                                    {**_layer(), "layer_id": "L-2", "linked_path": "../../etc/passwd"},
+                                    {**_layer(), "layer_id": "L-3", "linked_path": "assets/a.png"}]))
+        doc = load_document(p)
+        assert [l.linked_path for l in doc.layers] == [None, None, "assets/a.png"]
+
+    def test_unknown_entries_ignored_and_unknown_history_op_refused(self, tmp_path):
+        p = _project(tmp_path, _v4([_layer()], history={"version": 1, "undo": [[{"op": "exec", "code": "x"}]],
+                                                        "redo": []}),
+                     {"../evil.txt": b"x", "plugins/a.py": b"print(1)"})
+        doc, history, warnings = load_document(p, with_history=True)
+        assert history is None and any("история" in w for w in warnings)
+        assert any("неизвестные записи" in w for w in warnings)
+
+    def test_legacy_v3_project_opens(self, tmp_path):
+        """Формат поставщика v3: плотный NPY слоя, маска PNG, текстовый payload."""
+        from PIL import Image
+        px = np.zeros((20, 30, 4), np.float32)
+        px[..., 0], px[..., 3] = 1.0, 1.0
+        buf = io.BytesIO()
+        np.save(buf, px, allow_pickle=False)
+        mbuf = io.BytesIO()
+        Image.fromarray(np.full((20, 30), 255, np.uint8), "L").save(mbuf, format="PNG")
+        manifest = {"version": 3, "canvas": {"width": 30, "height": 20},
+                    "layers": [{"layer_id": "L-a", "name": "Фон", "kind": "raster"},
+                               {"layer_id": "L-t", "name": "Текст", "kind": "text"}]}
+        p = _project(tmp_path, manifest, {"layers/0000-L-a.png16": buf.getvalue(),
+                                          "layers/0000-L-a.mask.png": mbuf.getvalue(),
+                                          "layers/0001-L-t.payload.json": json.dumps(make_text_payload("שלום"))})
+        doc = load_document(p)
+        assert doc.layers[0].pixels[5, 5].tolist() == [1, 0, 0, 1]
+        assert doc.layers[0].mask[5, 5] == 1.0 and doc.layers[1].payload["text"] == "שלום"

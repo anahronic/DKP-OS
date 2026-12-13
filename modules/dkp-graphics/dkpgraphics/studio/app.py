@@ -43,8 +43,11 @@ class CanvasView(QtWidgets.QGraphicsView):
         self.studio = studio
         self._scene = QtWidgets.QGraphicsScene()
         self.setScene(self._scene)
-        self._pixmap_item = QtWidgets.QGraphicsPixmapItem()
-        self._scene.addItem(self._pixmap_item)
+        # DKP OS: тайловый холст — рисуются только видимые изменённые тайлы (прежде — весь документ на мазок)
+        from .canvas import TiledCanvasItem
+        self.item = TiledCanvasItem(studio)
+        self._scene.addItem(self.item)
+        self.setViewportUpdateMode(QtWidgets.QGraphicsView.ViewportUpdateMode.MinimalViewportUpdate)
         self.setRenderHints(QtGui.QPainter.RenderHint(
             QtGui.QPainter.RenderHint.Antialiasing))
         self.zoom = 1.0
@@ -54,21 +57,26 @@ class CanvasView(QtWidgets.QGraphicsView):
         self.show_grid = False
 
     def refresh(self) -> None:
-        from ..core.color import f32_to_u8
-        img = self.studio.render_visible()
-        h, w = img.shape[:2]
-        qimg = QtGui.QImage(img, w, h, 4 * w,
-                            QtGui.QImage.Format.Format_RGBA8888)
-        self._pixmap_item.setPixmap(QtGui.QPixmap.fromImage(qimg))
-        if self.show_grid and self.zoom >= 4.0:
-            self._draw_pixel_grid()
-        self._scene.setSceneRect(0, 0, w, h)
+        """Изменённые области перерисовываются сами (Document.region_listeners); здесь — только размер сцены."""
+        doc = self.studio.doc
+        if self.item._doc is not doc:
+            self.item.bind(doc)
+        self._scene.setSceneRect(0, 0, doc.width, doc.height)
+        self.item.update()
 
-    def _draw_pixel_grid(self) -> None:
-        pen = QtGui.QPen(QtGui.QColor(255, 255, 255, 60), 1 / self.zoom)
-        for x in range(0, self.studio.doc.width + 1):
-            line = self._scene.addLine(x, 0, x, self.studio.doc.height, pen)
-            line.setZValue(10)
+    def drawForeground(self, painter, rect) -> None:
+        """Пиксельная сетка — только видимая часть и только при сильном увеличении."""
+        if not self.show_grid or self.zoom < 4.0:
+            return
+        pen = QtGui.QPen(QtGui.QColor(255, 255, 255, 60), 0)
+        painter.setPen(pen)
+        doc = self.studio.doc
+        x0, x1 = max(0, int(rect.left())), min(doc.width, int(rect.right()) + 1)
+        y0, y1 = max(0, int(rect.top())), min(doc.height, int(rect.bottom()) + 1)
+        for x in range(x0, x1 + 1):
+            painter.drawLine(QtCore.QLineF(x, y0, x, y1))
+        for y in range(y0, y1 + 1):
+            painter.drawLine(QtCore.QLineF(x0, y, x1, y))
 
     def wheelEvent(self, e) -> None:
         if e.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier:
@@ -298,8 +306,10 @@ class GraphicsWorkspace(QtWidgets.QWidget):
         self.onion = True
         self._last_dirty = None
         self._build_ui()
-        self.add_layer()
-        # стартовый слой — исходное состояние нового документа, не правка
+        # стартовый слой — исходное состояние нового документа, не правка (не в истории)
+        self.active_layer_id = self.doc.new_raster("Слой 1").layer_id
+        self.canvas.item.bind(self.doc)
+        self.refresh_all()
         self.doc.dirty = False
 
     # ------------------------------------------------------------------ UI
@@ -348,6 +358,7 @@ class GraphicsWorkspace(QtWidgets.QWidget):
     # ------------------------------------------------------ документ/состояние
     def bind_document(self, doc: Document) -> None:
         self.doc = doc
+        self.canvas.item.bind(doc)
         self.engine = EditEngine(doc)
         self.engine.listeners.append(lambda _l: self._history_changed())
         # кисти перезапускаются на новом движке (иначе — мазки в старый
@@ -379,7 +390,11 @@ class GraphicsWorkspace(QtWidgets.QWidget):
 
     # ------------------------------------------------------------ слои
     def add_layer(self) -> None:
-        l = self.doc.new_raster(f"Слой {len(self.doc.layers) + 1}")
+        from ..core.document import Layer, new_layer_pixels
+        import uuid
+        l = Layer(layer_id=f"L-{uuid.uuid4().hex[:10]}", name=f"Слой {len(self.doc.layers) + 1}", kind="raster",
+                  pixels=new_layer_pixels(self.doc.width, self.doc.height))
+        self.engine.add_layer(l)
         self.active_layer_id = l.layer_id
         self.refresh_all()
 
@@ -399,7 +414,7 @@ class GraphicsWorkspace(QtWidgets.QWidget):
 
     def delete_layer(self) -> None:
         if self.active_layer_id:
-            self.doc.remove_layer(self.active_layer_id)
+            self.engine.remove_layer(self.active_layer_id)
             self.active_layer_id = next(
                 (l.layer_id for l in reversed(self.doc.layers)
                  if l.kind == "raster"), None)
@@ -410,25 +425,23 @@ class GraphicsWorkspace(QtWidgets.QWidget):
         name, ok = QtWidgets.QInputDialog.getText(self, "Имя слоя",
                                                   "Имя:", text=l.name)
         if ok:
-            l.name = name
+            self.engine.set_layer_attr(lid, name=name)
             self.refresh_all()
 
     def duplicate_layer(self, lid: str) -> None:
         l = self.doc.layer(lid)
         if l:
-            self.doc.add_layer(l.duplicate(), self.doc.layers.index(l) + 1)
+            self.engine.add_layer(l.duplicate(), self.doc.layers.index(l) + 1)
             self.refresh_all()
 
     def set_blend(self, lid: str, mode: str) -> None:
-        l = self.doc.layer(lid)
-        if l:
-            l.blend = mode
+        if self.doc.layer(lid):
+            self.engine.set_layer_attr(lid, blend=mode)
             self.refresh_all()
 
     def set_opacity(self, lid: str, v: float) -> None:
-        l = self.doc.layer(lid)
-        if l:
-            l.opacity = v
+        if self.doc.layer(lid):
+            self.engine.set_layer_attr(lid, opacity=float(v))
             self.refresh_all()
 
     # ------------------------------------------------------------ инструменты
@@ -490,7 +503,6 @@ class GraphicsWorkspace(QtWidgets.QWidget):
         x, y = pos
         if self.tool in ("brush", "eraser", "smudge"):
             self._brush_engine.move(StrokePoint(x, y, pressure, tilt))
-            self.canvas.refresh()
         elif self.tool in ("rect", "ellipse", "lasso", "move"):
             self._stroke_points.append((x, y))
 
@@ -523,8 +535,8 @@ class GraphicsWorkspace(QtWidgets.QWidget):
             elif self.tool == "move" and self.active_layer_id:
                 layer = self.doc.layer(self.active_layer_id)
                 if layer:
-                    layer.offset_x += int(x1 - x0)
-                    layer.offset_y += int(y1 - y0)
+                    self.engine.set_layer_attr(self.active_layer_id, offset_x=layer.offset_x + int(x1 - x0),
+                                               offset_y=layer.offset_y + int(y1 - y0))
         self._stroke_points = []
         self._emit_modified()
         self.canvas.refresh()
@@ -547,8 +559,8 @@ class GraphicsWorkspace(QtWidgets.QWidget):
                   "noise": {"amount": 0.08},
                   "pixelate": {"size": 8},
                   "vignette": {"strength": 0.4}}.get(op, {})
-        layer.filter_stack.append({"op": op, "params": params,
-                                   "enabled": True})
+        self.engine.set_layer_attr(layer.layer_id, filter_stack=list(layer.filter_stack) + [
+            {"op": op, "params": params, "enabled": True}])
         self.refresh_all()
 
     # ------------------------------------------------------------ вид/рендер
@@ -587,6 +599,13 @@ class GraphicsWorkspace(QtWidgets.QWidget):
             self.refresh_all()
             return True
         return False
+
+    def set_engine(self, engine) -> None:
+        """Движок правок с историей (например, после восстановления аварийной копии)."""
+        self.engine = engine
+        self.engine.listeners.append(lambda _l: self._history_changed())
+        self._brush_engine = BrushEngine(self.engine)
+        self.refresh_history()
 
     def status(self, msg: str) -> None:
         if self.host is not None and hasattr(self.host, "status"):

@@ -172,9 +172,9 @@ MODEL_MANIFEST = {
     },
 }
 
-MODELS_DIR = os.environ.get(
-    "DKPG_MODELS_DIR",
-    os.path.join(os.path.expanduser("~"), ".dkpgraphics", "models"))
+# Каталог локальных моделей задаёт хост (каталог данных модуля в DKP OS) или переменная DKPG_MODELS_DIR;
+# своего каталога в домашней папке модуль не создаёт (DKP OS, S-30 C2). Без каталога модели недоступны.
+MODELS_DIR = os.environ.get("DKPG_MODELS_DIR") or None
 
 
 class OnnxProvider:
@@ -184,12 +184,16 @@ class OnnxProvider:
         self.models_dir = models_dir or MODELS_DIR
         self._sessions = {}
 
+    def _dir(self) -> str:
+        if not self.models_dir:
+            raise AIStatus("каталог локальных моделей не задан (модели не установлены)")
+        return self.models_dir
+
     def manifest_status(self) -> dict:
         out = {}
         for name, m in MODEL_MANIFEST.items():
-            installed = all(
-                os.path.exists(os.path.join(self.models_dir, f))
-                for f in m["files"]) and bool(m["files"])
+            installed = bool(self.models_dir) and bool(m["files"]) and all(
+                os.path.exists(os.path.join(self.models_dir, f)) for f in m["files"])
             entry = dict(m)
             entry["status"] = "installed" if installed else "not_installed"
             entry["dir"] = self.models_dir
@@ -202,7 +206,7 @@ class OnnxProvider:
             raise AIStatus(
                 f"модель {model_name} не входит в локальный манифест "
                 "(см. FEATURE_REGISTRY.md AIM)")
-        path = os.path.join(self.models_dir, m["files"][0])
+        path = os.path.join(self._dir(), m["files"][0])
         if not os.path.exists(path):
             raise AIStatus(
                 f"веса {model_name} не установлены: {m['install']}")
@@ -217,7 +221,7 @@ class OnnxProvider:
 
     def verify_hash(self, model_name: str) -> Optional[str]:
         m = MODEL_MANIFEST.get(model_name)
-        if m is None or not m["files"]:
+        if m is None or not m["files"] or not self.models_dir:
             return None
         path = os.path.join(self.models_dir, m["files"][0])
         if not os.path.exists(path):

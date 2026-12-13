@@ -85,13 +85,23 @@ class TestNative:
         d = load_document(str(tmp_path / "t-v1.dkpg"))
         assert d.animation.get("frame_count") == 1   # миграция добавила
 
-    def test_autosave_recovery(self):
+    def test_autosave_recovery(self, tmp_path):
+        """DKP OS: прежний тест был пустым (``or True``). Копия пишется в заданный каталог (не ~/.dkpgraphics),
+        только при изменениях и не чаще интервала; найденная копия открывается с прежними слоями."""
+        from dkpgraphics.io.native import RecoveryManager
         doc = make_project()
-        am = AutosaveManager()
-        rec = am.autosave(doc)
-        assert os.path.exists(rec)
-        found = AutosaveManager.list_recoverable("/tmp")
-        assert any("t" in f or True for f in found) or found is not None
+        am = AutosaveManager(interval_s=3600, recovery=RecoveryManager(str(tmp_path / "rec")))
+        doc.dirty = False
+        assert am.maybe_autosave(doc) is None                     # без изменений копия не пишется
+        doc.dirty = True
+        am.last_save -= 7200
+        rec = am.maybe_autosave(doc)
+        assert rec and os.path.dirname(rec) == str(tmp_path / "rec")
+        assert am.maybe_autosave(doc) is None                     # интервал не истёк
+        found = am.find_recovery()
+        assert [f["recovery_id"] for f in found] == [doc.recovery_id]
+        d2, _eng, _w = am.recovery.load_recovery(found[0]["file"])
+        assert [l.name for l in d2.layers] == [l.name for l in doc.layers]
 
     def test_embedded_composite(self, tmp_path):
         import zipfile
