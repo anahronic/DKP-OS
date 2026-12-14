@@ -793,11 +793,19 @@ class HubScreen(QWidget):
         if not skill:
             self._status.setText(_t("hub.select_skill_first"))
             return
-        answer = QMessageBox.question(
-            self, _t("hub.import_from_hub"),
-            _t("hub.import_confirm", name=skill.get("name", ""),
-               version=skill.get("version", 1)))
-        if answer != QMessageBox.StandardButton.Yes:
+        # DKP OS (CE-F21): the source confirmation is a separate explicit checkbox — the plain "Yes" only agrees
+        # to import; reviewer_verified=True only when the user ticked that the source was checked
+        from PySide6.QtWidgets import QCheckBox
+        box = QMessageBox(QMessageBox.Icon.Question, _t("hub.import_from_hub"),
+                          _t("hub.import_confirm", name=skill.get("name", ""), version=skill.get("version", 1)),
+                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        source_ok = QCheckBox(_t("hub.import_source_verified"))
+        box.setCheckBox(source_ok)
+        if box.exec() != QMessageBox.StandardButton.Yes:
+            return
+        if not source_ok.isChecked():
+            self._status.setText(_t("hub.import_source_not_confirmed"))
             return
         try:
             imported = self._svc.skills.import_from_hub(

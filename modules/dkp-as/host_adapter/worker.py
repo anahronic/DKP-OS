@@ -101,12 +101,12 @@ class ASHandler:
         # ai.generate. DEV-007 §8: "Permissions in command spec only the allowed
         # dictionary" — no ai.generate on non-AI commands.
         return [
-            {"id": "as.status", "title": "AS status", "permissions": ["read"], "shared": True},
-            {"id": "as.transport.play", "title": "Play", "permissions": ["write"], "shared": False},
-            {"id": "as.transport.stop", "title": "Stop", "permissions": ["write"], "shared": False},
-            {"id": "as.render", "title": "Render to file", "permissions": ["write"], "shared": False,
+            {"id": "as.status", "title": "Audio Studio: состояние", "permissions": ["read"], "shared": True},
+            {"id": "as.transport.play", "title": "Audio Studio: воспроизвести", "permissions": ["write"], "shared": False},
+            {"id": "as.transport.stop", "title": "Audio Studio: остановить", "permissions": ["write"], "shared": False},
+            {"id": "as.render", "title": "Audio Studio: экспорт в файл", "permissions": ["write"], "shared": False,
              "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
-            {"id": "as.project.open", "title": "Open project", "permissions": ["read"], "shared": False,
+            {"id": "as.project.open", "title": "Audio Studio: открыть проект", "permissions": ["read"], "shared": False,
              "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
             # DKP OS (D8): command permissions come only from the host dictionary (read/write/net) — the
             # supplier's "ai.generate" here made the real ProcessModuleHost refuse the whole module. AI preview/

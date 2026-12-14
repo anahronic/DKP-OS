@@ -881,7 +881,35 @@ See KL-047: a parsed image is limited to 16,384 × 16,384 pixels; PSD effects an
 bidirectional text in text layers is simplified; PDF is plain (not PDF/X); tablet and hardware printing were not
 tested.
 
-## 22. For developers
+## 22. Audio (DKP Audio Studio)
+
+Audio Studio is an audio workstation: `.dkpas` projects (a folder with `manifest.json` and audio files), tracks,
+mixer, export, recording. Enable it in "Tools → DKP OS Subsystems" ("DKP Audio Studio" → "Enable…"). In DKP OS it
+runs in a separate isolated process — no network, no access to your files outside its data folder and no access
+to the sound card. Commands (command palette, `as.…`): status, open project, export, play and stop (through the
+marked test driver).
+
+### Standalone window
+The standalone Audio Studio window works with the sound card (`python -m dkpas.gui` from `modules/dkp-as`; build
+the native engine with `python modules/dkp-as/tools/build_native.py`):
+* "File → Open…" — choose a `.dkpas` project folder; the project is checked before it opens (file paths inside
+  the folder, checksums). Missing or changed files block playback, export and save with an explanation.
+* "File → Save" saves in place and deletes nothing; "Save As…" writes a complete new folder. If the folder exists
+  you are asked; the previous project is kept next to it as `<name>.replaced-<time>.dkpas`.
+* "Audio → Audio Settings…" — mode (playback, record with monitoring, record only) and device; the system output
+  by default. Test drivers are marked [TEST] and only used when chosen explicitly.
+* Mixer: volume, pan, mute and solo change smoothly without a dropout; "Edit → Undo/Redo".
+* "File → Export WAV…" — WAV, AIFF, FLAC at the project rate; another rate, MP3 and loudness normalisation are
+  refused with a message. The previous file is kept on error and cancel.
+* Recording: arm one track and press record; the take is stored in the project's `assets/rec/`. The project must
+  be saved first.
+
+### Limitations
+See KL-048: routing (sends, groups, sidechain), master inserts and automation are not rendered yet — such
+projects are refused rather than rendered wrong; VST3/CLAP plugins, Live mode, mastering and restoration are not
+connected in the product window; long recordings were not tested.
+
+## 23. For developers
 
 **Development workspace.** **Code → Open project folder…** (Ctrl+K) opens everything needed for a
 project at once: a terminal in the project folder (bottom), the Git panel (left, next to the file

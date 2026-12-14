@@ -173,6 +173,8 @@ RU = {
     "hub.skills_catalog": "Каталог навыков Hub",
     "hub.skill_versions": "История версий",
     "hub.import_from_hub": "Импортировать из Hub",
+    "hub.import_source_verified": "Я проверил источник: это принятый вклад, автор согласился на экспорт навыка",
+    "hub.import_source_not_confirmed": "Источник не подтверждён — навык не импортирован",
     "hub.import_confirm": "Импортировать навык «{name}» v{version}?\n"
                           "Источник: принятый вклад с согласием skill_export.",
     "hub.check_updates": "Проверить обновления",
@@ -379,6 +381,8 @@ EN = {
     "hub.skills_catalog": "Hub skill catalog",
     "hub.skill_versions": "Version history",
     "hub.import_from_hub": "Import from Hub",
+    "hub.import_source_verified": "I checked the source: an accepted contribution whose author agreed to the skill export",
+    "hub.import_source_not_confirmed": "The source was not confirmed — the skill was not imported",
     "hub.import_confirm": "Import skill \"{name}\" v{version}?\n"
                           "Source: accepted contribution with skill_export consent.",
     "hub.check_updates": "Check for updates",
@@ -582,6 +586,8 @@ HE = {
     "hub.skills_catalog": "קטלוג המיומנויות של ה-Hub",
     "hub.skill_versions": "היסטוריית גרסאות",
     "hub.import_from_hub": "ייבוא מה-Hub",
+    "hub.import_source_verified": "בדקתי את המקור: תרומה שהתקבלה, והמחבר הסכים לייצוא המיומנות",
+    "hub.import_source_not_confirmed": "המקור לא אושר — המיומנות לא יובאה",
     "hub.import_confirm": "לייבא מיומנות „{name}” גרסה {version}?\n"
                           "מקור: תרומה מאושרת עם הסכמת skill_export.",
     "hub.check_updates": "בדיקת עדכונים",

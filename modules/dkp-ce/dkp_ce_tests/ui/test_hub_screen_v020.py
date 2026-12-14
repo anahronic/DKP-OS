@@ -409,3 +409,26 @@ class TestHubScreenLive:
         # разрешение: пропустить
         screen._resolve_conflict("skip")
         assert "разрешён" in screen._status.text()
+
+
+def test_ce_f21_source_confirmation_is_a_separate_checkbox(hub_screen, monkeypatch):
+    """CE-F21 (DKP OS, S-30 E2): "Yes" alone does not confirm the source; only the explicit checkbox does."""
+    from PySide6.QtWidgets import QMessageBox
+    screen, svc = hub_screen
+    screen._selected_hub_skill = {"skill_id": "s" * 16, "name": "X", "version": 1}
+    calls = []
+    monkeypatch.setattr(svc.skills, "import_from_hub",
+                        lambda sid, reviewer_verified=False: calls.append(reviewer_verified)
+                        or type("S", (), {"name": "X", "version": 1})())
+    def answer(tick):
+        def exec_(box):
+            assert box.checkBox() is not None                   # the separate confirmation exists
+            box.checkBox().setChecked(tick)
+            return QMessageBox.StandardButton.Yes
+        return exec_
+    monkeypatch.setattr(QMessageBox, "exec", answer(False))
+    screen._import_skill_from_hub()
+    assert calls == []                                         # Yes without the checkbox: nothing imported
+    monkeypatch.setattr(QMessageBox, "exec", answer(True))
+    screen._import_skill_from_hub()
+    assert calls == [True]

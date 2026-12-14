@@ -781,8 +781,8 @@
 | `DKP-DEV-011.01` | Stage A: Supplier archives, provenance, backup | IMPLEMENTED |
 | `DKP-DEV-011.02` | Stage B: Targeted check of Phase 2/2R (IDE, external models, Git trust, BUG-015, Court key, backups) | IMPLEMENTED |
 | `DKP-DEV-011.03` | Stage C: Graphics Studio GS-01..10, Gate 2R checkpoint | IMPLEMENTED |
-| `DKP-DEV-011.04` | Stage D: Audio Studio AS8R-01..09 (P0), D10..D13 | IN_PROGRESS |
-| `DKP-DEV-011.05` | Stage E: Targeted stabilization of ACE, CE, Court and earlier modules | APPROVED |
-| `DKP-DEV-011.06` | Stage F: Unified product shell | APPROVED |
+| `DKP-DEV-011.04` | Stage D: Audio Studio AS8R-01..09 (P0), D10..D13 | IMPLEMENTED |
+| `DKP-DEV-011.05` | Stage E: Targeted stabilization of ACE, CE, Court and earlier modules | IMPLEMENTED |
+| `DKP-DEV-011.06` | Stage F: Unified product shell | IN_PROGRESS |
 | `DKP-DEV-011.07` | Stage G: Final verification and self red-team | APPROVED |
 | `DKP-DEV-011.08` | Stage H: Release candidate 1.6.0-rc.1, PR, final TXT report | APPROVED |

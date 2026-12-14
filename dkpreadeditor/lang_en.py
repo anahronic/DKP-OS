@@ -1747,3 +1747,11 @@ STRINGS.update({k: v for k, v in {
 TEMPLATES.update({k: v for k, v in {
     'Слой {0}': 'Layer {0}',
 }.items() if k not in TEMPLATES})
+# ---------------------------------------------------------------- DKP Audio Studio (S-30 D8)
+STRINGS.update({k: v for k, v in {
+    'Audio Studio: состояние': 'Audio Studio: status',
+    'Audio Studio: воспроизвести': 'Audio Studio: play',
+    'Audio Studio: остановить': 'Audio Studio: stop',
+    'Audio Studio: экспорт в файл': 'Audio Studio: export to file',
+    'Audio Studio: открыть проект': 'Audio Studio: open project',
+}.items() if k not in STRINGS})

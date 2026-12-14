@@ -38,6 +38,7 @@ def audio(main_window):
     yield w, w.modules._handles[MID][1]
     if MID in w.modules._handles:
         w.modules.deactivate(MID)
+    w.modules.disable(MID)          # общий профиль тестов: следующие окна не должны запускать процесс модуля
 
 
 def _project(dest):
