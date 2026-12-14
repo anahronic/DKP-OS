@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Stage E tests: plugin worker crash recovery (PLG-02), live grid (LIVE-01),
 .dkpas v1->v2 migration, restoration worker cancellation."""
 import os

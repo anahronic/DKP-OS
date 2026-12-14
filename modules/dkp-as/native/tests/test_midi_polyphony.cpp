@@ -2,6 +2,7 @@
 // hundreds of callbacks; NoteOff triggers release (not hard cutoff).
 #include "dkpas/engine.h"
 #include "check.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <vector>

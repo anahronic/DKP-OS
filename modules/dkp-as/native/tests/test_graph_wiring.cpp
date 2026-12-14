@@ -3,6 +3,7 @@
 // Orphan bus: osc->"orphan" (no path to master) => master silent (not routed to master).
 #include "dkpas/engine.h"
 #include "check.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <vector>

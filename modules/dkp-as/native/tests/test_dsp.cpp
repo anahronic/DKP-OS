@@ -2,10 +2,12 @@
 // tests/test_dsp.cpp — oscillator frequency, gain/pan, delay impulse
 #include "dkpas/dsp.h"
 #include "dkpas/graph.h"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <numbers>
 using namespace dkpas;
 
 static double peak_freq(const Sample* x, uint32_t n, double sr) {
@@ -14,7 +16,7 @@ static double peak_freq(const Sample* x, uint32_t n, double sr) {
     for (int k = 1; k < (int)(n/2); ++k) {
         double re = 0, im = 0;
         for (uint32_t i = 0; i < n; ++i) {
-            double a = 2.0 * M_PI * k * i / n;
+            double a = 2.0 * std::numbers::pi * k * i / n;
             re += x[i] * std::cos(a);
             im += x[i] * std::sin(a);
         }
@@ -39,7 +41,7 @@ int main() {
     Gain gn; gn.gain_linear = std::pow(10.0f, -6.0206f/20.0f); gn.pan = 0.0f;
     gn.process(g);
     // 0.5 (input) * 0.5 (gain -6dB) * cos(pi/4) (pan center) = 0.1768
-    float expected = 0.5f * 0.5f * (float)std::cos(M_PI/4);
+    float expected = 0.5f * 0.5f * (float)std::cos(std::numbers::pi/4);
     CHECK(std::fabs(g.channel(0)[0] - expected) < 1e-3);
     printf("gain -6dB pan center OK\n");
 

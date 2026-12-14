@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # tools/verify.ps1 — Windows verify for DKP-AS v0.6.0 (Gate 6G).
 # Builds (if needed), runs ctest + pytest, validates the acceptance catalog
 # evidence, and exits NONZERO if any P0 software gate is incomplete.

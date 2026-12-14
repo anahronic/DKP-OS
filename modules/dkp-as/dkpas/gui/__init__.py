@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """DKP-AS desktop GUI (PySide6/Qt6) — control plane over the engine.
 
 The GUI never mutates the engine graph directly; all edits go through the

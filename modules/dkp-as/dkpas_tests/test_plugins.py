@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Plugin tests — scanner, isolation policy, test plugins (AT-17, AT-18)."""
 import os
 import json

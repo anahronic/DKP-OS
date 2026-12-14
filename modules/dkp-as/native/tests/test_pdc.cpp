@@ -3,6 +3,7 @@
 // Uses dkpas_graph_add_latency_node (reported algo_latency), NOT creative delay.
 #include "dkpas/engine.h"
 #include "check.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>

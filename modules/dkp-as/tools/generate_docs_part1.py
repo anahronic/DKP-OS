@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Generate all required DKP-AS documentation files in docs/ and root.
 
 Produces: README.md, CHANGELOG.md, PROJECT_STATE.json, CMakeLists.txt (stub),

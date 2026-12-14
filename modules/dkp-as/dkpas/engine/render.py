@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Offline render engine v0.2.0 — corrected graph compiler, transport, PDC, telemetry.
 
 v0.2.0 fixes (FIX-01..09 from DKP-AS-DEV-002):

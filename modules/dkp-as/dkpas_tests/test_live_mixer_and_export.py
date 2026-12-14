@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # tests/test_live_mixer_and_export.py — Gate 6C / AS6-05.
 #
 # Verifies the user workflow: (1) live mixer gain change during device-driven

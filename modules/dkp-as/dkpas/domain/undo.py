@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Undo/redo command stack (FIX-11).
 
 A real transactional command layer over the Session. Each command mutates the

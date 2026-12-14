@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 from .primitives import (
     A4_HZ, A4_MIDI, midi_to_freq, freq_to_midi,
     osc_sine, osc_bl_saw, osc_bl_square, osc_bl_triangle, osc_pulse, osc_noise,

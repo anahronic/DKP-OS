@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # tests/test_matrix_mutation.py — AS4-16 / AS5-08.
 #
 # Mutation tests: a canonical acceptance matrix must REJECT false PASS. Each

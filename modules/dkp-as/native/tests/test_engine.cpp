@@ -8,6 +8,7 @@
 #include <cstring>
 #include <vector>
 #include <algorithm>
+#include <numbers>
 int main(){
     dkpas_engine_t* e=dkpas_engine_create(48000,2,128);
     CHECK(e);
@@ -31,7 +32,7 @@ int main(){
         // oracle: sin(2*pi*440*i/48000) * 1.0 (unity; no pan law on internal node)
         double max_err=0;
         for(uint32_t i=0;i<total;++i){
-            double oracle=std::sin(2.0*M_PI*440.0*i/48000.0);
+            double oracle=std::sin(2.0*std::numbers::pi*440.0*i/48000.0);
             double err=std::fabs(out[i*2]-oracle);
             if(err>max_err) max_err=err;
         }

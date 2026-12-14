@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # tests/test_as7_integration.py — Gate 7B/7C/7F integration (DEV-007 §2/§3/§6).
 #
 # These tests distinguish the NEW behavior from the OLD:
@@ -21,7 +23,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from dkpas.application import (StudioController, DeviceConfig, make_render_plan,
                                clip_frame_span, EmptyProjectError, DEV_DUPLEX)
-from dkpas.application.studio_controller import _sha256_file
+from dkpas.application.studio_controller import _sha256_file, ControllerError
 from dkpas.domain.model import (Session, Track, Clip, Take, Asset, RenderSpec,
                                 TRACK_AUDIO, TRACK_MASTER, TRACK_INSTRUMENT,
                                 TempoMap, TempoEvent, TimeSignature)
@@ -300,10 +302,15 @@ class TestCapture:
         ctrl = StudioController(sess, project_root=bundle)
         dev = DeviceConfig(backend="fakeA", device_id="fakeA", mode=DEV_DUPLEX,
                            is_test_device=True, label="fakeA")
-        # an unwritable destination path (a path whose parent cannot be created)
-        bad = "/proc/cannot-write-here/cap.wav"
-        with pytest.raises(Exception):
+        # an unwritable destination path (a path whose parent cannot be created):
+        # the parent is a regular file, which fails on every OS. The former
+        # "/proc/..." path is creatable on Windows (it resolved to C:\proc).
+        blocker = tmp_path / "not-a-dir"
+        blocker.write_bytes(b"x")
+        bad = str(blocker / "cannot-write-here" / "cap.wav")
+        with pytest.raises(ControllerError) as ei:
             ctrl.start_recording(bad, dev)
+        assert ei.value.code == "io"
         # no asset/take/clip committed
         assert len(sess.assets) == 1
         assert len(sess.takes) == 1

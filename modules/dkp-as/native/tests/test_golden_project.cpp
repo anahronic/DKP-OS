@@ -10,11 +10,13 @@
 // region after 10s differs from the pre-clip region, frame count is exact, and
 // PDC alignment holds (a latency node on one branch is compensated at master).
 #include "dkpas/engine.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include <numbers>
 #define REQUIRE(x) do { if (!(x)) { std::fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x); return 2; } } while(0)
 
 int main() {
@@ -35,7 +37,7 @@ int main() {
         float* clip_data = (float*)std::malloc(sizeof(float) * 2 * clip_frames);
         REQUIRE(clip_data);
         for (uint32_t i = 0; i < clip_frames; ++i) {
-            float v = 0.5f * (float)std::sin(2.0 * M_PI * 880.0 * i / sr);  // 880 Hz
+            float v = 0.5f * (float)std::sin(2.0 * std::numbers::pi * 880.0 * i / sr);  // 880 Hz
             clip_data[i * 2] = v; clip_data[i * 2 + 1] = v;
         }
         REQUIRE(dkpas_graph_add_audio_clip(g, "clip", clip_data, 2, clip_frames, 480000, clip_frames, "clip_bus") == DKPAS_OK);

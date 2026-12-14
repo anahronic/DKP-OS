@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """DKP Audio Studio — native offline DAW engine.
 
 AGPL-3.0-or-later. See LICENSE and NOTICE.
@@ -16,7 +18,7 @@ would compile against.
 
 from __future__ import annotations
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 __schema_version__ = 2
 __api_version__ = "1.0.0-draft"
 __license__ = "AGPL-3.0-or-later"

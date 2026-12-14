@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Mixer/routing tests — cycle rejection, pan law, solo/mute (AT-15)."""
 import math
 import pytest

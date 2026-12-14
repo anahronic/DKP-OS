@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Domain layer — pure project model, no Qt/JUCE/Python-audio deps.
 
 All entities are dataclasses with explicit schema_version and a

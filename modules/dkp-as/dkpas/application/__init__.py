@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Application service layer (DEV-007 §2).
 
 The single orchestration point above the domain (Session/UndoStack) and the

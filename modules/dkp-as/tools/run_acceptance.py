@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """v0.3.0 acceptance matrix runner — honest, runs actual commands, no proxy PASS.
 Captures: native ctest (9 tests), rt_instrumented_test, VST3 host (PLG-REAL-01),
 GUI native session (AS3-13), 60s AT-08, full Python pytest, 32 AT IDs + AS3 IDs.

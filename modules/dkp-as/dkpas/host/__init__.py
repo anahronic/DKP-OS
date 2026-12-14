@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 from .services import (
     HOST_API_VERSION, ContractError, IncompatibleService, MissingService,
     PermissionDenied, GrantRevoked, Grant, HostContract,

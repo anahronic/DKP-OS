@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # tools/validate_evidence.py — Gate 6G / AS6-11.
 #
 # Validates acceptance evidence against the canonical catalog (NOT text asserts).

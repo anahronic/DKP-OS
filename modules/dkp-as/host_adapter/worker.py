@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# host_adapter/worker.py v0.6.0 — DKP-AS out-of-process DKP-OS module.
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# host_adapter/worker.py v0.7.0 — DKP-AS out-of-process DKP-OS module.
 #
 # Implements the REAL dkp-module-rpc/1 contract from
 # dkpreadeditor/core/module_boot.py @ phase-2-code-studio 206f7a4:

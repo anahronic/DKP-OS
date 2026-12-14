@@ -1,12 +1,14 @@
 // dsp/filter.cpp — TPT zero-delay SVF
 #include "dkpas/dsp.h"
+#include <algorithm>
 #include <cmath>
+#include <numbers>
 namespace dkpas {
 void Filter::set(double f, double q, FilterMode m, double sr) {
     cutoff = f; resonance = q; mode = m; sample_rate = sr; s1 = s2 = 0.0;
 }
 void Filter::process(Buffer& buf) {
-    double wd = 2.0 * M_PI * cutoff;
+    double wd = 2.0 * std::numbers::pi * cutoff;
     double t = 1.0 / sample_rate;
     double wa = (2.0 / t) * std::tan(wd * t / 2.0);
     double g = wa * t / 2.0;

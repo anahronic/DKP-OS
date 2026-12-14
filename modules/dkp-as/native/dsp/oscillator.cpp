@@ -1,9 +1,10 @@
 // dsp/oscillator.cpp
 #include "dkpas/dsp.h"
 #include <cmath>
+#include <numbers>
 namespace dkpas {
 void Oscillator::render(Sample* out, std::uint32_t n) {
-    const double two_pi = 2.0 * M_PI;
+    const double two_pi = 2.0 * std::numbers::pi;
     const double inc = two_pi * freq / sample_rate;
     for (std::uint32_t i = 0; i < n; ++i) {
         switch (type) {

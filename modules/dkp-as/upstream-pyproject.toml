@@ -1,10 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 [build-system]
 requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "dkp-audio-studio"
-version = "0.6.0"
+version = "0.7.0"
 description = "DKP Audio Studio — professional DAW with native offline render engine"
 readme = "README.md"
 license = { text = "AGPL-3.0-or-later" }

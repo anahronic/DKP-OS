@@ -1,7 +1,7 @@
 {
   "id": "dkp-as",
   "name": "DKP Audio Studio",
-  "version": "0.6.0+dkp1",
+  "version": "0.7.0+dkp1",
   "license": "AGPL-3.0-or-later",
   "description": "DKP-AS audio studio as an out-of-process DKP-OS module. Control plane only (JSON Lines dkp-module-rpc/1); RT audio stays on native local shared memory, never in the RPC stream. Standalone GUI fully usable without the host.",
   "requires": {

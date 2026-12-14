@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Build a complete demo .dkpas project (E2E-A songwriter / AT-32).
 
 Creates a real project with: an audio loop clip, a MIDI lead instrument,

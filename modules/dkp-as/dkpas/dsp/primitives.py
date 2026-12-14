@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """DSP primitives: oscillators, envelopes, filters, LFO.
 
 Pure NumPy. Designed to be called block-at-a-time by the offline engine

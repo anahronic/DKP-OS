@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Recording — null/synthetic input capture, bounded ring, disk writer worker.
 
 The recording path mirrors a native RT recorder's design: the (would-be)

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Plugin subsystem (AS-PLG) — scanner, registry, isolation policy, test plugin.
 
 In this Python offline sandbox we cannot dlopen native VST3/CLAP/LV2

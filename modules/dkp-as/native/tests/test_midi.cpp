@@ -1,6 +1,7 @@
 // tests/test_midi.cpp — MIDI schedule + instrument produces audible output
 #include "dkpas/engine.h"
 #include "check.h"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdio>

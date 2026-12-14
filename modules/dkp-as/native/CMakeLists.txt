@@ -3,7 +3,7 @@
 # + an RT-instrumented build (operator new/delete + malloc --wrap) for AS-QA-003-03.
 # cmake + Unix Makefiles (or Ninja). gcc 14.2 / clang / MSVC.
 cmake_minimum_required(VERSION 3.18)
-project(dkpas_native VERSION 0.6.0 LANGUAGES CXX)
+project(dkpas_native VERSION 0.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -50,7 +50,8 @@ set(ENGINE_SOURCES
 # in device_backend.cpp gates the miniaudio code so the file compiles either way.
 # Kept OUT of ENGINE_SOURCES so the RT-instrumented tests (which compile
 # ENGINE_SOURCES directly with --wrap=malloc) don't pull in miniaudio's malloc.
-set(DKPAS_TP "${CMAKE_SOURCE_DIR}/../third_party")
+set(DKPAS_THIRD_PARTY_DIR "${CMAKE_SOURCE_DIR}/../third_party" CACHE PATH "Pinned third-party sources (miniaudio.h; tools/build_native.py fetches and verifies them)")
+set(DKPAS_TP "${DKPAS_THIRD_PARTY_DIR}")
 set(DKPAS_DEVICE_SOURCES devices/device_backend.cpp)
 if(EXISTS "${DKPAS_TP}/miniaudio.h")
     set(DKPAS_HAVE_MINIAUDIO TRUE)
@@ -87,7 +88,7 @@ if(DKPAS_BUILD_SHARED)
     target_link_libraries(dkpas_engine PUBLIC Threads::Threads)
     dkpas_device_links(dkpas_engine)
     set_target_properties(dkpas_engine PROPERTIES
-        VERSION 0.6.0 SOVERSION 0
+        VERSION 0.7.0 SOVERSION 0
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON
     )

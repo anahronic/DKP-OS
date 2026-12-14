@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Regression tests for DKP-AS-DEV-002 FIX-01..12.
 
 Each test targets a specific defect. They exercise the corrected engine
@@ -625,7 +627,7 @@ class TestFix12License:
         # DKP OS: the module is built and tested by the repository CI (Windows and Linux)
         ci = os.path.join(os.path.dirname(__file__), "..", "..", "..", ".github", "workflows", "tests.yml")
         assert os.path.isfile(ci)
-        with open(ci) as f:
+        with open(ci, encoding="utf-8") as f:
             text = f.read()
         # FIX-12: must include a Windows runner (not just ubuntu)
         assert "windows" in text.lower() or "windows-latest" in text, "no Windows CI"

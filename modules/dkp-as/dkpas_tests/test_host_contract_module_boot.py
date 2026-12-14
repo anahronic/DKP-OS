@@ -1,26 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # tests/test_host_contract_module_boot.py — Gate 6F / AS6-10.
 #
-# Validates the DKP-AS module handler against the UNMODIFIED module_boot.py
-# loader copied read-only from DKP-OS phase-2-code-studio @ 206f7a4 (see
-# tests/fixtures/module_boot.PROVENANCE.txt). This is the real dkp-module-rpc/1
-# loader — NOT a pseudo-protocol. The test spawns module_boot.py with the AS
-# worker (entry=worker:entry) and exercises: hello handshake, transport
-# play->status reflection, real render file creation, AI denial, shutdown.
+# Validates the DKP-AS module handler against the DKP-OS dkp-module-rpc/1
+# loader. Inside the DKP-OS repository the test uses the live loader
+# dkpreadeditor/core/module_boot.py (DKP-DEV-011: no stale copy that could
+# drift); the bundled fixture copy is only a fallback for a standalone checkout.
+# The test spawns module_boot.py with the AS worker (entry=worker:entry) and
+# exercises: hello handshake, transport play->status reflection, real render
+# file creation, AI denial, shutdown.
 #
-# The actual DKP-OS SandboxManager run (isolated sandbox backend) is BLOCKED in
-# this env; this test runs the loader's protocol loop directly, which is the
-# same code path SandboxManager drives.
+# The SandboxManager-driven run is covered by the DKP-OS integration tests
+# (tests/test_audio_studio.py); this test runs the loader's protocol loop
+# directly, which is the same code path SandboxManager drives.
 import json
 import os
+import queue
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-MODULE_BOOT = HERE / "fixtures" / "module_boot.py"
+_REPO_BOOT = ROOT.parent.parent / "dkpreadeditor" / "core" / "module_boot.py"
+MODULE_BOOT = _REPO_BOOT if _REPO_BOOT.is_file() else HERE / "fixtures" / "module_boot.py"
 HOST_ADAPTER = ROOT / "host_adapter"
 
 
@@ -28,13 +34,28 @@ def _spawn_module_boot(tmp_path):
     env = dict(os.environ)
     env["DKP_MODULE_ID"] = "dkp-as"
     env["DKP_MODULE_STATE"] = str(tmp_path)
-    env["LD_LIBRARY_PATH"] = str(ROOT / "native" / "build") + ":" + env.get("LD_LIBRARY_PATH", "")
-    env["PYTHONPATH"] = str(ROOT / "src") + ":" + env.get("PYTHONPATH", "")
-    return subprocess.Popen(
+    env["LD_LIBRARY_PATH"] = os.pathsep.join(
+        [str(ROOT / "native" / "build"), env.get("LD_LIBRARY_PATH", "")])
+    env["PYTHONPATH"] = os.pathsep.join([str(ROOT), env.get("PYTHONPATH", "")])
+    env["PYTHONIOENCODING"] = "utf-8"
+    err = open(tmp_path / "module_boot.stderr.txt", "w", encoding="utf-8")
+    proc = subprocess.Popen(
         [sys.executable, str(MODULE_BOOT), str(HOST_ADAPTER), "worker:entry"],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, env=env,
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err,
+        text=True, encoding="utf-8", env=env,
     )
+    err.close()
+    # A reader thread instead of select(): select() on pipes is POSIX-only
+    # (WinError 10038 on Windows).
+    proc._lines = queue.Queue()
+
+    def pump():
+        for line in proc.stdout:
+            proc._lines.put(line)
+        proc._lines.put("")
+
+    threading.Thread(target=pump, daemon=True).start()
+    return proc
 
 
 def _send(proc, obj):
@@ -42,10 +63,10 @@ def _send(proc, obj):
 
 
 def _recv(proc, timeout=10):
-    import select
-    r, _, _ = select.select([proc.stdout], [], [], timeout)
-    assert r, "no response from module_boot (timeout)"
-    line = proc.stdout.readline()
+    try:
+        line = proc._lines.get(timeout=timeout)
+    except queue.Empty:
+        raise AssertionError("no response from module_boot (timeout)") from None
     assert line, "module_boot closed stdout"
     return json.loads(line)
 
@@ -84,7 +105,7 @@ def _make_minimal_project(tmp_path):
     as.render has content to render from. AS7-16 (7H): render is of a LOADED
     project, not a 440 Hz demo."""
     import sys as _sys
-    _sys.path.insert(0, str(ROOT / "src"))
+    _sys.path.insert(0, str(ROOT))
     from dkpas.domain.model import (Session, Track, Clip, Take, Asset,
                                     TRACK_AUDIO, TRACK_MASTER, TempoMap,
                                     TempoEvent, TimeSignature, RenderSpec)

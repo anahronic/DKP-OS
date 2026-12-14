@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Plugin worker protocol (PLG-02) — out-of-process DSP worker with crash/hang
 detection, bounded ring, seq/generation numbers, bypass/silence fallback, and
 deterministic restart.

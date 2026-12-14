@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Audio file I/O — WAV/AIFF/FLAC/OGG/MP3/RF64 via libsndfile (soundfile),
 plus a small owned WAV writer for raw-PCM control and a defensive sniff
 helper that detects format by header (never by extension).

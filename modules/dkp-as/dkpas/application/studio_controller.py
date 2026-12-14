@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """StudioController — the single application service (DEV-007 §2 / AS7-02).
 
 WHY THIS EXISTS
@@ -556,7 +558,10 @@ class StudioController:
             raise ControllerError("invalid_params",
                                   "selected device is not capture/duplex")
         dest = os.path.abspath(destination)
-        os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+        try:
+            os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+        except OSError as e:
+            raise ControllerError("io", f"capture destination not writable: {e}") from e
         with self._lock:
             eng = self._ensure_engine()
             # capture requires a graph with an input node feeding master.

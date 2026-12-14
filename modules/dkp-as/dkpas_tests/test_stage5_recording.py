@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Stage 5 (Gate F): native recording + 60s synthetic AT-08 (realtime-paced,
 exact frame count, 0 overflow). The 30-min AT-08 is the same logic scaled
 (86.4M frames/channel); marked NOT_RUN for the full 30-min due to wall-clock."""

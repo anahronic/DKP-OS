@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # tests/test_host_adapter.py — Gate G / AS4-14 / AS5-07.
 #
 # Contract tests for the DKP-AS out-of-process module adapter. Spawns

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <numbers>
 
 namespace dkpas {
 
@@ -183,7 +184,7 @@ void CompiledGraphV2::process_block(std::uint64_t pos, std::uint32_t n, float* m
                 }
                 // pan law ONLY when explicitly set (not every internal node)
                 if (nd.gain.pan != 0.0f && ch >= 2) {
-                    double angle = (nd.gain.pan + 1.0f) * 0.25 * M_PI;
+                    double angle = (nd.gain.pan + 1.0f) * 0.25 * std::numbers::pi;
                     float gl = (float)std::cos(angle), gr = (float)std::sin(angle);
                     for (std::uint32_t i = 0; i < n; ++i) { outL[i] *= gl; outR[i] *= gr; }
                 }
@@ -191,7 +192,7 @@ void CompiledGraphV2::process_block(std::uint64_t pos, std::uint32_t n, float* m
             }
             case NodeKind::Filter: {
                 for (std::uint32_t i = 0; i < n; ++i) { outL[i] = inL ? inL[i] : 0.f; outR[i] = inR ? inR[i] : 0.f; }
-                double a = std::exp(-2.0 * M_PI * nd.filter.cutoff / sample_rate);
+                double a = std::exp(-2.0 * std::numbers::pi * nd.filter.cutoff / sample_rate);
                 double s1 = nd.filter.s1, s2 = nd.filter.s2;
                 for (std::uint32_t i = 0; i < n; ++i) {
                     s1 = (1.0 - a) * outL[i] + a * s1; outL[i] = (float)s1;
@@ -249,8 +250,8 @@ void CompiledGraphV2::process_block(std::uint64_t pos, std::uint32_t n, float* m
                         else if (v.stage == Voice::Stage::Release) { v.env -= 1.0/rS; if (v.env<=0.0){v.env=0.0;v.stage=Voice::Stage::Off;v.active=false;} }
                         float s = (float)(v.amp * v.env * std::sin(v.phase));
                         outL[i] += s; outR[i] += s;
-                        v.phase += 2.0 * M_PI * v.freq / sr;
-                        if (v.phase > 2.0*M_PI) v.phase -= 2.0*M_PI;
+                        v.phase += 2.0 * std::numbers::pi * v.freq / sr;
+                        if (v.phase > 2.0*std::numbers::pi) v.phase -= 2.0*std::numbers::pi;
                     }
                 }
                 break;

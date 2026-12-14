@@ -1,13 +1,15 @@
 // dsp/gain.cpp — gain + constant-power pan (FIX-08)
 #include "dkpas/dsp.h"
+#include <algorithm>
 #include <cmath>
+#include <numbers>
 namespace dkpas {
 void Gain::process(Buffer& buf) {
     float g = polarity_invert ? -gain_linear : gain_linear;
     std::uint32_t n = buf.frames;
     if (buf.channels >= 2) {
         // constant-power pan: angle = (pan+1)*pi/4
-        double angle = (pan + 1.0f) * 0.25 * M_PI;
+        double angle = (pan + 1.0f) * 0.25 * std::numbers::pi;
         float gl = (float)(std::cos(angle) * g);
         float gr = (float)(std::sin(angle) * g);
         Sample* l = buf.channel(0);

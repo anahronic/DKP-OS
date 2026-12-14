@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """HostServices adapter — standalone local implementations of the 17 host
 contracts (CT-AS-01..17) + contract harness.
 

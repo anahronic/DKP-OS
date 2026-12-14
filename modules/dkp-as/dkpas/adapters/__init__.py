@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Adapters — standalone and (future) embedded DKP-OS adapters.
 
 The standalone adapter wires the local HostServices (host/services.py) and

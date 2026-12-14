@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """MIDI tests — SMF roundtrip, quantize, scheduler (AT-13)."""
 import os
 import numpy as np

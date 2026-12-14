@@ -14,9 +14,10 @@
 // DKPAS_ERR_UNSUPPORTED, never a silent sink substitution.
 #include "dkpas/device.h"
 #include "dkpas/engine.h"
+#include <algorithm>
 #include <atomic>
 #include <chrono>
-// AS7-01: this TU uses std::sin and (historically) the non-standard M_PI macro
+// AS7-01: this TU uses std::sin and (historically) the non-standard std::numbers::pi macro
 // without its own <cmath>, relying on a transitive include that is absent in a
 // clean SDK-free build. The diagnostic build worked only with a forced
 // -include cmath; a clean source archive must build with NO external flags.
@@ -24,8 +25,8 @@
 #include <cstring>
 #include <new>
 // AS7-01: prefer the standard C++20 <numbers> constant over the non-standard
-// M_PI macro (POSIX/GNU extension, undefined under strict conformance / MSVC
-// without _USE_MATH_DEFINES). Other TUs already build with <cmath>+M_PI and are
+// std::numbers::pi macro (POSIX/GNU extension, undefined under strict conformance / MSVC
+// without _USE_MATH_DEFINES). Other TUs already build with <cmath>+std::numbers::pi and are
 // left unchanged ("do not rewrite working components").
 #include <numbers>
 #include <thread>

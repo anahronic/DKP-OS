@@ -1,6 +1,7 @@
 // dkpas/dsp.h — native DSP primitives (oscillator, gain, delay, filter, mixer).
 // Reimplemented in C++ from the Python reference algorithms (not linked).
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <vector>

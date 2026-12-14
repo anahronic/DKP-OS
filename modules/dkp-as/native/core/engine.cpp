@@ -38,6 +38,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include <numbers>
 
 namespace dkpas {
 
@@ -862,7 +863,7 @@ static void null_backend_thread(Engine* en, uint32_t blocks, bool realtime_pace)
         if (en->synth_mode == 1) {
             for (uint32_t i = 0; i < bs; ++i) {
                 float v = 0.5f * (float)std::sin(en->synth_phase);
-                en->synth_phase += 2.0 * M_PI * 440.0 / en->sample_rate;
+                en->synth_phase += 2.0 * std::numbers::pi * 440.0 / en->sample_rate;
                 for (uint16_t c = 0; c < en->channels; ++c) inbuf[i * en->channels + c] = v;
             }
         }

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Mixer & routing — channel strips, routing graph, cycle validation, solo logic.
 
 The engine's render loop consumes the routing graph compiled here. The

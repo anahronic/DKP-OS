@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Live session grid (AS-LIVE, LIVE-01) — 4 clips + scene, quantized launch.
 
 A SessionGrid holds a matrix of clips (tracks x scenes). Launching a clip
