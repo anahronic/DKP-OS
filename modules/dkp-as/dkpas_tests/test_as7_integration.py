@@ -128,7 +128,7 @@ class TestControllerExport:
         assert ctrl._engine is None  # no live engine yet
         ctrl.export(str(tmp_path / "o.wav"))
         assert ctrl._engine is None  # export did NOT create a live engine
-        assert ctrl._live_graph is None
+        assert ctrl.applied_revision is None   # DKP OS: no graph was handed to an engine
 
     def test_export_atomic_temp_commit(self, tmp_path):
         bundle, sess = _project_with_clip(tmp_path, clip_ticks=960, tail=1.0)

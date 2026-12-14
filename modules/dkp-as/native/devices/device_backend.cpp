@@ -46,7 +46,7 @@ enum class DevKind { Null, Miniaudio };
 
 struct dkpas_device_s {
     DevKind kind;
-    dkpas_engine_t* engine;
+    std::atomic<dkpas_engine_t*> engine{nullptr};   // AS8R-01: cleared when the engine shuts down
     int mode;
     char backend[16];
     std::atomic<uint64_t> underruns{0};
@@ -92,7 +92,9 @@ static void null_driver_thread(dkpas_device_s* d) {
                 for (uint16_t c = 0; c < d->ch; ++c) inbuf[i * d->ch + c] = v;
             }
         }
-        int rc = dkpas_engine_process(d->engine, inbuf.data(), outbuf.data(), d->bs, 0, nullptr);
+        dkpas_engine_t* eng = d->engine.load(std::memory_order_acquire);
+        if (!eng) break;                         // AS8R-01: engine detached (shut down)
+        int rc = dkpas_engine_process(eng, inbuf.data(), outbuf.data(), d->bs, 0, nullptr);
         if (rc == DKPAS_OK) {
             d->blocks.fetch_add(1, std::memory_order_relaxed);
             // AS6R-05/6B: stash last output block for the fake-stream freq test.
@@ -108,17 +110,44 @@ static void null_driver_thread(dkpas_device_s* d) {
 #ifdef DKPAS_HAVE_MINIAUDIO
 static void ma_data_callback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uint32 frameCount) {
     dkpas_device_s* d = (dkpas_device_s*)pDevice->pUserData;
-    if (!d || !d->engine) {
+    dkpas_engine_t* eng = d ? d->engine.load(std::memory_order_acquire) : nullptr;
+    if (!eng) {
         if (pOutput) std::memset(pOutput, 0, (size_t)frameCount * pDevice->playback.channels * sizeof(float));
         return;
     }
-    int rc = dkpas_engine_process(d->engine, (const float*)pInput, (float*)pOutput, frameCount, 0, nullptr);
+    int rc = dkpas_engine_process(eng, (const float*)pInput, (float*)pOutput, frameCount, 0, nullptr);
     if (rc != DKPAS_OK) {
         if (pOutput) std::memset(pOutput, 0, (size_t)frameCount * pDevice->playback.channels * sizeof(float));
         d->underruns.fetch_add(1, std::memory_order_relaxed);
     }
 }
 #endif
+
+// AS8R-01 (DKP OS): stop the device's callbacks (thread join / ma_device_stop waits for the callback)
+static void stop_callbacks(dkpas_device_s* d) {
+    if (d->kind == DevKind::Null) {
+        d->running.store(false);
+        if (d->thread) { d->thread->join(); delete d->thread; d->thread = nullptr; }
+    }
+#ifdef DKPAS_HAVE_MINIAUDIO
+    if (d->kind == DevKind::Miniaudio && d->ma_dev_inited) ma_device_stop(&d->ma_dev);
+#endif
+}
+
+// Called by dkpas_engine_shutdown for every device still bound to the engine.
+static void detach_device(void* p) {
+    auto* d = (dkpas_device_s*)p;
+    stop_callbacks(d);
+    d->engine.store(nullptr, std::memory_order_release);
+}
+
+extern "C" void dkpas_engine_internal_attach_device(dkpas_engine_t* e, void* dev, void (*detach)(void*));
+extern "C" void dkpas_engine_internal_detach_device(dkpas_engine_t* e, void* dev);
+
+static dkpas_device_t* bind_device(dkpas_device_s* d, dkpas_engine_t* e) {
+    dkpas_engine_internal_attach_device(e, d, &detach_device);
+    return (dkpas_device_t*)d;
+}
 
 extern "C" {
 
@@ -171,7 +200,7 @@ DKPAS_API dkpas_device_t* dkpas_device_open(dkpas_engine_t* e, const char* devic
     if (mode < DKPAS_DEV_NULL || mode > DKPAS_DEV_DUPLEX) return nullptr;
     auto* d = new (std::nothrow) dkpas_device_s();
     if (!d) return nullptr;
-    d->engine = e; d->mode = mode;
+    d->engine.store(e); d->mode = mode;
     // Negotiate format from the engine (AS6R-05).
     uint32_t esr = 48000; uint16_t ech = 2, ebs = 256;
     if (dkpas_engine_get_format(e, &esr, &ech, &ebs) != DKPAS_OK) { delete d; return nullptr; }
@@ -180,17 +209,17 @@ DKPAS_API dkpas_device_t* dkpas_device_open(dkpas_engine_t* e, const char* devic
     if (device_id && std::strcmp(device_id, "fakeA") == 0) {
         d->kind = DevKind::Null; d->fake_mode = 1;
         std::strncpy(d->backend, "fakeA", 15);
-        return (dkpas_device_t*)d;
+        return bind_device(d, e);
     }
     if (device_id && std::strcmp(device_id, "fakeB") == 0) {
         d->kind = DevKind::Null; d->fake_mode = 2;
         std::strncpy(d->backend, "fakeB", 15);
-        return (dkpas_device_t*)d;
+        return bind_device(d, e);
     }
     if (mode == DKPAS_DEV_NULL || (device_id == nullptr && mode == DKPAS_DEV_NULL)) {
         d->kind = DevKind::Null;
         std::strncpy(d->backend, "null", 15);
-        return (dkpas_device_t*)d;
+        return bind_device(d, e);
     }
 #ifdef DKPAS_HAVE_MINIAUDIO
     d->kind = DevKind::Miniaudio;
@@ -223,7 +252,7 @@ DKPAS_API dkpas_device_t* dkpas_device_open(dkpas_engine_t* e, const char* devic
         ma_context_uninit(&d->ma_ctx); delete d; return nullptr;
     }
     d->ma_dev_inited = true;
-    return (dkpas_device_t*)d;
+    return bind_device(d, e);
 #else
     // miniaudio not built: physical device unavailable (typed). Fake/null still work.
     delete d;
@@ -234,6 +263,7 @@ DKPAS_API dkpas_device_t* dkpas_device_open(dkpas_engine_t* e, const char* devic
 DKPAS_API int dkpas_device_start(dkpas_device_t* dev) {
     if (!dev) return DKPAS_ERR_INVALID;
     auto* d = (dkpas_device_s*)dev;
+    if (!d->engine.load()) return DKPAS_ERR_STATE;      // AS8R-01: engine already shut down
     if (d->kind == DevKind::Null) {
         if (d->running.load()) return DKPAS_OK;
         d->running.store(true);
@@ -268,10 +298,9 @@ DKPAS_API int dkpas_device_stop(dkpas_device_t* dev) {
 DKPAS_API void dkpas_device_close(dkpas_device_t* dev) {
     if (!dev) return;
     auto* d = (dkpas_device_s*)dev;
-    if (d->kind == DevKind::Null) {
-        d->running.store(false);
-        if (d->thread) { d->thread->join(); delete d->thread; d->thread = nullptr; }
-    }
+    stop_callbacks(d);
+    dkpas_engine_t* e = d->engine.exchange(nullptr);
+    if (e) dkpas_engine_internal_detach_device(e, d);   // AS8R-01: unbind before freeing
 #ifdef DKPAS_HAVE_MINIAUDIO
     if (d->ma_dev_inited) { ma_device_uninit(&d->ma_dev); d->ma_dev_inited = false; }
     if (d->ma_ctx_inited) { ma_context_uninit(&d->ma_ctx); d->ma_ctx_inited = false; }

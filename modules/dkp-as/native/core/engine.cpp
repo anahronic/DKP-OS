@@ -32,8 +32,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <new>
 #include <thread>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace dkpas {
@@ -129,12 +132,37 @@ struct Engine {
     int synth_mode = 0;
     // AS6-06 streaming capture state (nullptr when not armed).
     CaptureState* capture = nullptr;
+    // AS8R-01 (DKP OS): devices bound to this engine. Shutdown stops and detaches them FIRST so no device
+    // callback can call into a freed engine (control plane only; the callback never touches this).
+    std::mutex dev_mu;
+    std::vector<std::pair<void*, void (*)(void*)>> devices;
 };
 
 // Global live-graph counter (AS6R-03 ownership accounting). Incremented on
 // graph_create, decremented when destroy_graph frees one. After shutdown,
 // live must be 0 (every created graph destroyed exactly once).
 std::atomic<uint64_t> g_graphs_live{0};
+
+// AS8R-01 (DKP OS): registry of live graph handles. dkpas_graph_destroy / set_graph check it before
+// dereferencing, so a double destroy or a stale handle is a refused no-op instead of a use-after-free.
+// Control plane only (create, reclaimer, shutdown); the RT callback never touches it.
+std::mutex g_graph_mu;
+static std::unordered_set<const void*>& graph_registry() {
+    static std::unordered_set<const void*> s;
+    return s;
+}
+static void graph_register(const void* g) {
+    std::lock_guard<std::mutex> lk(g_graph_mu);
+    graph_registry().insert(g);
+}
+static void graph_unregister(const void* g) {
+    std::lock_guard<std::mutex> lk(g_graph_mu);
+    graph_registry().erase(g);
+}
+static bool graph_live(const void* g) {
+    std::lock_guard<std::mutex> lk(g_graph_mu);
+    return graph_registry().count(g) > 0;
+}
 
 // AS6-06 streaming capture: a bounded SPSC ring (callback -> writer thread).
 // The callback pushes interleaved input samples; a non-RT writer drains them to
@@ -245,7 +273,13 @@ static void capture_writer(CaptureState* c) {
 
 // Free a compiled graph's heap (bus data + pdc rings) then delete it.
 // Called ONLY by the reclaimer thread or shutdown (never the callback). AS4R-01.
+static void free_graph(CompiledGraphV2* g);
 static void destroy_graph(CompiledGraphV2* g) {
+    if (!g) return;
+    graph_unregister(g);
+    free_graph(g);
+}
+static void free_graph(CompiledGraphV2* g) {
     if (!g) return;
     for (uint32_t i = 0; i < g->bus_count; ++i) if (g->buses[i].data) std::free(g->buses[i].data);
     for (uint32_t i = 0; i < g->node_count; ++i)
@@ -560,6 +594,7 @@ DKPAS_API int dkpas_engine_set_graph(dkpas_engine_t* e, dkpas_graph_t* g) {
     Engine* en = (Engine*)e;
     State s = en->state.load();
     if (s == State::CLOSED) return DKPAS_ERR_STATE;
+    if (!dkpas::graph_live(g)) return DKPAS_ERR_STATE;   // AS8R-01: freed or foreign handle
     auto* gr = (CompiledGraphV2*)g;
     if (!gr->valid) return DKPAS_ERR_INVALID;          // only prepared graphs accepted
     if (gr->engine_owned.load()) return DKPAS_ERR_INVALID;  // already transferred — reject
@@ -575,28 +610,52 @@ DKPAS_API int dkpas_engine_set_graph(dkpas_engine_t* e, dkpas_graph_t* g) {
     return DKPAS_OK;
 }
 
+// AS8R-01 (DKP OS): device <-> engine binding (internal, same library). A device registers itself on
+// open with a detach function; shutdown calls it (stop callbacks, clear the device's engine pointer)
+// before anything is freed. device_close unregisters a device that is still bound.
+extern "C" void dkpas_engine_internal_attach_device(dkpas_engine_t* e, void* dev, void (*detach)(void*)) {
+    if (!e || !dev || !detach) return;
+    Engine* en = (Engine*)e;
+    std::lock_guard<std::mutex> lk(en->dev_mu);
+    en->devices.emplace_back(dev, detach);
+}
+
+extern "C" void dkpas_engine_internal_detach_device(dkpas_engine_t* e, void* dev) {
+    if (!e || !dev) return;
+    Engine* en = (Engine*)e;
+    std::lock_guard<std::mutex> lk(en->dev_mu);
+    for (size_t i = 0; i < en->devices.size(); ++i)
+        if (en->devices[i].first == dev) { en->devices.erase(en->devices.begin() + (long)i); break; }
+}
+
 DKPAS_API void dkpas_engine_shutdown(dkpas_engine_t* e) {
     if (!e) return;
     Engine* en = (Engine*)e;
-    // 1. stop the callback producer (null backend) and join — guarantees no
-    //    process_block is in flight when we tear down.
+    // AS8R-01 (DKP OS) teardown order: (0) stop + detach bound devices — no device callback after this;
+    // (1) stop the internal null producer; (2) quiescence; (3) stop capture (writer drained, file
+    // finalized) while the engine is still intact; (4) CLOSED, stop the reclaimer, destroy every graph
+    // exactly once (pointers cleared); (5) free buffers.
+    std::vector<std::pair<void*, void (*)(void*)>> devs;
+    {
+        std::lock_guard<std::mutex> lk(en->dev_mu);
+        devs.swap(en->devices);
+    }
+    for (auto& d : devs) d.second(d.first);
     en->null_running.store(false);
     if (en->null_thread) { en->null_thread->join(); delete en->null_thread; en->null_thread = nullptr; }
-    en->state.store(State::CLOSED);
-    // 2. stop the reclaimer and join (it does a final retire drain).
-    en->reclaim_running.store(false, std::memory_order_release);
-    if (en->reclaimer) { en->reclaimer->join(); delete en->reclaimer; en->reclaimer = nullptr; }
-    // 3. free active + any pending still queued + deferred-retire overflow.
-    destroy_graph(en->active.load());
-    CompiledGraphV2* p = nullptr;
-    while (en->pending.pop(p)) destroy_graph(p);
-    destroy_graph(en->deferred_retire.load());
-    // AS6-06: stop any active capture + finalize its file before teardown.
+    wait_quiescent(en);
     if (en->capture) {
         if (en->capture->active.load()) dkpas_engine_stop_capture(e);
-        if (en->capture->fp) std::fclose(en->capture->fp);
+        if (en->capture->fp) { std::fclose(en->capture->fp); en->capture->fp = nullptr; }
         delete en->capture; en->capture = nullptr;
     }
+    en->state.store(State::CLOSED);
+    en->reclaim_running.store(false, std::memory_order_release);
+    if (en->reclaimer) { en->reclaimer->join(); delete en->reclaimer; en->reclaimer = nullptr; }
+    destroy_graph(en->active.exchange(nullptr));
+    CompiledGraphV2* p = nullptr;
+    while (en->pending.pop(p)) destroy_graph(p);
+    destroy_graph(en->deferred_retire.exchange(nullptr));
     if (en->master_buf) std::free(en->master_buf);
     if (en->input_buf) std::free(en->input_buf);
     delete en;
@@ -608,6 +667,7 @@ DKPAS_API dkpas_graph_t* dkpas_graph_create(uint32_t sr, uint16_t ch) {
     if (!g) return nullptr;
     g->sample_rate = sr; g->channels = ch;
     dkpas::g_graphs_live.fetch_add(1, std::memory_order_relaxed);
+    dkpas::graph_register(g);
     return (dkpas_graph_t*)g;
 }
 
@@ -752,8 +812,20 @@ DKPAS_API void dkpas_graph_destroy(dkpas_graph_t* g) {
     // the caller's handle is invalidated — refuse to avoid double-free.
     if (!g) return;
     auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return;   // engine owns it now; no-op
-    destroy_graph(gr);
+    {
+        // AS8R-01 (DKP OS): check and unregister under one lock — a freed or foreign handle is never
+        // dereferenced, a transferred graph stays with the engine.
+        std::lock_guard<std::mutex> lk(dkpas::g_graph_mu);
+        if (!dkpas::graph_registry().count(g)) return;
+        if (gr->engine_owned.load()) return;
+        dkpas::graph_registry().erase(g);
+    }
+    dkpas::free_graph(gr);
+}
+
+// AS8R-01 test hook: is the handle a live (not yet freed) graph?
+DKPAS_API int dkpas_graph_test_is_live(const dkpas_graph_t* g) {
+    return dkpas::graph_live(g) ? 1 : 0;
 }
 
 DKPAS_API int dkpas_render_wav(dkpas_graph_t* g, const char* path, uint32_t total_frames, uint32_t block_size) {

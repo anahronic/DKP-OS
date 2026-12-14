@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-MATRIX = HERE.parent / "docs" / "ACCEPTANCE_MATRIX.json"
+MATRIX = HERE.parent / "docs" / "upstream" / "ACCEPTANCE_MATRIX.json"   # DKP OS: supplier matrix kept as upstream
 
 VALID_STATUSES = {"PASS", "FAIL", "NOT_RUN", "NOT_RUN_HARDWARE", "BLOCKED", "NOT_IMPLEMENTED", "PARTIAL"}
 

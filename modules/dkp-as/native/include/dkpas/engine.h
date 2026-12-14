@@ -83,6 +83,8 @@ DKPAS_API int dkpas_engine_start_capture(dkpas_engine_t* e, const char* path);
 DKPAS_API int dkpas_engine_stop_capture(dkpas_engine_t* e);
 DKPAS_API int dkpas_engine_get_capture_status(dkpas_engine_t* e, uint64_t* captured, uint64_t* dropped);
 DKPAS_API void dkpas_graph_destroy(dkpas_graph_t* g);
+// AS8R-01 (DKP OS) test hook: 1 if the handle is a live (not freed) graph, else 0.
+DKPAS_API int dkpas_graph_test_is_live(const dkpas_graph_t* g);
 
 // offline render to a WAV file
 DKPAS_API int dkpas_render_wav(dkpas_graph_t* g, const char* path, uint32_t total_frames, uint32_t block_size);

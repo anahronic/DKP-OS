@@ -134,6 +134,8 @@ dkpas_test(test_as6r_lifecycle tests/test_as6r_lifecycle.cpp)
 dkpas_test(test_fake_devices tests/test_fake_devices.cpp)
 dkpas_test(test_golden_project tests/test_golden_project.cpp)
 dkpas_test(test_streaming_capture tests/test_streaming_capture.cpp)
+# DKP OS (DKP-DEV-011 D1, AS8R-01): ownership, device teardown, shutdown ordering
+dkpas_test(test_as8r_ownership tests/test_as8r_ownership.cpp)
 
 # AS5-02: enhanced RT graph-swap oracle (instrumented). Verifies a swap does
 # 0 alloc/free/lock in the callback AND changes the signal 440->880 Hz AND

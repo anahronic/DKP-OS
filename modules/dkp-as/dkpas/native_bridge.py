@@ -18,24 +18,55 @@ from typing import Optional, Tuple
 
 import numpy as np
 
-# locate the shared lib
+# locate the shared lib (DKP OS, AS8R-09): an explicit path only — DKPAS_ENGINE_LIB, or the module's own build
+# directories. No bare-name search through PATH/LD_LIBRARY_PATH/current directory (DLL search injection).
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_CANDIDATES = [
-    os.path.join(_HERE, "..", "..", "native", "build", "libdkpas_engine.so.0.3.0"),
-    os.path.join(_HERE, "..", "..", "native", "build", "libdkpas_engine.so"),
-]
+_MODULE_ROOT = os.path.dirname(_HERE)
+_NAMES = {"win32": ("dkpas_engine.dll", "libdkpas_engine.dll"), "darwin": ("libdkpas_engine.dylib",)}.get(
+    __import__("sys").platform, ("libdkpas_engine.so", "libdkpas_engine.so.0"))
+
+
+def _find_library():
+    explicit = os.environ.get("DKPAS_ENGINE_LIB")
+    if explicit:
+        return explicit if os.path.isfile(explicit) else None
+    for sub in ("build", os.path.join("build", "Release"), os.path.join("build", "RelWithDebInfo")):
+        for name in _NAMES:
+            cand = os.path.join(_MODULE_ROOT, "native", sub, name)
+            if os.path.isfile(cand):
+                return cand
+    return None
+
+
+LIB_PATH = _find_library()
 _LIB = None
-for _p in _CANDIDATES:
-    _p = os.path.abspath(_p)
-    if os.path.exists(_p):
-        _LIB = ctypes.CDLL(_p)
-        break
-if _LIB is None:
-    # fall back to system LD_LIBRARY_PATH
+LOAD_ERROR = None
+if LIB_PATH is not None:
     try:
-        _LIB = ctypes.CDLL("libdkpas_engine.so")
-    except OSError:
+        _LIB = ctypes.CDLL(os.path.abspath(LIB_PATH))
+    except OSError as _e:
+        LOAD_ERROR = f"{type(_e).__name__}: {_e}"
         _LIB = None
+
+DKPAS_OK, DKPAS_ERR_BUSY = 0, -6
+_RC_NAMES = {-1: "invalid", -2: "nomem", -3: "unsupported", -4: "device", -5: "cancelled", -6: "busy",
+             -7: "state", -8: "overflow"}
+
+
+class NativeError(RuntimeError):
+    """Отказ нативного ABI с кодом (``invalid``, ``busy``, ``state``…)."""
+
+    def __init__(self, op: str, rc: int):
+        super().__init__(f"{op}: rc={rc} ({_RC_NAMES.get(rc, 'unknown')})")
+        self.op, self.rc, self.code = op, rc, _RC_NAMES.get(rc, "unknown")
+
+
+def _check(op: str, rc) -> int:
+    rc = int(rc if rc is not None else 0)
+    if rc != DKPAS_OK:
+        raise NativeError(op, rc)
+    return rc
+
 
 # set up signatures if loaded
 if _LIB is not None:
@@ -71,6 +102,10 @@ if _LIB is not None:
     _LIB.dkpas_graph_create.restype = ctypes.c_void_p
     _LIB.dkpas_graph_create.argtypes = [ctypes.c_uint32, ctypes.c_uint16]
     _LIB.dkpas_graph_add_oscillator.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_double, ctypes.c_int, ctypes.c_char_p]
+    for _fn in ("dkpas_graph_add_oscillator", "dkpas_graph_add_gain", "dkpas_graph_add_delay",
+                "dkpas_graph_add_latency_node", "dkpas_graph_add_midi_instrument", "dkpas_graph_add_audio_clip",
+                "dkpas_graph_add_midi", "dkpas_graph_set_in_bus"):
+        getattr(_LIB, _fn).restype = ctypes.c_int
     _LIB.dkpas_graph_add_input.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p]
     _LIB.dkpas_graph_add_input.restype = ctypes.c_int
     _LIB.dkpas_graph_add_gain.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_float, ctypes.c_float, ctypes.c_char_p]
@@ -85,6 +120,12 @@ if _LIB is not None:
     _LIB.dkpas_graph_set_in_bus.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p]
     _LIB.dkpas_graph_prepare.argtypes = [ctypes.c_void_p]; _LIB.dkpas_graph_prepare.restype = ctypes.c_int
     _LIB.dkpas_graph_destroy.argtypes = [ctypes.c_void_p]
+    _LIB.dkpas_graph_destroy.restype = None
+    _LIB.dkpas_engine_shutdown.restype = None
+    if hasattr(_LIB, "dkpas_graph_test_is_live"):
+        _LIB.dkpas_graph_test_is_live.argtypes = [ctypes.c_void_p]
+        _LIB.dkpas_graph_test_is_live.restype = ctypes.c_int
+    _LIB.dkpas_test_graphs_live.restype = ctypes.c_uint64
     _LIB.dkpas_render_wav.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32]
     _LIB.dkpas_render_wav.restype = ctypes.c_int
     _LIB.dkpas_null_backend_run.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int]
@@ -136,34 +177,51 @@ def _init_device_lib():
 
 
 class NativeGraph:
-    """Builder over the native CompiledGraphV2."""
+    """Builder over the native CompiledGraphV2.
+
+    Ownership (AS8R-01, DKP OS): the wrapper owns the C handle until ``NativeEngine.set_graph`` returns OK —
+    then ``_transfer()`` drops the handle and the engine alone frees the graph (reclaimer or shutdown). After
+    that the wrapper never calls destroy/prepare/render on it. A graph that was not transferred (export,
+    rejected, BUSY) is destroyed exactly once by ``destroy()`` or when the wrapper is garbage-collected."""
+
     def __init__(self, sample_rate: int = 48000, channels: int = 2):
         if _LIB is None: raise RuntimeError("native lib not loaded")
         self._g = _LIB.dkpas_graph_create(sample_rate, channels)
-        if not self._g: raise RuntimeError("graph create failed")
+        if not self._g: raise NativeError("graph_create", -1)
         self.sr = sample_rate; self.ch = channels
-        self._clip_bufs = []  # keep refs to numpy clip data
+        self.transferred = False
+
+    def _h(self):
+        if self._g is None:
+            raise NativeError("graph (transferred or destroyed)", -7)
+        return self._g
 
     def add_oscillator(self, node_id, freq, wave=0, out_bus="master"):
-        _LIB.dkpas_graph_add_oscillator(self._g, node_id.encode(), float(freq), int(wave), out_bus.encode())
+        _check("add_oscillator", _LIB.dkpas_graph_add_oscillator(self._h(), node_id.encode(), float(freq), int(wave),
+                                                                 out_bus.encode()))
     def add_input(self, node_id, out_bus="master"):
-        _LIB.dkpas_graph_add_input(self._g, node_id.encode(), out_bus.encode())
+        _check("add_input", _LIB.dkpas_graph_add_input(self._h(), node_id.encode(), out_bus.encode()))
     def add_gain(self, node_id, gain_db=0.0, pan=0.0, out_bus="master"):
-        _LIB.dkpas_graph_add_gain(self._g, node_id.encode(), float(gain_db), float(pan), out_bus.encode())
+        _check("add_gain", _LIB.dkpas_graph_add_gain(self._h(), node_id.encode(), float(gain_db), float(pan),
+                                                     out_bus.encode()))
     def add_delay(self, node_id, delay_samples, out_bus="master"):
-        _LIB.dkpas_graph_add_delay(self._g, node_id.encode(), int(delay_samples), out_bus.encode())
+        _check("add_delay", _LIB.dkpas_graph_add_delay(self._h(), node_id.encode(), int(delay_samples),
+                                                       out_bus.encode()))
     def add_latency_node(self, node_id, latency, out_bus="master"):
-        _LIB.dkpas_graph_add_latency_node(self._g, node_id.encode(), int(latency), out_bus.encode())
+        _check("add_latency_node", _LIB.dkpas_graph_add_latency_node(self._h(), node_id.encode(), int(latency),
+                                                                     out_bus.encode()))
     def add_midi_instrument(self, node_id, out_bus="master"):
-        _LIB.dkpas_graph_add_midi_instrument(self._g, node_id.encode(), out_bus.encode())
+        _check("add_midi_instrument", _LIB.dkpas_graph_add_midi_instrument(self._h(), node_id.encode(),
+                                                                           out_bus.encode()))
     def set_in_bus(self, node_id, in_bus):
-        _LIB.dkpas_graph_set_in_bus(self._g, node_id.encode(), (in_bus or "").encode())
+        _check("set_in_bus", _LIB.dkpas_graph_set_in_bus(self._h(), node_id.encode(), (in_bus or "").encode()))
     def add_audio_clip(self, node_id, data: np.ndarray, channels, frames, start, length, out_bus="master"):
+        # the engine copies the samples into the graph's own pool (dkpas_graph_add_audio_clip): no Python
+        # buffer has to outlive the call
         buf = np.ascontiguousarray(data, dtype=np.float32)
-        self._clip_bufs.append(buf)
-        _LIB.dkpas_graph_add_audio_clip(self._g, node_id.encode(),
-            buf.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-            int(channels), int(frames), int(start), int(length), out_bus.encode())
+        _check("add_audio_clip", _LIB.dkpas_graph_add_audio_clip(
+            self._h(), node_id.encode(), buf.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            int(channels), int(frames), int(start), int(length), out_bus.encode()))
     def add_midi(self, node_id, samples, kinds, chans, d1, d2):
         n = len(samples)
         sa = (ctypes.c_uint32 * n)(*samples)
@@ -171,21 +229,29 @@ class NativeGraph:
         ca = (ctypes.c_uint8 * n)(*chans)
         d1a = (ctypes.c_uint8 * n)(*d1)
         d2a = (ctypes.c_uint8 * n)(*d2)
-        _LIB.dkpas_graph_add_midi(self._g, node_id.encode(), sa, ka, ca, d1a, d2a, n)
+        _check("add_midi", _LIB.dkpas_graph_add_midi(self._h(), node_id.encode(), sa, ka, ca, d1a, d2a, n))
     def prepare(self):
-        return _LIB.dkpas_graph_prepare(self._g)
+        return _check("graph_prepare", _LIB.dkpas_graph_prepare(self._h()))
     def render_wav(self, path, total_frames, block_size=256):
-        return _LIB.dkpas_render_wav(self._g, path.encode(), int(total_frames), int(block_size))
+        return int(_LIB.dkpas_render_wav(self._h(), path.encode(), int(total_frames), int(block_size)))
+    def _transfer(self):
+        """The engine accepted the graph (set_graph == OK): the handle is no longer ours."""
+        self._g = None
+        self.transferred = True
     def destroy(self):
-        # AS7-02: explicit ownership release. The engine does NOT take ownership
-        # of a graph until set_graph returns DKPAS_OK; a graph built for offline
-        # export or rejected by set_graph MUST be destroyed by the caller so
-        # graph buffers (with guaranteed lifetime) are freed. DEV-007 §2.
+        """Free a graph that the engine did not take. No-op after transfer or a previous destroy."""
         if self._g is not None:
             _LIB.dkpas_graph_destroy(self._g)
             self._g = None
+    def __del__(self):
+        try:
+            if _LIB is not None and getattr(self, "_g", None) is not None:
+                _LIB.dkpas_graph_destroy(self._g)
+                self._g = None
+        except Exception:
+            pass
     @property
-    def handle(self): return self._g
+    def handle(self): return self._h()
 
 
 class NativeEngine:
@@ -208,20 +274,29 @@ class NativeEngine:
     def open(self):
         if not self._open: _LIB.dkpas_engine_open(self._e); self._open = True
     def set_graph(self, graph: NativeGraph):
-        rc = _LIB.dkpas_engine_set_graph(self._e, graph.handle)
-        if rc != 0:
-            raise RuntimeError(f"set_graph failed rc={rc} (rate/ch mismatch or busy)")
-        return rc
+        """Hand the graph to the engine. OK -> ownership transferred (graph._transfer()); BUSY -> returned,
+        the caller still owns the graph and must destroy it; anything else -> NativeError (caller owns it)."""
+        rc = int(_LIB.dkpas_engine_set_graph(self._live(), graph.handle))
+        if rc == DKPAS_OK:
+            graph._transfer()
+            return rc
+        if rc == DKPAS_ERR_BUSY:
+            return rc
+        raise NativeError("engine_set_graph", rc)
+    def _live(self):
+        if self._e is None:
+            raise NativeError("engine (shut down)", -7)
+        return self._e
     def start(self):
         # AS6R-06/6B: Play drives the engine from the C++ device callback (null
         # driver by default), NOT a Python transport loop. The sample clock,
         # meters, position and xruns all come from C++.
         self.open()
         if not self._playing:
-            rc = _LIB.dkpas_engine_start(self._e)
-            if rc != 0: raise RuntimeError(f"engine_start rc={rc}")
+            _check("engine_start", _LIB.dkpas_engine_start(self._live()))
             self._playing = True
-            self._open_device("null")  # explicit null driver; selectable later
+            # DKP OS (AS8R-03): no hidden device here — the controller opens the device the user selected
+            # (a test driver only by explicit choice). Without a device the engine is driven offline.
     def _open_device(self, device_id: str):
         if self._device is not None: return
         if self._dev_lib is None:  # no device ABI linked — fall back to a Python
@@ -351,9 +426,15 @@ class NativeEngine:
         _LIB.dkpas_engine_get_capture_status(self._e, ctypes.byref(cap), ctypes.byref(drop))
         return int(cap.value), int(drop.value)
     def shutdown(self):
-        self.stop()
-        _LIB.dkpas_engine_shutdown(self._e)
-        self._e = None
+        """Idempotent: stop transport and device, then dkpas_engine_shutdown (which stops and detaches any
+        device still bound, finalizes capture and frees every engine-owned graph exactly once)."""
+        if self._e is None:
+            return
+        try:
+            self.stop()
+        finally:
+            e, self._e = self._e, None
+            _LIB.dkpas_engine_shutdown(e)
 
 
 # --------------------------------------------------------------------------

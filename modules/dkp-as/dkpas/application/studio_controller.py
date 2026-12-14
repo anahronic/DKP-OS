@@ -119,7 +119,12 @@ class StudioController:
         self._loader = asset_loader
         self._block_size = int(block_size)
         self._engine = None          # NativeEngine, lazily created
-        self._live_graph = None      # NativeGraph currently attached to the engine
+        # AS8R-01 (DKP OS): the controller never keeps a NativeGraph handed to the engine (the engine owns and
+        # frees it). It tracks revisions instead: requested (model), applied (engine accepted the graph),
+        # pending (BUSY — retried), last_apply_error (compile/ABI failure, visible in status()).
+        self.applied_revision: Optional[int] = None
+        self.pending_revision: Optional[int] = None
+        self.last_apply_error: Optional[str] = None
         self._device: Optional[DeviceConfig] = None
         self._capturing = False
         self._capture_path: Optional[str] = None
@@ -264,28 +269,32 @@ class StudioController:
             return rev
 
     def _apply_edit_to_live(self, command: Command) -> None:
-        """If a native graph is attached and the edit is a parameter change,
-        recompile + swap the graph so the fader move is heard without restarting
-        the device. Structural edits also recompile. DEV-007 §4: do NOT restart
-        the audio device on every fader move; swap the prepared graph through
-        the existing pending/retire queues (NativeEngine.set_graph)."""
+        """Publish the current revision to a running engine: compile a NEW graph and hand it over through the
+        pending queue (no device restart). OK -> applied_revision; BUSY -> the new graph is destroyed (still
+        ours) and pending_revision is set for retry; failure -> last_apply_error, no silent pass. The model
+        revision is already committed (undoable)."""
         if self._engine is None or not self._native_available():
             return
+        self._push_revision()
+
+    def _push_revision(self) -> bool:
+        rev = self.session.revision
+        ng = None
         try:
             ng = self._compile_graph(self.session, self.loader())
             rc = self._engine.set_graph(ng)
-            if rc != 0:
-                # Backpressure (BUSY) or mismatch: leave the old graph; the next
-                # edit/seek will retry. Never raise out of a fader move.
+        except Exception as e:      # noqa: BLE001 — recorded, shown in status(); transport keeps old graph
+            if ng is not None:
                 ng.destroy()
-                return
-            if self._live_graph is not None:
-                self._live_graph.destroy()
-            self._live_graph = ng
-        except Exception:
-            # A compile failure mid-edit must not corrupt the transport; the
-            # model revision is already committed (undoable).
-            pass
+            self.last_apply_error = f"revision {rev}: {type(e).__name__}: {e}"
+            self.pending_revision = None
+            return False
+        if rc != 0:                 # BUSY: graph not taken — free it, retry on next status()/edit
+            ng.destroy()
+            self.pending_revision = rev
+            return False
+        self.applied_revision, self.pending_revision, self.last_apply_error = rev, None, None
+        return True
 
     def undo(self) -> bool:
         with self._lock:
@@ -375,22 +384,21 @@ class StudioController:
                 self.select_device(device)
             cfg = self._effective_device()
             eng = self._ensure_engine()
-            ng = self._compile_graph(self.session, self.loader())
-            rc = eng.set_graph(ng)
-            if rc != 0:
-                ng.destroy()
-                raise ControllerError("invalid", f"set_graph rc={rc} (rate/ch mismatch)")
-            self._live_graph = ng
+            if not self._push_revision():
+                raise ControllerError("busy" if self.pending_revision else "invalid",
+                                      self.last_apply_error or "engine queue busy — try again")
             eng.seek(0)
             # Open the confirmed device (mode from cfg). NO hardcoded "null".
             self._open_device_for(eng, cfg)
             try:
                 eng.start()
             except Exception as e:
-                # rollback: stop engine, release device, drop the live graph.
+                # rollback: release device, stop engine (the engine still owns its graph — not freed here)
                 self._release_device(eng)
-                if self._live_graph is not None:
-                    self._live_graph.destroy(); self._live_graph = None
+                try:
+                    eng.stop()
+                except Exception:
+                    pass
                 raise ControllerError("device", f"engine start failed: {e}") from e
             return {"state": "playing", "device": cfg.label,
                     "revision": self.session.revision}
@@ -454,11 +462,16 @@ class StudioController:
             return {"state": "stopped", "position": 0, "meter_l": -120.0,
                     "meter_r": -120.0, "revision": self.session.revision,
                     "device": None, "native": self._native_available()}
+        if self.pending_revision is not None and self.pending_revision == self.session.revision:
+            with self._lock:
+                self._push_revision()           # retry a BUSY publication
         ml, mr, pos = self._engine.poll_meter()
         dev = getattr(self._engine, "_device_config", None)
         return {"state": "playing" if getattr(self._engine, "_playing", False) else "stopped",
                 "position": int(pos), "meter_l": float(ml), "meter_r": float(mr),
                 "revision": self.session.revision,
+                "applied_revision": self.applied_revision, "pending_revision": self.pending_revision,
+                "apply_error": self.last_apply_error,
                 "device": dev.label if dev else None,
                 "native": True}
 
@@ -547,9 +560,9 @@ class StudioController:
         with self._lock:
             eng = self._ensure_engine()
             # capture requires a graph with an input node feeding master.
-            ng = self._compile_graph(self.session, self.loader())
-            eng.set_graph(ng)
-            self._live_graph = ng
+            if not self._push_revision():
+                raise ControllerError("busy" if self.pending_revision else "invalid",
+                                      self.last_apply_error or "engine queue busy — try again")
             self._open_device_for(eng, cfg)
             try:
                 eng.start()
@@ -614,18 +627,24 @@ class StudioController:
                     "dropped": int(dropped), "path": dest, "revision": rev}
 
     def shutdown(self) -> None:
+        """Idempotent: finalize an active recording (asset committed only on success), release the device,
+        shut the engine down (it frees every graph it owns exactly once). A later play() creates a new
+        engine. AS8R-01."""
         with self._lock:
             if self._capturing:
                 try:
                     self.stop_recording()
-                except Exception:
-                    pass
-            if self._engine is not None:
-                self._release_device(self._engine)
-                self._engine.shutdown()
-                self._engine = None
-            if self._live_graph is not None:
-                self._live_graph.destroy(); self._live_graph = None
+                except Exception as e:      # noqa: BLE001 — recording error is reported, shutdown continues
+                    self.last_apply_error = f"recording on shutdown: {e}"
+                    self._capturing = False
+            eng, self._engine = self._engine, None
+            if eng is not None:
+                try:
+                    self._release_device(eng)
+                finally:
+                    eng.shutdown()
+            self.applied_revision = None
+            self.pending_revision = None
 
 
 # --------------------------------------------------------------------------

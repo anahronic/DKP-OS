@@ -47,7 +47,8 @@ def test_live_mixer_gain_changes_current_signal():
     e = NativeEngine(48000, 2, 256)
     e.open()
     e.set_graph(_graph_simple(-12.0))   # -12 dB
-    e.start()                           # C++ device transport
+    e.start()
+    e._open_device("null")              # DKP OS: the test driver is chosen explicitly (no hidden device)
     time.sleep(0.25)
     ml_low, _, _ = e.poll_meter()
     # swap to 0 dB (live mixer change, no transport reset)
@@ -66,10 +67,15 @@ def test_export_renders_more_than_10s(tmp_path):
     import ctypes
     e = NativeEngine(48000, 2, 256)
     e.open()
+    live = NativeGraph(48000, 2)
+    live.add_oscillator("osc", 440, 0, "master")
+    live.prepare()
+    e.set_graph(live)                   # the live graph now belongs to the engine
+    assert live.transferred
+    # DKP OS (AS8R-01): export renders its OWN graph; rendering the engine-owned one was a use-after-free risk
     g = NativeGraph(48000, 2)
     g.add_oscillator("osc", 440, 0, "master")
     g.prepare()
-    e.set_graph(g)
     dest = tmp_path / "export_15s.wav"
     total = 48000 * 15  # 15 seconds — must exceed the old 4s cap
     rc = _LIB.dkpas_render_wav(g.handle, str(dest).encode(), total, 256)
@@ -82,6 +88,7 @@ def test_export_renders_more_than_10s(tmp_path):
     dur = frames / sr
     assert dur >= 14.5, f"export duration {dur:.1f}s < 10s (hardcoded cap?)"
     assert ch == 2 and sr == 48000
+    g.destroy()
     e.shutdown()
 
 
@@ -91,7 +98,7 @@ def test_undo_restores_level():
     e = NativeEngine(48000, 2, 256)
     e.open()
     e.set_graph(_graph_simple(-12.0))
-    e.start(); time.sleep(0.2); ml_a, _, _ = e.poll_meter()
+    e.start(); e._open_device("null"); time.sleep(0.2); ml_a, _, _ = e.poll_meter()
     e.set_graph(_graph_simple(0.0)); time.sleep(0.2)   # change
     e.set_graph(_graph_simple(-12.0)); time.sleep(0.2)  # undo
     ml_c, _, _ = e.poll_meter()

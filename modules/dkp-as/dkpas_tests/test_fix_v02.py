@@ -609,21 +609,21 @@ class TestFix12License:
         # FIX-12: the full AGPL-3.0 text must be present (not a 2KB stub)
         # Either licenses/AGPL-3.0.full.txt (fetched by bootstrap) or the
         # canonical header + verified-fetch. Check the licenses dir.
-        licenses_dir = os.path.join(os.path.dirname(__file__), "..", "licenses")
-        full = os.path.join(licenses_dir, "AGPL-3.0.full.txt")
-        stub = os.path.join(licenses_dir, "AGPL-3.0.txt")
-        # at least the stub with the canonical header + URL must exist
+        # DKP OS: the module carries the official full text (LICENSE, SHA-256 of the GNU text)
+        import hashlib
+        stub = os.path.join(os.path.dirname(__file__), "..", "LICENSE")
         assert os.path.isfile(stub)
+        with open(stub, "rb") as f:
+            assert hashlib.sha256(f.read()).hexdigest() == \
+                "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
         with open(stub, encoding="utf-8") as f:
             text = f.read()
         assert "GNU AFFERO GENERAL PUBLIC LICENSE" in text
-        assert "https://www.gnu.org/licenses/agpl-3.0.txt" in text
-        # if the full text was fetched, it must be substantial (>20KB)
-        if os.path.isfile(full):
-            assert os.path.getsize(full) > 20000, "full AGPL text too small"
+        assert "Version 3, 19 November 2007" in text and len(text) > 30000   # full official text, not a stub
 
     def test_windows_ci_workflow_present(self):
-        ci = os.path.join(os.path.dirname(__file__), "..", ".github", "workflows", "ci.yml")
+        # DKP OS: the module is built and tested by the repository CI (Windows and Linux)
+        ci = os.path.join(os.path.dirname(__file__), "..", "..", "..", ".github", "workflows", "tests.yml")
         assert os.path.isfile(ci)
         with open(ci) as f:
             text = f.read()
