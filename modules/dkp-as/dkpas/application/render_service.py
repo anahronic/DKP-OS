@@ -26,6 +26,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from ..util import ensure_dir
 from ..domain.model import RenderSpec, Session
 from .render_plan import RenderPlan, make_render_plan
 
@@ -94,7 +95,7 @@ def render(session: Session, loader: Callable, destination: str, spec: Optional[
     plan = make_render_plan(session, spec, loader)
     dest = os.path.abspath(destination)
     parent = os.path.dirname(dest) or "."
-    os.makedirs(parent, exist_ok=True)
+    ensure_dir(parent)
     tmp = os.path.join(parent, f".{os.path.basename(dest)}.{uuid.uuid4().hex[:8]}.part")
     channels = int(spec.channels)
     produce = _native_blocks if engine == "native" else _oracle_blocks

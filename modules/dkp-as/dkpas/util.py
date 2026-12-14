@@ -289,3 +289,14 @@ __all__ = [
     "require_sample_rate", "require_buffer_size",
     "SeededRNG", "denormal_suppress", "mono_to_stereo", "to_mono",
 ]
+
+
+def ensure_dir(path: str) -> str:
+    """Create a folder (and missing parents) unless it already exists. DKP OS (D8): ``os.makedirs(existing,
+    exist_ok=True)`` checks the parents first; in an isolated (AppContainer) process a parent of the module folder
+    is not visible, makedirs then recurses to the drive root and fails with "Access denied" although the target
+    exists. Checking the target itself first avoids touching invisible parents."""
+    if os.path.isdir(path):
+        return path
+    os.makedirs(path, exist_ok=True)
+    return path

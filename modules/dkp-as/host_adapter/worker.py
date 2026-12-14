@@ -32,6 +32,11 @@ MAX_LINE = 1024 * 1024
 
 
 # ---- Standalone Context (mimics module_boot.Context for the __main__ path) ----
+class FeatureUnavailable(Exception):
+    """A typed "unavailable" result (DKP OS D8): the feature exists in the protocol but not in this version."""
+    code = "unavailable"
+
+
 class _StandaloneContext:
     def __init__(self, out):
         self.module_id = "dkp-as"
@@ -75,9 +80,9 @@ class ASHandler:
         self.ctx = ctx
         # Make the dkpas package importable (host runs out-of-process from the
         # module root; src/ is a sibling of host_adapter/).
-        src = str(Path(__file__).resolve().parents[1] / "src")
-        if src not in sys.path:
-            sys.path.insert(0, src)
+        root = str(Path(__file__).resolve().parents[1])     # DKP OS layout: dkpas/ is in the module root
+        if root not in sys.path:
+            sys.path.insert(0, root)
         from dkpas.application import StudioController, DeviceConfig, DEV_DUPLEX  # type: ignore
         from dkpas.native_bridge import is_available  # type: ignore
         self._StudioController = StudioController
@@ -103,16 +108,18 @@ class ASHandler:
              "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
             {"id": "as.project.open", "title": "Open project", "permissions": ["read"], "shared": False,
              "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
-            {"id": "as.ai.preview", "title": "AI preview", "permissions": ["ai.generate"], "shared": False},
-            {"id": "as.ai.apply", "title": "AI apply", "permissions": ["write", "ai.generate"], "shared": False},
+            # DKP OS (D8): command permissions come only from the host dictionary (read/write/net) — the
+            # supplier's "ai.generate" here made the real ProcessModuleHost refuse the whole module. AI preview/
+            # apply are not implemented yet: they are not offered; a direct call is a typed refusal.
         ]
 
     def _scope_check(self, path: str) -> str:
         """Resolve path under the host state_dir (scope). Absolute paths and
         traversal/symlinks that escape the root -> permission_denied. DEV-007 §8."""
-        root = os.path.realpath(str(self.ctx.state_dir))
+        from dkpas.application.project_store import real_path   # D8: works inside AppContainer for new files
+        root = real_path(str(self.ctx.state_dir))
         p = path if os.path.isabs(path) else os.path.join(root, path)
-        rp = os.path.realpath(p)
+        rp = real_path(p)
         # allow the path itself or anything under the root
         if rp != root and not rp.startswith(root + os.sep):
             raise PermissionError(f"path '{path}' out of scope (root={root})")
@@ -137,11 +144,11 @@ class ASHandler:
         if method in ("as.project.open", "as.project.import"):
             return self._open_project(params)
         if method in ("as.ai.preview", "as.ai.apply"):
-            # AI goes through host ctx.request('ai.generate'); without the grant
-            # (standalone / not approved), typed-unavailable — NEVER fake a result.
-            if "ai.generate" not in (self.ctx.granted or ()):
+            # Without the host grant: permission_denied. With it: not implemented in this version — a typed
+            # "unavailable", never a fake result (the supplier fell through to KeyError after the request).
+            if "ai.generate" not in (getattr(self.ctx, "granted", None) or ()):
                 raise PermissionError("ai.generate grant not present")
-            self.ctx.request("ai.generate", params)  # would raise in standalone
+            raise FeatureUnavailable("AI preview/apply is not available in this version of DKP Audio Studio")
         raise KeyError(method)
 
     def _open_project(self, params):

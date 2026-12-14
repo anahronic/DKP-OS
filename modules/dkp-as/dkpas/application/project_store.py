@@ -37,6 +37,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..util import ensure_dir
 from ..domain.model import ASSET_KIND_AUDIO, ASSET_KIND_MIDI, Asset, Session
 from ..formats.project_io import (BACKUPS_DIR, BUNDLE_SUFFIX, JOURNAL_NAME, LOCK_NAME, MANIFEST_NAME,
                                   load_session, save_session)
@@ -109,6 +110,24 @@ def _is_link(path: str) -> bool:
     return bool(getattr(st, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT)
 
 
+def real_path(path: str) -> str:
+    """``realpath`` of the deepest existing ancestor + the not-yet-existing rest. A plain ``realpath`` of a file
+    that does not exist walks up to the drive root, which an isolated (AppContainer) process may not read
+    (WinError 5 on the drive root); existing components are still fully resolved (links followed)."""
+    p = os.path.abspath(path)
+    rest = []
+    while not os.path.exists(p):
+        parent, name = os.path.split(p)
+        if parent == p:
+            break
+        rest.append(name)
+        p = parent
+    out = os.path.realpath(p)
+    for name in reversed(rest):
+        out = os.path.join(out, name)
+    return out
+
+
 def resolve(root: str, rel: Any) -> str:
     """Absolute path of ``rel`` inside ``root``; refuses links/reparse points on the way and escapes."""
     p = check_rel_path(rel)
@@ -120,8 +139,8 @@ def resolve(root: str, rel: Any) -> str:
         cur = os.path.join(cur, part)
         if _is_link(cur):
             raise StoreError("unsafe_path", f"asset path goes through a link: {rel!r}")
-    real_root = os.path.normcase(os.path.realpath(root_abs))
-    real = os.path.normcase(os.path.realpath(cur))
+    real_root = os.path.normcase(real_path(root_abs))
+    real = os.path.normcase(real_path(cur))
     if os.path.commonpath([real, real_root]) != real_root:
         raise StoreError("unsafe_path", f"asset path escapes the project: {rel!r}")
     return cur
@@ -214,7 +233,7 @@ def _copy_verified(src: str, dst: str, want_sha: str, want_size: int) -> None:
     """Stream copy with SHA-256 of the bytes actually written; fsync; mismatch -> StoreError (dst removed)."""
     h = hashlib.sha256()
     n = 0
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    ensure_dir(os.path.dirname(dst))
     try:
         with open(src, "rb") as fi, open(dst, "xb") as fo:
             for chunk in iter(lambda: fi.read(_CHUNK), b""):
@@ -232,7 +251,7 @@ def _copy_verified(src: str, dst: str, want_sha: str, want_size: int) -> None:
 
 
 def _write_new(dst: str, data: bytes) -> None:
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    ensure_dir(os.path.dirname(dst))
     with open(dst, "xb") as f:
         f.write(data)
         f.flush()
@@ -240,7 +259,7 @@ def _write_new(dst: str, data: bytes) -> None:
 
 
 def _write_atomic(dst: str, data: bytes) -> None:
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    ensure_dir(os.path.dirname(dst))
     tmp = f"{dst}.tmp-{uuid.uuid4().hex[:8]}"
     try:
         _write_new(tmp, data)
@@ -404,7 +423,7 @@ class ProjectStore:
         if os.path.lexists(parent) and not os.path.isdir(parent):
             raise StoreError("not_found", f"not a folder: {parent}")
         try:
-            os.makedirs(parent, exist_ok=True)          # new folders only; nothing existing is touched
+            ensure_dir(parent)          # new folders only; nothing existing is touched
         except OSError as e:
             raise StoreError("io", f"folder cannot be created: {parent}: {e}") from None
         recover(dest)

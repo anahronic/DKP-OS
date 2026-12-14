@@ -772,7 +772,7 @@
 * **Критерии приёмки:** S-30 §9.1 U01..U26; S-28 Gate 2R (WS, AI, GS); Audio DEV-001..007 AT/AS criteria
 * **Компоненты:** `modules/dkp-graphics`, `tools/vendor_import.py`, `modules/dkp-as`, `requirements-audio.txt`
 * **Коммиты:** —
-* **Тесты:** `modules/dkp-graphics/dkpgraphics_tests`, `tests/test_graphics_studio.py`, `tests/test_vendor_import.py`, `modules/dkp-as/dkpas_tests`
+* **Тесты:** `modules/dkp-graphics/dkpgraphics_tests`, `tests/test_graphics_studio.py`, `tests/test_vendor_import.py`, `modules/dkp-as/dkpas_tests`, `tests/test_audio_studio.py`
 * **Результаты проверки:** —
 * **Известные ограничения:** —
 

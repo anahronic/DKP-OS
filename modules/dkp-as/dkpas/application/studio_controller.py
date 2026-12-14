@@ -44,6 +44,7 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from ..util import ensure_dir
 from ..domain.model import (ASSET_KIND_AUDIO, Asset, Clip, RenderSpec, Session,
                             TRACK_AUDIO, TRACK_MASTER, TRACK_INSTRUMENT, TRACK_MIDI,
                             Take, Track)
@@ -659,7 +660,7 @@ class StudioController:
             rel = os.path.relpath(os.path.abspath(destination), self.project_root).replace(os.sep, "/")
         try:
             dest = resolve(self.project_root, rel)
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            ensure_dir(os.path.dirname(dest))
         except StoreError as e:
             raise ControllerError(e.code, f"recording file must be inside the project folder: {e}") from None
         except OSError as e:

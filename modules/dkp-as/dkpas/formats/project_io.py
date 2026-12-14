@@ -43,7 +43,7 @@ from typing import Dict, List, Optional, Tuple
 
 from ..domain.model import Session
 from ..util import (
-    SCHEMA_VERSION, safe_join, sha256_bytes, sha256_file, stable_json_dumpb,
+    SCHEMA_VERSION, ensure_dir, safe_join, sha256_bytes, sha256_file, stable_json_dumpb,
 )
 
 BUNDLE_SUFFIX = ".dkpas"
@@ -112,7 +112,7 @@ def _lock_path(bundle: str) -> str:
 
 
 def acquire_lock(bundle: str, stale_seconds: int = LOCK_STALE_SECONDS) -> bool:
-    os.makedirs(bundle, exist_ok=True)
+    ensure_dir(bundle)
     lp = _lock_path(bundle)
     try:
         fd = os.open(lp, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o644)
@@ -149,9 +149,9 @@ def save_session(bundle: str, session: Session, overwrite: bool = True) -> str:
         raise ProjectIOError(f"bundle path must end with {BUNDLE_SUFFIX}: {bundle}")
     if os.path.exists(bundle) and not overwrite and os.path.isdir(bundle):
         raise ProjectIOError("bundle exists; pass overwrite=True")
-    os.makedirs(bundle, exist_ok=True)
-    os.makedirs(os.path.join(bundle, ASSETS_DIR), exist_ok=True)
-    os.makedirs(os.path.join(bundle, BACKUPS_DIR), exist_ok=True)
+    ensure_dir(bundle)
+    ensure_dir(os.path.join(bundle, ASSETS_DIR))
+    ensure_dir(os.path.join(bundle, BACKUPS_DIR))
     if not acquire_lock(bundle):
         raise LockedByOtherWriter(bundle)
     try:
@@ -316,7 +316,7 @@ def asset_path(bundle: str, asset_id: str, name: str) -> str:
     if not asset_id.replace("-", "").replace("_", "").isalnum():
         raise PathTraversal(f"bad asset id: {asset_id}")
     base = os.path.join(bundle, ASSETS_DIR, asset_id)
-    os.makedirs(base, exist_ok=True)
+    ensure_dir(base)
     # safe basename only
     bn = os.path.basename(name)
     if not bn or bn in (".", ".."):
@@ -389,7 +389,7 @@ def unpack_bundle(zip_path: str, dest_bundle: str, overwrite: bool = False) -> s
         if len(entries) > MAX_ENTRIES:
             raise ProjectIOError(f"too many entries: {len(entries)}")
         total = 0
-        os.makedirs(dest_bundle, exist_ok=True)
+        ensure_dir(dest_bundle)
         for info in entries:
             name = info.filename
             if name.startswith("/") or "\\" in name or ".." in name.replace("\\", "/").split("/"):
@@ -398,12 +398,12 @@ def unpack_bundle(zip_path: str, dest_bundle: str, overwrite: bool = False) -> s
             if not target.startswith(os.path.normpath(dest_bundle) + os.sep) and target != os.path.normpath(dest_bundle):
                 raise PathTraversal(f"escapes bundle: {name}")
             if info.is_dir():
-                os.makedirs(target, exist_ok=True)
+                ensure_dir(target)
                 continue
             total += info.file_size
             if total > MAX_UNPACKED_BYTES:
                 raise ProjectIOError("zip bomb: exceeds MAX_UNPACKED_BYTES")
-            os.makedirs(os.path.dirname(target), exist_ok=True)
+            ensure_dir(os.path.dirname(target))
             with zf.open(info) as src, open(target, "wb") as dst:
                 shutil.copyfileobj(src, dst, length=1 << 20)
     return dest_bundle

@@ -54,9 +54,11 @@ def test_hello_handshake_declares_protocol_and_commands():
         cmds = {c["id"] for c in r["result"]["commands"]}
         assert "as.status" in cmds
         assert "as.transport.play" in cmds
-        # as.ai.apply requires explicit approval (not shared by default)
-        ai = next(c for c in r["result"]["commands"] if c["id"] == "as.ai.apply")
-        assert ai["shared"] is False
+        # DKP OS (D8): command permissions only from the host dictionary; AI preview/apply are not implemented
+        # yet and therefore not offered (the supplier declared them with "ai.generate", which the real
+        # ProcessModuleHost refuses for the whole module)
+        assert not {c["id"] for c in r["result"]["commands"]} & {"as.ai.preview", "as.ai.apply"}
+        assert all(set(c["permissions"]) <= {"read", "write", "net"} for c in r["result"]["commands"])
     finally:
         p.stdin.close(); p.wait(timeout=5)
 
