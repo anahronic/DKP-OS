@@ -121,6 +121,7 @@ class ExportResult:
     plan: RenderPlan
     bytes: int = 0
     sha256: str = ""
+    engine: str = "native"
 
 
 class ControllerError(Exception):
@@ -148,11 +149,18 @@ class StudioController:
         # frees it). It tracks revisions instead: requested (model), applied (engine accepted the graph),
         # pending (BUSY — retried), last_apply_error (compile/ABI failure, visible in status()).
         self.applied_revision: Optional[int] = None
+        # D4: the graph the engine holds — its topology key, its mix nodes and the mix values sent to them
+        self._graph_topology: Optional[str] = None
+        self._mix_nodes: Dict[str, str] = {}
+        self._mix_sent: Dict[str, Tuple[float, float]] = {}
+        self._param_target_seq: Optional[int] = None
+        self._param_rev: Optional[int] = None
         self.pending_revision: Optional[int] = None
         self.last_apply_error: Optional[str] = None
         self._device: Optional[DeviceConfig] = None
         self._capturing = False
         self._capture_path: Optional[str] = None
+        self._capture_meta: Dict[str, Any] = {}
         self._lock = threading.RLock()
         self.asset_issues: list = []          # D2: missing/changed project files (block play/render/save)
         self.last_save = None
@@ -281,10 +289,19 @@ class StudioController:
         self._push_revision()
 
     def _push_revision(self) -> bool:
+        """Publish the current revision to the engine (D4, AS8R-04). Structural edit (topology changed) ->
+        compile a new graph and hand it over (graph swap). Mix edit only (gain, pan, mute, solo, master gain) ->
+        live parameters through the bounded RT queue: no swap, voices/delays/position kept, smooth ramp. The
+        revision counts as applied only when the engine acknowledges it."""
+        from ..native_bridge import topology_key
         rev = self.session.revision
+        topo = topology_key(self.session)
+        if self._graph_topology is not None and topo == self._graph_topology:
+            return self._push_params(rev)
         ng = None
         try:
             ng = self._compile_graph(self.session, self.loader())
+            mix_nodes = dict(getattr(ng, "mix_nodes", {}))
             rc = self._engine.set_graph(ng)
         except Exception as e:      # noqa: BLE001 — recorded, shown in status(); transport keeps old graph
             if ng is not None:
@@ -296,8 +313,62 @@ class StudioController:
             ng.destroy()
             self.pending_revision = rev
             return False
+        from ..native_bridge import mix_params
+        self._graph_topology = topo
+        self._mix_nodes = mix_nodes
+        self._mix_sent = {nid: v for nid, v in mix_params(self.session).items() if nid in mix_nodes}
+        self._param_target_seq = None
         self.applied_revision, self.pending_revision, self.last_apply_error = rev, None, None
         return True
+
+    def _push_params(self, rev: int) -> bool:
+        """Send changed mix values of this revision; BUSY keeps them for a retry (status/next edit)."""
+        from ..native_bridge import PARAM_GAIN_LINEAR, PARAM_PAN, NativeError, mix_params
+        eng = self._engine
+        last = None
+        try:
+            for nid, (lin, pan) in mix_params(self.session).items():
+                if nid not in self._mix_nodes:
+                    continue
+                old_lin, old_pan = self._mix_sent.get(nid, (None, None))
+                if old_lin != lin:
+                    seq = eng.set_param(nid, PARAM_GAIN_LINEAR, lin)
+                    if seq is None:
+                        self.pending_revision = rev
+                        return False
+                    last = seq
+                    self._mix_sent[nid] = (lin, old_pan)
+                if old_pan != pan:
+                    seq = eng.set_param(nid, PARAM_PAN, pan)
+                    if seq is None:
+                        self.pending_revision = rev
+                        return False
+                    last = seq
+                    self._mix_sent[nid] = (lin, pan)
+        except NativeError as e:
+            self.last_apply_error = f"revision {rev}: {e}"
+            self.pending_revision = None
+            return False
+        self.last_apply_error = None
+        if last is None:                        # nothing audible changed (e.g. undo back to the sent values)
+            if self._param_target_seq is None:
+                self.applied_revision, self.pending_revision = rev, None
+            else:
+                self._param_rev = rev
+                self._check_param_ack()
+            return True
+        self._param_target_seq, self._param_rev = last, rev
+        self.pending_revision = rev
+        self._check_param_ack()
+        return True
+
+    def _check_param_ack(self) -> None:
+        if self._param_target_seq is None or self._engine is None:
+            return
+        applied, _dropped = self._engine.param_ack()
+        if applied >= self._param_target_seq:
+            self.applied_revision, self.pending_revision = self._param_rev, None
+            self._param_target_seq = None
 
     def undo(self) -> bool:
         with self._lock:
@@ -382,6 +453,7 @@ class StudioController:
             ch = int(getattr(self.session.render_spec, "channels", 2))
             self._engine = NativeEngine(self.session.sample_rate, ch, self._block_size)
             self._engine.open()
+            self._graph_topology = None          # a new engine has no graph yet
         return self._engine
 
     def _compile_graph(self, session: Session, loader: Callable[[Asset], object]):
@@ -487,11 +559,10 @@ class StudioController:
             if self._engine is None:
                 return {"state": "stopped", "position": 0}
             if self._capturing:
-                # stop_capture is handled by stop_recording; ensure quiescence.
-                try:
-                    self._engine.stop_capture_bridge()  # type: ignore[attr-defined]
-                except Exception:
-                    pass
+                # D6: Stop while recording ends the take through the same lifecycle as the Record toggle
+                # (commit on success, typed error otherwise) — never a half-stopped capture with stale flags
+                res = self.stop_recording()
+                return {"state": "stopped", "position": self._engine.position, "recording": res}
             self._release_device(self._engine)
             self._engine.stop()
             return {"state": "stopped", "position": self._engine.position}
@@ -506,8 +577,10 @@ class StudioController:
             return {"state": "stopped", "position": 0, "meter_l": -120.0,
                     "meter_r": -120.0, "revision": self.session.revision,
                     "device": None, "native": self._native_available()}
-        if self.pending_revision is not None and self.pending_revision == self.session.revision:
-            with self._lock:
+        with self._lock:
+            self._check_param_ack()             # D4: a revision is applied only when the engine acknowledged it
+            if (self.pending_revision is not None and self.pending_revision == self.session.revision
+                    and self._param_target_seq is None):
                 self._push_revision()           # retry a BUSY publication
         ml, mr, pos = self._engine.poll_meter()
         dev = getattr(self._engine, "_device_config", None)
@@ -522,89 +595,73 @@ class StudioController:
 
     # ---- export (offline, from an immutable snapshot) ------------------
     def export(self, destination: str, spec: Optional[RenderSpec] = None,
-               use_native: Optional[bool] = None) -> ExportResult:
-        """Render the current revision to a WAV. Uses make_render_plan for the
-        frame span (the single source of truth). Renders to a temp file and
-        commits atomically only on success. DEV-007 §3.
-
-        use_native: True -> native dkpas_render_wav from a NEW graph compiled
-        from the snapshot (live engine untouched). False -> Python oracle
-        (RenderEngine.render). None -> native if available, else the oracle is
-        used HONESTLY (returned as use_native=False, never a silent fallback):
-        the caller sees which path ran.
-        """
+               use_native: Optional[bool] = None, *, engine: Optional[str] = None,
+               cancel=None, progress=None) -> ExportResult:
+        """Export the current revision through the one render service (application/render_service.py, D5):
+        an immutable snapshot, make_render_plan (start offset with preroll, exact end, tail), the native engine
+        offline into a streaming writer, WAV/AIFF/FLAC at the project rate, temp file + atomic replace, cancel.
+        The Python reference engine runs only on explicit request (``engine="oracle"`` or ``use_native=False``)
+        and the result names the engine; an unavailable native engine is a typed error, never a silent switch.
+        The live engine is never touched. DEV-007 §3, AS8R-05."""
+        from .render_service import RenderError, render
         self._require_assets_ok("export")
+        if engine is None:
+            engine = "oracle" if use_native is False else "native"
         s = spec or self.session.render_spec
         snap, loader = self.snapshot()
-        plan = make_render_plan(snap, s, loader)
-        dest = os.path.abspath(destination)
-        os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
-        tmp = dest + ".tmp"
-
-        native_ok = self._native_available()
-        if use_native is None:
-            use_native = native_ok
-        elif use_native and not native_ok:
-            raise ControllerError("unavailable",
-                                  "native export requested but engine not built")
-
-        if use_native:
-            from ..native_bridge import compile_session_to_native_graph
-            ng = compile_session_to_native_graph(snap, loader,
-                                                 block_size=self._block_size)
-            ng.prepare()
-            rc = ng.render_wav(tmp, plan.total_frames, self._block_size)
-            if rc != 0:
-                ng.destroy()
-                raise ControllerError("failed", f"native render rc={rc}")
-            ng.destroy()
-        else:
-            from ..engine.render import CompiledGraph, RenderEngine
-            from ..formats import write_audio
-            g = CompiledGraph(snap, loader, block_size=max(1024, self._block_size))
-            # total_samples already includes tail+PDC; clamp to the plan if the
-            # plan was an explicit range.
-            total = g.total_samples(s.tail_seconds)
-            if plan.source == "explicit_range":
-                total = plan.total_frames
-            eng = RenderEngine(g, s, block_size=max(1024, self._block_size))
-            out = eng.render()
-            write_audio(tmp, out, bit_depth=s.bit_depth, format=s.format,
-                        overwrite=True)
-
-        # atomic commit: rename tmp -> dest only on success.
-        if not os.path.exists(tmp) or os.path.getsize(tmp) == 0:
-            raise ControllerError("failed", "render produced no output")
-        os.replace(tmp, dest)
-        size = os.path.getsize(dest)
-        sha = _sha256_file(dest)
-        return ExportResult(path=dest, frames=plan.total_frames,
-                            sample_rate=plan.sample_rate, channels=plan.channels,
-                            revision=snap.revision, plan=plan, bytes=size, sha256=sha)
+        try:
+            res = render(snap, loader, destination, s, engine=engine, block_size=self._block_size,
+                         cancel=cancel, progress=progress)
+        except RenderError as e:
+            raise ControllerError(e.code, str(e)) from None
+        except (EmptyProjectError, RenderRangeError):
+            raise                               # typed plan errors, as before
+        except ValueError as e:
+            raise ControllerError("invalid", str(e)) from None
+        return ExportResult(path=res.path, frames=res.frames, sample_rate=res.sample_rate,
+                            channels=res.channels, revision=res.revision, plan=res.plan, bytes=res.bytes,
+                            sha256=res.sha256, engine=res.engine)
 
     # ---- recording ------------------------------------------------------
-    def start_recording(self, destination: str,
+    def start_recording(self, destination: Optional[str] = None,
                         device: Optional[DeviceConfig] = None) -> Dict[str, Any]:
-        """Arm + start a real C++ capture stream. Validates armed tracks, input
-        mapping, writable project root + free space; allocates capture resources
-        off-RT; starts at a block boundary. DEV-007 §6."""
+        """Start a real C++ capture stream (DEV-007 §6, D6/AS8R-06). Everything about the take is fixed NOW:
+        the one armed track, the device, rate/channels, and the file — inside the project folder
+        (``assets/rec/<id>.wav`` by default; an explicit ``destination`` must resolve inside the project, no
+        links). An unsaved project cannot record (the take must live in a project folder)."""
+        from .project_store import StoreError, resolve
         if not self._native_available():
             raise ControllerError("unavailable", "native engine not built")
+        if self._capturing:
+            raise ControllerError("state", "already recording")
         self._require_assets_ok("record")
+        if not self.project_root:
+            raise ControllerError("state", "save the project first — a recording is stored inside the project folder")
         armed = [t for t in self.session.tracks if t.record_armed
                  and t.kind in (TRACK_AUDIO, TRACK_INSTRUMENT)]
         if not armed:
             raise ControllerError("invalid_params",
                                   "no record-armed audio/instrument track")
+        if len(armed) > 1:
+            raise ControllerError("unsupported", f"{len(armed)} tracks are armed — this version records one track "
+                                                 f"at a time (arm exactly one)")
         if device is not None:
             self.select_device(device)
         cfg = self._effective_device()
         if not cfg.is_capture:
             raise ControllerError("invalid_params",
                                   "selected device is not capture/duplex")
-        dest = os.path.abspath(destination)
+        from ..domain.model import new_uuid
+        take_key = new_uuid()[:12]
+        if destination is None:
+            rel = f"assets/rec/{take_key}.wav"
+        else:
+            rel = os.path.relpath(os.path.abspath(destination), self.project_root).replace(os.sep, "/")
         try:
-            os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+            dest = resolve(self.project_root, rel)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+        except StoreError as e:
+            raise ControllerError(e.code, f"recording file must be inside the project folder: {e}") from None
         except OSError as e:
             raise ControllerError("io", f"capture destination not writable: {e}") from e
         with self._lock:
@@ -633,56 +690,69 @@ class StudioController:
                 raise ControllerError("failed", f"start_capture rc={rc}")
             self._capturing = True
             self._capture_path = dest
+            self._capture_meta = {"track_id": armed[0].id, "rel_path": rel, "path": dest, "key": take_key,
+                                  "sample_rate": int(eng.sr), "channels": int(eng.ch), "device": cfg.label,
+                                  "revision": int(self.session.revision)}
             return {"state": "recording", "device": cfg.label,
-                    "destination": dest, "armed_tracks": [t.id for t in armed]}
+                    "destination": dest, "armed_tracks": [armed[0].id]}
 
     def stop_recording(self) -> Dict[str, Any]:
-        """Stop capture via confirmed RT quiescence, drain writer, finalize
-        header, check status. On I/O failure: typed error, no asset committed,
-        recoverable tmp kept, old file unchanged. On success: create Asset +
-        Take + Clip as ONE undoable command. DEV-007 §6/§7."""
+        """Stop capture (RT quiescence, writer drained, header finalised) and commit ONE undoable Asset + Take +
+        Clip at the frame where recording really started. Frames are complete frames (the supplier counted
+        interleaved samples as frames); the WAV header and size are checked; dropped frames (overflow) or any
+        I/O error -> typed error, nothing committed, the partial file kept aside as ``*.incomplete.wav``."""
         if not self._capturing:
             raise ControllerError("state", "not recording")
         with self._lock:
             eng = self._engine
-            rc, captured, dropped = eng.stop_capture_bridge()  # type: ignore[attr-defined]
+            meta = dict(self._capture_meta)
+            rc, _captured, _dropped = eng.stop_capture_bridge()  # type: ignore[attr-defined]
+            start_frame, frames, dropped_frames, ch = eng.capture_info()
             self._capturing = False
             dest = self._capture_path
             self._capture_path = None
+            self._capture_meta = {}
             self._release_device(eng)
             eng.stop()
             if rc != 0:
                 raise ControllerError("failed",
-                    f"capture I/O error rc={rc}: written={captured} dropped={dropped}; "
+                    f"capture I/O error rc={rc}: {frames} frames written, {dropped_frames} dropped; "
                     f"no asset committed, recoverable tmp kept, old file unchanged")
-            # success: commit Asset+Take+Clip as one undoable command.
+            if dropped_frames:
+                kept = dest[:-4] + ".incomplete.wav"
+                os.replace(dest, kept)
+                raise ControllerError("overflow",
+                    f"{dropped_frames} frames were lost (the disk or the system could not keep up); the take is "
+                    f"not committed — the partial recording is kept as {os.path.basename(kept)}")
+            hdr_frames, hdr_ch, hdr_rate = _wav_header_facts(dest)
             size = os.path.getsize(dest)
+            if (hdr_frames, hdr_ch, hdr_rate) != (frames, meta["channels"], meta["sample_rate"]) \
+                    or size != 44 + frames * ch * 3:
+                raise ControllerError("failed", f"recorded file does not match the capture ({hdr_frames} frames "
+                                                f"in the header, {frames} captured, {size} bytes)")
+            if frames == 0 or start_frame < 0:
+                os.remove(dest)
+                raise ControllerError("failed", "nothing was captured (no input reached the engine)")
             sha = _sha256_file(dest)
-            from ..domain.model import new_uuid
-            asset_id = f"as-{new_uuid()[:12]}"
-            take_id = f"tk-{new_uuid()[:12]}"
-            clip_id = f"cl-{new_uuid()[:12]}"
-            armed = [t for t in self.session.tracks if t.record_armed
-                     and t.kind in (TRACK_AUDIO, TRACK_INSTRUMENT)]
-            tr = armed[0] if armed else self.session.tracks[0]
-            rel = os.path.relpath(dest, self.project_root or os.path.dirname(dest))
+            asset_id = f"as-{meta['key']}"
+            take_id = f"tk-{meta['key']}"
+            clip_id = f"cl-{meta['key']}"
             asset = Asset(id=asset_id, kind=ASSET_KIND_AUDIO, name=os.path.basename(dest),
-                          rel_path=rel, sha256=sha, size_bytes=size,
-                          sample_rate=self.session.sample_rate,
-                          channels=int(getattr(self.session.render_spec, "channels", 2)),
-                          frames=int(captured), bit_depth=24)
+                          rel_path=meta["rel_path"], sha256=sha, size_bytes=size,
+                          sample_rate=meta["sample_rate"], channels=meta["channels"],
+                          frames=int(frames), bit_depth=24)
             take = Take(id=take_id, asset_id=asset_id, start_frame=0,
-                        length_frames=int(captured))
-            clip = Clip(id=clip_id, track_id=tr.id, start_tick=0,
-                        length_ticks=int(captured), timebase="sample",
+                        length_frames=int(frames))
+            clip = Clip(id=clip_id, track_id=meta["track_id"], start_tick=int(start_frame),
+                        length_ticks=int(frames), timebase="sample",
                         kind="audio", take_id=take_id)
             rev = self.execute_edit(cmd_composite(
                 "record_take", [cmd_add_asset(asset),
                                 _cmd_add_take(take),
                                 cmd_add_clip(clip)]))
             return {"state": "stopped", "asset_id": asset_id, "take_id": take_id,
-                    "clip_id": clip_id, "frames": int(captured),
-                    "dropped": int(dropped), "path": dest, "revision": rev}
+                    "clip_id": clip_id, "frames": int(frames), "start_frame": int(start_frame),
+                    "dropped": int(dropped_frames), "path": dest, "revision": rev}
 
     def shutdown(self) -> None:
         """Idempotent: finalize an active recording (asset committed only on success), release the device,
@@ -703,11 +773,21 @@ class StudioController:
                     eng.shutdown()
             self.applied_revision = None
             self.pending_revision = None
+            self._graph_topology, self._mix_nodes, self._mix_sent = None, {}, {}
+            self._param_target_seq = None
 
 
 # --------------------------------------------------------------------------
 # small helpers
 # --------------------------------------------------------------------------
+
+def _wav_header_facts(path: str) -> Tuple[int, int, int]:
+    """(frames, channels, rate) from a PCM WAV header (independent of the writer's counters)."""
+    import wave
+    with wave.open(path, "rb") as w:
+        return w.getnframes(), w.getnchannels(), w.getframerate()
+
+
 def _sha256_file(path: str) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:

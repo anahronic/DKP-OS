@@ -44,7 +44,17 @@ struct GraphNode {
     float* pdc_ring[2] = {nullptr, nullptr};
     std::uint32_t pdc_wp = 0;
     std::uint32_t pdc_delay = 0;
+    // DKP OS (D4, AS8R-04): live parameters. key = FNV-1a of id (RT lookup without string compares);
+    // targets are reached by a per-sample ramp over one block (no zipper noise, no graph swap, state kept).
+    std::uint64_t key = 0;
+    float gain_target = 1.0f;
+    float pan_target = 0.0f;
+    // FIX-08 track fader law: constant-power pan ALWAYS (-3 dB per side at centre). Off for internal gain nodes
+    // (FX gain), which keep unity at centre. Set by the session compiler for track gain nodes.
+    bool pan_law_always = false;
 };
+
+std::uint64_t node_key(const char* id);
 
 struct Voice {
     bool active = false;
@@ -106,6 +116,7 @@ struct CompiledGraphV2 {
     bool prepare();
     int32_t bus_index(const char* name) const;
     int32_t add_node(const GraphNode& n);
+    int32_t find_key(std::uint64_t key) const;   // D4: node index by key, -1 if absent (RT-safe)
     void process_block(std::uint64_t pos, std::uint32_t n, float* master_out_interleaved);
     // AS4R-03: reset mutable DSP runtime state (pdc rings, filter, voices, delay)
     // at a block boundary — called by the engine seek command, never concurrently

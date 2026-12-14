@@ -305,9 +305,9 @@ class TestCapture:
         # an unwritable destination path (a path whose parent cannot be created):
         # the parent is a regular file, which fails on every OS. The former
         # "/proc/..." path is creatable on Windows (it resolved to C:\proc).
-        blocker = tmp_path / "not-a-dir"
-        blocker.write_bytes(b"x")
-        bad = str(blocker / "cannot-write-here" / "cap.wav")
+        blocker = os.path.join(bundle, "not-a-dir")               # D6: inside the project folder
+        open(blocker, "wb").write(b"x")
+        bad = os.path.join(blocker, "cannot-write-here", "cap.wav")
         with pytest.raises(ControllerError) as ei:
             ctrl.start_recording(bad, dev)
         assert ei.value.code == "io"
@@ -328,7 +328,7 @@ class TestCapture:
         ctrl = StudioController(sess, project_root=bundle)
         dev = DeviceConfig(backend="fakeA", device_id="fakeA", mode=DEV_DUPLEX,
                            is_test_device=True, label="fakeA")
-        dest = str(tmp_path / "cap.wav")
+        dest = os.path.join(bundle, "assets", "rec", "cap.wav")   # D6: takes live inside the project folder
         ctrl.start_recording(dest, dev)
         import time
         time.sleep(0.35)  # capture ~0.3 s of fakeA 440 Hz

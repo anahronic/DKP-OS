@@ -162,14 +162,12 @@ class ASHandler:
         # No project loaded -> state error (not a 440Hz demo or silence).
         if not self._ctrl.session.clips and not self._ctrl.session.tracks:
             raise RuntimeError("no project loaded: open a project before render")
-        if not self._native_available:
-            # Oracle path is HONEST: it is the Python reference, returned as such.
-            res = self._ctrl.export(scoped, use_native=False)
-        else:
-            res = self._ctrl.export(scoped, use_native=True)
+        # DKP OS (D5/D8): the production render service with the native engine — no silent switch to the
+        # Python reference when the engine is missing (a typed "unavailable" error instead)
+        res = self._ctrl.export(scoped, engine="native")
         return {"path": res.path, "frames": res.frames,
                 "sample_rate": res.sample_rate, "channels": res.channels,
-                "revision": res.revision, "bytes": res.bytes, "sha256": res.sha256}
+                "revision": res.revision, "bytes": res.bytes, "sha256": res.sha256, "engine": res.engine}
 
     def shutdown(self):
         self._ctrl.shutdown()

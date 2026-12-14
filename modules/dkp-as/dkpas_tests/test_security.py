@@ -89,11 +89,11 @@ class TestNaNInf:
 
 class TestSecrets:
     def test_detect_aws_key(self):
-        text = "config: AKIAIOSFODNN7EXAMPLE"
+        text = "config: AKIAIOSFODNN7EXAMPLE"  # dkp-scan: allow (AWS documentation example key — detector test)
         assert "aws_access_key" in secrets_in_text(text)
 
     def test_detect_github_pat(self):
-        text = "token: ghp_1234567890abcdefghijklmnopqrstuvwxyz"
+        text = "token: ghp_1234567890abcdefghijklmnopqrstuvwxyz"  # dkp-scan: allow (fake token — detector test)
         assert "github_pat" in secrets_in_text(text)
 
     def test_clean_text(self):

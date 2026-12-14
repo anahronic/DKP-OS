@@ -144,6 +144,10 @@ dkpas_test(test_streaming_capture tests/test_streaming_capture.cpp)
 dkpas_test(test_as8r_ownership tests/test_as8r_ownership.cpp)
 # DKP OS (D3, AS8R-03): device ids really select a device; no silent default; device state
 dkpas_test(test_d3_devices tests/test_d3_devices.cpp)
+# DKP OS (D4, AS8R-04): live parameters through a bounded queue, ramp, no graph swap
+dkpas_test(test_d4_params tests/test_d4_params.cpp)
+# DKP OS (D6, AS8R-06): capture overflow drops whole blocks; start frame; frame counts
+dkpas_test(test_d6_capture tests/test_d6_capture.cpp)
 
 # AS5-02: enhanced RT graph-swap oracle (instrumented). Verifies a swap does
 # 0 alloc/free/lock in the callback AND changes the signal 440->880 Hz AND

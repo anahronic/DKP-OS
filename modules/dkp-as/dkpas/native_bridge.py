@@ -128,6 +128,20 @@ if _LIB is not None:
         _LIB.dkpas_graph_test_is_live.argtypes = [ctypes.c_void_p]
         _LIB.dkpas_graph_test_is_live.restype = ctypes.c_int
     _LIB.dkpas_test_graphs_live.restype = ctypes.c_uint64
+    # D6 (AS8R-06): capture facts
+    _LIB.dkpas_engine_get_capture_info.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int64),
+                                                   ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_uint64),
+                                                   ctypes.POINTER(ctypes.c_uint16)]
+    _LIB.dkpas_engine_get_capture_info.restype = ctypes.c_int
+    # D4 (AS8R-04): live parameters
+    _LIB.dkpas_engine_set_param.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int, ctypes.c_float,
+                                            ctypes.POINTER(ctypes.c_uint64)]
+    _LIB.dkpas_engine_set_param.restype = ctypes.c_int
+    _LIB.dkpas_engine_get_param_ack.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint64),
+                                                ctypes.POINTER(ctypes.c_uint64)]
+    _LIB.dkpas_engine_get_param_ack.restype = ctypes.c_int
+    _LIB.dkpas_graph_set_param.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int, ctypes.c_float]
+    _LIB.dkpas_graph_set_param.restype = ctypes.c_int
     _LIB.dkpas_render_wav.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32]
     _LIB.dkpas_render_wav.restype = ctypes.c_int
     _LIB.dkpas_null_backend_run.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int]
@@ -265,6 +279,10 @@ class NativeGraph:
         d1a = (ctypes.c_uint8 * n)(*d1)
         d2a = (ctypes.c_uint8 * n)(*d2)
         _check("add_midi", _LIB.dkpas_graph_add_midi(self._h(), node_id.encode(), sa, ka, ca, d1a, d2a, n))
+    def set_param(self, node_id, param, value):
+        """Build-time parameter (before the graph is handed to the engine). D4."""
+        _check("graph_set_param", _LIB.dkpas_graph_set_param(self._h(), node_id.encode(), int(param),
+                                                              float(value)))
     def prepare(self):
         return _check("graph_prepare", _LIB.dkpas_graph_prepare(self._h()))
     def render_wav(self, path, total_frames, block_size=256):
@@ -357,6 +375,27 @@ class NativeEngine:
                 if getattr(self, "_transport_thread", None): self._transport_thread.join(timeout=2.0)
                 self._transport_thread = None
             _LIB.dkpas_engine_stop(self._e)  # ensure state=STOPPED + quiescence barrier
+    def set_param(self, node_id: str, param: int, value: float) -> Optional[int]:
+        """Live parameter through the bounded RT queue (D4). Returns the sequence number, or None when the queue
+        is full (BUSY — the caller keeps the value and retries); other failures raise NativeError."""
+        seq = ctypes.c_uint64(0)
+        rc = int(_LIB.dkpas_engine_set_param(self._live(), node_id.encode(), int(param), float(value),
+                                             ctypes.byref(seq)))
+        if rc == DKPAS_ERR_BUSY:
+            return None
+        _check("engine_set_param", rc)
+        return int(seq.value)
+    def capture_info(self) -> Tuple[int, int, int, int]:
+        """(start frame or -1, complete frames written, frames dropped on overflow, channels). D6."""
+        sf, fw, fd, ch = ctypes.c_int64(-1), ctypes.c_uint64(0), ctypes.c_uint64(0), ctypes.c_uint16(0)
+        _check("engine_get_capture_info", _LIB.dkpas_engine_get_capture_info(
+            self._live(), ctypes.byref(sf), ctypes.byref(fw), ctypes.byref(fd), ctypes.byref(ch)))
+        return int(sf.value), int(fw.value), int(fd.value), int(ch.value)
+    def param_ack(self) -> Tuple[int, int]:
+        """(last processed sequence number, messages that named no gain node of the active graph)."""
+        applied, dropped = ctypes.c_uint64(0), ctypes.c_uint64(0)
+        _LIB.dkpas_engine_get_param_ack(self._live(), ctypes.byref(applied), ctypes.byref(dropped))
+        return int(applied.value), int(dropped.value)
     def seek(self, sample):
         rc = _LIB.dkpas_engine_seek(self._e, int(sample))
         if rc != 0 and rc != -6:  # BUSY is acceptable (deferred)
@@ -477,6 +516,65 @@ class NativeEngine:
 # SessionCompiler: dkpas Session -> native graph snapshot
 # --------------------------------------------------------------------------
 
+class CompileError(ValueError):
+    """The session cannot be rendered faithfully (D7): ``code`` — invalid, missing_take, missing_asset,
+    unsupported. Never "continue": a project with a missing part must not render plausible but wrong audio."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+def validate_for_compile(session) -> None:
+    """All references and every active feature the native compiler must lower, checked BEFORE compiling.
+    Features it does not lower yet (routes/sends/groups/aux, master inserts) are refused with a typed error until
+    the user removes or bypasses them — they are not silently dropped."""
+    from .domain.model import TRACK_AUDIO, TRACK_AUX, TRACK_GROUP, TRACK_MASTER
+    from .dsp.effects import EFFECT_REGISTRY
+    import math
+    lowered = {"FX-01", "TST-GAIN", "FX-07", "TST-DELAY"}
+    for t in session.tracks:
+        for d in t.devices:
+            if d.enabled and d.device_type.startswith("native:"):
+                fx = d.device_type.split(":", 1)[1]
+                if fx not in EFFECT_REGISTRY:
+                    raise CompileError("unsupported", f"unsupported active FX '{fx}' on track {t.id} device {d.id}; "
+                                                      f"bypass it (enabled=False) or remove it before render")
+                if fx not in lowered and t.kind != TRACK_MASTER:
+                    raise CompileError("unsupported", f"FX '{fx}' registered but no native graph lowering yet; "
+                                                      f"bypass it")
+    tracks = {t.id: t for t in session.tracks}
+    if len(tracks) != len(session.tracks):
+        raise CompileError("invalid", "duplicate track id")
+    takes = {t.id: t for t in session.takes}
+    assets = {a.id: a for a in session.assets}
+    for t in session.tracks:
+        if not (math.isfinite(t.gain_db) and math.isfinite(t.pan)) or not -1.0 <= t.pan <= 1.0:
+            raise CompileError("invalid", f"track {t.id}: gain/pan out of range")
+    for c in session.clips:
+        if c.track_id not in tracks:
+            raise CompileError("invalid", f"clip {c.id} refers to a missing track {c.track_id}")
+        tr = tracks[c.track_id]
+        if tr.kind == TRACK_AUDIO:
+            if not c.take_id or c.take_id not in takes:
+                raise CompileError("missing_take", f"audio clip {c.id} has no take ({c.take_id!r})")
+            if takes[c.take_id].asset_id not in assets:
+                raise CompileError("missing_asset", f"take {c.take_id} refers to a missing asset "
+                                                    f"{takes[c.take_id].asset_id}")
+        if c.midi_asset_id is not None and c.midi_asset_id not in assets:
+            raise CompileError("missing_asset", f"clip {c.id} refers to a missing MIDI asset {c.midi_asset_id}")
+    active_routes = [r for r in getattr(session, "routes", []) if not r.muted]
+    if active_routes:
+        raise CompileError("unsupported", f"{len(active_routes)} route(s)/send(s) — routing is not lowered by the "
+                                          f"native compiler yet; mute or remove them to render")
+    for t in session.tracks:
+        if t.kind in (TRACK_GROUP, TRACK_AUX) and any(c.track_id == t.id for c in session.clips):
+            raise CompileError("unsupported", f"{t.kind} track {t.id} with clips is not lowered yet")
+        if t.kind == TRACK_MASTER and any(d.enabled for d in t.devices):
+            raise CompileError("unsupported", "inserts on the master track are not lowered by the native compiler "
+                                              "yet; bypass them to render")
+
+
 def compile_session_to_native_graph(session, loader, block_size=256) -> NativeGraph:
     """Convert a dkpas Session into a native NativeGraph snapshot.
 
@@ -492,27 +590,24 @@ def compile_session_to_native_graph(session, loader, block_size=256) -> NativeGr
     from .domain.model import TRACK_AUDIO, TRACK_INSTRUMENT, TRACK_MASTER, TRACK_MIDI
     from .dsp.effects import EFFECT_REGISTRY
     from .instruments.native import INSTRUMENT_REGISTRY
+    from .application.render_plan import clip_frame_span
+    validate_for_compile(session)          # D7: typed errors before any node is built
     g = NativeGraph(session.sample_rate, getattr(session.render_spec, "channels", 2))
     tracks = [t for t in session.tracks if t.kind != TRACK_MASTER]
     master = session.master()
     master_gain_db = master.gain_db if master else 0.0
     # AS7-07: solo routing. If any non-master track is soloed, only soloed
     # tracks (and solo_safe tracks) contribute; the rest are suppressed.
-    any_solo = any(t.solo for t in tracks)
-    def _suppressed(tr):
-        if tr.muted:
-            return True
-        if any_solo and not tr.solo and not tr.solo_safe:
-            return True
-        return False
+    mix = mix_params(session)            # D4: mute/solo/gain/pan/master -> parameters of the tgain nodes
+    g.mix_nodes = {}
     bus_counter = [0]
     def bus_for(track_id):
         bus_counter[0] += 1
         return f"bus_{track_id}"
     # each track: source -> inserts -> track bus -> master
     for tr in tracks:
-        if _suppressed(tr):
-            continue  # muted/solo-suppressed -> zero contribution (no nodes added)
+        # D4: a muted / solo-suppressed track keeps its nodes (topology independent of the mix); its tgain is
+        # 0 — exact silence — so un-muting is a parameter change, not a graph swap that resets voices and delays
         tbus = f"tbus_{tr.id}"
         prev_bus = None
         # clips -> source
@@ -520,14 +615,15 @@ def compile_session_to_native_graph(session, loader, block_size=256) -> NativeGr
         if tr.kind == TRACK_AUDIO:
             for c in clips:
                 take = next((t for t in session.takes if t.id == c.take_id), None)
-                if not take: continue
                 asset = next((a for a in session.assets if a.id == take.asset_id), None)
-                if not asset: continue
                 ad = loader(asset)
-                if ad is None: continue
+                if ad is None:          # D7: an unreadable asset is an error, never a silent gap
+                    raise CompileError("missing_asset", f"clip {c.id}: asset {asset.id} could not be decoded")
                 # clip start/length in samples
-                start_s = int(session.tempo_map.tick_to_seconds(c.start_tick) * session.sample_rate)
-                len_s = int(session.tempo_map.tick_to_seconds(c.start_tick + c.length_ticks) * session.sample_rate) - start_s
+                # D7: the clip's timebase decides (sample clips are positioned in frames). The supplier converted
+                # every start through the tempo map, so a sample-timebase clip at 12 s landed at 300 s (silence).
+                start_s, end_s = clip_frame_span(c, session)
+                len_s = end_s - start_s
                 cid = f"clip_{c.id}"
                 g.add_audio_clip(cid, ad.samples, ad.channels, ad.frames, start_s, max(1, len_s), tbus)
             prev_bus = tbus
@@ -537,15 +633,23 @@ def compile_session_to_native_graph(session, loader, block_size=256) -> NativeGr
             # gather MIDI events from clips
             samples, kinds, chans, d1, d2 = [], [], [], [], []
             for c in clips:
-                if c.midi_asset_id is None: continue
+                if c.midi_asset_id is None: continue     # an empty instrument clip (no notes yet)
                 asset = next((a for a in session.assets if a.id == c.midi_asset_id), None)
-                if not asset: continue
                 smf = loader(asset)
-                if smf is None: continue
-                clip_start_s = int(session.tempo_map.tick_to_seconds(c.start_tick) * session.sample_rate)
+                if smf is None:
+                    raise CompileError("missing_asset", f"clip {c.id}: MIDI asset {asset.id} could not be read")
+                clip_start_s, _clip_end_s = clip_frame_span(c, session)
+                tm, sr_ = session.tempo_map, session.sample_rate
                 for mtrack in smf.tracks:
                     for ev in mtrack.events:
-                        ev_s = clip_start_s + int(session.tempo_map.tick_to_seconds(ev.tick) * session.sample_rate)
+                        if c.timebase == "sample":
+                            # events in ticks from the clip start, at the tempo of the clip position
+                            t0 = tm.seconds_to_tick(clip_start_s / sr_) if hasattr(tm, "seconds_to_tick") else 0
+                            ev_s = clip_start_s + int(round((tm.tick_to_seconds(t0 + ev.tick)
+                                                             - tm.tick_to_seconds(t0)) * sr_))
+                        else:
+                            # beat clip: the event's song tick is clip start + event tick (tempo changes inside)
+                            ev_s = int(round(tm.tick_to_seconds(c.start_tick + ev.tick) * sr_))
                         if ev.is_note_on():
                             samples.append(ev_s); kinds.append(0); chans.append(ev.channel)
                             d1.append(ev.data1); d2.append(ev.data2)
@@ -596,20 +700,57 @@ def compile_session_to_native_graph(session, loader, block_size=256) -> NativeGr
         # (equivalent to a post-sum master gain), so the master track's gain_db
         # is now heard instead of dropped (v0.6.0 excluded the master track and
         # never applied its gain).
-        eff_gain = tr.gain_db + master_gain_db
-        if cur_bus:
-            gid = f"tgain_{tr.id}"
-            g.add_gain(gid, eff_gain, tr.pan, "master")
-            g.set_in_bus(gid, cur_bus)
-        elif tr.kind in (TRACK_INSTRUMENT, TRACK_MIDI):
-            # instrument directly to master via track gain
-            gid = f"tgain_{tr.id}"
-            g.add_gain(gid, eff_gain, tr.pan, "master")
-            g.set_in_bus(gid, tbus)
+        gid = f"tgain_{tr.id}"
+        if cur_bus or tr.kind in (TRACK_INSTRUMENT, TRACK_MIDI):
+            lin, pan = mix[gid]
+            g.add_gain(gid, 0.0, 0.0, "master")
+            g.set_in_bus(gid, cur_bus if cur_bus else tbus)
+            g.set_param(gid, PARAM_PAN_LAW_ALWAYS, 1.0)   # FIX-08 track fader law (as the reference engine)
+            g.set_param(gid, PARAM_GAIN_LINEAR, lin)
+            g.set_param(gid, PARAM_PAN, pan)
+            g.mix_nodes[gid] = tr.id
     if not g.prepare() == 0:
         raise RuntimeError("native graph prepare failed")
     return g
 
 
+PARAM_GAIN_LINEAR, PARAM_PAN, PARAM_PAN_LAW_ALWAYS = 0, 1, 2
+MAX_GAIN_LINEAR = 16.0
+
+
+def mix_params(session) -> dict:
+    """{tgain node id: (linear gain, pan)} for every non-master track — the single source of truth for the mix
+    (compiler and live updates). Muted or solo-suppressed -> 0.0 (exact silence); the master gain is folded into
+    each track gain (linear: master * sum). D4 (AS8R-04)."""
+    from .domain.model import TRACK_MASTER
+    tracks = [t for t in session.tracks if t.kind != TRACK_MASTER]
+    master = session.master()
+    master_db = master.gain_db if master else 0.0
+    any_solo = any(t.solo for t in tracks)
+    out = {}
+    for tr in tracks:
+        suppressed = tr.muted or (any_solo and not tr.solo and not tr.solo_safe)
+        lin = 0.0 if suppressed else min(MAX_GAIN_LINEAR, 10.0 ** ((tr.gain_db + master_db) / 20.0))
+        out[f"tgain_{tr.id}"] = (float(lin), float(max(-1.0, min(1.0, tr.pan))))
+    return out
+
+
+def topology_key(session) -> str:
+    """Hash of everything that defines the graph EXCEPT the mix parameters (gain, pan, mute, solo, master gain,
+    revision). Equal keys -> a live parameter update suffices; different -> compile and swap a new graph."""
+    import hashlib
+    import json
+    d = session.to_dict()
+    d.pop("revision", None)
+    for t in d.get("tracks", []):
+        for k in ("gain_db", "pan", "muted", "solo", "solo_safe", "record_armed"):
+            t.pop(k, None)
+    # in-memory MIDI (piano-roll edits) is content of the graph too
+    d["_in_memory"] = {a.id: hashlib.sha256(bytes(a._smf_bytes)).hexdigest()
+                       for a in session.assets if getattr(a, "_smf_bytes", None) is not None}
+    return hashlib.sha256(json.dumps(d, sort_keys=True, default=str).encode()).hexdigest()
+
+
 __all__ = ["is_available", "api_version", "NativeGraph", "NativeEngine",
-           "compile_session_to_native_graph"]
+           "compile_session_to_native_graph", "mix_params", "topology_key", "PARAM_GAIN_LINEAR", "PARAM_PAN",
+           "CompileError", "validate_for_compile"]

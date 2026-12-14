@@ -45,15 +45,22 @@ class TestCLI:
         capsys.readouterr()
         out = str(tmp_path / "out.wav")
         rc = run(["render", "--project", p, "--output", out, "--force", "--tail", "0.2"])
-        assert rc == 0
-        assert os.path.isfile(out)
+        # DKP OS (D5): the CLI uses the one render service; an empty project is a typed refusal (AS7-04:
+        # EMPTY_PROJECT, not a silent tail-only file as the supplier CLI produced)
+        assert rc != 0
+        assert not os.path.isfile(out)
 
     def test_analyze(self, tmp_path, capsys):
         # render then analyze
         p = str(tmp_path / "e.dkpas")
         run(["new", "--name", "E", "--path", p, "--force"])
         out = str(tmp_path / "out.wav")
-        run(["render", "--project", p, "--output", out, "--force", "--tail", "0.2"])
+        # DKP OS (D5): analyze a real file (an empty project no longer renders a silent tail)
+        import numpy as np
+        from dkpas.formats import AudioData, write_audio
+        sig = (0.3 * np.sin(2 * np.pi * 440 * np.arange(48000) / 48000)).astype(np.float32)
+        write_audio(out, AudioData(np.vstack([sig, sig]), 48000, 2, 48000, format="WAV"), bit_depth=24,
+                    overwrite=True)
         capsys.readouterr()
         rc = run(["analyze", "--input", out, "--json"])
         assert rc == 0

@@ -173,67 +173,79 @@ def _load_assets(session: Session, bundle: str):
 
 
 def cmd_render(args: argparse.Namespace) -> int:
+    """DKP OS (D5, AS8R-05): the same render service as the GUI and the host — project through ProjectStore
+    (safe paths, SHA-256), native engine unless --engine oracle is requested explicitly."""
+    import threading
+    from ..application.project_store import ProjectStore, StoreError, load_asset
+    from ..application.render_service import RenderError, render
     try:
-        sess, manifest = load_session(args.project)
-    except ProjectIOError as e:
-        print(f"invalid project: {e!r}", file=sys.stderr)
+        sess, root, issues = ProjectStore.open(args.project)
+    except StoreError as e:
+        print(f"invalid project ({e.code}): {e}", file=sys.stderr)
+        return EXIT_INVALID_INPUT
+    if issues:
+        print(f"project files missing or changed: {[i.to_dict() for i in issues]}", file=sys.stderr)
+        return EXIT_INVALID_INPUT
+    if os.path.exists(args.output) and not args.force:
+        print(f"error: {args.output} exists; use --force to overwrite", file=sys.stderr)
         return EXIT_INVALID_INPUT
     spec = RenderSpec(
         sample_rate=args.sample_rate or sess.sample_rate,
-        channels=2 if args.mono is False else (1 if args.mono else 2),
+        channels=1 if args.mono else 2,
         bit_depth=args.bit_depth,
         format=args.format.upper(),
         tail_seconds=args.tail,
-        dither="triangular" if args.bit_depth in (16,) and not args.no_dither else "off",
+        dither="off",
         normalize_to_lufs=args.normalize_lufs,
         ceiling_db=args.ceiling,
         stems=args.stems,
     )
-    loader = _load_assets(sess, args.project)
-    graph = CompiledGraph(sess, loader, block_size=1024)
-    engine = RenderEngine(graph, spec, block_size=1024)
 
-    cancelled = False
     def progress(p: float) -> None:
         if args.progress and int(p * 100) % 10 == 0:
             print(f"\r  render: {int(p*100)}%", end="", file=sys.stderr, flush=True)
 
+    cancel = threading.Event()
     try:
-        out = engine.render(progress_cb=progress)
+        res = render(sess, lambda a: load_asset(root, a), args.output, spec, engine=args.engine,
+                     cancel=cancel, progress=progress)
     except KeyboardInterrupt:
-        cancelled = True
+        cancel.set()
         print("\n cancelled", file=sys.stderr)
         return EXIT_CANCELLED
+    except RenderError as e:
+        print(f"render failed ({e.code}): {e}", file=sys.stderr)
+        return EXIT_CANCELLED if e.code == "cancelled" else EXIT_INVALID_INPUT
+    except ValueError as e:          # EmptyProjectError / RenderRangeError: AS7-04 — typed, no silent file
+        print(f"nothing to render: {e}", file=sys.stderr)
+        return EXIT_INVALID_INPUT
     if args.progress:
         print(file=sys.stderr)
-    if cancelled:
-        return EXIT_CANCELLED
-    try:
-        write_audio(args.output, out, bit_depth=args.bit_depth, format=spec.format, overwrite=args.force)
-    except FileExistsError:
-        print(f"error: {args.output} exists; use --force to overwrite", file=sys.stderr)
-        return EXIT_INVALID_INPUT
-    sha = audio_file_sha256(args.output)
+    out = read_audio(res.path)
     m = measure_loudness(out.samples, out.sample_rate)
     report = {
-        "output": args.output,
-        "sha256": sha,
-        "frames": out.frames,
-        "duration_seconds": out.duration_seconds,
-        "sample_rate": out.sample_rate,
-        "channels": out.channels,
-        "bit_depth": args.bit_depth,
+        "output": res.path,
+        "sha256": res.sha256,
+        "engine": res.engine,
+        "revision": res.revision,
+        "frames": res.frames,
+        "duration_seconds": res.frames / res.sample_rate,
+        "sample_rate": res.sample_rate,
+        "channels": res.channels,
+        "bit_depth": res.bit_depth,
+        "format": res.format,
         "integrated_lufs": round(m.integrated_lufs, 2),
         "sample_peak_dbfs": round(m.sample_peak_dbfs, 2),
         "true_peak_dbtp": round(m.true_peak_dbtp, 2),
         "loudness_range_lra": round(m.loudness_range_lra, 2),
-        "telemetry": engine.telemetry.to_dict(),
     }
+    sha = res.sha256
     if args.json:
         _print_json(report)
     else:
         print(f"rendered: {args.output}")
-        print(f"  {out.frames} frames, {out.duration_seconds:.2f}s, sha256={sha[:16]}...")
+        print(f"  {res.frames} frames, {res.frames / res.sample_rate:.2f}s, engine {res.engine}, "
+              f"sha256={sha[:16]}...")
         print(f"  loudness: {m.integrated_lufs:.2f} LUFS, peak {m.sample_peak_dbfs:.2f} dBFS, TP {m.true_peak_dbtp:.2f} dBTP")
     return EXIT_OK
 
@@ -385,6 +397,8 @@ def build_parser() -> argparse.ArgumentParser:
     pren.add_argument("--progress", action="store_true")
     pren.add_argument("--json", action="store_true")
     pren.add_argument("--force", action="store_true")
+    pren.add_argument("--engine", choices=("native", "oracle"), default="native",
+                      help="native: the production engine; oracle: the Python reference (explicit only)")
 
     pan = sub.add_parser("analyze", help="analyze an audio file")
     pan.add_argument("--input", required=True)

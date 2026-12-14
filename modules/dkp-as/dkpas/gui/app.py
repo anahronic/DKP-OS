@@ -186,6 +186,8 @@ class MixerStrip(QtWidgets.QWidget):
 
     gain_changed = Signal(str, float)
     mute_changed = Signal(str, bool)
+    solo_changed = Signal(str, bool)
+    pan_changed = Signal(str, float)
 
     def __init__(self, track: Track, parent=None):
         super().__init__(parent)
@@ -195,6 +197,7 @@ class MixerStrip(QtWidgets.QWidget):
         name = QtWidgets.QLabel(track.name); name.setWordWrap(True)
         lay.addWidget(name)
         self.mute = QtWidgets.QCheckBox("M"); self.solo = QtWidgets.QCheckBox("S")
+        self.mute.setChecked(bool(track.muted)); self.solo.setChecked(bool(track.solo))
         row = QtWidgets.QHBoxLayout(); row.addWidget(self.mute); row.addWidget(self.solo)
         lay.addLayout(row)
         self.pan = QtWidgets.QDial(); self.pan.setRange(-100, 100); self.pan.setValue(int(track.pan * 100))
@@ -209,6 +212,8 @@ class MixerStrip(QtWidgets.QWidget):
         lay.addWidget(self.meter)
         self.fader.valueChanged.connect(lambda v: self.gain_changed.emit(track.id, v / 10.0))
         self.mute.toggled.connect(lambda v: self.mute_changed.emit(track.id, v))
+        self.solo.toggled.connect(lambda v: self.solo_changed.emit(track.id, v))
+        self.pan.valueChanged.connect(lambda v: self.pan_changed.emit(track.id, v / 100.0))
 
     def set_meter(self, rms_db: float):
         v = int(max(0, min(100, (rms_db + 60) / 60 * 100)))
@@ -407,6 +412,8 @@ class MainWindow(QtWidgets.QMainWindow):
             strip = MixerStrip(tr)
             strip.gain_changed.connect(self._on_gain)
             strip.mute_changed.connect(self._on_mute)
+            strip.solo_changed.connect(self._on_solo)
+            strip.pan_changed.connect(self._on_pan)
             lay.addWidget(strip)
         lay.addStretch()
 
@@ -453,7 +460,7 @@ class MainWindow(QtWidgets.QMainWindow):
             tr.devices.append(DeviceState(id=f"d-{tid}", device_type="instrument:INST-SUB",
                 name="Sub Synth", params={"osc1_type": 2, "filter_cutoff": 4000,
                 "attack": 0.01, "release": 0.3, "master_db": -6}))
-        self.undo.execute(cmd_add_track(tr))
+        self._edit(lambda: self._ctrl.execute_edit(cmd_add_track(tr)))
         self._refresh()
 
     def _add_clip(self, track_id: str, start_tick: int, length_ticks: int):
@@ -461,15 +468,34 @@ class MainWindow(QtWidgets.QMainWindow):
         clip = Clip(id=cid, track_id=track_id, start_tick=start_tick,
                     length_ticks=length_ticks, kind="midi",
                     name="clip")
-        self.undo.execute(cmd_add_clip(clip))
+        self._edit(lambda: self._ctrl.execute_edit(cmd_add_clip(clip)))
         self.timeline.update()
+
+    # D4 (AS8R-04): every edit goes through the controller — one path for the model, the undo history, the
+    # revision and the engine (mix edits: live parameters, structural edits: a new graph)
+    def _edit(self, fn):
+        from ..application.studio_controller import ControllerError
+        try:
+            rev = fn()
+        except ControllerError as e:
+            self.status.showMessage(f"Edit not applied ({e.code}): {e}")
+            return None
+        if self._ctrl.last_apply_error:
+            self.status.showMessage(f"Edit saved, not yet audible: {self._ctrl.last_apply_error}")
+        return rev
 
     def _on_gain(self, track_id: str, db: float):
         tr = next((t for t in self.session.tracks if t.id == track_id), None)
-        if tr:
-            old = tr.gain_db
-            self.undo.execute(cmd_set_gain(track_id, db, old))
+        if tr and self._edit(lambda: self._ctrl.set_gain(track_id, db)) is not None:
             self.status.showMessage(f"{track_id} gain {db:.1f} dB")
+
+    def _on_solo(self, track_id: str, solo: bool):
+        if self._edit(lambda: self._ctrl.set_solo(track_id, solo)) is not None:
+            self.status.showMessage(f"{track_id} {'solo' if solo else 'solo off'}")
+
+    def _on_pan(self, track_id: str, pan: float):
+        if self._edit(lambda: self._ctrl.set_pan(track_id, pan)) is not None:
+            self.status.showMessage(f"{track_id} pan {pan:+.2f}")
 
     def _on_mute(self, track_id: str, muted: bool):
         tr = next((t for t in self.session.tracks if t.id == track_id), None)
@@ -524,8 +550,21 @@ class MainWindow(QtWidgets.QMainWindow):
             # undo of an existing clip's SMF is a known limitation (the SMF is
             # regenerated from the full note set each edit); the create case
             # above IS undoable.
-            clip.midi_asset_id = asset_id
-            asset._smf_bytes = smf_bytes
+            # D4: an undoable edit through the controller (a new revision the engine hears), not an in-memory
+            # write the engine never sees
+            from ..domain.undo import Command
+            old_bytes = getattr(asset, "_smf_bytes", None)
+
+            def put(bytes_):
+                def fn(s, _b=bytes_, _aid=asset_id, _cid=clip.id):
+                    a = next(x for x in s.assets if x.id == _aid)
+                    a._smf_bytes = _b
+                    if _b is not None:
+                        a.size_bytes = len(_b)
+                    next(x for x in s.clips if x.id == _cid).midi_asset_id = _aid
+                return fn
+            self._edit(lambda: self._ctrl.execute_edit(
+                Command(name="set_midi_notes", apply=put(smf_bytes), undo=put(old_bytes))))
             self.status.showMessage(f"Added MIDI note {midi} to {tr.name}")
         self._refresh()
 
@@ -540,10 +579,10 @@ class MainWindow(QtWidgets.QMainWindow):
         super().closeEvent(ev)
 
     def _undo(self):
-        if self.undo.undo(): self._refresh(); self.status.showMessage("Undo")
+        if self._ctrl.undo(): self._refresh(); self.status.showMessage("Undo")
 
     def _redo(self):
-        if self.undo.redo(): self._refresh(); self.status.showMessage("Redo")
+        if self._ctrl.redo(): self._refresh(); self.status.showMessage("Redo")
 
     def _refresh(self):
         self.timeline.update()
@@ -695,11 +734,10 @@ class MainWindow(QtWidgets.QMainWindow):
         # that commits nothing and leaves the old file unchanged.
         import tempfile
         if not self._recording:
-            # pick an armed audio/instrument track's destination
-            td = self._project_root or tempfile.gettempdir()
-            dest = os.path.join(td, f"capture_{len(self.session.takes)}.wav")
+            # D6: the controller stores the take inside the project folder (assets/rec/<id>.wav)
             try:
-                self._ctrl.start_recording(dest, self._device_config)
+                info = self._ctrl.start_recording(None, self._device_config)
+                dest = info["destination"]
                 self._recording = True
                 self.transport.rec.setChecked(True)
                 self.status.showMessage(f"Recording -> {dest}")

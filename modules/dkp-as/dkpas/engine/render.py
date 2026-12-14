@@ -771,12 +771,22 @@ class RenderEngine:
             if cc.reversed:
                 clip_local = cc.length_samples - 1 - clip_local
             src_pos = src_start + clip_local * pitch_mult
-            if src_pos < 0 or src_pos >= src_end - 1:
+            if src_pos < 0 or src_pos > src_end - 1:
                 continue  # silence out of available source range (FIX-03: no clamp)
             i0 = int(src_pos)
             frac = src_pos - i0
-            for c in range(min(self.spec.channels, src.shape[0])):
-                out[c, i] = (src[c, i0] * (1 - frac) + src[c, i0 + 1] * frac) * cc.gain
+            # DKP OS (D5): the last source sample is played too (it was dropped: interpolation required i0+1
+            # even when frac == 0); at the very end the next sample is the same one
+            i1 = min(i0 + 1, src_end - 1)
+            if src.shape[0] == 1:
+                # DKP OS (D5): a mono source feeds every output channel (the reference wrote it to the left
+                # channel only — a mono clip came out hard left)
+                v = (src[0, i0] * (1 - frac) + src[0, i1] * frac) * cc.gain
+                for c in range(self.spec.channels):
+                    out[c, i] = v
+            else:
+                for c in range(min(self.spec.channels, src.shape[0])):
+                    out[c, i] = (src[c, i0] * (1 - frac) + src[c, i1] * frac) * cc.gain
         # FIX-04: fades per-clip at absolute position
         self._apply_fades(cc, out, pos, n)
         # FIX-08: clip pan

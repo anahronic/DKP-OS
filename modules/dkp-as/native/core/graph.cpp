@@ -23,12 +23,34 @@ int32_t CompiledGraphV2::bus_index(const char* name) const {
     return -1;
 }
 
+std::uint64_t node_key(const char* id) {
+    std::uint64_t h = 1469598103934665603ULL;
+    for (; id && *id; ++id) { h ^= (unsigned char)*id; h *= 1099511628211ULL; }
+    return h;
+}
+
 int32_t CompiledGraphV2::add_node(const GraphNode& n) {
     if (node_count >= MAX_NODES) { std::snprintf(error, sizeof(error), "max nodes"); return -1; }
     for (std::uint32_t i = 0; i < node_count; ++i)
         if (std::strcmp(nodes[i].id, n.id) == 0) { std::snprintf(error, sizeof(error), "dup id %s", n.id); return -1; }
     nodes[node_count] = n;
+    nodes[node_count].key = node_key(n.id);
+    nodes[node_count].gain_target = n.gain.gain_linear;
+    nodes[node_count].pan_target = n.gain.pan;
     return (int32_t)node_count++;
+}
+
+int32_t CompiledGraphV2::find_key(std::uint64_t k) const {
+    for (std::uint32_t i = 0; i < node_count; ++i)
+        if (nodes[i].key == k) return (int32_t)i;
+    return -1;
+}
+
+// Constant-power pan law, applied only when a pan is set (supplier behaviour: centre = unity on both sides).
+static inline void pan_gains(float pan, std::uint32_t ch, float& l, float& r, bool always) {
+    if (ch < 2 || (pan == 0.0f && !always)) { l = r = 1.0f; return; }
+    double angle = (pan + 1.0f) * 0.25 * std::numbers::pi;
+    l = (float)std::cos(angle); r = (float)std::sin(angle);
 }
 
 static void collect_bus(CompiledGraphV2& g, const char* name) {
@@ -177,17 +199,27 @@ void CompiledGraphV2::process_block(std::uint64_t pos, std::uint32_t n, float* m
             }
             case NodeKind::Gain: {
                 // process INPUT from in_bus (real wiring — AS-QA-003-04)
-                float g = nd.gain.gain_linear;
-                for (std::uint32_t i = 0; i < n; ++i) {
-                    outL[i] = (inL ? inL[i] : 0.f) * g;
-                    outR[i] = (inR ? inR[i] : 0.f) * g;
+                // D4: gain/pan move to their targets with a per-sample ramp over this block
+                float pl0, pr0, pl1, pr1;
+                pan_gains(nd.gain.pan, ch, pl0, pr0, nd.pan_law_always);
+                pan_gains(nd.pan_target, ch, pl1, pr1, nd.pan_law_always);
+                const float L0 = nd.gain.gain_linear * pl0, R0 = nd.gain.gain_linear * pr0;
+                const float L1 = nd.gain_target * pl1, R1 = nd.gain_target * pr1;
+                if (L0 == L1 && R0 == R1) {
+                    for (std::uint32_t i = 0; i < n; ++i) {
+                        outL[i] = (inL ? inL[i] : 0.f) * L1;
+                        outR[i] = (inR ? inR[i] : 0.f) * R1;
+                    }
+                } else {
+                    const float inv = 1.0f / (float)n;
+                    for (std::uint32_t i = 0; i < n; ++i) {
+                        const float t = (float)(i + 1) * inv;
+                        outL[i] = (inL ? inL[i] : 0.f) * (L0 + (L1 - L0) * t);
+                        outR[i] = (inR ? inR[i] : 0.f) * (R0 + (R1 - R0) * t);
+                    }
                 }
-                // pan law ONLY when explicitly set (not every internal node)
-                if (nd.gain.pan != 0.0f && ch >= 2) {
-                    double angle = (nd.gain.pan + 1.0f) * 0.25 * std::numbers::pi;
-                    float gl = (float)std::cos(angle), gr = (float)std::sin(angle);
-                    for (std::uint32_t i = 0; i < n; ++i) { outL[i] *= gl; outR[i] *= gr; }
-                }
+                nd.gain.gain_linear = nd.gain_target;
+                nd.gain.pan = nd.pan_target;
                 break;
             }
             case NodeKind::Filter: {

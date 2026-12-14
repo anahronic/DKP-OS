@@ -71,7 +71,8 @@ class UndoStack:
         self.session.id = src.id
         self.session.name = src.name
         self.session.schema_version = src.schema_version
-        self.session.revision = src.revision
+        # DKP OS (D4): the revision is NOT restored — it stays monotonic, so an undo is a new revision (the
+        # controller publishes +1) and "applied revision N" / "saved at revision N" can never mean two states
         self.session.sample_rate = src.sample_rate
         self.session.ppq = src.ppq
         self.session.tempo_map = copy.deepcopy(src.tempo_map)

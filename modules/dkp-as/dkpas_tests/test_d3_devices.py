@@ -94,8 +94,10 @@ def test_one_producer_repeated_play_and_play_then_record(tmp_path):
     assert eng._device == first and counting.opened == 1
     assert c.device_state() == {"open": True, "running": True, "lost": False, "label": "[TEST] fakeA — 440 Hz "
                                                                                        "synthetic input"}
-    c.start_recording(str(bundle) + "/assets/rec/take.wav", DeviceConfig.test("fakeA", mode=DEV_DUPLEX))
+    c.start_recording(None, DeviceConfig.test("fakeA", mode=DEV_DUPLEX))
     assert counting.opened == 2 and counting.closed == 1     # the playback device was replaced, not doubled
+    import time
+    time.sleep(0.2)                                          # some input reaches the take
     c.stop_recording()
     c.shutdown()
     assert counting.closed == counting.opened                # every device closed exactly once

@@ -123,6 +123,14 @@ struct Engine {
     std::atomic<bool> cb_active{false};
 
     MetricRing cb_us;
+    // D4: live parameter queue (control -> callback). The control side is serialised by param_mu (SPSC needs a
+    // single producer); the callback only pops.
+    struct ParamMsg { uint64_t key; uint64_t seq; int32_t param; float value; };
+    SPSCRing<ParamMsg, 256> params;
+    std::mutex param_mu;
+    uint64_t param_next_seq = 0;                      // under param_mu
+    std::atomic<uint64_t> param_applied_seq{0};
+    std::atomic<uint64_t> param_dropped{0};
     std::atomic<uint64_t> deadline_misses{0};
     std::atomic<uint64_t> frames_in{0};
     std::atomic<uint64_t> frames_out{0};
@@ -189,8 +197,13 @@ struct CaptureState {
     std::FILE* fp = nullptr;
     std::string path, tmp_path;
     std::atomic<bool> active{false};
-    std::atomic<uint64_t> dropped{0};     // dropped SAMPLES (overflow)
+    std::atomic<uint64_t> dropped{0};     // dropped SAMPLES (overflow) — whole frames only (D6)
     std::atomic<uint64_t> captured{0};    // samples ACTUALLY written to disk
+    // D6 (AS8R-06): engine position of the first captured frame (-1 = nothing captured yet); data bytes written
+    // (bounded below the 4 GiB RIFF limit: the writer stops with DKPAS_ERR_OVERFLOW instead of a corrupt header)
+    std::atomic<int64_t> start_frame{-1};
+    uint64_t data_bytes = 0;
+    std::atomic<bool> writer_paused{false};   // test hook (deterministic overflow), never set in production
     std::atomic<int> io_error{0};         // AS7-10: latched first I/O error (0=ok)
     std::thread* writer = nullptr;
     uint32_t sr = 48000; uint16_t ch = 2;
@@ -240,6 +253,10 @@ static bool finalize_wav(std::FILE* fp, uint64_t captured_samples, uint16_t ch, 
 static void capture_writer(CaptureState* c) {
     float tmp[1024];
     while (c->active.load(std::memory_order_acquire) || c->ring.size_approx() > 0) {
+        if (c->writer_paused.load(std::memory_order_acquire) && c->active.load(std::memory_order_acquire)) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            continue;
+        }
         std::size_t n = 0;
         float f;
         while (n < 1024 && c->ring.pop(f)) tmp[n++] = f;
@@ -247,6 +264,12 @@ static void capture_writer(CaptureState* c) {
             if (c->io_error.load(std::memory_order_relaxed) == 0) {
                 std::size_t written = 0;
                 for (std::size_t i = 0; i < n; ++i) {
+                    // D6: a 32-bit RIFF size cannot describe more than 4 GiB — stop with a typed error before
+                    // the header would overflow (no silent wrap-around)
+                    if (c->data_bytes + 3 > 0xFFFFFFFFull - 36) {
+                        c->io_error.store(DKPAS_ERR_OVERFLOW, std::memory_order_relaxed);
+                        break;
+                    }
                     int32_t s = (int32_t)std::lround(tmp[i] * 8388607.0f);
                     if (s > 8388607) {
                         s = 8388607;
@@ -262,6 +285,7 @@ static void capture_writer(CaptureState* c) {
                         break;
                     }
                     ++written;
+                    c->data_bytes += 3;
                 }
                 if (written > 0) {
                     c->captured.fetch_add(written, std::memory_order_relaxed);
@@ -521,6 +545,20 @@ static int render_block(Engine* en, const float* in, float* out, uint32_t frames
         if (out) std::memset(out, 0, (size_t)ch * frames * sizeof(float));
         return DKPAS_ERR_STATE;
     }
+    {   // D4: live parameters for the active graph (bounded per block; no allocation, no lock)
+        Engine::ParamMsg m;
+        for (uint32_t k = 0; k < 256 && en->params.pop(m); ++k) {
+            int32_t i = g->find_key(m.key);
+            if (i < 0 || g->nodes[i].kind != NodeKind::Gain) {
+                en->param_dropped.fetch_add(1, std::memory_order_relaxed);
+            } else if (m.param == DKPAS_PARAM_GAIN_LINEAR) {
+                g->nodes[i].gain_target = m.value;
+            } else {
+                g->nodes[i].pan_target = m.value;
+            }
+            en->param_applied_seq.store(m.seq, std::memory_order_release);
+        }
+    }
     if (in) {
         std::memcpy(en->input_buf, in, (size_t)ch * frames * sizeof(float));
         en->frames_in.fetch_add(frames, std::memory_order_relaxed);
@@ -529,9 +567,17 @@ static int render_block(Engine* en, const float* in, float* out, uint32_t frames
         if (en->capture && en->capture->active.load(std::memory_order_acquire)) {
             const float* pin = en->input_buf;
             uint32_t total = (uint32_t)ch * frames;
-            for (uint32_t i = 0; i < total; ++i) {
-                if (!en->capture->ring.push(pin[i]))
-                    en->capture->dropped.fetch_add(1, std::memory_order_relaxed);
+            // D6 (AS8R-06): a block is pushed whole or dropped whole. The supplier pushed sample by sample, so an
+            // overflow in the middle of a block dropped part of a frame and shifted L/R for the rest of the file.
+            // The consumer only frees space, so the producer-side free estimate is conservative.
+            auto& ring = en->capture->ring;
+            if (CaptureState::CAP - 1 - ring.size_approx() >= total) {
+                for (uint32_t i = 0; i < total; ++i) ring.push(pin[i]);
+                int64_t expected = -1;
+                en->capture->start_frame.compare_exchange_strong(
+                    expected, en->position.load(std::memory_order_acquire), std::memory_order_acq_rel);
+            } else {
+                en->capture->dropped.fetch_add(total, std::memory_order_relaxed);
             }
         }
     }
@@ -712,6 +758,48 @@ DKPAS_API int dkpas_graph_add_gain(dkpas_graph_t* g, const char* id, float gain_
     n.gain.gain_linear = std::pow(10.0f, gain_db / 20.0f); n.gain.pan = pan;
     std::strncpy(n.out_bus, out_bus ? out_bus : "master", 63);
     return gr->add_node(n) >= 0 ? DKPAS_OK : DKPAS_ERR_INVALID;
+}
+
+static bool param_value_ok(int param, float value) {
+    if (!std::isfinite(value)) return false;
+    if (param == DKPAS_PARAM_GAIN_LINEAR) return value >= 0.0f && value <= 16.0f;
+    if (param == DKPAS_PARAM_PAN) return value >= -1.0f && value <= 1.0f;
+    if (param == DKPAS_PARAM_PAN_LAW_ALWAYS) return value == 0.0f || value == 1.0f;
+    return false;
+}
+
+DKPAS_API int dkpas_graph_set_param(dkpas_graph_t* g, const char* node_id, int param, float value) {
+    if (!g || !node_id || !param_value_ok(param, value)) return DKPAS_ERR_INVALID;
+    auto* gr = (CompiledGraphV2*)g;
+    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;
+    int32_t i = gr->find_key(dkpas::node_key(node_id));
+    if (i < 0 || gr->nodes[i].kind != NodeKind::Gain) return DKPAS_ERR_INVALID;
+    if (param == DKPAS_PARAM_GAIN_LINEAR) { gr->nodes[i].gain.gain_linear = value; gr->nodes[i].gain_target = value; }
+    else if (param == DKPAS_PARAM_PAN) { gr->nodes[i].gain.pan = value; gr->nodes[i].pan_target = value; }
+    else { gr->nodes[i].pan_law_always = value != 0.0f; }
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_engine_set_param(dkpas_engine_t* e, const char* node_id, int param, float value,
+                                     uint64_t* seq_out) {
+    if (!e || !node_id || !param_value_ok(param, value) || param == DKPAS_PARAM_PAN_LAW_ALWAYS)
+        return DKPAS_ERR_INVALID;            // the law is part of the graph, not a live parameter
+    Engine* en = (Engine*)e;
+    if (en->state.load() == State::CLOSED) return DKPAS_ERR_STATE;
+    std::lock_guard<std::mutex> lk(en->param_mu);          // control plane only
+    Engine::ParamMsg m{dkpas::node_key(node_id), en->param_next_seq + 1, param, value};
+    if (!en->params.push(m)) return DKPAS_ERR_BUSY;
+    en->param_next_seq = m.seq;
+    if (seq_out) *seq_out = m.seq;
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_engine_get_param_ack(dkpas_engine_t* e, uint64_t* applied_seq, uint64_t* dropped) {
+    if (!e) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    if (applied_seq) *applied_seq = en->param_applied_seq.load(std::memory_order_acquire);
+    if (dropped) *dropped = en->param_dropped.load(std::memory_order_relaxed);
+    return DKPAS_OK;
 }
 
 DKPAS_API int dkpas_graph_add_delay(dkpas_graph_t* g, const char* id, uint32_t delay_samples, const char* out_bus) {
@@ -936,6 +1024,7 @@ DKPAS_API int dkpas_engine_start_capture(dkpas_engine_t* e, const char* path) {
     c->sr = en->sample_rate; c->ch = en->channels;
     c->path = path; c->tmp_path = std::string(path) + ".tmp";
     c->dropped.store(0); c->captured.store(0);
+    c->start_frame.store(-1); c->data_bytes = 0;
     c->io_error.store(0, std::memory_order_relaxed);
     c->fp = std::fopen(c->tmp_path.c_str(), "wb");
     if (!c->fp) return DKPAS_ERR_INVALID;
@@ -993,6 +1082,20 @@ DKPAS_API int dkpas_engine_stop_capture(dkpas_engine_t* e) {
 }
 
 // Capture telemetry: samples written, samples dropped (overflow).
+DKPAS_API int dkpas_engine_get_capture_info(dkpas_engine_t* e, int64_t* start_frame, uint64_t* frames_written,
+                                            uint64_t* frames_dropped, uint16_t* channels) {
+    if (!e) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    CaptureState* c = en->capture;
+    uint16_t ch = c ? c->ch : en->channels;
+    if (ch == 0) ch = 1;
+    if (start_frame) *start_frame = c ? c->start_frame.load(std::memory_order_acquire) : -1;
+    if (frames_written) *frames_written = c ? c->captured.load() / ch : 0;      // complete frames only
+    if (frames_dropped) *frames_dropped = c ? c->dropped.load() / ch : 0;
+    if (channels) *channels = ch;
+    return DKPAS_OK;
+}
+
 DKPAS_API int dkpas_engine_get_capture_status(dkpas_engine_t* e, uint64_t* captured, uint64_t* dropped) {
     if (!e) return DKPAS_ERR_INVALID;
     Engine* en = (Engine*)e;
@@ -1004,6 +1107,10 @@ DKPAS_API int dkpas_engine_get_capture_status(dkpas_engine_t* e, uint64_t* captu
 
 // ---- Test hooks (NOT for production use; deterministic AS6R-03/04 tests) ----
 // Pause the reclaimer so a test can deterministically saturate the retire ring.
+DKPAS_API void dkpas_engine_test_pause_capture_writer(dkpas_engine_t* e, int paused) {
+    if (!e || !((Engine*)e)->capture) return;
+    ((Engine*)e)->capture->writer_paused.store(paused != 0, std::memory_order_release);
+}
 DKPAS_API void dkpas_engine_test_pause_reclaimer(dkpas_engine_t* e, int paused) {
     if (!e) return;
     ((Engine*)e)->reclaim_paused.store(paused != 0, std::memory_order_release);

@@ -111,6 +111,27 @@ typedef struct {
 } dkpas_rt_metrics_t;
 DKPAS_API int dkpas_engine_get_rt_metrics(dkpas_engine_t* e, dkpas_rt_metrics_t* out);
 
+// DKP OS (D6, AS8R-06): capture facts for the take — engine position of the first captured frame (-1: none),
+// complete frames written, frames dropped on overflow (whole blocks), channel count. The writer stops with
+// DKPAS_ERR_OVERFLOW before a WAV would exceed the 4 GiB RIFF limit.
+// test hook: hold the capture writer so the ring overflows deterministically (tests only)
+DKPAS_API void dkpas_engine_test_pause_capture_writer(dkpas_engine_t* e, int paused);
+DKPAS_API int dkpas_engine_get_capture_info(dkpas_engine_t* e, int64_t* start_frame, uint64_t* frames_written,
+                                            uint64_t* frames_dropped, uint16_t* channels);
+
+// DKP OS (D4, AS8R-04): live parameters without a graph swap. A bounded queue (256) from the control thread to
+// the audio callback; the callback applies them at the next block start with a per-sample ramp over the block.
+// value: GAIN_LINEAR 0..16 (0 = silence), PAN -1..+1. Returns DKPAS_ERR_BUSY when the queue is full (caller
+// retries), the message sequence number in *seq_out. dkpas_engine_get_param_ack: last processed sequence number
+// and the number of messages that named no gain node of the active graph (dropped, never applied elsewhere).
+enum { DKPAS_PARAM_GAIN_LINEAR = 0, DKPAS_PARAM_PAN = 1,
+       DKPAS_PARAM_PAN_LAW_ALWAYS = 2 /* graph-only: 1 = FIX-08 track law (constant power at centre too) */ };
+DKPAS_API int dkpas_engine_set_param(dkpas_engine_t* e, const char* node_id, int param, float value,
+                                     uint64_t* seq_out);
+DKPAS_API int dkpas_engine_get_param_ack(dkpas_engine_t* e, uint64_t* applied_seq, uint64_t* dropped);
+// The same parameters on a graph that is still being built (before dkpas_engine_set_graph).
+DKPAS_API int dkpas_graph_set_param(dkpas_graph_t* g, const char* node_id, int param, float value);
+
 DKPAS_API uint64_t dkpas_api_version(void);
 
 // ---- Test hooks (NOT for production; deterministic AS6R-03/04 tests) ----
