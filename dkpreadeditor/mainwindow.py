@@ -651,6 +651,7 @@ class MainWindow(QMainWindow):
             tab.close_document()
         finally:
             tab.deleteLater()
+        self._autosave_forget_closed()
         self.update_actions()
 
     def update_actions(self):
@@ -961,8 +962,15 @@ class MainWindow(QMainWindow):
             self._remember_page(tab)
             tab.close_document()
         tab.deleteLater()
+        self._autosave_forget_closed()
         self.update_actions()
         return True
+
+    def _autosave_forget_closed(self):
+        """Автосохранение сразу отпускает закрытую вкладку (иначе — на следующем тике): память большого
+        документа (изображение Graphics Studio) освобождается при закрытии (S-30 C7)."""
+        if hasattr(self, "autosaver"):
+            self.autosaver.sync()
 
     def closeEvent(self, e):
         if not self.agents.confirm_quit() or not self.terminal.confirm_quit():  # агент или программа работает

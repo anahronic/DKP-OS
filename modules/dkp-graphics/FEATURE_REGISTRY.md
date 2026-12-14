@@ -2,7 +2,7 @@
 
 **Источник:** `registry/registry.json` (этот файл сгенерирован `tools/gen_registry.py`; счёт статусов машинный, сверяется тестом `dkpgraphics_tests/test_registry_r14.py`).
 
-**Итог по статусам:** **подтверждено** — 98 · **в разработке** — 12 · **запланировано** — 1 · **заблокировано** — 2
+**Итог по статусам:** **подтверждено** — 103 · **в разработке** — 12 · **запланировано** — 1 · **заблокировано** — 2
 
 Каждая подтверждённая позиция: идентификатор теста, проверяемое утверждение, пользовательский вход и путь к результату; `[API]` — доступно только через API/CLI.
 
@@ -461,6 +461,10 @@
   - тест: `dkpgraphics_tests/test_recovery_r13.py::TestRecovery::test_recovery_restores_document_and_working_undo`, `dkpgraphics_tests/test_recovery_r13.py::TestRecovery::test_killed_process_copy_is_recovered`
   - проверяется: оба документа восстанавливаются, редактирование продолжается
   - вход: перезапуск → результат: `find_recovery()`
+- **R1-I18N: интерфейс вкладки, меню и команд на русском, английском и иврите; иврит — справа налево — подтверждено**
+  - тест: `tests/test_graphics_studio.py::test_gs09_interface_translated_en_he_and_rtl`
+  - проверяется: в EN и HE нет русских надписей, подсказок и имён для экранного диктора; панели RTL, холст LTR
+  - вход: Настройки → Язык → результат: `переводы оболочки DKP OS (lang_en, lang_he)`
 
 ## CORE — Ядро: тайлы, безопасность, восстановление (DKP OS)
 
@@ -484,6 +488,22 @@
   - тест: `dkpgraphics_tests/test_recovery_r13.py::TestRecovery::test_killed_process_copy_is_recovered`, `tests/test_graphics_studio.py::test_gs06_unsaved_work_survives_disable_and_host_autosave`
   - проверяется: копия после kill открывается с историей; при отключении подсистемы изменения сохраняются в копии
   - вход: — → результат: `—`
+- **CORE-FUZZ: фаззинг строгого разбора .dkpg v4 (байты архива, обрезка, manifest, тайлы NPY, записи ZIP) — подтверждено**
+  - тест: `dkpgraphics_tests/test_fuzz_c7.py::test_byte_flips_and_truncation_fail_closed`, `dkpgraphics_tests/test_fuzz_c7.py::test_manifest_mutations_fail_closed`, `dkpgraphics_tests/test_fuzz_c7.py::test_tile_payload_mutations_fail_closed`, `dkpgraphics_tests/test_fuzz_c7.py::test_entry_level_mutations_fail_closed`
+  - проверяется: 1000+ детерминированных мутаций: только типизированный отказ (UnsafeInput/ProjectCorruptionError), каждый разбор быстрее 5 с
+  - вход: Открыть испорченный проект → результат: `сообщение «Файл не открыт», оболочка работает`
+- **CORE-WORKER: падение или зависание изолированного разборщика не затрагивает DKP OS и открытые документы — подтверждено**
+  - тест: `tests/test_graphics_studio.py::test_gs08_decode_worker_crash_or_hang_is_contained`
+  - проверяется: сообщение пользователю, временные копии убраны, процесс снят, следующий разбор работает
+  - вход: Открыть изображение → результат: `IsolatedOpener → OpenFailed`
+- **CORE-WRITEFAIL: отказ записи (нет прав, родитель — файл): прежний файл и несохранённая работа целы — подтверждено**
+  - тест: `tests/test_graphics_studio.py::test_gs06_denied_write_keeps_previous_file_and_work`, `dkpgraphics_tests/test_recovery_r13.py::TestSaveSemantics::test_failed_write_keeps_previous_file`
+  - проверяется: сохранение возвращает отказ с сообщением; байты прежнего файла не изменились; временных файлов нет
+  - вход: Файл → Сохранить → результат: `GraphicsTab.save() is False`
+- **CORE-MEMRELEASE: закрытая вкладка изображения сразу освобождает память документа — подтверждено**
+  - тест: `tests/test_graphics_studio.py::test_gs05_closed_tab_releases_document_memory`
+  - проверяется: документ и вкладка собраны сборщиком мусора сразу после закрытия (автосохранение их не держит)
+  - вход: закрыть вкладку → результат: `weakref → None`
 
 ## Отдельно разведённые операции (R1.4)
 

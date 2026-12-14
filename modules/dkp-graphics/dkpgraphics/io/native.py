@@ -33,6 +33,7 @@ import os
 import re
 import time
 import zipfile
+import zlib
 from typing import Optional
 
 import numpy as np
@@ -71,6 +72,16 @@ class ProjectCorruptionError(Exception):
     def __init__(self, message: str, partial: Optional[Document] = None):
         super().__init__(message)
         self.partial = partial
+
+
+# Ошибки модуля zipfile на испорченном архиве, кроме BadZipFile (S-30 C7, фаззинг): повреждённый поток deflate,
+# неподдерживаемая версия или метод сжатия, обрезанные данные.
+_ARCHIVE_ERRORS = (zipfile.BadZipFile, zlib.error, NotImplementedError, EOFError)
+
+
+def _str_in(value, allowed) -> bool:
+    """Значение — строка из допустимого набора (список или словарь в JSON не хешируются)."""
+    return isinstance(value, str) and value in allowed
 
 
 # ================================================================ запись
@@ -260,8 +271,11 @@ class _Archive:
         info = self.infos[name]
         if info.file_size > limit:
             raise UnsafeInput("too_large", f"запись {name} больше {limit} байт")
-        with self.z.open(info) as f:
-            data = f.read(limit + 1)
+        try:
+            with self.z.open(info) as f:
+                data = f.read(limit + 1)
+        except _ARCHIVE_ERRORS as e:                    # повреждённое сжатие, неизвестный метод/версия ZIP
+            raise ProjectCorruptionError(f"запись {name} повреждена: {type(e).__name__}: {e}") from None
         if len(data) > limit or len(data) != info.file_size:
             raise UnsafeInput("invalid", f"размер записи {name} не совпадает с заголовком")
         return data
@@ -366,7 +380,7 @@ def _check_filter_stack(stack):
         raise UnsafeInput("invalid", "стек фильтров")
     out = []
     for f in stack:
-        if not isinstance(f, dict) or f.get("op") not in OPERATIONS:
+        if not isinstance(f, dict) or not _str_in(f.get("op"), OPERATIONS):
             raise UnsafeInput("invalid", f"неизвестный фильтр {f.get('op') if isinstance(f, dict) else f!r}")
         params = _json_value(f.get("params", {}))
         if not isinstance(params, dict):
@@ -397,14 +411,18 @@ def _layer_from_meta(meta, tr: _TileReader, doc: Document) -> Layer:
     if not isinstance(lid, str) or not _LAYER_ID.match(lid):
         raise UnsafeInput("invalid", f"идентификатор слоя {lid!r}")
     kind = meta.get("kind", "raster")
-    if kind not in LAYER_KINDS:
+    if not _str_in(kind, LAYER_KINDS):
         raise UnsafeInput("invalid", f"вид слоя {kind!r}")
     blend = meta.get("blend", "normal")
-    if blend not in BLEND_MODES:
+    if not _str_in(blend, BLEND_MODES):
         raise UnsafeInput("invalid", f"режим смешивания {blend!r}")
     payload = _json_value(meta.get("payload"))
     if payload is not None and not isinstance(payload, dict):
         raise UnsafeInput("invalid", "содержимое слоя")
+    anim = _json_value(meta.get("anim") or {})
+    tags = meta.get("tags") or []
+    if not isinstance(anim, dict) or not isinstance(tags, list):
+        raise UnsafeInput("invalid", "анимация или метки слоя")
     l = Layer(layer_id=lid, name=str(meta.get("name", ""))[:256], kind=kind,
               visible=bool(meta.get("visible", True)),
               opacity=check_finite(meta.get("opacity", 1.0), "прозрачность", 0.0, 1.0),
@@ -414,9 +432,9 @@ def _layer_from_meta(meta, tr: _TileReader, doc: Document) -> Layer:
               offset_x=check_int(meta.get("offset_x", 0), "смещение слоя", -MAX_OFFSET, MAX_OFFSET),
               offset_y=check_int(meta.get("offset_y", 0), "смещение слоя", -MAX_OFFSET, MAX_OFFSET),
               payload=payload, filter_stack=_check_filter_stack(meta.get("filter_stack") or []),
-              anim=_json_value(meta.get("anim") or {}), linked_path=_check_linked(meta.get("linked_path")),
+              anim=anim, linked_path=_check_linked(meta.get("linked_path")),
               instance_of=meta.get("instance_of") if isinstance(meta.get("instance_of"), str) else None,
-              tags=[str(t)[:64] for t in (meta.get("tags") or [])][:64])
+              tags=[str(t)[:64] for t in tags[:64]])
     if "pixels" in meta:
         l.pixels = tr.image(meta["pixels"], doc.width, doc.height, 4)
     if "mask" in meta:
@@ -457,16 +475,21 @@ def load_document(path: str, strict: bool = False, with_history: bool = False):
                 raise ProjectCorruptionError(f"версия формата {version} новее поддерживаемой {FORMAT_VERSION} — "
                                              "обновите редактор")
             canvas = manifest.get("canvas") or {}
+            if not isinstance(canvas, dict):
+                raise UnsafeInput("invalid", "описание холста")
             w, h = check_canvas(canvas.get("width", 64), canvas.get("height", 64))
             doc = Document(w, h, name=str(manifest.get("name", "Untitled"))[:256],
                            dpi=check_finite(canvas.get("dpi", 96.0), "dpi", 1.0, 100_000.0),
                            profile=str(canvas.get("profile", "sRGB"))[:64],
                            linear_blend=bool(canvas.get("linear_blend", False)))
             doc.format_version = version
-            doc.guides = _json_value(manifest.get("guides", []))
-            doc.notes = _json_value(manifest.get("notes", []))
+            doc.guides = _json_value(manifest.get("guides") or [])
+            doc.notes = _json_value(manifest.get("notes") or [])
             doc.animation = _json_value(manifest.get("animation") or {"fps": 12, "frame_count": 1,
                                                                         "onion_skin": True})
+            if not (isinstance(doc.guides, list) and isinstance(doc.notes, list)
+                    and isinstance(doc.animation, dict)):
+                raise UnsafeInput("invalid", "направляющие, заметки или анимация")
             layers = manifest.get("layers", [])
             if not isinstance(layers, list) or len(layers) > MAX_LAYERS:
                 raise UnsafeInput("too_large", f"слоёв больше {MAX_LAYERS} или список повреждён")
@@ -495,8 +518,8 @@ def load_document(path: str, strict: bool = False, with_history: bool = False):
             if isinstance(es, int) and not isinstance(es, bool) and es >= 0:
                 doc.edit_serial = es
             doc.load_warnings = warnings
-    except zipfile.BadZipFile as e:
-        raise ProjectCorruptionError(f"архив повреждён: {e}") from None
+    except _ARCHIVE_ERRORS as e:
+        raise ProjectCorruptionError(f"архив повреждён: {type(e).__name__}: {e}") from None
     doc.dirty = False
     doc.saved_path = path
     if with_history:
@@ -559,7 +582,7 @@ def _history_from_json(hist, tr: _TileReader, doc: Document):
             elif k == "filter_stack":
                 out[k] = _check_filter_stack(v or [])
             elif k == "blend":
-                if v not in BLEND_MODES:
+                if not _str_in(v, BLEND_MODES):
                     raise UnsafeInput("invalid", "режим смешивания в истории")
                 out[k] = v
             elif k in ("opacity", "fill_opacity"):
@@ -600,6 +623,8 @@ def _history_from_json(hist, tr: _TileReader, doc: Document):
     redo = hist.get("redo") or []
     if not isinstance(undo, list) or not isinstance(redo, list) or len(undo) + len(redo) > 2 * MAX_HISTORY_TXNS:
         raise UnsafeInput("invalid", "размер истории правок")
+    if not all(isinstance(txn, list) and len(txn) <= 10_000 for txn in undo + redo):
+        raise UnsafeInput("invalid", "транзакция истории правок")
     return ([[cmd(c) for c in txn] for txn in undo], [[cmd(c) for c in txn] for txn in redo],
             check_int(hist.get("saved_depth", 0), "точка сохранения", 0, 10 ** 6))
 

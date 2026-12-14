@@ -1639,6 +1639,80 @@
    "result": "—",
    "api_only": false,
    "open_task": null
+  },
+  {
+   "id": "CORE-FUZZ",
+   "area": "CORE",
+   "function": "фаззинг строгого разбора .dkpg v4 (байты архива, обрезка, manifest, тайлы NPY, записи ZIP)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_fuzz_c7.py::test_byte_flips_and_truncation_fail_closed",
+    "dkpgraphics_tests/test_fuzz_c7.py::test_manifest_mutations_fail_closed",
+    "dkpgraphics_tests/test_fuzz_c7.py::test_tile_payload_mutations_fail_closed",
+    "dkpgraphics_tests/test_fuzz_c7.py::test_entry_level_mutations_fail_closed"
+   ],
+   "assertion": "1000+ детерминированных мутаций: только типизированный отказ (UnsafeInput/ProjectCorruptionError), каждый разбор быстрее 5 с",
+   "user_input": "Открыть испорченный проект",
+   "result": "сообщение «Файл не открыт», оболочка работает",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-WORKER",
+   "area": "CORE",
+   "function": "падение или зависание изолированного разборщика не затрагивает DKP OS и открытые документы",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs08_decode_worker_crash_or_hang_is_contained"
+   ],
+   "assertion": "сообщение пользователю, временные копии убраны, процесс снят, следующий разбор работает",
+   "user_input": "Открыть изображение",
+   "result": "IsolatedOpener → OpenFailed",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-WRITEFAIL",
+   "area": "CORE",
+   "function": "отказ записи (нет прав, родитель — файл): прежний файл и несохранённая работа целы",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs06_denied_write_keeps_previous_file_and_work",
+    "dkpgraphics_tests/test_recovery_r13.py::TestSaveSemantics::test_failed_write_keeps_previous_file"
+   ],
+   "assertion": "сохранение возвращает отказ с сообщением; байты прежнего файла не изменились; временных файлов нет",
+   "user_input": "Файл → Сохранить",
+   "result": "GraphicsTab.save() is False",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-MEMRELEASE",
+   "area": "CORE",
+   "function": "закрытая вкладка изображения сразу освобождает память документа",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs05_closed_tab_releases_document_memory"
+   ],
+   "assertion": "документ и вкладка собраны сборщиком мусора сразу после закрытия (автосохранение их не держит)",
+   "user_input": "закрыть вкладку",
+   "result": "weakref → None",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "R1-I18N",
+   "area": "R1",
+   "function": "интерфейс вкладки, меню и команд на русском, английском и иврите; иврит — справа налево",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs09_interface_translated_en_he_and_rtl"
+   ],
+   "assertion": "в EN и HE нет русских надписей, подсказок и имён для экранного диктора; панели RTL, холст LTR",
+   "user_input": "Настройки → Язык",
+   "result": "переводы оболочки DKP OS (lang_en, lang_he)",
+   "api_only": false,
+   "open_task": null
   }
  ]
 }

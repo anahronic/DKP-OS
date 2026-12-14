@@ -192,6 +192,132 @@ def test_gs07_hostile_files_are_refused_and_shell_keeps_running(gs, tmp_path, di
     assert ctx.new_image(16, 16) is not None
 
 
+@pytest.mark.parametrize("boot,timeout", [("import os; os._exit(9)", None),            # падение процесса
+                                          ("import time; time.sleep(120)", 3.0)])       # зависание
+def test_gs08_decode_worker_crash_or_hang_is_contained(gs, tmp_path, dialogs, monkeypatch, boot, timeout):
+    """GS-06/GS-08: падение или зависание изолированного разборщика — сообщение, оболочка и открытые документы
+    работают, временные копии убраны, процесс в реестре не остаётся."""
+    from dkpgraphics.adapters import opener
+    w, ctx = gs
+    _need_isolated(w)
+    keep = ctx.new_image(32, 32, "Открытый")
+    keep.engine.fill_selection(keep.doc.layers[0].layer_id, (0, 0, 1))
+    png = _png(tmp_path / "a.png", np.full((8, 8, 4), 90, np.uint8))
+    with monkeypatch.context() as m:                      # не monkeypatch.undo(): он снимет и подмену окон
+        m.setattr(opener, "BOOT", boot)
+        if timeout:
+            m.setattr(opener, "DECODE_TIMEOUT_S", timeout)
+        assert ctx.open_path(png) is None
+    assert any("a.png" in t for t in dialogs.kinds("warning"))
+    assert keep.modified and np.allclose(keep.doc.layers[0].pixels[3, 3], [0, 0, 1, 1])
+    assert not os.listdir(os.path.join(ctx.opener.work_root, "import"))
+    from dkpreadeditor.core.processes import REGISTRY as PROCESSES
+    assert not [e for e in PROCESSES.list() if "Graphics Studio" in (e.title or "")]
+    assert ctx.open_path(png) is not None                 # следующий разбор работает
+
+
+@pytest.mark.allow_errors
+def test_gs06_denied_write_keeps_previous_file_and_work(gs, tmp_path, dialogs, monkeypatch):
+    from dkpgraphics.io import atomic
+    w, ctx = gs
+    tab = ctx.new_image(40, 30, "Запись")
+    lid = tab.doc.layers[0].layer_id
+    path = str(tmp_path / "keep.dkpg")
+    assert tab.save_as(path)
+    before = open(path, "rb").read()
+    tab.engine.fill_selection(lid, (1, 0, 0))
+    real = atomic.write_atomic
+
+    def denied(p, writer, **kw):
+        def half(tmp):
+            writer(tmp)
+            raise PermissionError(13, "запись запрещена")
+        return real(p, half, **kw)
+    with monkeypatch.context() as m:
+        m.setattr(atomic, "write_atomic", denied)
+        assert tab.save() is False
+    assert dialogs.errors() and "Предыдущая версия файла не изменена" in dialogs.errors()[-1][1]
+    assert open(path, "rb").read() == before and tab.modified
+    assert sorted(os.listdir(tmp_path)) == ["keep.dkpg"]           # временный файл убран
+    blocker = tmp_path / "file"
+    blocker.write_bytes(b"x")
+    assert tab.save_as(str(blocker / "sub" / "x.dkpg")) is False   # родитель — файл
+    assert tab.save() and not tab.modified
+    from dkpgraphics.io.native import load_document
+    assert np.allclose(load_document(path).layers[0].pixels[2, 2], [1, 0, 0, 1])
+
+
+def _visible_texts(root):
+    from PySide6.QtWidgets import (QAbstractButton, QComboBox, QGroupBox, QLabel, QLineEdit, QMenu, QTabWidget,
+                                   QToolBar, QWidget)
+    out = []
+    for wdg in [root] + root.findChildren(QWidget):
+        out.append(wdg.accessibleName())
+        if isinstance(wdg, (QAbstractButton, QLabel)):
+            out.append(wdg.text())
+        if isinstance(wdg, QTabWidget):
+            out += [wdg.tabText(i) for i in range(wdg.count())]
+        if isinstance(wdg, QToolBar):
+            out.append(wdg.windowTitle())
+        if isinstance(wdg, QGroupBox):
+            out.append(wdg.title())
+        if isinstance(wdg, QComboBox):
+            out += [wdg.itemText(i) for i in range(wdg.count())]
+        if isinstance(wdg, QLineEdit):
+            out.append(wdg.placeholderText())
+        if isinstance(wdg, QMenu):
+            out.append(wdg.title())
+        out.append(wdg.toolTip())
+        out += [a.text() for a in wdg.actions()] + [a.toolTip() for a in wdg.actions()]
+    return [t for t in out if t]
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_gs09_interface_translated_en_he_and_rtl(gs, monkeypatch, lang):
+    """GS-09: элементы вкладки, меню и команд Graphics Studio переведены (EN, HE); иврит — справа налево."""
+    import re
+    from dkpreadeditor import i18n
+    from dkpreadeditor.core.commands import REGISTRY
+    monkeypatch.setattr(i18n, "_lang", lang)
+    monkeypatch.setattr(i18n, "_tables", None)
+    w, ctx = gs
+    cyr = re.compile("[А-Яа-яЁё]")
+    titles = [i18n._t(c.title) for c in REGISTRY.list() if c.id.startswith("graphics.")]
+    assert titles and not [t for t in titles if cyr.search(t)]
+    w.modules.deactivate(MID)                             # меню строится при включении — на выбранном языке
+    assert w.modules.activate(MID)["state"] == "active"
+    ctx = w.modules._handles[MID][1].ctx
+    menu = next(a.menu() for a in w.menuBar().actions() if a.menu() is not None
+                and a.menu().objectName() == f"{MID}.menu")
+    texts = [menu.title()] + [a.text() for a in menu.actions() if a.text()]
+    assert not [t for t in texts if cyr.search(t)], texts
+    tab = ctx.new_image(64, 48)
+    left = sorted({t for t in _visible_texts(tab) if cyr.search(t)})
+    assert left == [], left
+    tab.workspace.add_layer()
+    assert [l.name for l in tab.doc.layers] == (["Background", "Layer 2"] if lang == "en" else ["רקע", "שכבה 2"])
+    assert tab.workspace.isRightToLeft() == (lang == "he") and not tab.workspace.canvas.isRightToLeft()
+    monkeypatch.setattr(i18n, "_tables", None)
+
+
+def test_gs05_closed_tab_releases_document_memory(gs, dialogs):
+    """Закрытая вкладка не удерживается оболочкой (автосохранение, реестры): тайлы освобождаются сразу."""
+    import gc
+    import weakref
+    from PySide6.QtCore import QCoreApplication, QEvent
+    w, ctx = gs
+    tab = ctx.new_image(600, 400, "Память")
+    tab.engine.fill_selection(tab.doc.layers[0].layer_id, (1, 0, 0))
+    w.autosaver.sync()                                     # вкладка уже известна автосохранению
+    doc_ref, tab_ref = weakref.ref(tab.doc), weakref.ref(tab)
+    dialogs.answer = QMessageBox.Discard
+    assert w.close_tab(w.tabs.indexOf(tab))
+    del tab
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    gc.collect()
+    assert doc_ref() is None and tab_ref() is None
+
+
 def test_gs05_large_canvas_renders_only_visible_tiles(gs, qtbot):
     from dkpgraphics.core import tiles
     w, ctx = gs

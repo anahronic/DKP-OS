@@ -85,6 +85,12 @@ class GraphicsContext:
             QtWidgets.QMessageBox.warning(self.parent(), "DKP Graphics Studio",
                                           tr("Файл не открыт:") + f"\n{path}\n\n{e}")
             return None
+        except Exception as e:                          # noqa: BLE001 — недоверенный файл не роняет оболочку
+            import logging
+            logging.getLogger("dkpgraphics").exception("непредвиденная ошибка разбора %s", path)
+            QtWidgets.QMessageBox.warning(self.parent(), "DKP Graphics Studio",
+                                          tr("Файл не открыт:") + f"\n{path}\n\n{type(e).__name__}: {e}")
+            return None
         project = path.lower().endswith(".dkpg") and doc.format_version == 4
         if project:
             doc.saved_path = os.path.abspath(path)

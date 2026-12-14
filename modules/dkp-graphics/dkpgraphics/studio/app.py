@@ -27,10 +27,17 @@ from ..core.document import Document, Layer
 from ..core.selection import Selection
 from ..core.text import make_text_payload
 from ..core.vector import make_vector_payload, shape_ellipse, shape_rect
+from ..adapters.i18n import is_rtl, tr
 
 APP_NAME = "DKP Graphics Studio"
 TOOLS = ["brush", "eraser", "fill", "text", "rect", "ellipse", "lasso",
          "wand", "move", "smudge"]
+# Названия инструментов для интерфейса (DKP OS: переводы оболочки RU/EN/HE); идентификаторы — внутренние.
+TOOL_TITLES = {"brush": "Кисть", "eraser": "Ластик", "fill": "Заливка", "text": "Текст",
+               "rect": "Прямоугольник", "ellipse": "Эллипс", "lasso": "Лассо",
+               "wand": "Волшебная палочка", "move": "Перемещение", "smudge": "Палец"}
+BLEND_TITLES = {"normal": "Обычный", "multiply": "Умножение", "screen": "Экран",
+                "overlay": "Перекрытие", "soft_light": "Мягкий свет"}
 
 
 class CanvasView(QtWidgets.QGraphicsView):
@@ -162,18 +169,20 @@ class LayersPanel(QtWidgets.QWidget):
         super().__init__()
         self.studio = studio
         self.list = QtWidgets.QListWidget()
-        self.list.setAccessibleName("Слои")
+        self.list.setAccessibleName(tr("Слои"))
         self.list.setContextMenuPolicy(
             QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._menu)
         form = QtWidgets.QFormLayout(self)
         form.addWidget(self.list)
         buttons = QtWidgets.QHBoxLayout()
-        for text, fn in (("+", studio.add_layer),
-                        ("⤒", studio.raise_layer),
-                        ("⤓", studio.lower_layer),
-                        ("🗑", studio.delete_layer)):
+        for text, tip, fn in (("+", "Добавить слой", studio.add_layer),
+                              ("⤒", "Поднять слой", studio.raise_layer),
+                              ("⤓", "Опустить слой", studio.lower_layer),
+                              ("🗑", "Удалить слой", studio.delete_layer)):
             b = QtWidgets.QPushButton(text)
+            b.setToolTip(tr(tip))
+            b.setAccessibleName(tr(tip))
             b.clicked.connect(fn)
             buttons.addWidget(b)
         form.addRow(buttons)
@@ -204,16 +213,18 @@ class LayersPanel(QtWidgets.QWidget):
         if l is None:
             return
         menu = QtWidgets.QMenu(self)
-        menu.addAction("Переименовать", lambda: self.studio.rename_layer(lid))
-        menu.addAction("Дублировать", lambda: self.studio.duplicate_layer(lid))
-        menu.addSection("Режим смешивания")
+        menu.addAction(tr("Переименовать"), lambda: self.studio.rename_layer(lid))
+        menu.addAction(tr("Дублировать"), lambda: self.studio.duplicate_layer(lid))
+        menu.addSection(tr("Режим смешивания"))
         for mode in ("normal", "multiply", "screen", "overlay", "soft_light"):
-            menu.addAction(mode, lambda m=mode: self.studio.set_blend(lid, m))
-        menu.addSection("Прозрачность")
+            act = menu.addAction(tr(BLEND_TITLES[mode]), lambda m=mode: self.studio.set_blend(lid, m))
+            act.setCheckable(True)
+            act.setChecked(l.blend == mode)
+        menu.addSection(tr("Прозрачность"))
         op = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal)
         op.setRange(0, 100)
         op.setValue(int(l.opacity * 100))
-        op.accessibleName = "Прозрачность слоя"
+        op.setAccessibleName(tr("Прозрачность слоя"))
         wa = QtWidgets.QWidgetAction(menu)
         wa.setDefaultWidget(op)
         menu.addAction(wa)
@@ -231,19 +242,20 @@ class TimelinePanel(QtWidgets.QWidget):
         self.spin_frames = QtWidgets.QSpinBox()
         self.spin_frames.setRange(1, 999)
         self.spin_frames.setValue(1)
-        self.spin_frames.accessibleName = "Количество кадров"
-        bar.addWidget(QtWidgets.QLabel("Кадры:"))
+        self.spin_frames.setAccessibleName(tr("Количество кадров"))
+        bar.addWidget(QtWidgets.QLabel(tr("Кадры:")))
         bar.addWidget(self.spin_frames)
-        self.btn_onion = QtWidgets.QCheckBox("Onion skin")
+        self.btn_onion = QtWidgets.QCheckBox(tr("Соседние кадры"))
+        self.btn_onion.setToolTip(tr("Показывать соседние кадры полупрозрачными (калька)"))
         self.btn_onion.setChecked(True)
         bar.addWidget(self.btn_onion)
         self.frame = QtWidgets.QSpinBox()
         self.frame.setRange(0, 0)
-        self.frame.accessibleName = "Текущий кадр"
-        bar.addWidget(QtWidgets.QLabel("Кадр:"))
+        self.frame.setAccessibleName(tr("Текущий кадр"))
+        bar.addWidget(QtWidgets.QLabel(tr("Кадр:")))
         bar.addWidget(self.frame)
         bar.addStretch(1)
-        btn_add_frame = QtWidgets.QPushButton("+ кадр")
+        btn_add_frame = QtWidgets.QPushButton(tr("+ кадр"))
         btn_add_frame.clicked.connect(self.add_frame)
         bar.addWidget(btn_add_frame)
         layout.addLayout(bar)
@@ -309,7 +321,7 @@ class GraphicsWorkspace(QtWidgets.QWidget):
         self._last_dirty = None
         self._build_ui()
         # стартовый слой — исходное состояние нового документа, не правка (не в истории)
-        self.active_layer_id = self.doc.new_raster("Слой 1").layer_id
+        self.active_layer_id = self.doc.new_raster(tr("Слой 1")).layer_id
         self.canvas.item.bind(self.doc)
         self.refresh_all()
         self.doc.dirty = False
@@ -317,11 +329,12 @@ class GraphicsWorkspace(QtWidgets.QWidget):
     # ------------------------------------------------------------------ UI
     def _build_ui(self) -> None:
         root = QtWidgets.QVBoxLayout(self)
-        toolbar = QtWidgets.QToolBar("Инструменты")
+        toolbar = QtWidgets.QToolBar(tr("Инструменты"))
         toolbar.setMovable(False)
         self._toolbar = toolbar
         for tool_id in TOOLS:
-            act = QtGui.QAction(tool_id, self)
+            act = QtGui.QAction(tr(TOOL_TITLES[tool_id]), self)
+            act.setToolTip(f"{tr(TOOL_TITLES[tool_id])} (Ctrl+{TOOLS.index(tool_id) + 1})")
             act.setCheckable(True)
             act.setData(tool_id)
             act.triggered.connect(lambda c=False, t=tool_id: self.set_tool(t))
@@ -331,8 +344,8 @@ class GraphicsWorkspace(QtWidgets.QWidget):
         self.size_spin = QtWidgets.QSpinBox()
         self.size_spin.setRange(1, 500)
         self.size_spin.setValue(24)
-        self.size_spin.accessibleName = "Размер кисти"
-        toolbar.addWidget(QtWidgets.QLabel("Размер:"))
+        self.size_spin.setAccessibleName(tr("Размер кисти"))
+        toolbar.addWidget(QtWidgets.QLabel(tr("Размер:")))
         toolbar.addWidget(self.size_spin)
         self.size_spin.valueChanged.connect(
             lambda v: setattr(self.brush, "size", float(v)))
@@ -344,16 +357,20 @@ class GraphicsWorkspace(QtWidgets.QWidget):
         split.addWidget(self.canvas)
         right = QtWidgets.QTabWidget()
         self.layers_panel = LayersPanel(self)
-        right.addTab(self.layers_panel, "Слои")
+        right.addTab(self.layers_panel, tr("Слои"))
         self.history_list = QtWidgets.QListWidget()
-        self.history_list.accessibleName = "История"
-        right.addTab(self.history_list, "История")
+        self.history_list.setAccessibleName(tr("История"))
+        right.addTab(self.history_list, tr("История"))
         split.addWidget(right)
         split.setStretchFactor(0, 4)
         split.setStretchFactor(1, 1)
 
         self.timeline = TimelinePanel(self)
         root.addWidget(self.timeline)
+        # иврит (DKP OS): панели справа налево; холст — всегда слева направо (координаты изображения)
+        self.setLayoutDirection(QtCore.Qt.LayoutDirection.RightToLeft if is_rtl()
+                                else QtCore.Qt.LayoutDirection.LeftToRight)
+        self.canvas.setLayoutDirection(QtCore.Qt.LayoutDirection.LeftToRight)
         self.canvas.apply_view()
         self._emit_modified()
 
@@ -394,7 +411,7 @@ class GraphicsWorkspace(QtWidgets.QWidget):
     def add_layer(self) -> None:
         from ..core.document import Layer, new_layer_pixels
         import uuid
-        l = Layer(layer_id=f"L-{uuid.uuid4().hex[:10]}", name=f"Слой {len(self.doc.layers) + 1}", kind="raster",
+        l = Layer(layer_id=f"L-{uuid.uuid4().hex[:10]}", name=tr(f"Слой {len(self.doc.layers) + 1}"), kind="raster",
                   pixels=new_layer_pixels(self.doc.width, self.doc.height))
         self.engine.add_layer(l)
         self.active_layer_id = l.layer_id

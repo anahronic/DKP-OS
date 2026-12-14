@@ -99,9 +99,13 @@ def test_spill_to_disk_respects_budget_and_restores_exactly(cache, tmp_path):
     assert cache.resident_bytes <= cache.budget + TILE * TILE * 16
     assert cache.spills > 0 and any(spill.iterdir())
     assert np.array_equal(img.to_dense(), ref)                         # выгруженные тайлы читаются точно
+    cache._enforce()                                                    # часть тайлов снова на диске
+    own = {t._path for t in img._tiles.values() if t._path}
+    assert own and all(os.path.isfile(p) for p in own)
     del img
     gc.collect()
-    assert not list(spill.iterdir())                                    # файлы выгрузки удалены вместе с тайлами
+    # файлы выгрузки удалены вместе с тайлами (в общем кэше могут быть тайлы других живых документов)
+    assert not [p for p in own if os.path.exists(p)]
 
 
 def test_large_sparse_document_paint_viewport_and_undo_cost():
