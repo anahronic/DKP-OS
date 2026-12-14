@@ -151,3 +151,10 @@
 * В AppContainer `os.makedirs(существующая папка)` поднимался по невидимым предкам до корня диска («Access denied»),
   а `realpath` ещё не существующего файла — тоже: `util.ensure_dir` и `project_store.real_path`.
 * Экспорт в подсистеме — настоящий движок; без него — ошибка (у поставщика — тихий переход на эталон Python).
+
+### D9 (AS8R-09): каталог приёмки
+* `tools/build_catalog.py`: 152 критерия из DEV-001…007 и S-30 (AT-01…32, AS2…AS7, AS-QA-003, AS4R/AS6R, AS8R-01…09,
+  D10…D13); статусы только из проверенного в DKP OS (`docs/catalog_status.json`): 10 PASS, 9 PARTIAL, 1 FAIL,
+  6 NOT_IMPLEMENTED, 1 NOT_RUN, 125 NOT_REVERIFIED (заявления поставщика не переносятся).
+* `dkpas_tests/test_catalog.py`: каталог совпадает с источниками; каждый PASS/PARTIAL ссылается на собранный тест или
+  зарегистрированный в CTest нативный тест; статусы — из закрытого набора.

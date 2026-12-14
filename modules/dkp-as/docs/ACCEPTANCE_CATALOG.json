@@ -1,0 +1,1449 @@
+{
+ "schema": 1,
+ "module": "dkp-as",
+ "version": "0.7.0+dkp1",
+ "counts": {
+  "PASS": 10,
+  "PARTIAL": 9,
+  "FAIL": 1,
+  "NOT_IMPLEMENTED": 6,
+  "NOT_RUN_HARDWARE": 0,
+  "NOT_RUN": 1,
+  "NOT_REVERIFIED": 125
+ },
+ "criteria": [
+  {
+   "id": "AT-01",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Fresh Windows x64 and Linux x64 build; successful launch and offline render without host/ACE/cloud. CI artifacts for both or explicit NOT_RUN_PLATFORM blocks cross-platform claim.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-02",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Mix two known sine/impulse tracks with gain/pan; float32 native offline reference absolute error <= 1e-5 for simple linear graph; silence <= -120 dBFS peak; all samples finite.",
+   "status": "PARTIAL",
+   "evidence": [
+    "dkpas_tests/test_d5_render.py::test_native_matches_python_reference",
+    "dkpas_tests/test_d4_mixer.py::test_mute_solo_pan_undo_redo_are_audible_without_swap"
+   ],
+   "note": "нативный и эталонный рендер совпадают ≤ 1e-5 при центральной панораме; панорама ≠ 0 с эталоном не сравнивалась"
+  },
+  {
+   "id": "AT-03",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "44.1/48/88.2/96 kHz and buffer 64/128/256/512/1024 on null backend; non-multiple final blocks; no frame loss or shift. Device capabilities tested separately.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-04",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Transport loop/seek/punch and tempo changes: native events exact sample index +/-1 sample against independent reference; no stuck MIDI notes after stop.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-05",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "RT own code: zero heap allocations/deallocations and blocking locks in callback across >=100,000 blocks after initialization; zero unbounded IO calls. Assert instrumented hooks and review upstream limitations.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-06",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "B1 on reference hardware: p99 callback <=70% of deadline (1.867 ms for 128/48k), no deadline misses/xruns for 30 min after warm-up; report p50/p95/p99/max. Null backend stress is separate.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-07",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Physical loopback 48 kHz/128 frames, vendor low-latency path if available: target <=15 ms roundtrip, report measured samples/ms and actual buffers, no driver-latency claim based only on formula. Failure is a hardware/performance finding, not disguised pass.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-08",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Record 2 channels for 30 min at 48 kHz, 86,400,000 frames per channel in controlled null/synthetic clock test; no missing/duplicated frames, correctly placed takes; repeat physical input if available and explain clock drift.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-09",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Input recording offset and playback PDC: synthetic impulse alignment <=1 sample for native graph and fixed-latency test plugin, including send/return, bypass, loop and export.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-10",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Save/reopen mixed audio/MIDI project with automation, assets, routing, plugin state; canonical content equivalent and deterministic native render max abs diff <=1e-6 same build/settings, exclude timestamps/metadata.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-11",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "At least 100 sequential edit/undo/redo operations across timeline/MIDI/mixer; full state restoration, source asset hash unchanged.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-12",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Kill at save and recording stages, disk full and corrupt manifest; previous valid project preserved; recovery reports exact partial data; autosave target interval <=60 s for dirty idle project, never block RT.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-13",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "SMF fixture tempo/CC/sustain/pitchbend/notes roundtrip with same PPQ: exact tick values for supported events, unsupported events reported. A4 native synth pitch 440 Hz within +/-1 cent by analysis.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-14",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Synth/sampler/drum rack each produces non-silent audio under MIDI, save/reopen presets preserves parameters and deterministic output where randomness disabled.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-15",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Mixer mute/solo/send/return/group/sidechain tested independently; invalid cycle rejected before graph swap, PDC alignment as AT-09.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-16",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Each FX-01..11 executes DSP and independent expected-value or response test. EQ target magnitude within +/-0.5 dB at declared band center for reference cases; compressor steady-state curve within +/-1 dB; delay impulse position +/-1 sample; limiter sample peak no more than 0.1 dB above ceiling in specified test.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-17",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "VST3 test gain/delay/instrument instantiated on both claimed platforms; audible/numerical output, state recall, automation, missing plugin placeholder; scan hangs timeout <=10 s configurable and isolated from UI.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-18",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Plugin untrusted execution refused without actual OS sandbox; scanner crash/hang recovered without app crash; no secrets/network leakage in sandbox test when level claimed.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-19",
+   "source": "DEV-001",
+   "priority": "P1",
+   "requirement": "Out-of-process DSP worker killed/hung: RT doesn't block, bounded fallback next eligible block, session remains open, restart/recovery within 5 s for test worker, graph latency reported.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-20",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Native automation step and ramp verified sample offsets +/-1 sample and expected gain within 1e-5; save and offline render agree.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-21",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Launch 4 clips and scene at quantized boundary; native start +/-1 sample; capture into arrangement reproduces supported event timing, no dual playback.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-22",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Loudness meter against official reference vectors within published tolerance (target integrated +/-0.2 LU if fixture/spec applicable, true peak +/-0.3 dBTP if claimed); log exact standard/version and test files.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-23",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Restoration fixtures: spectral bypass reconstruction RMS error <= -90 dBFS for normalized finite signal away from documented edges; hum attenuation >=20 dB at target tones, clean adjacent reference band change <=1 dB in selected fixture; isolated click peak reduction >=12 dB; seeded stationary-noise test SNR improvement >=6 dB while clean reference distortion measured and disclosed. No claim for a",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-24",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "WAV/AIFF/FLAC/MIDI/native roundtrip: integer PCM exact for same bit depth without dither/resample, float tolerance as specified; render exact length including explicit tails; cancellation preserves existing target.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-25",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Complete GUI flow create/import/edit/MIDI/instrument/mix/automation/export/save/reopen with real engine; output checked via independent analyzer. Test 100/150/200% DPI and keyboard navigation on available GUI; manual physical GUI evidence separately.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-26",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Permissions/host contract harness: missing/incompatible service, revoked grant, canceled task, isolated storage, no duplicate registration and no secret/network access; AS independent of host. Actual host integration not claimed.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-27",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Malformed project/archive/MIDI/audio/IPC corpus, traversal/symlink, oversized count, NaN/Inf, stale revision; zero crashes or escapes in tested inputs. Run fuzzers >=30 min per critical parser where supported, save seed/crashes and fix.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-28",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "B1 run 60 min after warm-up: no monotonic memory growth >10% of stabilized RSS (exclude documented bounded caches with cap); no leaked worker/device handles after 20 open/close cycles.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-29",
+   "source": "DEV-001",
+   "priority": "P1",
+   "requirement": "B2 offline render throughput target >=2x real time on reference hardware, no missing frames; report per-track complexity and RAM. B3 live 60 min with no native crashes/xruns on reference hardware.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-30",
+   "source": "DEV-001",
+   "priority": "P1",
+   "requirement": "CLAP/LV2, SF2/SFZ, comping, warping, advanced effects, DAWproject and video reference individually tested when claimed. No blanket PASS from a successful plugin scan.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-31",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Archive clean extraction and build using documented dependency lock, license/SBOM/NOTICE completeness, no secrets, no forbidden assets, hashes verify; main DKP-OS unchanged.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AT-32",
+   "source": "DEV-001",
+   "priority": "P0",
+   "requirement": "Standalone end-to-end demo with real audio rendered from audio clips, MIDI, native instrument, effects, automation, mixer and master. Both original project and export included; reopen and reproduce.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-01",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`src/dkpas/gui/app.py::_play` вызывает Python `RenderEngine.render()` синхронно, а не нативный транспорт — GUI запускает непрерывную нативную обработку, отображает позицию и реальные метры; экспорт отдельно",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-02",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`native/core/engine.cpp::dkpas_engine_process` создаёт Buffer master; `graph.cpp::process_block` создаёт Buffer tmp на узел, resize и vector MIDI — 0 собственных alloc/free, lock, файлового I/O и ожиданий внутри callback после prepare, включая первый блок",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-03",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`native/core/rt_counter.cpp`, `test_rt_counter.cpp`: счётчик охватывает только явные обёртки; инъекция выполняется вне реальной callback; тест 100k блоков не проверяет все счётчики — Независимая инструментация обычных new/delete, malloc/free и синхронизации; положительный и отрицательный контроль в настоящем callback",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-04",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`graph.cpp`: gain/filter/delay/mixer получают пустой tmp; `in_bus` не используется; неизвестный bus silently -> master — Исполняемый граф связей, реальная передача аудио, валидация маршрутов и циклов",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-05",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`GraphNode::latency_samples` приравнивает творческий delay к задержке алгоритма; глобальная компенсация max-node не учитывает цепочки и точки слияния — PDC по путям и точкам слияния, отдельные reported latency и музыкальная задержка",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-06",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`engine.cpp`: вход `in` и события игнорируются, start/stop меняют флаг без управления процессингом, seek/reset не сбрасывают DSP корректно — Полный жизненный цикл, мониторинг входа, запись, точная позиция и транспортные команды",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-07",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`engine.cpp::get_rt_metrics`: deadline_misses и времена возвращаются нулями; null backend фиксирован на 128/48k/stereo и работает без pacing — Измеряемый callback, monotonic clock, конфигурация устройства, реальные метрики",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-08",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`graph.cpp`: MIDI NoteOn синус только до конца текущего блока; NoteOff не управляет голосом; `midi_schedules` vector инвалидирует указатели на предыдущие инструменты — Устойчивые идентификаторы и ownership, полифония и MIDI-состояние между блоками",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-09",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`engine.cpp`: при e=null ветка ошибки читает e->channels; отсутствуют надёжные ограничения frames/channels/параметров, graph lifetime и синхронизация — Fail-safe C ABI, bounded memory, безопасная смена графа, ASan/UBSan/TSan",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-10",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`plugins/worker.py`: блокирующие pipes, mutex, thread на чтение, утечки при timeout; сторонний формат не исполняется — Нативный неблокирующий IPC, постоянный worker, настоящий VST3/CLAP, fail-closed изоляция",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-11",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`gui/app.py`: Stop/Record не соединены; piano roll только локальный список notes, нет связи с проектом; pan/solo не подключены; mute обходит UndoStack; клики создают MIDI-клип даже на audio track; `mouseMoveEvent` пуст — Реальные операции редактирования, транспорта и микшера, связанные с проектом, undo и нативным звуком",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-12",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "GUI хранит stale `_last_render` и экспортирует его после изменений; пути ассетов интерпретируются относительно процесса, а не корня проекта; повторное построение layout и замена session оставляют риск stale references — Рендер текущей ревизии, корректный root, атомарное сохранение и открытие, отсутствие stale widgets/handles",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-13",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`tools/run_acceptance.py`: AT-08 заменён 30-мин тестом на 1 секунду, AT-22 заменён проверкой LUFS > -10, AT-05 опирается на общий CTest status, AT-17 SDK отложен, AT-19/21 тестируют прототипы — Восстановить оригинальные AT-01..32 и дополнительные критерии с наблюдаемыми измерениями. Прокси не PASS оригинала",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-14",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`native/CMakeLists.txt`: только STATIC библиотека, ALSA/JACK опции ссылаются на отсутствующие исходники; release тесты на assert могут отключаться NDEBUG — Реальный runtime для GUI, сборка всех объявленных backend, проверки активны в Debug и Release",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-15",
+   "source": "DEV-003",
+   "priority": "MEDIUM",
+   "requirement": "В ZIP присутствуют `core` (core dump), ELF `test_*`, `dkpas_native_render`, `.deb` пакеты; хеши не заменяют проверку состава — Чистый исходный ZIP; бинарники только отдельно и с provenance, лицензиями, соответствующими исходниками",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS-QA-003-16",
+   "source": "DEV-003",
+   "priority": "HIGH",
+   "requirement": "`docs/HOST_BASELINE.json` сохраняет утверждение об отсутствии сети, хотя доступ к GitHub восстановлен; host mapping не сверен; прототип worker не является Sandbox Manager — Обновить read-only baseline и контракты. Изолировать недоверенный код и не заявлять неподтверждённые гарантии",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-01",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "GUI -> native compiler -> native runtime -> captured audio; no Python render fallback; проверка bridge unplug отрицательным контролем",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-02",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Реальный -60 dB RMS ratio, delay/filter/sidechain, nested groups, отсутствие double summing",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-03",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "RT 100k blocks, alloc/free/locks=0; три настоящие инъекции обнаружены внутри callback",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-04",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "PDC path alignment ±1 frame, latency test nodes и creative delay раздельно, multiple channels",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-05",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Сохраняющаяся MIDI нота 1 с через блоки, polyphonic two instruments, NoteOff/release, seek/panic",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-06",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Realtime null 60 с pacing, p50/p95/p99/max, actual injected missed deadline >0",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-07",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "30 мин synthetic capture, expected frame count, continuity, recovery; физический тест отдельно",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-08",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "60 мин synthetic live playback/clip launch, events/frames/metrics; физический тест отдельно",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-09",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Native realtime capture vs native offline bounce одного проекта, документированный oracle",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-10",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Настоящие VST3 gain/instrument tests, automation, state, missing plugin; CLAP отдельный реальный тест",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-11",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Plugin crash/hang, fallback, bounded IPC, 100 циклов, нет утечек threads/processes",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-12",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Реальная проверка sandbox permissions, network/files/env, отсутствие тихого downgrade",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-13",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "GUI E2E project editing/transport/record/export/undo/reopen; audio evidence после каждой существенной правки",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-14",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Debug и Release tests с активными assertions/checks; sanitizer runs, ABI misuse and graph swap stress",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-15",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Windows/Linux build, launch и tests; фактические логи, не наличие YAML; отсутствующую платформу маркировать NOT_RUN",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-16",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Восстановленные AT-01..32, unique IDs, нет proxy PASS и отсутствующих артефактов",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-17",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Чистый исходный ZIP, независимая распаковка, проверка SHA и manifest, package scan, rebuild/test/demo",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS3-18",
+   "source": "DEV-003",
+   "priority": "",
+   "requirement": "Host baseline read-only, mapping actual API, isolated/standalone contract tests, no DKP-OS modifications",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-01",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "Final source ZIP включает всё tracked source; manifest exact; чистые configure/build и tests из этого ZIP; независимый scan, 0 нежелательных binary/dump.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-02",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "Bootstrap pinned hashes/commits и offline re-run; tampered dependency/hash отвергнут.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-03",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "Device backend C++ реально compiled и callback соединён с графом; virtual sink доказан при наличии; physical отдельно.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-04",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "Native lifecycle/ABI failure tests, 1000 start/stop/seek/swap, ASan/UBSan/TSan results с честной платформенной классификацией.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-05",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "100k RT blocks production graph, 0 own alloc/free/lock/I/O, позитивные контроли.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-06",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "Native graph parity (clips, MIDI, groups, master, sends, PDC, automation), unsupported explicitly surfaced.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-07",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "GUI action -> ongoing audio output, gain/mute/solo/undo, track meters, Record, Stop, seek.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-08",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "Save As/reopen with assets from other CWD, missing assets handled, export >10s exact timeline + tails.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-09",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "30-min actual paced synthetic recording, exact frames and continuity, bounded RSS, recovery.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-10",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "60-min synthetic live transport, quantified stability and events, separate physical soak status.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-11",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "VST3 in actual DAW worker: gain/delay/instrument, nondefault state round-trip, automation, latency, missing placeholder.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-12",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "Real CLAP processing in DAW; LV2 separate status and evidence.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-13",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "100 real plugin worker fault cycles, bounded IPC, no leaked process/thread, RT never waits.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-14",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "Host baseline exact reachable SHA, out-of-process manifest/worker adapter, RPC and private commands tested, actual vs simulated clearly separated.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-15",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "Windows + Linux reproducible build/tests with real logs, correct DLL/.so; AS3-15 no proxy.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-16",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "Canonical complete matrix and mutation tests: skipped, missing, failed, short proxy and absent evidence cannot PASS.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-17",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "Full original demo and golden project new render from clean archive, native and offline parity, EBU vectors separately verified.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4-18",
+   "source": "DEV-004",
+   "priority": "",
+   "requirement": "License audit, SBOM transitive dependencies, actual corresponding source, no outdated version fields; no unapproved network or permissions.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4R-01",
+   "source": "DEV-005",
+   "priority": "HIGH",
+   "requirement": "apply_graph_swap в native/core/engine.cpp вызывает free и delete внутри dkpas_engine_process под RT guard. qa/test_rt_graph_swap.cpp фиксирует 3 освобождения памяти при swap. — Отложенная reclamation вне RT; обязательный регрессионный тест.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4R-02",
+   "source": "DEV-005",
+   "priority": "HIGH",
+   "requirement": "pending_graph обычный указатель, записывается управляющим потоком и читается callback. Повторный set_graph до consumption перезаписывает указатель. — Безгонковая передача владения; bounded queue; документированный reject/coalesce; ни утечек, ни двойного освобождения.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4R-03",
+   "source": "DEV-005",
+   "priority": "HIGH",
+   "requirement": "seek изменяет pdc rings, filter, voice pools и delay state одновременно с возможным process. — Seek только через команду на границе блока или после остановки/quiescence; семантика позиции и state reset едины.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4R-04",
+   "source": "DEV-005",
+   "priority": "HIGH",
+   "requirement": "get_rt_metrics читает cb_us.write_idx и массив us одновременно с записью callback; max_us также неатомарен. — Race-free snapshot без mutex в callback; корректная обработка wrap-around; per-engine stats.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4R-05",
+   "source": "DEV-005",
+   "priority": "HIGH",
+   "requirement": "dkpas_render_wav допускает block_size=0 (цикл не продвигается); размер выше MAX_BLOCK может выйти за границы blk. dkpas_engine_process при invalid frames пишет frames*channels в out без capacity. — Валидация до обращения к буферу; fail-safe ABI, explicit capacities в versioned API; invalid calls не меняют позицию, состояние и память.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4R-06",
+   "source": "DEV-005",
+   "priority": "HIGH",
+   "requirement": "dkpas_graph_add_midi проверяет только g и node_id, но dereferences samples/kinds/ch/d1/d2. События сверх MAX_MIDI_EVENTS обрезаются молча. — Проверки указателей, длин, event kind/channel/values, timestamps; typed rejection вместо silent truncation.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4R-07",
+   "source": "DEV-005",
+   "priority": "HIGH",
+   "requirement": "dkpas_engine_process не проверяет lifecycle и игнорирует аргументы events/n_events. start сбрасывает позицию на 0; null_backend_run join конфликтует с возможным shutdown. — Однозначное владение callback, сериализация lifecycle, live MIDI input, transport resume/seek semantics и отсутствие UB.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS4R-08",
+   "source": "DEV-005",
+   "priority": "HIGH",
+   "requirement": "RT guard в process передаёт false; free не устанавливает strict violation; lock в positive control записывается вручную. — Инструментация реальных собственных путей alloc/free/lock; strict mode не сбрасывается произвольно; positive controls для каждого класса; честная граница покрытия.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS5-01",
+   "source": "DEV-005",
+   "priority": "",
+   "requirement": "INPUT_ACK подтверждает все четыре предыдущих ТЗ и SHA входного комплекта.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS5-02",
+   "source": "DEV-005",
+   "priority": "",
+   "requirement": "Независимый qa graph-swap test: 0 allocations, frees, locks; реально изменившийся сигнал и generation.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS5-03",
+   "source": "DEV-005",
+   "priority": "",
+   "requirement": "1000 transitions и burst swaps/seek/metrics; корректные очереди/владение, 0 memory errors, ASan/UBSan/TSan с отдельно указанными результатами.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS5-04",
+   "source": "DEV-005",
+   "priority": "",
+   "requirement": "Invalid ABI calls (zero, oversized, null, bad state, bad MIDI, duplicate ownership) дают typed rejection и не повреждают буферы; canaries, fuzz, timeouts.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS5-05",
+   "source": "DEV-005",
+   "priority": "",
+   "requirement": "Actual GUI -> native device/virtual sink -> captured output; live gain/mute/seek/record/export с численным oracle; no silent offline fallback.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS5-06",
+   "source": "DEV-005",
+   "priority": "",
+   "requirement": "Bootstrap lock verified offline and tamper rejected; clean final ZIP rebuild; all required source and entrypoints present; version 0.5.0 consistent.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS5-07",
+   "source": "DEV-005",
+   "priority": "",
+   "requirement": "Current host commit or explicitly blocked; real adapter contract tests; separate actual host integration status.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS5-08",
+   "source": "DEV-005",
+   "priority": "",
+   "requirement": "Matrix mutation tests reject false PASS; no unresolved HIGH/CRITICAL silently closed; full raw evidence.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6R-01",
+   "source": "DEV-006",
+   "priority": "HIGH",
+   "requirement": "engine.cpp: set_graph принимает 48000 Hz mono engine + 44100 Hz stereo graph и 48000 Hz mono engine + 48000 Hz 8-channel graph, rc=0 в обоих случаях. process_block пишет frames*graph.channels, master_buf выделен по engine.channels. Возможен выход за границы памяти. — Сверка rate/channels/layout при передаче владения, явные размеры и capacity, контроль ASan.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6R-02",
+   "source": "DEV-006",
+   "priority": "HIGH",
+   "requirement": "engine_process после Stop возвращает OK и продолжает генерировать сигнал (peak 0.999986). seek при STOPPED напрямую меняет graph, хотя callback может ещё выполняться. — Раздельные RT transport и offline process, явный quiescence barrier вне callback, stop semantics, тест concurrent stop/seek/close.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6R-03",
+   "source": "DEV-006",
+   "priority": "HIGH",
+   "requirement": "apply_pending_swap: если retire full и deferred_retire уже занят, функция продолжает pop pending и перезаписывает deferred_retire. При остановке reclaimer может потеряться владелец. — Backpressure до смены active, bounded ownership и проверка количества уничтожений.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6R-04",
+   "source": "DEV-006",
+   "priority": "HIGH",
+   "requirement": "MetricRing: обычный double us[CAP] + atomic write_idx. Чтение последних CAP слотов не защищено от перезаписи producer, который может перезаписать первый читаемый слот сразу после snapshot. — Формально корректный snapshot (atomic slots+sequence либо SPSC consumer-owned snapshot), stress with wrap + TSAN.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6R-05",
+   "source": "DEV-006",
+   "priority": "HIGH",
+   "requirement": "device_backend.cpp: фиксированные sr=48000,ch=2,bs=256, device_id игнорируется, CAPTURE выбирает playback; GUI вообще не вызывает device API. — Согласованные negotiated formats, выбор устройства, playback/capture/duplex, native callback в GUI.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6R-06",
+   "source": "DEV-006",
+   "priority": "HIGH",
+   "requirement": "native_bridge.py: ctypes status codes игнорируются, process_block(n) допускает n больше выделенного Python buffer; capture_audio может вызвать process параллельно transport loop. — Проверка rc/capacity, ownership, один producer, никакого скрытого Python транспорта.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6R-07",
+   "source": "DEV-006",
+   "priority": "HIGH",
+   "requirement": "host_adapter/worker.py: ждёт cmd вместо method; реальный dkp.hello даёт bad_request. Play возвращает playing, следующий status stopped; render возвращает path без создания файла. — Настоящий handler factory по module_boot.py, manifest по текущей схеме, команды выполняют реальную работу или типизированно недоступны.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6R-08",
+   "source": "DEV-006",
+   "priority": "HIGH",
+   "requirement": "Matrix 42 rows, а отчёт говорит 44. AT-01..32 и AS3-01..18 представлены неполностью; старый runner и CSV остаются. Mutation validator принимает несуществующий evidence path (тест прямо утверждает ok); long run запрещён даже при корректном доказательстве. — Полный неизменяемый каталог критериев + runtime evidence validator, а не проверка текста.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6R-09",
+   "source": "DEV-006",
+   "priority": "HIGH",
+   "requirement": "native/CMakeLists.txt использует GNU --wrap flags без платформенных guards для RT targets. Windows guards miniaudio не делают всю сборку MSVC-compatible. — Нативный Windows build path, проверяемая инструментация или явно NOT_RUN, не скрывать тесты.",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-01",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "Coordinator oracle + ABI mismatch + invalid pointer/frames/MIDI negative tests — PASS, no writes/ownership transfer on invalid",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-02",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "Retire saturation, stalled reclaimer, lifecycle race stress, metric wrap concurrent reader, ASan/LSan/UBSan/TSan logs — PASS, no leaks/races within tested scope",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-03",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "GUI -> C++ device start -> signal, selection A/B, rates/channels, capture/duplex, stop — PASS software, physical separately",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-04",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "Native graph parity golden project >=20s, nested PDC, sends/sidechain/master, MIDI offsets — PASS per numeric thresholds",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-05",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "Live mixer gain/mute/solo + undo; timeline edits, export >10s with tail + save/reopen other cwd — PASS waveform and frame checks",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-06",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "Actual streaming capture path, writer errors/overflow/recovery, bounded RSS — PASS software; 30min separate original ID",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-07",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "Live scenes via native clock, loop and arrangement recording — PASS software; 60min separate original ID",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-08",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "Actual VST3 graph node in worker + state roundtrip + CLAP execution — PASS",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-09",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "100 plugin fault/recovery cycles, no blocked RT/stray process — PASS",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-10",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "Manifest validated by actual host + unmodified module_boot handler test (hello, play/status, actual render) — PASS; real OS isolation separately",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-11",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "Full criterion catalog and evidence validator negative/positive controls — PASS",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS6-12",
+   "source": "DEV-006",
+   "priority": "",
+   "requirement": "Final source archive clean build, all test logs, provenance and exact SHA — PASS",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS7-01",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "Clean build SDK-free / SDK-enabled — обе конфигурации Release и Debug; без forced include; Windows отдельный факт",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS7-02",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "GUI Play + DeviceConfig — fake A/B из UI, no silent fallback, physical статус отдельно",
+   "status": "PASS",
+   "evidence": [
+    "dkpas_tests/test_gui_native_session.py::TestGuiNativeSession::test_play_drives_native_runtime",
+    "dkpas_tests/test_d3_devices.py::test_audio_settings_dialog_offers_default_physical_and_marked_test_devices"
+   ],
+   "note": "физическое устройство — отдельно (NOT_RUN_HARDWARE)"
+  },
+  {
+   "id": "AS7-03",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "GUI mixer — gain -60dB ratio, mute/solo, undo/redo, continuous position, real meters",
+   "status": "PARTIAL",
+   "evidence": [
+    "dkpas_tests/test_d4_mixer.py::test_gui_fader_and_mute_through_real_qt_signals",
+    "dkpas_tests/test_d4_mixer.py::test_mute_solo_pan_undo_redo_are_audible_without_swap"
+   ],
+   "note": "измерители по шинам не проверены"
+  },
+  {
+   "id": "AS7-04",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "GUI export — >=15s plus specified tail, exact frames and late impulse; mutation 4s fails",
+   "status": "PASS",
+   "evidence": [
+    "dkpas_tests/test_d5_render.py::test_as7_04_gui_export_15s_plus_tail",
+    "dkpas_tests/test_d5_render.py::test_impulse_position_frame_count_and_tail"
+   ],
+   "note": ""
+  },
+  {
+   "id": "AS7-05",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "CLI/host parity — same project/revision, actual samples",
+   "status": "PASS",
+   "evidence": [
+    "dkpas_tests/test_d5_render.py::test_cli_render_uses_the_same_service",
+    "tests/test_audio_studio.py::test_open_and_export_inside_the_module_scope"
+   ],
+   "note": ""
+  },
+  {
+   "id": "AS7-06",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "Save As / Open — assets from different cwd, MIDI bytes, hash/undo",
+   "status": "PASS",
+   "evidence": [
+    "dkpas_tests/test_as7_integration.py::TestSaveAs::test_save_as_copies_assets_and_survives_source_removal",
+    "dkpas_tests/test_d2_project_store.py::test_in_memory_midi_is_written_with_real_hash"
+   ],
+   "note": ""
+  },
+  {
+   "id": "AS7-07",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "SessionCompiler — project-level golden, master, route, group/aux/sidechain, clip ops, PDC every merge",
+   "status": "PARTIAL",
+   "evidence": [
+    "dkpas_tests/test_d7_compiler.py::test_unlowered_features_are_refused_until_bypassed"
+   ],
+   "note": "маршрутизация, группы, сайдчейн и PDC на слияниях не понижены"
+  },
+  {
+   "id": "AS7-08",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "Strict lowering/ABI — missing assets/unknown FX/invalid rc, no silent skip; ownership and shutdown under sanitizers",
+   "status": "PASS",
+   "evidence": [
+    "dkpas_tests/test_d7_compiler.py::test_missing_take_and_asset_are_typed_errors",
+    "dkpas_tests/test_as7_integration.py::TestSessionCompiler::test_unknown_fx_raises_not_silent_skip",
+    "native/tests/test_as8r_ownership.cpp"
+   ],
+   "note": ""
+  },
+  {
+   "id": "AS7-09",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "Record UI — actual C++ capture -> take -> project -> playback; undo/reopen",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS7-10",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "Capture I/O failure — RLIMIT probe and short writes, no successful truncated WAV or lost old destination",
+   "status": "PASS",
+   "evidence": [
+    "dkpas_tests/test_as7_integration.py::TestCapture::test_capture_io_failure_commits_no_asset"
+   ],
+   "note": ""
+  },
+  {
+   "id": "AS7-11",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "Capture lifecycle — overflow, concurrent start/stop, recovery, frame exactness, no RT alloc/lock",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS7-12",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "Long runs — 30m capture 86.4M frames/ch, 60m live, actual pacing/sequence/RSS logs",
+   "status": "NOT_RUN",
+   "evidence": [],
+   "note": "30-минутная и 60-минутная записи не выполнены"
+  },
+  {
+   "id": "AS7-13",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "VST3 in graph — real plugin parameter/state, GUI/Session path and render numerical",
+   "status": "NOT_IMPLEMENTED",
+   "evidence": [],
+   "note": ""
+  },
+  {
+   "id": "AS7-14",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "CLAP in graph — real SDK fixture, lifecycle/state/params/latency",
+   "status": "NOT_IMPLEMENTED",
+   "evidence": [],
+   "note": ""
+  },
+  {
+   "id": "AS7-15",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "Plugin broker — 100 hang/crash cycles, bounded queues, no callback block, recovery <5s; security separate",
+   "status": "NOT_IMPLEMENTED",
+   "evidence": [],
+   "note": ""
+  },
+  {
+   "id": "AS7-16",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "Host adapter — real service, missing-project/no-engine errors, path boundaries, actual registration, real isolated test separate",
+   "status": "PASS",
+   "evidence": [
+    "tests/test_audio_studio.py::test_as_registers_through_the_real_process_host",
+    "tests/test_audio_studio.py::test_open_and_export_inside_the_module_scope",
+    "dkpas_tests/test_host_adapter.py::test_ai_preview_is_unavailable_not_faked"
+   ],
+   "note": ""
+  },
+  {
+   "id": "AS7-17",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "Live scenes — quantized scene launch, record into arrangement using sample clock",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS7-18",
+   "source": "DEV-007",
+   "priority": "",
+   "requirement": "Regression/evidence — full original criteria + mutation checks, clean final ZIP, SBOM/license/manifest/SHA",
+   "status": "NOT_REVERIFIED",
+   "evidence": [],
+   "note": "заявление поставщика не перепроверено в DKP OS"
+  },
+  {
+   "id": "AS8R-01",
+   "source": "S-30",
+   "priority": "P0",
+   "requirement": "Ownership, shutdown и crash: граф передаётся движку ровно один раз, безопасный порядок остановки",
+   "status": "PASS",
+   "evidence": [
+    "native/tests/test_as8r_ownership.cpp",
+    "dkpas_tests/test_as7_integration.py::TestCapture::test_capture_success_commits_undoable_take",
+    "dkpas_tests/test_d3_devices.py::test_one_producer_repeated_play_and_play_then_record"
+   ],
+   "note": "ASan+UBSan и TSan 16/16 (Linux); отрицательный контроль — heap-use-after-free на движке поставщика; Qt Close при воспроизведении/записи отдельно не проверен"
+  },
+  {
+   "id": "AS8R-02",
+   "source": "S-30",
+   "priority": "P0",
+   "requirement": "Транзакции сохранения, импорт и безопасность путей (ProjectStore)",
+   "status": "PASS",
+   "evidence": [
+    "dkpas_tests/test_d2_project_store.py::test_save_as_failures_leave_destination_and_no_staging",
+    "dkpas_tests/test_d2_project_store.py::test_kill_during_commit_is_recovered_on_open",
+    "dkpas_tests/test_d2_project_store.py::test_gui_save_in_place_and_save_as_needs_confirmation"
+   ],
+   "note": "отрицательный контроль: 9 тестов падают на контроллере поставщика"
+  },
+  {
+   "id": "AS8R-03",
+   "source": "S-30",
+   "priority": "P0",
+   "requirement": "Настоящий звук и однозначный жизненный цикл устройства, без скрытой подмены",
+   "status": "PARTIAL",
+   "evidence": [
+    "native/tests/test_d3_devices.cpp",
+    "dkpas_tests/test_d3_devices.py::test_device_list_has_stable_ids_and_marks_test_drivers",
+    "dkpas_tests/test_d3_devices.py::test_unavailable_device_is_a_typed_error_without_fallback"
+   ],
+   "note": "программная часть выполнена; звук и запись с физического устройства — NOT_RUN_HARDWARE; горячее подключение не проверено"
+  },
+  {
+   "id": "AS8R-04",
+   "source": "S-30",
+   "priority": "P0",
+   "requirement": "Единый контроллер, ревизии и микшер (живые параметры, без перестройки графа)",
+   "status": "PASS",
+   "evidence": [
+    "native/tests/test_d4_params.cpp",
+    "dkpas_tests/test_d4_mixer.py::test_gain_minus_60_db_is_a_live_parameter_with_ack",
+    "dkpas_tests/test_d4_mixer.py::test_gui_fader_and_mute_through_real_qt_signals",
+    "dkpas_tests/test_d4_mixer.py::test_negative_control_disconnected_parameter_path_is_detected"
+   ],
+   "note": ""
+  },
+  {
+   "id": "AS8R-05",
+   "source": "S-30",
+   "priority": "P0",
+   "requirement": "Общий экспорт и форматы для GUI, CLI и хоста",
+   "status": "PARTIAL",
+   "evidence": [
+    "dkpas_tests/test_d5_render.py::test_impulse_position_frame_count_and_tail",
+    "dkpas_tests/test_d5_render.py::test_native_matches_python_reference",
+    "dkpas_tests/test_d5_render.py::test_cli_render_uses_the_same_service"
+   ],
+   "note": "WAV/AIFF/FLAC при частоте проекта; пересчёт частоты, MP3/OGG, MIDI-экспорт, нормализация, стемы — типизированный отказ"
+  },
+  {
+   "id": "AS8R-06",
+   "source": "S-30",
+   "priority": "P0",
+   "requirement": "Запись в проект и целостность данных",
+   "status": "PARTIAL",
+   "evidence": [
+    "native/tests/test_d6_capture.cpp",
+    "dkpas_tests/test_d6_capture.py::test_take_frames_start_and_file_are_correct",
+    "dkpas_tests/test_d6_capture.py::test_overflow_is_a_typed_error_and_nothing_is_committed"
+   ],
+   "note": "длительные испытания 30/60 мин — NOT_RUN; одна дорожка за раз"
+  },
+  {
+   "id": "AS8R-07",
+   "source": "S-30",
+   "priority": "P0",
+   "requirement": "SessionCompiler и настоящий граф проекта",
+   "status": "PARTIAL",
+   "evidence": [
+    "dkpas_tests/test_d7_compiler.py::test_unlowered_features_are_refused_until_bypassed",
+    "dkpas_tests/test_d7_compiler.py::test_sample_timebase_clip_is_placed_at_its_frame"
+   ],
+   "note": "проверки и отказы выполнены; маршрутизация, группы, посылы, сайдчейн, вставки мастера, PDC на слияниях, автоматизация — не понижены (отказ)"
+  },
+  {
+   "id": "AS8R-08",
+   "source": "S-30",
+   "priority": "P0",
+   "requirement": "Настоящая интеграция с DKP OS и защита данных",
+   "status": "PARTIAL",
+   "evidence": [
+    "tests/test_audio_studio.py::test_as_registers_through_the_real_process_host",
+    "tests/test_audio_studio.py::test_open_and_export_inside_the_module_scope",
+    "tests/test_audio_studio.py::test_crash_of_the_module_process_is_contained_and_disable_removes_commands"
+   ],
+   "note": "загрузка настоящим хостом в isolated выполнена; доверенный брокер звуковых устройств и ИИ-предложения — не сделаны (KL-048)"
+  },
+  {
+   "id": "AS8R-09",
+   "source": "S-30",
+   "priority": "P0",
+   "requirement": "Чистая сборка, версии и доказательства",
+   "status": "PARTIAL",
+   "evidence": [
+    "dkpas_tests/test_catalog.py::test_catalog_is_generated_from_sources",
+    "dkpas_tests/test_catalog.py::test_pass_entries_have_existing_tests"
+   ],
+   "note": "сборка Windows/Linux, санитайзеры, версии, каталог; большинство исходных AT/AS не перепроверено"
+  },
+  {
+   "id": "D10",
+   "source": "S-30",
+   "priority": "P0",
+   "requirement": "VST3 и CLAP (AS7-13/14/15)",
+   "status": "NOT_IMPLEMENTED",
+   "evidence": [],
+   "note": "VST3/CLAP в графе и брокер плагинов не сделаны в этой итерации"
+  },
+  {
+   "id": "D11",
+   "source": "S-30",
+   "priority": "P1",
+   "requirement": "Live, расширенное редактирование, встроенные инструменты и эффекты",
+   "status": "NOT_IMPLEMENTED",
+   "evidence": [],
+   "note": "Session/Live, редактирование, встроенные инструменты и эффекты не доработаны в этой итерации"
+  },
+  {
+   "id": "D12",
+   "source": "S-30",
+   "priority": "P1",
+   "requirement": "Мастеринг, реставрация и форматы",
+   "status": "NOT_IMPLEMENTED",
+   "evidence": [],
+   "note": "мастеринг и реставрация не подключены к продукту в этой итерации"
+  },
+  {
+   "id": "D13",
+   "source": "S-30",
+   "priority": "P0",
+   "requirement": "Контрольная точка Audio Studio",
+   "status": "FAIL",
+   "evidence": [],
+   "note": "контрольная точка Audio Studio не пройдена: D10–D12 и части D3/D5–D8 не выполнены"
+  }
+ ]
+}
