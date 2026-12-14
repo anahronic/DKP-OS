@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """dkpgraphics.core.color — цветовые преобразования и режимы смешивания.
 
 Математика смешивания — numpy, работает и с uint8, и с float32 (straight

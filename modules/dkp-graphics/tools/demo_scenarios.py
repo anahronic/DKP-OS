@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Эталонные сценарии приёмки (ТЗ §7.2) — демо-артефакты в demo/.
 
 Приоритетные первые сценарии ТЗ §6: афиша RU+HE, ретушь RAW-фото,

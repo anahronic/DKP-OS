@@ -62,9 +62,9 @@
   "signatures": {
    "host:HostServices": "(api: ApiInfo, module_id: str, commands: Any, events: Any, capabilities: Any, permissions: Any, agents: Any, sandbox: Any, workspaces: Any, tasks: Any, git: Any, storage: Any, identity: Any, audit: Any, network: Any, ui: Any, signing: Any)",
    "host:HostServices.require": "(self, name: str, min_version: str) -> Any",
-   "host:build_host_services": "(manifest: dict, *, registry = None, bus = None, storage = None, permissions = None, audit = None, tasks = None, workspaces = None, workspace_ids = [], granted = [], api: ApiInfo | None = None, secrets = None, sandbox = None, ui = None, signing = None) -> PluginHandle"
+   "host:build_host_services": "(manifest: dict, *, registry = None, bus = None, storage = None, permissions = None, audit = None, tasks = None, workspaces = None, workspace_ids = [], granted = [], api: ApiInfo | None = None, secrets = None, sandbox = None, ui = None, signing = None, code_root = None) -> PluginHandle"
   },
-  "version": "1.4"
+  "version": "1.5"
  },
  "identity": {
   "signatures": {
@@ -190,9 +190,16 @@
  "ui": {
   "signatures": {
    "dkpreadeditor.shell.modules_ui:ScopedUi.add_dock": "(self, object_name: str, title: str, widget, area: str = 'right') -> QDockWidget",
-   "dkpreadeditor.shell.modules_ui:ScopedUi.locale": "(self) -> str"
+   "dkpreadeditor.shell.modules_ui:ScopedUi.add_menu": "(self, object_name: str, title: str)",
+   "dkpreadeditor.shell.modules_ui:ScopedUi.add_tab": "(self, widget)",
+   "dkpreadeditor.shell.modules_ui:ScopedUi.current_host_tab_path": "(self)",
+   "dkpreadeditor.shell.modules_ui:ScopedUi.current_tab": "(self)",
+   "dkpreadeditor.shell.modules_ui:ScopedUi.dialog_parent": "(self)",
+   "dkpreadeditor.shell.modules_ui:ScopedUi.locale": "(self) -> str",
+   "dkpreadeditor.shell.modules_ui:ScopedUi.register_handler": "(self, handler_id: str, title: str, formats, open_fn, priority: int = 0)",
+   "dkpreadeditor.shell.modules_ui:ScopedUi.status": "(self, text: str, ms: int = 5000)"
   },
-  "version": "1.0"
+  "version": "1.1"
  },
  "workspaces": {
   "signatures": {

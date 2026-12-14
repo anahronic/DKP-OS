@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """dkpgraphics.core.selection — выделения, каналы, маски (SEL).
 
 Формы: прямоугольник, эллипс, лассо (полигон), «волшебная палка» по

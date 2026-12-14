@@ -15,26 +15,94 @@ from __future__ import annotations
 import json
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QHBoxLayout, QLabel, QMenu,
                                QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from ..core.api import ContractError
 from ..i18n import _t, language
 from ..utils import APP_NAME
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "1.1"
 STATE_TITLES = {"discovered": "не прошёл проверку", "verified": "проверен, выключен", "enabled": "включён",
                 "active": "работает", "disabled": "выключен", "failed": "сбой"}
 TRUST_TITLES = {"bundled": "встроенный", "external": "внешний (только отдельный процесс)"}
 
 
 class ScopedUi:
-    """Порт интерфейса модуля: только его собственные панели, снимаются при отключении."""
+    """Порт интерфейса модуля: только его собственные панели, вкладки, меню и обработчики форматов; всё
+    снимается при отключении модуля.
+
+    Версия 1.1 (DKP-DEV-011, ADR-0024): ``add_tab`` — вкладка документа модуля в общей области вкладок (протокол
+    вкладки: ``path``, ``modified``, ``title``, ``save``/``save_as``/``undo``/``redo``/``zoom``, ``close_document``);
+    ``register_handler`` — обработчик форматов в реестре (идентификатор — в пространстве модуля); ``add_menu`` —
+    меню модуля; ``dialog_parent`` — родитель модальных диалогов; ``status`` — строка состояния. При отключении
+    вкладки с несохранёнными изменениями сначала пишут копию восстановления (``emergency_snapshot``)."""
 
     def __init__(self, window, module_id: str):
         self.window, self.module_id = window, module_id
         self.docks: dict[str, QDockWidget] = {}
+        self.tabs: list = []
+        self.menus: list = []
+        self.handlers: list[str] = []
         self.closed = False
+
+    def _alive(self):
+        if self.closed:
+            raise ContractError("unavailable", "модуль отключён")
+
+    # ------------------------------------------------------------------ 1.1: вкладки, меню, форматы
+    def add_tab(self, widget):
+        """Вкладка документа модуля в общей области вкладок DKP OS."""
+        self._alive()
+        widget.module_tab = True
+        widget.module_id = self.module_id
+        self.tabs.append(widget)
+        widget.destroyed.connect(lambda *_a, w=widget: self.tabs.remove(w) if w in self.tabs else None)
+        return self.window.add_module_tab(widget)
+
+    def register_handler(self, handler_id: str, title: str, formats, open_fn, priority: int = 0):
+        """Обработчик форматов: ``open_fn(path)`` возвращает вкладку (добавленную ``add_tab``) или None."""
+        self._alive()
+        from ..core.handlers import REGISTRY as HANDLERS, Handler
+        hid = f"{self.module_id}:{handler_id}"
+        HANDLERS.unregister(hid)
+        HANDLERS.register(Handler(hid, title, tuple(formats), lambda host, path, _det: open_fn(path),
+                                  priority=int(priority)))
+        self.handlers.append(hid)
+        return hid
+
+    def add_menu(self, object_name: str, title: str):
+        """Меню модуля в строке меню (перед «Справкой»)."""
+        self._alive()
+        mb = self.window.menuBar()
+        menu = QMenu(title, mb)
+        menu.setObjectName(f"{self.module_id}.{object_name}")
+        help_action = next((a for a in mb.actions() if a.menu() is not None and
+                            a.menu().objectName() == "menu.help"), None)
+        if help_action is not None:
+            mb.insertMenu(help_action, menu)
+        else:
+            mb.addMenu(menu)
+        self.menus.append(menu)
+        return menu
+
+    def dialog_parent(self):
+        self._alive()
+        return self.window
+
+    def status(self, text: str, ms: int = 5000):
+        if not self.closed:
+            self.window.status.showMessage(text, ms)
+
+    def current_tab(self):
+        w = self.window.tabs.currentWidget()
+        return w if w in self.tabs else None
+
+    def current_host_tab_path(self):
+        """Путь файла текущей вкладки DKP OS (например, изображения в просмотрщике) — только путь, без доступа к
+        содержимому вкладки другой студии."""
+        w = self.window.tabs.currentWidget()
+        return getattr(w, "path", None) if w is not None else None
 
     def add_dock(self, object_name: str, title: str, widget, area: str = "right") -> QDockWidget:
         if self.closed:
@@ -58,7 +126,33 @@ class ScopedUi:
         return language()
 
     def close(self):
+        if self.closed:
+            return
         self.closed = True
+        from ..core.handlers import REGISTRY as HANDLERS
+        for hid in self.handlers:
+            HANDLERS.unregister(hid)
+        self.handlers.clear()
+        kept = 0
+        for tab in list(self.tabs):
+            try:
+                if getattr(tab, "modified", False) and callable(getattr(tab, "emergency_snapshot", None)):
+                    tab.emergency_snapshot()       # несохранённая работа — в копию восстановления до закрытия
+                    kept += 1
+                self.window.close_module_tab(tab)
+            except RuntimeError:
+                pass
+        self.tabs.clear()
+        if kept:
+            self.window.status.showMessage(_t(f"Подсистема отключена: несохранённые документы ({kept}) сохранены "
+                                              "как копии восстановления"), 15000)
+        for menu in self.menus:
+            try:
+                self.window.menuBar().removeAction(menu.menuAction())
+                menu.deleteLater()
+            except RuntimeError:
+                pass
+        self.menus.clear()
         for dock in self.docks.values():
             try:
                 self.window.removeDockWidget(dock)

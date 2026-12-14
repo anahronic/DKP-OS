@@ -59,14 +59,14 @@
     },
     {
       "id": "graphics",
-      "title": "DKP Graphics Studio: вычисления над изображениями и PSD",
+      "title": "DKP Graphics Studio: вычисления над изображениями, PSD, ретушь",
       "required": false,
       "consent": false,
       "file": "requirements-graphics.txt",
       "required_by": [
         "dkp-graphics"
       ],
-      "purpose": "Фильтры и преобразования (SciPy), чтение слоёв PSD (psd-tools); около 40 МБ"
+      "purpose": "Фильтры и преобразования (SciPy, BSD-3-Clause), послойный PSD (psd-tools, MIT), трассировка растра и ретушь (OpenCV headless, Apache-2.0, с FFmpeg LGPL); около 90 МБ"
     }
   ]
 }

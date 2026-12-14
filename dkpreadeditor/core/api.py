@@ -49,11 +49,12 @@ CONTRACTS: dict[str, str] = {
     "workspaces": "1.0",
     "git": "1.2",           # 1.1: worktree без хуков; 1.2: command_config, init_repository, fsmonitor выключен
     "plugins": "1.0",
-    "host": "1.4",          # 1.1: порт identity (секреты), параметр secrets; 1.2: порт sandbox; 1.3: порт ui;
-                            # 1.4: порт signing (D-083)
+    "host": "1.5",          # 1.1: порт identity (секреты), параметр secrets; 1.2: порт sandbox; 1.3: порт ui;
+                            # 1.4: порт signing (D-083); 1.5: build_host_services(code_root=) — среда исполнения
+                            # порта песочницы модуля только из среды Python и кода модуля (C-024)
     "identity": "1.2",      # только секреты (2I); 1.1: подробный итог delete/revoke (QA-002-002); 1.2: состояние unknown (QA-002-002-R1)
     "sandbox": "1.1",      # 2N: Sandbox Manager (S-25 §5); 1.1: длительные сеансы start_service, Profile.writable
-    "ui": "1.0",           # контракт 15 (минимум): панели модуля, язык хоста
+    "ui": "1.1",           # контракт 15: панели модуля, язык хоста; 1.1 — вкладки документов, меню, обработчики форматов
     "signing": "1.0",      # подпись пакетов и доверенные издатели (S-25 §10 C, D-083)
     "api": "1.0",
 }
@@ -107,7 +108,11 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
                 "sandbox_service:ServiceSession.notify", "sandbox_service:ServiceSession.stop",
                 "sandbox_service:ServiceSession.wait", "sandbox_service:ServiceSession.describe",
                 "sandbox_service:ServiceSession.stderr_tail"),
-    "ui": ("dkpreadeditor.shell.modules_ui:ScopedUi.add_dock", "dkpreadeditor.shell.modules_ui:ScopedUi.locale"),
+    "ui": ("dkpreadeditor.shell.modules_ui:ScopedUi.add_dock", "dkpreadeditor.shell.modules_ui:ScopedUi.locale",
+           "dkpreadeditor.shell.modules_ui:ScopedUi.add_tab", "dkpreadeditor.shell.modules_ui:ScopedUi.register_handler",
+           "dkpreadeditor.shell.modules_ui:ScopedUi.add_menu", "dkpreadeditor.shell.modules_ui:ScopedUi.dialog_parent",
+           "dkpreadeditor.shell.modules_ui:ScopedUi.status", "dkpreadeditor.shell.modules_ui:ScopedUi.current_tab",
+           "dkpreadeditor.shell.modules_ui:ScopedUi.current_host_tab_path"),
     "signing": ("signing:SignatureCheck", "signing:verify_bytes", "signing:sign_bytes", "signing:read_signature",
                 "signing:TrustStore.list", "signing:TrustStore.get", "signing:TrustStore.allows",
                 "signing:TrustStore.add", "signing:TrustStore.remove", "signing:ScopedSigning.verify_package",

@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "DKP-DEV-011 (S-30, coordinator's DKP-DEV-003): stage A done except provenance docs of the imported trees; next stage B targeted checks, then C Graphics Studio (modules/dkp-graphics from 50e0ee20..., GS-01..10, Gate 2R checkpoint), D Audio Studio (modules/dkp-as from v0.7.0, AS8R-01..09 first), E, F, G red-team, H rc + report. Stable 1.5.0, main and tags unchanged; Phase 3 not started; local code agent frozen.",
+  "next_action": "DKP-DEV-011 stage C: verify full suite (Windows, CI Linux) for Graphics Studio integration, GS-05 before/after measurements, RELEASE_1_6_GATE2R.md GS rows -> GATE2R_READY_FOR_FINAL_ACCEPTANCE or CHANGES_REQUIRED; then stage D Audio Studio (modules/dkp-as from v0.7.0, AS8R-01..09 first). Stable 1.5.0, main and tags unchanged; Phase 3 not started; local code agent frozen.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -1749,10 +1749,13 @@
         "Audio DEV-001..007 AT/AS criteria"
       ],
       "components": [
+        "modules/dkp-graphics",
         "tools/vendor_import.py"
       ],
       "commits": [],
       "tests": [
+        "modules/dkp-graphics/dkpgraphics_tests",
+        "tests/test_graphics_studio.py",
         "tests/test_vendor_import.py"
       ],
       "verification": "",
@@ -1761,20 +1764,20 @@
         {
           "id": "DKP-DEV-011.01",
           "title": "Stage A: Supplier archives, provenance, backup",
-          "status": "IN_PROGRESS",
+          "status": "IMPLEMENTED",
           "note": "SHA verified: GS 50e0ee20..., AS v0.7.0 7b5fd4c3..., AS input f6fcd94f...; tools/vendor_import.py (hash, paths, duplicates, case collisions, symlinks, limits, CRC; dumps/binaries excluded by signature); repository bundle E:/DKP-OS-backups/DKP-OS-20261213T174033Z-1e40d284fa.bundle verified and restored; Development data backup DKP-OS-dev-data-20261213T174121Z.zip (no key files)"
         },
         {
           "id": "DKP-DEV-011.02",
           "title": "Stage B: Targeted check of Phase 2/2R (IDE, external models, Git trust, BUG-015, Court key, backups)",
-          "status": "APPROVED",
-          "note": ""
+          "status": "IMPLEMENTED",
+          "note": "Targeted Phase 2/2R check: DKP-BUG-017 (stop_all grace kill hit later agent runs) and DKP-BUG-018 (sandbox process registered before its session stop) fixed with negative controls; module sandbox runtime restricted to the Python runtime and module code (C-024)"
         },
         {
           "id": "DKP-DEV-011.03",
           "title": "Stage C: Graphics Studio GS-01..10, Gate 2R checkpoint",
-          "status": "APPROVED",
-          "note": ""
+          "status": "IN_PROGRESS",
+          "note": "modules/dkp-graphics (D-098, ADR-0020): tiles, .dkpg v4 without pickle, isolated decoding, layered PSD/ORA, ui 1.1 tabs/menu/handlers, host autosave and recovery; module suite 168 passed + tests/test_graphics_studio.py 6 passed (Windows); registry 113 entries, 98 confirmed by existing tests. Remaining: full-suite verification on Windows and Linux CI, GS-05 measurements vs the supplier version, Gate 2R document"
         },
         {
           "id": "DKP-DEV-011.04",

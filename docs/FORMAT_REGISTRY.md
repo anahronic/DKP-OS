@@ -23,6 +23,9 @@
 | **TIFF** (`tiff`) | image | .tif .tiff | ✅ | ✅ | ✅ | — | — | ☑️ | ☑️ | — | — |
 | **WebP** (`webp`) | image | .webp | ✅ | — | — | — | — | — | — | — | — |
 | **SVG** (`svg`) | image | .svg | ✅ | ✅ | ✅ | — | — | ☑️ | — | — | — |
+| **Проект DKP Graphics Studio** (`dkpg`) | image | .dkpg | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | ✅ |
+| **Photoshop (PSD)** (`psd`) | image | .psd | ✅ | ✅ | ✅ | ◐ | — | — | ✅ | — | ◐ |
+| **OpenRaster** (`ora`) | image | .ora | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | — | ◐ |
 | **RTF** (`rtf`) | document | .rtf | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ◐ |
 | **HTML** (`html`) | document | .htm .html | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ◐ |
 | **FictionBook (FB2)** (`fb2`) | ebook | .fb2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ◐ |
@@ -49,6 +52,9 @@
 * **TIFF** — Чтение: через MuPDF; Конвертация: → PDF; Экспорт: → PDF.
 * **WebP** — MuPDF 1.28 не открывает WebP — только распознавание.
 * **SVG** — Чтение: растеризация через MuPDF; Конвертация: → PDF.
+* **Проект DKP Graphics Studio** — разбор файла — изолированный процесс или строгий разборщик формата v4 без pickle; Чтение: DKP Graphics Studio; Редактирование: слои, маски, история правок; Экспорт: PNG, JPEG, TIFF, WebP, PSD, ORA, SVG, PDF.
+* **Photoshop (PSD)** — Чтение: слои — DKP Graphics Studio в изолированном процессе; Редактирование: растровые слои, маски, прозрачность, режимы; Экспорт: послойная запись; Без потерь: эффекты, смарт-объекты, текст Photoshop — растром.
+* **OpenRaster** — Чтение: DKP Graphics Studio в изолированном процессе.
 * **RTF** — Чтение: включая \uN и суррогатные пары; Конвертация: → DOCX, ODT, RTF, HTML, TXT, PDF, EPUB, FB2; Экспорт: → PDF.
 * **HTML** — Чтение: HTML-движок Qt; Конвертация: → DOCX, ODT, RTF, HTML, TXT, PDF, EPUB, FB2; Экспорт: → PDF; Без потерь: Qt пересобирает HTML.
 * **FictionBook (FB2)** — Конвертация: → EPUB и др..

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Форматы: нативный roundtrip/миграции, ORA, PSD, SVG, растровые."""
 import json
 import os
@@ -153,7 +155,7 @@ class TestPSD:
         assert rep["layers"] == 0                     # слоёв в файле нет
         assert len(doc.layers) == 1                   # фолбэк-композит
         assert doc.layers[0].pixels is not None
-        assert "flattened composite only" in rep["non_editable"]
+        assert "только композит (слоёв нет)" in rep["non_editable"]
 
 
 class TestSVG:

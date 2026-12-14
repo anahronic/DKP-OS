@@ -588,7 +588,7 @@ DKP-OS; отключение и удаление не оставляют ком�
 
 **Состояние DKP-OS:** PARTIAL — вкладки (`core/tabs.py`), панели (`shell/workspace.py`, терминал,
 агент, Git), контекстные панели студий (`shell/contextual.py`), меню через `_act`, тема
-(`theme.py`), язык (`i18n._t`). Порт модуля `ui` 1.0 (`shell/modules_ui.py`): `add_dock`, `locale`; панели снимаются при отключении модуля.
+(`theme.py`), язык (`i18n._t`). Порт модуля `ui` 1.1 (`shell/modules_ui.py`): `add_dock`, `locale`; с 1.1 — `add_tab` (вкладка документа по протоколу вкладки, общие действия — через `MainWindow.mtab`), `register_handler` (обработчик форматов в пространстве модуля), `add_menu`, `dialog_parent`, `status`, `current_tab`, `current_host_tab_path`; при отключении модуля снимаются панели, меню, обработчики и вкладки — несохранённые вкладки сначала пишут копию восстановления (ADR-0020, C-023).
 
 ```python
 class UiIntegrationPort(Protocol):         # версия 1.0

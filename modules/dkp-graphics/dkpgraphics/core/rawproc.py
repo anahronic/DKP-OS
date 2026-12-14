@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """dkpgraphics.core.rawproc — профессиональная RAW-проявка (RAW).
 
 Неразрушающая модель: оригинал не изменяется; параметры проявки хранятся

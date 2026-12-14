@@ -1645,3 +1645,63 @@ TEMPLATES.update({
     'Будет выполнен один запрос генерации к модели «{0}» ({1}): короткий ответ, до 16 токенов. Стоимость зависит от тарифа поставщика и может быть ненулевой. Выполнить?': "One generation request will be sent to model “{0}” ({1}): a short answer, up to 16 tokens. The cost depends on the provider's pricing and may be non-zero. Send it?",
     'ответ: «{0}» · модель {1} · токены {2}/{3}': 'answer: “{0}” · model {1} · tokens {2}/{3}',
 })
+
+# ---------------------------------------------------------------- DKP Graphics Studio (S-30)
+STRINGS.update({k: v for k, v in {
+    '&Графика': '&Graphics',
+    'DKP Graphics Studio': 'DKP Graphics Studio',
+    'DKP Graphics Studio (редактирование)': 'DKP Graphics Studio (editing)',
+    'Новое изображение…': 'New Image…',
+    'Открыть изображение…': 'Open Image…',
+    'Редактировать текущее изображение': 'Edit Current Image',
+    'Восстановить несохранённые изображения…': 'Recover Unsaved Images…',
+    'Новое изображение': 'New image',
+    'Открыть изображение': 'Open image',
+    'Экспорт изображения': 'Export image',
+    'Восстановить несохранённые изображения': 'Recover unsaved images',
+    'Состояние Graphics Studio': 'Graphics Studio status',
+    'Фон': 'Background',
+    'Файл не открыт:': 'The file was not opened:',
+    'Текущая вкладка — не изображение': 'The current tab is not an image',
+    'Копий восстановления нет.': 'There are no recovery copies.',
+    'Найдены несохранённые изображения:': 'Unsaved images were found:',
+    'Открыть их?': 'Open them?',
+    'Не удалось сохранить проект. Предыдущая версия файла не изменена.': 'The project could not be saved. The previous version of the file is unchanged.',
+    'Не удалось записать файл. Предыдущая версия не изменена.': 'The file could not be written. The previous version is unchanged.',
+    'Экспорт не выполнен. Предыдущая версия файла не изменена.': 'Export failed. The previous version of the file is unchanged.',
+    'Неподдерживаемый формат экспорта: ': 'Unsupported export format: ',
+    'Сохранено послойно: ': 'Saved with layers: ',
+    'Экспортировано: ': 'Exported: ',
+    'Экспорт печатного PDF': 'Export Print PDF',
+    'При записи в этот формат будут утрачены:': 'Writing to this format will lose:',
+    'Продолжить?': 'Continue?',
+    'Проект DKP Graphics Studio': 'DKP Graphics Studio project',
+    'Photoshop (послойно)': 'Photoshop (layered)',
+    'OpenRaster (послойно)': 'OpenRaster (layered)',
+    'SVG (растр и фигуры)': 'SVG (raster and shapes)',
+    'PDF для печати': 'PDF for print',
+    'документ ещё не сохранён как проект .dkpg — записана копия восстановления': 'the document is not saved as a .dkpg project yet — a recovery copy was written',
+    'подсистема не поддерживает автосохранение': 'the subsystem does not support autosave',
+    'Graphics Studio: есть несохранённые изображения — «Графика → Восстановить…»': 'Graphics Studio: there are unsaved images — “Graphics → Recover…”',
+    'слои — сливаются в одно изображение': 'layers — merged into one image',
+    'редактируемые векторные фигуры и текст — записываются растром': 'editable vector shapes and text — written as raster',
+    'обратимые фильтры — запекаются в пиксели': 'reversible filters — baked into pixels',
+    'анимация — записывается один кадр': 'animation — a single frame is written',
+    'прозрачность — фон заливается белым': 'transparency — the background is filled with white',
+    'точность цвета — сжатие с потерями': 'colour accuracy — lossy compression',
+    'история правок — не записывается': 'edit history — not written',
+    'маски слоёв — расширение DKP (другие программы его не читают)': 'layer masks — a DKP extension (other programs do not read it)',
+    'маски отсечения — не поддерживаются OpenRaster': 'clipping masks — not supported by OpenRaster',
+    'часть режимов смешивания — заменяется обычным': 'some blend modes — replaced with normal',
+    'Изображения (*.dkpg *.psd *.ora *.png *.jpg *.jpeg *.gif *.bmp *.tif *.tiff *.webp *.svg *.tga)': 'Images (*.dkpg *.psd *.ora *.png *.jpg *.jpeg *.gif *.bmp *.tif *.tiff *.webp *.svg *.tga)',
+}.items() if k not in STRINGS})
+TEMPLATES.update({k: v for k, v in {
+    'Подсистема отключена: несохранённые документы ({0}) сохранены как копии восстановления': 'Subsystem disabled: unsaved documents ({0}) were saved as recovery copies',
+}.items() if k not in TEMPLATES})
+STRINGS.update({k: v for k, v in {
+    'Открыть «Подсистемы DKP OS»?': 'Open “DKP OS Subsystems”?',
+    'Нужна подсистема': 'Subsystem required',
+}.items() if k not in STRINGS})
+TEMPLATES.update({k: v for k, v in {
+    'Этот файл открывает подсистема «{0}», она не включена:\n{1}': 'This file is opened by the “{0}” subsystem, which is not enabled:\n{1}',
+}.items() if k not in TEMPLATES})

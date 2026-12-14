@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """dkpgraphics.core.compositor — композитинг стека слоёв по областям (тайлы).
 
 Режимы смешивания, прозрачность, растровые маски, маски отсечения, группы с изолированным смешиванием,

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Бенчмарки DKP Graphics Studio (ТЗ §7.4).
 
 Минимальный корпус: фото 24 Мп; 4K-проект с 30 слоями; 16-битный 8K-слой;

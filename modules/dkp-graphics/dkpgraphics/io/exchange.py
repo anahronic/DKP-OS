@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """dkpgraphics.io.exchange — PSD/PSB (psd-tools), OpenRaster, SVG, EXR.
 
 PSD/PSB: импорт слоёв (растровые пиксели, маски, группы, текстовые — как
@@ -24,98 +26,21 @@ from ..core.vector import deserialize_path, rasterize_payload, serialize_path
 # --------------------------------------------------------------------------- PSD
 
 def import_psd(path: str) -> tuple:
-    """PSD/PSB -> (Document, отчёт импорта).
-
-    Покрытие: пиксели слоёв, маски, группы, видимость, режимы смешивания
-    (мэппинг), прозрачность, текст — композитом.  Смарт-объекты — как
-    растровые (экземпляры исходников не редактируются — фиксируется)."""
-    from psd_tools import PSDImage
-    psd = PSDImage.open(path)
-    dpi = 96.0
-    header = getattr(psd, "header", None) or getattr(psd, "header_info", None)
-    if header is not None and getattr(header, "dpi", None):
-        dpi = float(header.dpi)
-    doc = Document(psd.width, psd.height, name=os.path.splitext(
-        os.path.basename(path))[0], dpi=dpi)
-    report = {"file": path, "layers": 0, "groups": 0, "masks": 0,
-              "warnings": [], "non_editable": []}
-    blend_map = {"multiply": "multiply", "screen": "screen",
-                 "overlay": "overlay", "darken": "darken",
-                 "lighten": "lighten", "difference": "difference",
-                 "linear dodge": "add", "linear burn": "subtract",
-                 "hard light": "hard_light", "soft light": "soft_light",
-                 "color dodge": "color_dodge", "color burn": "color_burn",
-                 "exclusion": "exclusion"}
-
-    def walk(group, depth=0):
-        for item in group:
-            layer_id = f"PSD-{len(doc.layers):03d}-{item.layer_id or 0}"
-            name = getattr(item, "name", "") or "Layer"
-            if item.is_group():
-                g = Layer(layer_id=layer_id + "-g", name=name, kind="group")
-                doc.add_layer(g)
-                report["groups"] += 1
-                walk(item, depth + 1)
-                end = Layer(layer_id=layer_id + "-end", kind="group_end",
-                            name=name + " (end)")
-                doc.add_layer(end)
-                continue
-            pixels = None
-            try:
-                pil = item.composite(viewport=psd.viewbox) \
-                    if hasattr(item, "composite") else None
-                if pil is not None:
-                    pixels = u8_to_f32(np.asarray(
-                        pil.convert("RGBA"), dtype=np.uint8))
-            except Exception as e:
-                report["warnings"].append(f"{name}: composite: {e}")
-            if pixels is None and item.has_pixels():
-                report["non_editable"].append(name)
-                continue
-            l = Layer(
-                layer_id=layer_id, name=name, kind="raster",
-                visible=item.is_visible(),
-                opacity=getattr(item, "opacity", 255) / 255.0,
-                blend=blend_map.get(
-                    str(getattr(item, "blend_mode", "normal")).lower(),
-                    "normal"),
-                pixels=pixels)
-            if getattr(item, "layer_mask", None) and item.layer_mask.has_pixels():
-                try:
-                    m = item.layer_mask.composite(
-                        viewport=psd.viewbox, force=True)
-                    if m is not None:
-                        l.mask = (np.asarray(
-                            m.convert("L"), dtype=np.float32) / 255.0)
-                        report["masks"] += 1
-                except Exception as e:
-                    report["warnings"].append(f"{name}: mask: {e}")
-            if getattr(item, "tagged_blocks", None) and \
-                    item.tagged_blocks.get(b"TySh"):
-                l.payload = {"type": "text", "text": "(PSD text)",
-                             "size": 32, "color": [0, 0, 0, 1],
-                             "non_editable_reason":
-                                 "PSD text imported as composite"}
-            doc.add_layer(l)
-            report["layers"] += 1
-    walk(psd)
-    if not doc.layers:
-        doc.new_raster("Композит")
-        doc.layers[0].pixels = u8_to_f32(np.asarray(
-            psd.composite().convert("RGBA"), dtype=np.uint8))
-        report["non_editable"].append("flattened composite only")
-    return doc, report
+    """PSD -> (Document, отчёт импорта). DKP OS: через ``io/layered.read_psd`` — пиксели слоя по его рамке со
+    смещением (прежде композит слоя — у скрытых слоёв пустой), режимы смешивания (прежде всегда «обычный»:
+    сравнивалась строка ``BlendMode.MULTIPLY``), маски, отсечение, группы."""
+    from .layered import read_psd
+    doc = read_psd(path)
+    rep = dict(getattr(doc, "import_report", {}))
+    rep["file"] = path
+    rep["non_editable"] = list(rep.get("rasterized", []))
+    return doc, rep
 
 
 def export_psd(doc: Document, path: str) -> dict:
-    """Экспорт PSD: собственный минимальный writer — плоский композит
-    (Photoshop-совместимый: заголовок + merged image data, RLE).
-    Редактируемая слоистая структура — в .dkpg/ORA (см. FORMAT_MATRIX.md)."""
-    composite = f32_to_u8(_render(doc))
-    _write_psd_flat(path, composite)
-    return {"path": path, "note": "composite export; layered editable "
-            "exchange via .dkpg/ORA (см. FORMAT_MATRIX.md)",
-            "loss_of_editability": ["layer structure (use ORA/.dkpg)"]}
+    """Послойный PSD (``io/layered.export_psd_layered``); прежде записывался только плоский композит."""
+    from .layered import export_psd_layered
+    return export_psd_layered(doc, path)
 
 
 def _write_psd_flat(path: str, rgba_u8: np.ndarray) -> None:
@@ -206,57 +131,10 @@ ORA_STACK_NS = "http://www.openraster.org/ns/v1.0/stack"
 
 
 def export_ora(doc: Document, path: str) -> dict:
-    """OpenRaster: полная редактируемая структура (слои+маски+x/y)."""
-    from PIL import Image
-    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
-    layers_xml = []
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
-        # стек — снизу вверх; ORA: первый элемент = верхний
-        for i, l in enumerate(reversed(doc.layers)):
-            if l.kind == "group":
-                layers_xml.append((l, f"<stack name={_esc(l.name)}/>", None))
-                continue
-            if l.kind == "group_end":
-                layers_xml.append((l, "</stack>", None))
-                continue
-            if l.pixels is None and l.payload is None:
-                continue
-            if l.pixels is None:
-                px = rasterize_payload(l.payload, doc.width, doc.height,
-                                       l.kind)
-                if px is None:
-                    px = np.zeros((doc.height, doc.width, 4),
-                                   dtype=np.float32)
-            else:
-                px = l.pixels
-            fname = f"data/layer{i:04d}.png"
-            Image.fromarray(f32_to_u8(px), "RGBA").save(
-                z.open(fname, "w"), format="PNG")
-            vis = "visible" if l.visible else "hidden"
-            attrs = (f'name={_esc(l.name)} x="{l.offset_x}" '
-                     f'y="{l.offset_y}" opacity="{round(l.opacity, 3)}" '
-                     f'visibility="{vis}"')
-            if l.blend != "normal":
-                attrs += f' composite-op="{l.blend}"'
-            if l.mask is not None:
-                mname = f"data/layer{i:04d}.mask.png"
-                Image.fromarray((l.mask * 255).astype(np.uint8), "L").save(
-                    z.open(mname, "w"), format="PNG")
-                attrs += f' mask_src="{mname}"'
-            layers_xml.append((l, f"<layer {attrs} src=\"{fname}\"/>",
-                               fname))
-        stack = "".join(x[1] for x in layers_xml)
-        xml = (f'<?xml version="1.0" encoding="UTF-8"?>'
-               f'<image w="{doc.width}" h="{doc.height}" '
-               f'xres="{int(doc.dpi)}" yres="{int(doc.dpi)}">'
-               f'<stack>{stack}</stack></image>')
-        z.writestr("stack.xml", xml)
-        z.writestr("mimetype", "image/openraster")
-        # mergedimage — композит
-        Image.fromarray(f32_to_u8(_render(doc)), "RGBA").save(
-            z.open("mergedimage.png", "w"), format="PNG")
-        z.writestr("Thumbnails/thumbnail.png", _thumbnail_bytes(doc))
-    return {"path": path, "layers": len(doc.layers)}
+    """OpenRaster послойно (``io/layered.export_ora_layered``): группы — в правильном порядке (прежде
+    ``</stack>`` записывался раньше ``<stack>``), режимы — ``svg:…`` по спецификации, атомарная запись."""
+    from .layered import export_ora_layered
+    return export_ora_layered(doc, path)
 
 
 def _esc(s: str) -> str:
@@ -297,18 +175,21 @@ def import_ora(path: str) -> Document:
                         continue
                     pil = Image.open(io.BytesIO(z.read(src_file))
                                       ).convert("RGBA")
+                    from .layered import ORA_BLEND_BACK
+                    from .limits import check_finite, check_int, MAX_OFFSET
+                    op = child.get("composite-op", "svg:src-over")
                     l = Layer(
                         layer_id=f"ORA-{len(doc.layers):03d}",
-                        name=child.get("name", "Layer"),
+                        name=child.get("name", "Layer")[:256],
                         kind="raster",
                         pixels=u8_to_f32(np.asarray(pil, dtype=np.uint8)),
-                        opacity=float(child.get("opacity", 1.0)),
+                        opacity=check_finite(float(child.get("opacity", 1.0)), "opacity", 0.0, 1.0),
                         visible=child.get("visibility", "visible")
                         != "hidden",
-                        blend=child.get("composite-op", "normal"),
-                        offset_x=int(child.get("x", 0)),
-                        offset_y=int(child.get("y", 0)))
-                    m = child.get("mask_src")
+                        blend=ORA_BLEND_BACK.get(op, op if op in BLEND_MODES_ORA else "normal"),
+                        offset_x=check_int(int(child.get("x", 0)), "x", -MAX_OFFSET, MAX_OFFSET),
+                        offset_y=check_int(int(child.get("y", 0)), "y", -MAX_OFFSET, MAX_OFFSET))
+                    m = child.get("dkp-mask") or child.get("mask_src")
                     if m and m in z.namelist():
                         mi = Image.open(io.BytesIO(z.read(m))).convert("L")
                         l.mask = np.asarray(mi, dtype=np.float32) / 255.0
@@ -316,7 +197,9 @@ def import_ora(path: str) -> Document:
                 elif tag == "stack":
                     gid = f"ORA-{len(doc.layers):03d}-g"
                     g = Layer(layer_id=gid, kind="group",
-                              name=child.get("name", "Group"))
+                              name=child.get("name", "Group")[:256],
+                              visible=child.get("visibility", "visible") != "hidden",
+                              opacity=float(child.get("opacity", 1.0)))
                     end = Layer(layer_id=gid + "-end", kind="group_end",
                                 name=g.name + " (end)")
                     add_stack(child)
@@ -456,3 +339,5 @@ def openraster_from_psd(psd_path: str, ora_path: str) -> dict:
 
 
 from ..core.vector import (shape_ellipse, shape_rect)  # noqa: E402
+from ..core.color import BLEND_MODES as BLEND_MODES_ORA  # noqa: E402
+from .layered import export_flat, export_layered, loss_report  # noqa: E402,F401  (вкладка DKP OS)

@@ -241,6 +241,20 @@ def test_scoped_sandbox_never_grants_host_dirs(mgr, tmp_path):
     assert e.value.code == "permission_denied"
 
 
+def test_scoped_sandbox_runtime_only_python_and_module_code(mgr, tmp_path):
+    """DKP-DEV-011 (red-team): «среда исполнения» модуля — только среда Python DKP OS и код самого модуля;
+    иначе через ``runtime`` модуль открывал бы на чтение любые каталоги хоста (документы, профили)."""
+    code = tmp_path / "module-code"
+    code.mkdir()
+    docs = tmp_path / "user-documents"
+    docs.mkdir()
+    port = S.ScopedSandbox(mgr, "plugin:x", allowed_roots=(tmp_path / "data",), code_roots=(code,))
+    with pytest.raises(ContractError) as e:
+        port.run(S.Profile("p", S.ISOLATED, runtime=S.python_runtime() + (str(docs),)), argv())
+    assert e.value.code == "permission_denied" and "среды исполнения" in e.value.message
+    port._check(S.Profile("p", S.ISOLATED, runtime=S.python_runtime() + (str(code),)))   # допустимо
+
+
 def test_service_empty_command_rejected(mgr):
     with pytest.raises(ContractError):
         mgr.start_service(native(), [], owner="t")

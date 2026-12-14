@@ -1,4 +1,7 @@
-# Необязательно: DKP Graphics Studio (2R-D, S-28 §4) — вычисления над изображениями и чтение PSD.
-# Лицензии: SciPy — BSD-3-Clause, psd-tools — MIT. SVG — через QtSvg (PySide6), без cairo.
+# Необязательно: DKP Graphics Studio (подсистема dkp-graphics, S-30 C3) — вычисления над изображениями, PSD, ретушь.
+# Лицензии: SciPy — BSD-3-Clause; psd-tools — MIT; OpenCV (opencv-python-headless) — Apache-2.0, колесо содержит
+# FFmpeg (LGPL-2.1+, динамическая библиотека). SVG — через QtSvg (PySide6, LGPL), без Cairo.
+# Без группы: фильтры SciPy, чтение и запись PSD, трассировка растра и ретушь недоступны с объяснением.
 scipy==1.18.1
 psd-tools==1.27.0
+opencv-python-headless==5.1.0.95

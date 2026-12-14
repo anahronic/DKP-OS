@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """dkpgraphics.core.filters — обратимые фильтры и корректировки.
 
 Стек фильтров слоя (FX): [{"op", "params", "enabled", "mask"?}] —

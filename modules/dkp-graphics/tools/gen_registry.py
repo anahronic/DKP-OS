@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Генерация FEATURE_REGISTRY.md из registry/registry.json (R1.4:
 один источник, машинный счёт)."""
 import json
@@ -21,8 +23,8 @@ def main():
         "# Реестр функций DKP Graphics Studio v" + reg["version"],
         "",
         "**Источник:** `registry/registry.json` (этот файл сгенерирован "
-        "`scripts/gen_registry.py`; счёт статусов машинный, сверяется "
-        "тестом `tests/test_registry_r14.py`).",
+        "`tools/gen_registry.py`; счёт статусов машинный, сверяется "
+        "тестом `dkpgraphics_tests/test_registry_r14.py`).",
         "",
         "**Итог по статусам:** " + " · ".join(
             f"**{k}** — {by_status.get(k, 0)}" for k in reg["statuses"]),

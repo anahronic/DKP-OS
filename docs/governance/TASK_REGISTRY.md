@@ -770,17 +770,17 @@
 * **Описание:** S-30/S-31: one working DKP-OS application with Code Studio, DKP-ACE services, DKP-CE, DKP Court, Graphics Studio and Audio Studio; stages A..H; unified gates U01..U26; Gate 2R (GS-01..10) closes inside stage C; release candidate 1.6.0-rc.1 only if all mandatory software gates pass; final report docs/acceptance/DKP-DEV-011_FINAL_REPORT.txt. Local code agent stays frozen.
 * **Зависимости:** `DKP-DEV-002`
 * **Критерии приёмки:** S-30 §9.1 U01..U26; S-28 Gate 2R (WS, AI, GS); Audio DEV-001..007 AT/AS criteria
-* **Компоненты:** `tools/vendor_import.py`
+* **Компоненты:** `modules/dkp-graphics`, `tools/vendor_import.py`
 * **Коммиты:** —
-* **Тесты:** `tests/test_vendor_import.py`
+* **Тесты:** `modules/dkp-graphics/dkpgraphics_tests`, `tests/test_graphics_studio.py`, `tests/test_vendor_import.py`
 * **Результаты проверки:** —
 * **Известные ограничения:** —
 
 | Подзадача | Название | Статус |
 |-----------|----------|--------|
-| `DKP-DEV-011.01` | Stage A: Supplier archives, provenance, backup | IN_PROGRESS |
-| `DKP-DEV-011.02` | Stage B: Targeted check of Phase 2/2R (IDE, external models, Git trust, BUG-015, Court key, backups) | APPROVED |
-| `DKP-DEV-011.03` | Stage C: Graphics Studio GS-01..10, Gate 2R checkpoint | APPROVED |
+| `DKP-DEV-011.01` | Stage A: Supplier archives, provenance, backup | IMPLEMENTED |
+| `DKP-DEV-011.02` | Stage B: Targeted check of Phase 2/2R (IDE, external models, Git trust, BUG-015, Court key, backups) | IMPLEMENTED |
+| `DKP-DEV-011.03` | Stage C: Graphics Studio GS-01..10, Gate 2R checkpoint | IN_PROGRESS |
 | `DKP-DEV-011.04` | Stage D: Audio Studio AS8R-01..09 (P0), D10..D13 | APPROVED |
 | `DKP-DEV-011.05` | Stage E: Targeted stabilization of ACE, CE, Court and earlier modules | APPROVED |
 | `DKP-DEV-011.06` | Stage F: Unified product shell | APPROVED |

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """dkpgraphics.io.raster — растровые и фотографические форматы (§3).
 
 Импорт/экспорт: PNG/APNG, JPEG, TIFF/BigTIFF, WebP, GIF, BMP, ICO, TGA,

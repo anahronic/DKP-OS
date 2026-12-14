@@ -846,7 +846,42 @@ are not included: they are kept in this computer's system store.
 
 ---
 
-## 21. For developers
+## 21. Graphics (DKP Graphics Studio)
+
+Graphics Studio is the subsystem for raster and vector graphics. Enable it in "Tools → DKP OS Subsystems"
+("DKP Graphics Studio" → "Enable…"; the "sandbox.run:isolated" permission is needed to open images and PSD files in
+the isolated environment). Once enabled, the **Graphics** menu appears.
+
+### Creating and opening
+* "Graphics → New Image…" — a new document (white background).
+* "Graphics → Open Image…" — PNG, JPEG, TIFF, WebP, BMP, GIF, TGA, SVG, PSD, OpenRaster (ORA) and `.dkpg` projects.
+  `.dkpg`, PSD and ORA files also open in Graphics Studio by double-click or "File → Open".
+* Ordinary images open in the viewer by default. To edit the open image — "Graphics → Edit Current Image".
+* Files from the internet and from other people are parsed in the isolated environment (no network, no access to
+  your files). A damaged or dangerous file is not opened — DKP OS reports the reason and keeps working.
+
+### Working
+The tab toolbar: brush, eraser, fill, text, rectangle, ellipse, lasso, magic wand, move, smudge; brush size. On the
+right — layers (visibility, opacity, blend mode, order, duplicate, rename) and the edit history. Ctrl+wheel zooms,
+space or the middle button pans. "Edit → Undo/Redo" undo every edit, including layer properties and moves. The
+canvas can be very large (up to 100,000 pixels per side): only the visible parts are drawn.
+
+### Saving and export
+* "File → Save" — a lossless `.dkpg` project (layers, masks, text, vectors, filters). An image opened from PNG or
+  PSD offers to save it as a project on the first save — the source file is not overwritten.
+* "File → Save As…" — `.dkpg`, **Photoshop (layered)** or **OpenRaster (layered)**. Before writing PSD/ORA the
+  program lists what the format will not keep (for example, text and vectors as raster, the edit history).
+* "Graphics → Export…" — PNG, JPEG, TIFF, WebP, BMP, SVG, print PDF. Layers are merged; losses are listed before
+  writing. Export does not change the document name or its "unsaved" state.
+* Autosave is shared: a `.dkpg` project is saved to its file, a document not yet saved as a project goes to a
+  recovery copy. After a crash or after disabling the subsystem — "Graphics → Recover Unsaved Images…".
+
+### Limitations
+See KL-047: a parsed image is limited to 16,384 × 16,384 pixels; PSD effects and smart objects become raster;
+bidirectional text in text layers is simplified; PDF is plain (not PDF/X); tablet and hardware printing were not
+tested.
+
+## 22. For developers
 
 **Development workspace.** **Code → Open project folder…** (Ctrl+K) opens everything needed for a
 project at once: a terminal in the project folder (bottom), the Git panel (left, next to the file

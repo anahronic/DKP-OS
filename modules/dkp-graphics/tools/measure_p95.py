@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """R1.4: p95 задержки «событие ввода → показ изменённого холста».
 
 Методика: на документе с N слоями выполняется серия событий; каждое

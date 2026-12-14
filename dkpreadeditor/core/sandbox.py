@@ -1061,11 +1061,14 @@ class ScopedSandbox:
     не выдаются. При отключении модуля его сеансы останавливаются."""
 
     def __init__(self, manager: SandboxManager, principal: str, *, min_level: str = ISOLATED,
-                 allowed_roots: tuple = (), ai: bool = False):
+                 allowed_roots: tuple = (), ai: bool = False, code_roots: tuple = ()):
         if min_level not in LEVELS:
             raise ContractError("invalid_params", f"уровень песочницы: один из {LEVELS}")
         self.manager, self.principal, self.min_level = manager, principal, min_level
         self.allowed_roots = tuple(Path(r).resolve() for r in allowed_roots)
+        # каталоги среды исполнения (только чтение): среда Python DKP OS и собственный код встроенного модуля
+        self.runtime_roots = (tuple(Path(r).resolve() for r in python_runtime())
+                              + tuple(Path(r).resolve() for r in code_roots))
         self.ai = ai
         self.closed = False
 
@@ -1086,6 +1089,10 @@ class ScopedSandbox:
             raise ContractError("permission_denied", f"модулю разрешён уровень не ниже «{self.min_level}»")
         if profile.read_only or profile.writable:
             raise ContractError("permission_denied", "каталоги хоста модулю не выдаются")
+        for rt in profile.runtime:          # иначе «среда исполнения» открывала бы любые каталоги хоста на чтение
+            p = Path(rt).resolve()
+            if not any(p == r or r in p.parents for r in self.runtime_roots):
+                raise ContractError("permission_denied", f"каталог среды исполнения вне разрешённых: {rt}")
         for src, _rel in profile.inputs:
             p = Path(src).resolve()
             if not any(p == r or r in p.parents for r in self.allowed_roots):

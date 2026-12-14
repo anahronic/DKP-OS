@@ -29,7 +29,7 @@ from typing import Any
 from .api import API, ApiInfo, ContractError, version_matches
 from .commands import ALL_PERMISSIONS, Caller, Command, CommandRegistry
 
-CONTRACT_VERSION = "1.4"
+CONTRACT_VERSION = "1.5"
 SERVICES = ("commands", "events", "capabilities", "permissions", "agents", "sandbox", "workspaces", "tasks", "git",
             "storage", "identity", "audit", "network", "ui", "signing")
 
@@ -284,7 +284,7 @@ class PluginHandle:
 
 def build_host_services(manifest: dict, *, registry=None, bus=None, storage=None, permissions=None, audit=None,
                         tasks=None, workspaces=None, workspace_ids=(), granted=(), api: ApiInfo | None = None,
-                        secrets=None, sandbox=None, ui=None, signing=None) -> PluginHandle:
+                        secrets=None, sandbox=None, ui=None, signing=None, code_root=None) -> PluginHandle:
     """Собрать фасад для модуля по его манифесту. ``granted`` — права из ``manifest.permissions``,
     одобренные пользователем; ``workspace_ids`` — выданные рабочие области; ``secrets`` — хранилище секретов
     (порт ``identity``: только секреты своего пространства и только при одобренном ``secret.read``);
@@ -351,7 +351,8 @@ def build_host_services(manifest: dict, *, registry=None, bus=None, storage=None
                     except Exception:
                         pass
             weakest = min(known, key=LEVELS.index)     # одобренный пользователем нижний уровень
-            svc["sandbox"] = ScopedSandbox(sandbox, principal, min_level=weakest, allowed_roots=tuple(roots))
+            svc["sandbox"] = ScopedSandbox(sandbox, principal, min_level=weakest, allowed_roots=tuple(roots),
+                                           code_roots=(code_root,) if code_root else ())
     if allowed("ui") and ui is not None:
         svc["ui"] = ui(mid)
     if allowed("signing") and signing is not None:
