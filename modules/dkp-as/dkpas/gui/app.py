@@ -30,6 +30,7 @@ from ..domain.undo import UndoStack, Command, cmd_add_track, cmd_set_gain, cmd_a
 from ..engine import CompiledGraph, RenderEngine
 from ..formats import AudioData, write_audio, read_audio, save_session, load_session
 from ..util import db_to_gain
+from ..application.project_store import same_path
 
 
 # --------------------------------------------------------------------------
@@ -340,6 +341,7 @@ class MainWindow(QtWidgets.QMainWindow):
         fm.addAction(self._act("New", self._file_new, QKeySequence.New))
         fm.addAction(self._act("Open...", self._file_open, QKeySequence.Open))
         fm.addAction(self._act("Save", self._file_save, QKeySequence.Save))
+        fm.addAction(self._act("Save As...", self._file_save_as, QKeySequence.SaveAs))
         fm.addAction(self._act("Export WAV...", self._export))
         em = mb.addMenu("Edit")
         em.addAction(self._act("Undo", self._undo, QKeySequence.Undo))
@@ -495,45 +497,91 @@ class MainWindow(QtWidgets.QMainWindow):
         self._ctrl._publish_revision()
 
     def _file_new(self):
+        if not self._confirm_discard():
+            return
         self._adopt_session(self._new_session())
+        self._ctrl.saved_revision = int(self._ctrl.session.revision)
+        self._ctrl.asset_issues = []
         self._refresh()
 
+    # D2 (AS8R-02): Save / Save As / Open go through the controller and its transactional ProjectStore.
     def _file_save(self):
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Save Project", "", "DKP-AS (*.dkpas)")
-        if path:
-            try:
-                # AS7-06 (7I): Save As copies assets transactionally with SHA
-                # (incl. MIDI bytes) into the new bundle, so the project is
-                # self-contained and loads from any cwd.
-                self._ctrl.set_asset_loader(self._loader())
-                self._ctrl.save_project_as(path, overwrite=True)
-                self._project_root = path if os.path.isdir(path) else os.path.dirname(path)
-                self._ctrl.project_root = self._project_root
-                self.status.showMessage(f"Saved {path}")
-            except Exception as e:
-                self.status.showMessage(f"Save error: {e!r}")
+        """Save: in place into the current project folder (nothing deleted); a new project — Save As."""
+        if self._ctrl.project_root:
+            return self._save_to(None, replace=False)
+        return self._file_save_as()
+
+    def _file_save_as(self):
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Save Project As", "", "DKP-AS project (*.dkpas)")
+        if not path:
+            return False
+        if not path.endswith(".dkpas"):
+            path += ".dkpas"
+        replace = False
+        if os.path.exists(path) and not same_path(path, self._ctrl.project_root):
+            answer = QtWidgets.QMessageBox.question(
+                self, "Save Project As",
+                f"{path}\nalready exists. Replace it? The previous project is kept next to it "
+                f"as a .replaced copy.",
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+                QtWidgets.QMessageBox.StandardButton.No)
+            if answer != QtWidgets.QMessageBox.StandardButton.Yes:
+                return False
+            replace = True
+        return self._save_to(path, replace=replace)
+
+    def _save_to(self, path, replace: bool) -> bool:
+        from ..application.studio_controller import ControllerError
+        try:
+            saved = self._ctrl.save_project(path, overwrite=replace) if path else self._ctrl.save_project()
+        except ControllerError as e:
+            self.status.showMessage(f"Not saved ({e.code}): {e}")
+            QtWidgets.QMessageBox.warning(self, "Save Project", f"The project was not saved.\n\n{e}")
+            return False
+        self._project_root = self._ctrl.project_root
+        kept = getattr(self._ctrl.last_save, "replaced_backup", None)
+        self.status.showMessage(f"Saved {saved}" + (f" (previous project kept: {kept})" if kept else ""))
+        return True
+
+    def _confirm_discard(self) -> bool:
+        if not self._ctrl.dirty:
+            return True
+        answer = QtWidgets.QMessageBox.question(
+            self, "DKP Audio Studio", "The current project has unsaved changes. Discard them?",
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No)
+        return answer == QtWidgets.QMessageBox.StandardButton.Yes
 
     def _file_open(self):
-        # AS7-06 (7I): a .dkpas project is a directory; use getExistingDirectory
-        # for the project folder, or accept the manifest.json from a file picker.
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Open Project", "",
-                                                        "DKP-AS manifest (manifest.json);;All (*)")
+        """A .dkpas project is a folder: the real folder picker; validation happens before the swap, an error
+        leaves the current project, transport and audio as they were."""
+        path = QtWidgets.QFileDialog.getExistingDirectory(self, "Open Project (.dkpas folder)", "")
         if not path:
-            return
+            return False
+        return self.open_project_path(path)
+
+    def open_project_path(self, path: str) -> bool:
+        from ..application.studio_controller import ControllerError
+        if not self._confirm_discard():
+            return False
         try:
-            if os.path.isdir(path):
-                manifest = os.path.join(path, "manifest.json")
-            elif os.path.basename(path) == "manifest.json":
-                manifest = path
-            else:
-                self.status.showMessage("Select a .dkpas project directory or manifest.json")
-                return
-            session, _ = load_session(manifest)
-            self._adopt_session(session, os.path.dirname(manifest))
-            self._refresh()
+            info = self._ctrl.open_project(path)
+        except ControllerError as e:
+            self.status.showMessage(f"Not opened ({e.code}): {e}")
+            QtWidgets.QMessageBox.warning(self, "Open Project", f"The project was not opened.\n\n{e}")
+            return False
+        self.session = self._ctrl.session
+        self.undo = self._ctrl.stack
+        self._project_root = self._ctrl.project_root
+        self.timeline.session = self.session
+        self._refresh()
+        problems = info.get("asset_issues") or []
+        if problems:
+            self.status.showMessage(f"Opened {path}: {len(problems)} file(s) missing or changed — "
+                                    "playback, export and save are blocked until they are restored")
+        else:
             self.status.showMessage(f"Opened {path}")
-        except Exception as e:
-            self.status.showMessage(f"Open error: {e!r}")
+        return True
 
     # ---- transport / render (drive the NATIVE runtime — AS-QA-003-01) ----
     def _play(self):
@@ -547,7 +595,6 @@ class MainWindow(QtWidgets.QMainWindow):
             self.status.showMessage("Native engine unavailable; build libdkpas_engine.so")
             return
         try:
-            self._ctrl.set_asset_loader(self._loader())
             self._ctrl.play(self._device_config)
             self._native = self._ctrl._engine  # back-compat for closeEvent/meters
             self.status.showMessage(f"Play ({self._device_config.label})")
@@ -574,7 +621,6 @@ class MainWindow(QtWidgets.QMainWindow):
             td = self._project_root or tempfile.gettempdir()
             dest = os.path.join(td, f"capture_{len(self.session.takes)}.wav")
             try:
-                self._ctrl.set_asset_loader(self._loader())
                 self._ctrl.start_recording(dest, self._device_config)
                 self._recording = True
                 self.transport.rec.setChecked(True)
@@ -620,7 +666,6 @@ class MainWindow(QtWidgets.QMainWindow):
         if not path:
             return
         try:
-            self._ctrl.set_asset_loader(self._loader())
             res = self._ctrl.export(path)
             self.status.showMessage(
                 f"Exported {res.frames} frames @ {res.sample_rate} Hz "
@@ -629,24 +674,9 @@ class MainWindow(QtWidgets.QMainWindow):
             self.status.showMessage(f"Export error: {e!r}")
 
     def _loader(self):
-        # assets loader: reads from session assets' rel_path relative to project root
-        root = getattr(self, "_project_root", None) or os.getcwd()
-        def loader(asset):
-            # serve in-memory SMF bytes if the asset carries them (piano roll edits)
-            if asset.kind == ASSET_KIND_MIDI and hasattr(asset, "_smf_bytes"):
-                from ..midi import parse_smf_bytes
-                return parse_smf_bytes(asset._smf_bytes)
-            ap = asset.rel_path
-            if not os.path.isabs(ap):
-                ap = os.path.join(root, ap)
-            if asset.kind == ASSET_KIND_AUDIO:
-                return read_audio(ap)
-            if asset.kind == ASSET_KIND_MIDI:
-                from ..midi import parse_smf_bytes
-                with open(ap, "rb") as f:
-                    return parse_smf_bytes(f.read())
-            return None
-        return loader
+        """Assets of the current project through the controller: SHA-256 verified, no cwd fallback, no
+        absolute paths (D2)."""
+        return self._ctrl.loader()
 
     # ---- programmatic API for offscreen tests ----
     def add_track(self, kind=TRACK_AUDIO):
@@ -661,7 +691,6 @@ class MainWindow(QtWidgets.QMainWindow):
         # Python oracle is used HONESTLY (this is a diagnostic/CLI path, not a
         # hidden production fallback).
         from ..native_bridge import is_available
-        self._ctrl.set_asset_loader(self._loader())
         if not is_available():
             g = CompiledGraph(self.session, self._loader(), block_size=1024)
             eng = RenderEngine(g, self.session.render_spec, block_size=1024)

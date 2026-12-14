@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** DKP-DEV-011 stage C: verify full suite (Windows, CI Linux) for Graphics Studio integration, GS-05 before/after measurements, RELEASE_1_6_GATE2R.md GS rows -> GATE2R_READY_FOR_FINAL_ACCEPTANCE or CHANGES_REQUIRED; then stage D Audio Studio (modules/dkp-as from v0.7.0, AS8R-01..09 first). Stable 1.5.0, main and tags unchanged; Phase 3 not started; local code agent frozen.
+**Следующее действие:** DKP-DEV-011 stage D (Audio Studio, modules/dkp-as): D2 transactional ProjectStore Save/Save As, D3 device enumeration and settings without hidden fallback, D4 controller pipeline, D5 unified render plan, D6 capture, D7 SessionCompiler validation, D8 out-of-process module through ModuleManager+SandboxManager, D9 catalog; then D10-D13, stages E-H. Gate 2R: GATE2R_READY_FOR_FINAL_ACCEPTANCE (awaits coordinator/owner). Stable 1.5.0, main and tags unchanged; Phase 3 not started; local code agent frozen.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 

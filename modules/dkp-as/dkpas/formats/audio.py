@@ -150,8 +150,15 @@ def write_audio(path: str, data: AudioData, bit_depth: int = 24,
 
 def read_audio_bytes(data: bytes, fmt_hint: Optional[str] = None) -> AudioData:
     """Read audio from an in-memory byte blob (libsndfile virtual IO)."""
+    if len(data) > MAX_FILE_BYTES:
+        raise ValueError(f"audio too large: {len(data)} bytes")
     bio = io.BytesIO(data)
     info = sf.info(bio)
+    # DKP OS (D2): the same bounds as read_audio — the header is checked before decoding
+    if info.frames > MAX_FRAMES:
+        raise ValueError(f"audio too long: {info.frames} > {MAX_FRAMES}")
+    if info.channels < 1 or info.channels > MAX_CHANNELS:
+        raise ValueError(f"bad channels: {info.channels}")
     bio.seek(0)
     arr, sr = sf.read(bio, always_2d=True, dtype="float32")
     planar = np.ascontiguousarray(arr.T)

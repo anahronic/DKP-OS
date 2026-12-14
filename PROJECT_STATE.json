@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "DKP-DEV-011 stage C: verify full suite (Windows, CI Linux) for Graphics Studio integration, GS-05 before/after measurements, RELEASE_1_6_GATE2R.md GS rows -> GATE2R_READY_FOR_FINAL_ACCEPTANCE or CHANGES_REQUIRED; then stage D Audio Studio (modules/dkp-as from v0.7.0, AS8R-01..09 first). Stable 1.5.0, main and tags unchanged; Phase 3 not started; local code agent frozen.",
+  "next_action": "DKP-DEV-011 stage D (Audio Studio, modules/dkp-as): D2 transactional ProjectStore Save/Save As, D3 device enumeration and settings without hidden fallback, D4 controller pipeline, D5 unified render plan, D6 capture, D7 SessionCompiler validation, D8 out-of-process module through ModuleManager+SandboxManager, D9 catalog; then D10-D13, stages E-H. Gate 2R: GATE2R_READY_FOR_FINAL_ACCEPTANCE (awaits coordinator/owner). Stable 1.5.0, main and tags unchanged; Phase 3 not started; local code agent frozen.",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -1750,13 +1750,16 @@
       ],
       "components": [
         "modules/dkp-graphics",
-        "tools/vendor_import.py"
+        "tools/vendor_import.py",
+        "modules/dkp-as",
+        "requirements-audio.txt"
       ],
       "commits": [],
       "tests": [
         "modules/dkp-graphics/dkpgraphics_tests",
         "tests/test_graphics_studio.py",
-        "tests/test_vendor_import.py"
+        "tests/test_vendor_import.py",
+        "modules/dkp-as/dkpas_tests"
       ],
       "verification": "",
       "limitations": [],
@@ -1776,14 +1779,14 @@
         {
           "id": "DKP-DEV-011.03",
           "title": "Stage C: Graphics Studio GS-01..10, Gate 2R checkpoint",
-          "status": "IN_PROGRESS",
-          "note": "modules/dkp-graphics (D-098, ADR-0020): tiles, .dkpg v4 without pickle, isolated decoding, layered PSD/ORA, ui 1.1 tabs/menu/handlers, host autosave and recovery; module suite 168 passed + tests/test_graphics_studio.py 6 passed (Windows); registry 113 entries, 98 confirmed by existing tests. Remaining: full-suite verification on Windows and Linux CI, GS-05 measurements vs the supplier version, Gate 2R document"
+          "status": "IMPLEMENTED",
+          "note": "GATE2R_READY_FOR_FINAL_ACCEPTANCE (docs/acceptance/RELEASE_1_6_GATE2R.md §3): GS-01..10 PASS with tests on Windows and Linux CI; module 173 + integration 12 tests; fuzzing of the in-process .dkpg v4 parser (1000+ mutations) found and fixed 3 defect classes; decode worker crash/hang contained; denied write keeps data; RU/EN/HE interface with RTL; closed tabs release memory at once; GS-05 measured vs supplier (2048^2: 2972 MB -> 376 MB, stroke p50 34.7 -> 3.7 ms; 20000^2 supplier > 9 GB, DKP OS 383 MB). Owner demo and GPU/VRAM: NOT_RUN"
         },
         {
           "id": "DKP-DEV-011.04",
           "title": "Stage D: Audio Studio AS8R-01..09 (P0), D10..D13",
-          "status": "APPROVED",
-          "note": ""
+          "status": "IN_PROGRESS",
+          "note": "modules/dkp-as from v0.7.0 (7b5fd4c3...). D1/AS8R-01: graph ownership registry, engine-device registry, ordered idempotent shutdown, revisions (negative control: ASan heap-use-after-free on the supplier engine). D9: tools/build_native.py (pinned miniaudio + SHA-256), Windows (clang locally, MSVC step in CI) and Linux; ASan+UBSan 16/16, TSan 16/16 after fixing a MetricRing data race; regular CTest 18/18 Windows and Linux; tests in the common run and CI; requirements-audio.txt. D2/AS8R-02: application/project_store.py — transactional Save/Save As with staging, intent file, rollback and crash recovery, replaced project kept; safe asset paths (links/reparse points refused), SHA-256 on open/save/load; GUI open/save through the controller; 35 tests, negative control 9 fail on the supplier controller; Python suite 290/290 Windows. Next: D3 devices, D4 controller pipeline, D5 render plan, D6 capture, D7 compiler, D8 out-of-process module"
         },
         {
           "id": "DKP-DEV-011.05",

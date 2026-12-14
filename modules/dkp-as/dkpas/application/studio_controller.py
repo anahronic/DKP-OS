@@ -131,7 +131,10 @@ class StudioController:
         self._capturing = False
         self._capture_path: Optional[str] = None
         self._lock = threading.RLock()
+        self.asset_issues: list = []          # D2: missing/changed project files (block play/render/save)
+        self.last_save = None
         self._publish_revision()
+        self.saved_revision = int(self.session.revision)
 
     # ---- model helpers --------------------------------------------------
     @staticmethod
@@ -152,111 +155,86 @@ class StudioController:
         return self._default_loader
 
     def _default_loader(self, asset: Asset):
-        from ..formats import read_audio
-        from ..midi import parse_smf_bytes
-        root = self.project_root or os.getcwd()
-        ap = os.path.join(root, asset.rel_path)
-        if asset.kind == ASSET_KIND_AUDIO:
-            return read_audio(ap)
-        if asset.kind == "midi":
-            with open(ap, "rb") as f:
-                return parse_smf_bytes(f.read())
-        return None
+        """Assets of the current project (no cwd fallback): the bytes are verified by SHA-256 (D2)."""
+        from .project_store import StoreError, load_asset
+        try:
+            return load_asset(self.project_root, asset)
+        except StoreError as e:
+            raise ControllerError(e.code, str(e)) from None
 
     def snapshot(self) -> Tuple[Session, Callable[[Asset], object]]:
-        """An immutable deepcopy of the current revision + its loader. Offline
-        render compiles a throwaway graph from this; the live engine is never
-        touched. DEV-007 §2."""
-        return copy.deepcopy(self.session), self.loader()
+        """An immutable deepcopy of the current revision + a loader bound to THIS revision's project folder
+        (captured now, not the controller's future root): a project switch or a file replaced after the snapshot
+        is a typed error, never a different sound (D2). Offline render compiles a throwaway graph from this; the
+        live engine is never touched. DEV-007 §2."""
+        if self._loader is not None:
+            return copy.deepcopy(self.session), self._loader
+        root = self.project_root
 
-    # ---- project I/O ----------------------------------------------------
+        def bound(asset: Asset, _root=root):
+            from .project_store import StoreError, load_asset
+            try:
+                return load_asset(_root, asset)
+            except StoreError as e:
+                raise ControllerError(e.code, str(e)) from None
+        return copy.deepcopy(self.session), bound
+
+    # ---- project I/O (one transactional store: application/project_store.py, D2) ----
+    def _require_assets_ok(self, action: str) -> None:
+        """Missing or modified assets are a typed error before play/render/record/save — never silence."""
+        if self.asset_issues:
+            first = self.asset_issues[0]
+            raise ControllerError("missing_asset", f"{action}: {len(self.asset_issues)} project file(s) missing "
+                                                   f"or changed (first: {first.rel_path} — {first.problem})")
+
+    @property
+    def dirty(self) -> bool:
+        return int(getattr(self.session, "revision", 0)) != self.saved_revision
+
     def open_project(self, path: str) -> Dict[str, Any]:
-        """Load + validate a project. Sets project_root on open (no cwd fallback
-        for a saved project). Stops the old transport first. DEV-007 §9."""
-        from ..formats import load_session, missing_assets
-        path = os.path.abspath(path)
-        if not os.path.exists(path):
-            raise ControllerError("not_found", f"project not found: {path}")
-        # A .dkpas project is a directory with a manifest; accept the dir or the
-        # manifest file inside it. load_session takes the BUNDLE DIRECTORY.
-        if os.path.isdir(path):
-            manifest = os.path.join(path, "manifest.json")
-            if not os.path.exists(manifest):
-                raise ControllerError("invalid_params",
-                                      f"no manifest.json in project dir {path}")
-            bundle_dir = path
-            project_root = path
-        elif os.path.isfile(path) and path.endswith(".json"):
-            bundle_dir = os.path.dirname(path)
-            project_root = bundle_dir
-        else:
-            raise ControllerError("invalid_params",
-                                  f"not a dkpas project: {path}")
-        # scope check: the project root must be real (no traversal). It is
-        # already absolute and resolved above.
-        sess, _manifest = load_session(bundle_dir)
-        missing = missing_assets(project_root, sess) if project_root else []
+        """Validate the project fully BEFORE swapping: on any error the current project, transport and audio
+        stay as they were. Assets are checked by size and SHA-256; problems are reported and block
+        play/render/save until resolved. No cwd fallback. DEV-007 §9, D2."""
+        from .project_store import ProjectStore, StoreError
+        try:
+            sess, root, issues = ProjectStore.open(path)
+        except StoreError as e:
+            raise ControllerError(e.code, str(e)) from None
         self.stop()  # release old transport + device before swapping model
         self.session = sess
         self.stack = UndoStack(self.session)
-        self.project_root = project_root
+        self.project_root = root
+        self.asset_issues = list(issues)
         self._publish_revision()
-        return {"session_id": sess.id, "revision": sess.revision,
-                "project_root": project_root, "missing_assets": list(missing)}
+        self.saved_revision = self.session.revision
+        return {"session_id": sess.id, "revision": sess.revision, "project_root": root,
+                "missing_assets": [i.asset_id for i in issues], "asset_issues": [i.to_dict() for i in issues]}
 
-    def save_project(self, path: str, overwrite: bool = False) -> str:
-        from ..formats import save_session
-        path = os.path.abspath(path)
-        save_session(path, self.session, overwrite=overwrite)
-        self.project_root = path if os.path.isdir(path) else os.path.dirname(path)
-        return path
+    def save_project(self, path: Optional[str] = None, overwrite: bool = False) -> str:
+        """Save. Into the current bundle (``path`` omitted or the same folder): in place, nothing deleted.
+        Into another folder: Save As (``overwrite`` — the user confirmed replacing an existing project)."""
+        if path is None or (self.project_root and os.path.abspath(path) == os.path.abspath(self.project_root)):
+            return self._store_save(None, False)
+        return self.save_project_as(path, overwrite=overwrite)
 
     def save_project_as(self, dest_bundle: str, overwrite: bool = False) -> str:
-        """Save As: write the session manifest AND copy every asset file into the
-        new bundle's assets dir, verifying SHA-256. MIDI assets that carry
-        in-memory SMF bytes (piano-roll edits, asset._smf_bytes) are written
-        from those bytes. The result is a SELF-CONTAINED bundle that loads +
-        renders from any cwd even if the source project dir is later removed
-        (DEV-007 §9: "Save As copies assets transactionally with SHA, including
-        MIDI bytes, не просто Session JSON; тест смены cwd, source directory
-        недоступен")."""
-        import shutil
-        from ..formats import save_session
-        dest = os.path.abspath(dest_bundle)
-        if os.path.exists(dest):
-            if not overwrite:
-                raise ControllerError("invalid_params", f"destination exists: {dest}")
-            shutil.rmtree(dest)
-        os.makedirs(dest, exist_ok=True)
-        src_root = self.project_root or os.getcwd()
-        for asset in self.session.assets:
-            if asset.kind not in (ASSET_KIND_AUDIO, "midi", "sf2", "sfz"):
-                continue
-            dst_rel = asset.rel_path
-            dst_abs = os.path.join(dest, dst_rel)
-            os.makedirs(os.path.dirname(dst_abs), exist_ok=True)
-            # Prefer in-memory SMF bytes (piano-roll MIDI edits) when present.
-            smf_bytes = getattr(asset, "_smf_bytes", None)
-            if smf_bytes is not None:
-                with open(dst_abs, "wb") as f:
-                    f.write(smf_bytes)
-            else:
-                src_abs = os.path.join(src_root, asset.rel_path)
-                if not os.path.exists(src_abs):
-                    raise ControllerError("not_found",
-                        f"asset source missing during Save As: {asset.rel_path}")
-                shutil.copyfile(src_abs, dst_abs)
-            # SHA-verify the copied file (transactional integrity).
-            sha = _sha256_file(dst_abs)
-            if sha != asset.sha256:
-                # roll back the partial bundle so a corrupt Save As never stands.
-                shutil.rmtree(dest, ignore_errors=True)
-                raise ControllerError("failed",
-                    f"asset SHA mismatch on Save As for {asset.id}: "
-                    f"expected {asset.sha256[:12]} got {sha[:12]}")
-        save_session(dest, self.session, overwrite=True)
-        self.project_root = dest
-        return dest
+        """Save As through the transactional store: verified copies of every asset (in-memory MIDI from its
+        bytes) in a staging folder, atomic commit, the replaced project kept aside, rollback on failure.
+        ``overwrite`` — explicit confirmation to replace an existing *project*; any other folder is refused.
+        DEV-007 §9, D2 (AS8R-02)."""
+        return self._store_save(dest_bundle, bool(overwrite))
+
+    def _store_save(self, dest: Optional[str], replace: bool) -> str:
+        from .project_store import ProjectStore, StoreError
+        self._require_assets_ok("save")
+        try:
+            res = ProjectStore.save(self.session, self.project_root, dest, replace=replace)
+        except StoreError as e:
+            raise ControllerError(e.code, str(e)) from None
+        self.project_root = res.path
+        self.saved_revision = int(getattr(self.session, "revision", 0))
+        self.last_save = res
+        return res.path
 
     # ---- editing (the one mutation path) -------------------------------
     def execute_edit(self, command: Command) -> int:
@@ -381,6 +359,7 @@ class StudioController:
         if not self._native_available():
             raise ControllerError("unavailable",
                                   "native engine not built (run bootstrap+build)")
+        self._require_assets_ok("play")
         with self._lock:
             if device is not None:
                 self.select_device(device)
@@ -490,6 +469,7 @@ class StudioController:
         used HONESTLY (returned as use_native=False, never a silent fallback):
         the caller sees which path ran.
         """
+        self._require_assets_ok("export")
         s = spec or self.session.render_spec
         snap, loader = self.snapshot()
         plan = make_render_plan(snap, s, loader)
@@ -546,6 +526,7 @@ class StudioController:
         off-RT; starts at a block boundary. DEV-007 §6."""
         if not self._native_available():
             raise ControllerError("unavailable", "native engine not built")
+        self._require_assets_ok("record")
         armed = [t for t in self.session.tracks if t.record_armed
                  and t.kind in (TRACK_AUDIO, TRACK_INSTRUMENT)]
         if not armed:
