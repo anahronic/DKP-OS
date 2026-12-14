@@ -1,0 +1,2 @@
+# Copied UNMODIFIED from DKP-OS phase-2-code-studio @ 206f7a471b421cd39037f6b32651a7b83fe2d643
+# dkpreadeditor/core/module_boot.py (read-only copy for contract tests; DKP-OS NOT modified)

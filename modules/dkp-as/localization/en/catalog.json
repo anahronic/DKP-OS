@@ -1,0 +1,26 @@
+{
+  "locale": "en",
+  "direction": "ltr",
+  "strings": {
+    "app.name": "DKP Audio Studio",
+    "menu.file": "File",
+    "menu.edit": "Edit",
+    "menu.view": "View",
+    "menu.transport": "Transport",
+    "menu.help": "Help",
+    "transport.play": "Play",
+    "transport.stop": "Stop",
+    "transport.record": "Record",
+    "track.add": "Add Track",
+    "render.title": "Render",
+    "render.start": "Render",
+    "render.cancel": "Cancel",
+    "project.new": "New Project",
+    "project.open": "Open Project",
+    "project.save": "Save",
+    "project.export": "Export",
+    "error.xrun": "Audio underrun detected",
+    "error.device_lost": "Audio device lost",
+    "error.disk_full": "Disk full — recording finalized as partial take"
+  }
+}

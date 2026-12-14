@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# tools/verify — run real tests, validate schemas, inspect license matrix,
+# compute evidence. Exit nonzero on required-gate failure. Linux/macOS.
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+cd "$ROOT"
+EXIT=0
+
+echo "[verify] === dkp-as verify ==="
+python3 "$ROOT/dkp-as" verify --json > "$ROOT/evidence/verify_report.json" 2>&1 || EXIT=$?
+python3 -c "import json,sys; d=json.load(open('$ROOT/evidence/verify_report.json')); print('overall:', d.get('overall')); sys.exit(0 if d.get('overall')=='PASS' else 1)" || EXIT=$?
+
+echo "[verify] === pytest (JUnit-style report) ==="
+mkdir -p "$ROOT/evidence"
+python3 -m pytest "$ROOT/tests" -q --tb=short \
+    --junitxml="$ROOT/evidence/test_report.junit.xml" 2>&1 | tail -5 || EXIT=$?
+
+echo "[verify] === schema/license sanity ==="
+python3 -c "
+import sys; sys.path.insert(0,'$ROOT/src')
+from dkpas.domain.model import Session, TempoMap
+from dkpas.formats import supported_formats
+from dkpas.dsp import list_effects
+import json
+print('schema_version:', Session.__init__.__doc__ or 1)
+s = Session(id='x', name='x', sample_rate=48000, tempo_map=TempoMap())
+print('session roundtrip ok:', bool(s.to_dict()))
+print('audio formats:', sorted(supported_formats().keys())[:6], '...')
+print('effects:', [e['fx_id'] for e in list_effects()])
+print('SBOM packages:', len(json.load(open('$ROOT/docs/SBOM.spdx.json'))['packages']))
+" || EXIT=$?
+
+echo "[verify] === acceptance matrix ==="
+python3 "$HERE/run_acceptance.py" --out "$ROOT/evidence/acceptance_matrix.csv" \
+    --json "$ROOT/docs/ACCEPTANCE_MATRIX.json" || EXIT=$?
+
+if [ $EXIT -ne 0 ]; then
+    echo "[verify] FAIL (exit $EXIT)"
+    exit 1
+fi
+echo "[verify] PASS"

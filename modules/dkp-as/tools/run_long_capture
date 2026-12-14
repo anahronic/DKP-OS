@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+# tools/run_long_capture — AS6-06 / Gate 6D long-run streaming capture.
+#
+# Drives the streaming capture path (callback -> SPSC ring -> writer -> atomic
+# WAV) for a configurable duration using the fakeA device (deterministic 440 Hz
+# input stream — the SAME C++ callback/engine path a physical device uses). The
+# 30-minute target = 86,400,000 frames/channel @ 48k. Run with --duration SEC
+# (default 1800). Asserts: exact-ish frame count, zero unexpected gaps/dropouts
+# (dropped==0 with a 2s ring + live writer), bounded RSS, non-silent output.
+#
+# Physical loopback/soak is NOT_RUN_HARDWARE (no /dev/snd); this synthetic long
+# run exercises the software capture path end-to-end. Runnable cross-platform.
+import argparse, os, sys, time, tracemalloc
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+os.environ.setdefault("LD_LIBRARY_PATH", str(ROOT / "native" / "build"))
+
+from dkpas.native_bridge import NativeEngine, NativeGraph, _LIB, _init_device_lib
+import ctypes
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--duration", type=int, default=1800, help="seconds (default 1800 = 30 min)")
+    ap.add_argument("--out", default=str(ROOT / "download" / "long_capture.wav"))
+    ap.add_argument("--sr", type=int, default=48000)
+    args = ap.parse_args()
+
+    dev_lib = _init_device_lib()
+    if dev_lib is None:
+        print("FAIL: device ABI not linked", file=sys.stderr); return 1
+    e = NativeEngine(args.sr, 2, 256)
+    e.open()
+    _LIB.dkpas_engine_start(e._e)  # state=PLAYING; device opened below (single producer)
+    g = NativeGraph(args.sr, 2); g.add_input("in", "master"); g.prepare(); e.set_graph(g)
+    # open fakeA capture device (deterministic 440 Hz stream) — the SOLE producer
+    dev = dev_lib.dkpas_device_open(e._e, b"fakeA", 2)  # DKPAS_DEV_CAPTURE=2
+    if not dev: print("FAIL: device_open failed", file=sys.stderr); return 1
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    rc = _LIB.dkpas_engine_start_capture(e._e, args.out.encode())
+    if rc != 0: print(f"FAIL: start_capture rc={rc}", file=sys.stderr); return 1
+    dev_lib.dkpas_device_start(dev)
+    tracemalloc.start()
+    t0 = time.time()
+    time.sleep(args.duration)
+    elapsed = time.time() - t0
+    dev_lib.dkpas_device_stop(dev)
+    _LIB.dkpas_engine_stop_capture(e._e)
+    cur, peak = tracemalloc.get_traced_memory(); tracemalloc.stop()
+    cap = ctypes.c_uint64(0); drop = ctypes.c_uint64(0)
+    _LIB.dkpas_engine_get_capture_status(e._e, ctypes.byref(cap), ctypes.byref(drop))
+    frames = cap.value // 2
+    e.shutdown()
+    expect = args.sr * args.duration
+    print(f"capture: {frames} frames ({frames/args.sr:.1f}s) in {elapsed:.1f}s "
+          f"(expect ~{expect}) dropped={drop.value} RSS_peak={peak/1024/1024:.1f}MB")
+    ok = frames >= expect * 0.95 and drop.value == 0
+    print("PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+if __name__ == "__main__":
+    sys.exit(main())

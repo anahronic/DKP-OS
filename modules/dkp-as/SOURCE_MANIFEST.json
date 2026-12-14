@@ -1,0 +1,1498 @@
+{
+ "archive": "DKP-AS_IMPLEMENTATION_v0.7.0.zip",
+ "archive_sha256": "7b5fd4c39b4b0fd7dc9835b4a7fc2275be99a654f48c5c4889e6d15c8f8dbcaf",
+ "zip_entries": 248,
+ "files_in_archive": 248,
+ "imported": [
+  {
+   "source": "DKP-AS/CMakeLists.txt",
+   "module": "CMakeLists.txt",
+   "size": 942,
+   "sha256": "765a5e25caf3495b5a45ce6d879f5c454ffcb09acdae73bf4f5784a045e1a2b9"
+  },
+  {
+   "source": "DKP-AS/CMakePresets.json",
+   "module": "CMakePresets.json",
+   "size": 244,
+   "sha256": "3464ede0032f4131170e12c1a19d46367034bda35a904c7df804a292f66be3da"
+  },
+  {
+   "source": "DKP-AS/Makefile.native.in",
+   "module": "Makefile.native.in",
+   "size": 1405,
+   "sha256": "4c437d671a31a381e74a0372a8ae13d45a9a5c9b5473133b7c1925016a280c67"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/__init__.py",
+   "module": "dkpas/__init__.py",
+   "size": 949,
+   "sha256": "f2df7a2e53b7aa6722c6cf3539f0bf36b63d0bb24307488d4450091f1c55895e"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/__main__.py",
+   "module": "dkpas/__main__.py",
+   "size": 50,
+   "sha256": "f35124e530c67e144b61bdfca212301084982fc1408a2315f382617faa6e920f"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/adapters/__init__.py",
+   "module": "dkpas/adapters/__init__.py",
+   "size": 1327,
+   "sha256": "38622f43e865c10856c775ba1d23690b7389bc01e8b8a0d7976a05cc4ca66d90"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/application/__init__.py",
+   "module": "dkpas/application/__init__.py",
+   "size": 878,
+   "sha256": "2249994c350ebbdd49e6515379e8678ac761944a6c6123ac56f624d51f3dc1b0"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/application/render_plan.py",
+   "module": "dkpas/application/render_plan.py",
+   "size": 6147,
+   "sha256": "f91a023f122ca72926820ed191ceacfd57a5ffa1c302b41b126303db1b3bd54b"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/application/studio_controller.py",
+   "module": "dkpas/application/studio_controller.py",
+   "size": 31107,
+   "sha256": "8f61ef008856ef2810ca7e27bdf2111375477c24050372259bd60e14380147fe"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/automation/__init__.py",
+   "module": "dkpas/automation/__init__.py",
+   "size": 145,
+   "sha256": "108457ed8e17854c5fe5715e55f1ed62bda94d9a9d304f34b30ac1f4cf593c28"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/automation/curves.py",
+   "module": "dkpas/automation/curves.py",
+   "size": 5170,
+   "sha256": "e5236fa9e33a083a2872a5790290974c98f0cba91fbcf8ff84e2594c77d7a713"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/cli/__init__.py",
+   "module": "dkpas/cli/__init__.py",
+   "size": 170,
+   "sha256": "a9c7948f1034998e8575b86a422b31f355c765d600c089e98ea8fbf421fe1a5a"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/cli/main.py",
+   "module": "dkpas/cli/main.py",
+   "size": 16608,
+   "sha256": "88edf8546391c2458f3bdb17dc988ec4a565983c719631b6e83ed9cddd6f475b"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/domain/__init__.py",
+   "module": "dkpas/domain/__init__.py",
+   "size": 467,
+   "sha256": "8aa8a3b01e376a92b70fb4e3479fbc6f779a16c5b9ae0d24facb1930874ace25"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/domain/model.py",
+   "module": "dkpas/domain/model.py",
+   "size": 30995,
+   "sha256": "d5ed14ab4d6337eec1339c2fcd05c64f8b718bead63afe24387b7ece9576a452"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/domain/undo.py",
+   "module": "dkpas/domain/undo.py",
+   "size": 8073,
+   "sha256": "f874057df0212af3a5a7d6cd0f2227b79e1ad67941188ea863974b14be262518"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/dsp/__init__.py",
+   "module": "dkpas/dsp/__init__.py",
+   "size": 671,
+   "sha256": "07068790cb51d9675cf07d8fa5eda89a45d510da4ab513029dcf891e73d5fbd7"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/dsp/effects.py",
+   "module": "dkpas/dsp/effects.py",
+   "size": 36795,
+   "sha256": "dc4aaba560082edb98b9907fd99b72c3cc35350477cbbf8f5492af7d07b03d84"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/dsp/primitives.py",
+   "module": "dkpas/dsp/primitives.py",
+   "size": 13783,
+   "sha256": "66216968d1594fb1f26999fb379add22c079b902912d4b202a496b57e83d6743"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/engine/__init__.py",
+   "module": "dkpas/engine/__init__.py",
+   "size": 205,
+   "sha256": "f2a415fa3707f8d90a5bf7e9840bcdfc6c72f14f6a9b834f83f67e835939a99e"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/engine/render.py",
+   "module": "dkpas/engine/render.py",
+   "size": 39829,
+   "sha256": "cff387441772f8e06cb0bb6604b964fee80de49898d8fe8b745590b8009f6f44"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/formats/__init__.py",
+   "module": "dkpas/formats/__init__.py",
+   "size": 748,
+   "sha256": "1d667c1d861334c4c9959ff5d41bd75d9ca7b393d8d033785a0623552d08561e"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/formats/audio.py",
+   "module": "dkpas/formats/audio.py",
+   "size": 8215,
+   "sha256": "1e8ea03ebaf6465a3ee0bcd624feb8f330f2d262bf0c3d517f81df864d8a5e66"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/formats/project_io.py",
+   "module": "dkpas/formats/project_io.py",
+   "size": 16976,
+   "sha256": "4d49ab75c6deec88b594826e1ae223c3f446c3921c49f83c1e4de6b28ffcff2b"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/gui/__init__.py",
+   "module": "dkpas/gui/__init__.py",
+   "size": 529,
+   "sha256": "29a564fb77f31aa5b57f03be3c1694a57398c69b452a39a095a791391e953a8b"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/gui/app.py",
+   "module": "dkpas/gui/app.py",
+   "size": 31134,
+   "sha256": "7a83bfc32eb81cabd4f36d2b47c941a59158cba6d64d8a031ef2bdeec419bfde"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/host/__init__.py",
+   "module": "dkpas/host/__init__.py",
+   "size": 699,
+   "sha256": "e55471591ca26e01c061d86396a99fa9c5512df1326ae57fd1b3c8306c1d3a83"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/host/services.py",
+   "module": "dkpas/host/services.py",
+   "size": 19631,
+   "sha256": "9cf20a470f8c410a6cf35fdb09d1533892c4c07f8cfbb4b6a86df8ad70d9ffd4"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/instruments/__init__.py",
+   "module": "dkpas/instruments/__init__.py",
+   "size": 303,
+   "sha256": "95353cbf3c7e141289c9005e469947d32f44bd437d12f15093d32b5c883d71de"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/instruments/native.py",
+   "module": "dkpas/instruments/native.py",
+   "size": 29404,
+   "sha256": "666bcf2adb46a96ea6e428a6b40812e758df28d6e27ea497dc31405289a6b2b3"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/live/__init__.py",
+   "module": "dkpas/live/__init__.py",
+   "size": 78,
+   "sha256": "7d860dd62a01004c2c885187b2d2db0916718ac9ef61f7e7dc31c04aeb7f5330"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/live/grid.py",
+   "module": "dkpas/live/grid.py",
+   "size": 4909,
+   "sha256": "7b747e865f314a650a4b4905041be3d98921f302c39e8fd8795bc56a701c5c42"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/mastering/__init__.py",
+   "module": "dkpas/mastering/__init__.py",
+   "size": 235,
+   "sha256": "af7d74296dec349b2305149d489e13b224b2c1624e038d7b882a62377bca0779"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/mastering/loudness.py",
+   "module": "dkpas/mastering/loudness.py",
+   "size": 11735,
+   "sha256": "efa59a884e97ebce4fdf325717c2f689cf30afd6b16c884ae5730237f382f555"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/midi/__init__.py",
+   "module": "dkpas/midi/__init__.py",
+   "size": 564,
+   "sha256": "fbb54f58f8bb00b0e495afc69709724f274130e1fd50c0098e41634e75a6bbf8"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/midi/scheduler.py",
+   "module": "dkpas/midi/scheduler.py",
+   "size": 3675,
+   "sha256": "56f3b85ef413cc04b49223eb6762f892c7ff486233019506301b563ae8e2f183"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/midi/smf.py",
+   "module": "dkpas/midi/smf.py",
+   "size": 21518,
+   "sha256": "ab6a130c60ff620fb2c9489598c8d3c268272f5c371ceaa7ae9158ffd05d8279"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/mixer/__init__.py",
+   "module": "dkpas/mixer/__init__.py",
+   "size": 235,
+   "sha256": "a8f259ecfc1c0f954eb0e010ff1f96b8738e2dc4d5752b3c1cf9aec518ac0152"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/mixer/routing.py",
+   "module": "dkpas/mixer/routing.py",
+   "size": 9388,
+   "sha256": "33e20b97fe998eb7262fbe7248037e23f75663953d791b14061524d5235078a4"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/native_bridge.py",
+   "module": "dkpas/native_bridge.py",
+   "size": 27926,
+   "sha256": "403e798d2d623c4fa8b081a7bd7ac000cbaa6770a7f298343204b366c8feecef"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/plugins/__init__.py",
+   "module": "dkpas/plugins/__init__.py",
+   "size": 248,
+   "sha256": "902e1eebda4d25717470a48e5df4f1d620045ab545d44db7564fefcc36f0259c"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/plugins/scanner.py",
+   "module": "dkpas/plugins/scanner.py",
+   "size": 14704,
+   "sha256": "d4a4cfe33f1b5d44757c6ce44203ba66fe429849f269a9768f1a833323a0679c"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/plugins/worker.py",
+   "module": "dkpas/plugins/worker.py",
+   "size": 7505,
+   "sha256": "767370d40ce3ef99b96607394ef96717ccb49c966b8dd11c067efa51503a98c5"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/ports/__init__.py",
+   "module": "dkpas/ports/__init__.py",
+   "size": 760,
+   "sha256": "6f3fb84f1b2ebfff3f9a4a4bd0d8207585f8c2d57eba0de64dd3f0ab49b661a2"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/restoration/__init__.py",
+   "module": "dkpas/restoration/__init__.py",
+   "size": 219,
+   "sha256": "8a515e28a8374ba4db0ab577b80ba4bf9d998e3073bda4db101883f49fb7aea6"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/restoration/spectral.py",
+   "module": "dkpas/restoration/spectral.py",
+   "size": 14533,
+   "sha256": "7e5e76f1929e1b32501cada2bc125bfb7365f1c88b58a92d13cf677c8bb7866c"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/security/__init__.py",
+   "module": "dkpas/security/__init__.py",
+   "size": 1521,
+   "sha256": "a596be14396f3090b06913e91a108f9b1528e9f728826a0a9af2620cc65c6e25"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/storage/__init__.py",
+   "module": "dkpas/storage/__init__.py",
+   "size": 175,
+   "sha256": "516fc9a83edb98a0cf25a49960d9ef6dddd898f4dfb867c683c56cc317b9558a"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/storage/recording.py",
+   "module": "dkpas/storage/recording.py",
+   "size": 9744,
+   "sha256": "74d96a882882f3f75395e5bb4a30d88050bb4e9fb3e7d590ee629d73851685ad"
+  },
+  {
+   "source": "DKP-AS/src/dkpas/util.py",
+   "module": "dkpas/util.py",
+   "size": 9114,
+   "sha256": "a25bcc1b971bf567085c3099472adcd58382092b2b06e87ef001a72279676a0d"
+  },
+  {
+   "source": "DKP-AS/tests/conftest.py",
+   "module": "dkpas_tests/conftest.py",
+   "size": 699,
+   "sha256": "641166cfd37fe029e694c201791104586bf6387e14fd4812b6fa6c59a8ad93ae"
+  },
+  {
+   "source": "DKP-AS/tests/fixtures/module_boot.PROVENANCE.txt",
+   "module": "dkpas_tests/fixtures/module_boot.PROVENANCE.txt",
+   "size": 188,
+   "sha256": "877408ce4fe873bd68b3e013a3c564c7cf7662a557c08408f9c1d948a5b5c68e"
+  },
+  {
+   "source": "DKP-AS/tests/fixtures/module_boot.py",
+   "module": "dkpas_tests/fixtures/module_boot.py",
+   "size": 8923,
+   "sha256": "37fc2d500062d47d8c22158792b11dee7fa261bcff57bfc90f7dc6e46cdc8f0b"
+  },
+  {
+   "source": "DKP-AS/tests/test_as7_integration.py",
+   "module": "dkpas_tests/test_as7_integration.py",
+   "size": 17876,
+   "sha256": "630bfa41d93792fcb4b1f55276d4205d09ec2a7d72f7f7e8d8a687a005a65ae1"
+  },
+  {
+   "source": "DKP-AS/tests/test_automation.py",
+   "module": "dkpas_tests/test_automation.py",
+   "size": 2520,
+   "sha256": "d21f7e3e9f4bb366c2e3f7fecf12e69d6609aef3b219ec5bc787ed8c29a9f587"
+  },
+  {
+   "source": "DKP-AS/tests/test_cli.py",
+   "module": "dkpas_tests/test_cli.py",
+   "size": 2290,
+   "sha256": "dfab8e5f485f0d78eabd044c3763f50962b7d472f0dbf6f466ee67ccd5ff4d27"
+  },
+  {
+   "source": "DKP-AS/tests/test_dsp.py",
+   "module": "dkpas_tests/test_dsp.py",
+   "size": 9734,
+   "sha256": "16f663612db61d50dfe0c158b164deeb94cf822aa1ad396340620a5b259fde6e"
+  },
+  {
+   "source": "DKP-AS/tests/test_engine.py",
+   "module": "dkpas_tests/test_engine.py",
+   "size": 9024,
+   "sha256": "a3ee18d480c24c7dd2004315e586f2f5e8333cac2db9816290ce4f0da3897d85"
+  },
+  {
+   "source": "DKP-AS/tests/test_fix_v02.py",
+   "module": "dkpas_tests/test_fix_v02.py",
+   "size": 37210,
+   "sha256": "e9a14bc4daa47519b264e1cb4d74020b94910d0e00f8e989e2cdc856d99a7bac"
+  },
+  {
+   "source": "DKP-AS/tests/test_formats.py",
+   "module": "dkpas_tests/test_formats.py",
+   "size": 7271,
+   "sha256": "1071d3f45bae14e246facba6162488ac109641bdfdbbb1ff9aef34047d825e7c"
+  },
+  {
+   "source": "DKP-AS/tests/test_gui.py",
+   "module": "dkpas_tests/test_gui.py",
+   "size": 3881,
+   "sha256": "4ce3dbb5563df9aba3bc48951ab6736256ac3a816345ba9d5cb006b878855ead"
+  },
+  {
+   "source": "DKP-AS/tests/test_gui_native_session.py",
+   "module": "dkpas_tests/test_gui_native_session.py",
+   "size": 4915,
+   "sha256": "3d123aa7e76a8e9f6e9663fba3066c08c53a483eb81172e5b56352cd158e7746"
+  },
+  {
+   "source": "DKP-AS/tests/test_host.py",
+   "module": "dkpas_tests/test_host.py",
+   "size": 4378,
+   "sha256": "09b0037149031933cccdcf56d65c66393befefd03198d7a1945ada63b8c38584"
+  },
+  {
+   "source": "DKP-AS/tests/test_host_adapter.py",
+   "module": "dkpas_tests/test_host_adapter.py",
+   "size": 4553,
+   "sha256": "908efa6ee170a02e05084d5668204ac6a59997663094acade1850ae326f86eae"
+  },
+  {
+   "source": "DKP-AS/tests/test_host_contract_module_boot.py",
+   "module": "dkpas_tests/test_host_contract_module_boot.py",
+   "size": 7557,
+   "sha256": "64bcb5fe10bfaac8c1f3219cf2eb542f0e7a8a9cadef9bc1596848a2c0cc93a1"
+  },
+  {
+   "source": "DKP-AS/tests/test_live_mixer_and_export.py",
+   "module": "dkpas_tests/test_live_mixer_and_export.py",
+   "size": 3757,
+   "sha256": "2d8f4a9faa8cf6156eaef4e64780dccbcb702f37edcdff5d236daf324d3740c1"
+  },
+  {
+   "source": "DKP-AS/tests/test_mastering.py",
+   "module": "dkpas_tests/test_mastering.py",
+   "size": 2704,
+   "sha256": "c5e19ab98585a46f05b854367294eaea4f62ba64f028f84722152023d8b954ac"
+  },
+  {
+   "source": "DKP-AS/tests/test_matrix_mutation.py",
+   "module": "dkpas_tests/test_matrix_mutation.py",
+   "size": 5372,
+   "sha256": "cd012d3c74685b427b5ae704b9c553bd2fca1c878296db74176444473f37daff"
+  },
+  {
+   "source": "DKP-AS/tests/test_midi.py",
+   "module": "dkpas_tests/test_midi.py",
+   "size": 4473,
+   "sha256": "10c90df87b622c4be6695cadabc5a2700356a4f88e1d9df7e0cf3fe203d909bf"
+  },
+  {
+   "source": "DKP-AS/tests/test_mixer.py",
+   "module": "dkpas_tests/test_mixer.py",
+   "size": 2852,
+   "sha256": "64b2f8c136b1ec07458e0012f8f63cc50234d2c9aa6da9a3f6935e5eeea7d5d6"
+  },
+  {
+   "source": "DKP-AS/tests/test_plugins.py",
+   "module": "dkpas_tests/test_plugins.py",
+   "size": 3487,
+   "sha256": "8f21804716c77371c937dcc00f21ec80b848cb320d37f4f1a8c82cf2d714c4e3"
+  },
+  {
+   "source": "DKP-AS/tests/test_recording.py",
+   "module": "dkpas_tests/test_recording.py",
+   "size": 2532,
+   "sha256": "af00f7e7b35fcd669f4c2f2635498ea9e0aba2f81b3d9fc5b8379e6a48a4d237"
+  },
+  {
+   "source": "DKP-AS/tests/test_restoration.py",
+   "module": "dkpas_tests/test_restoration.py",
+   "size": 5889,
+   "sha256": "eb965b1a9172052300a6e0ef10c7542f5e038592d93b1ebbb4a01babeb4039ac"
+  },
+  {
+   "source": "DKP-AS/tests/test_security.py",
+   "module": "dkpas_tests/test_security.py",
+   "size": 3728,
+   "sha256": "ab3e17e3177e960769aea21ff30b0bcbceb03f219d81fded36214f3b95201a7c"
+  },
+  {
+   "source": "DKP-AS/tests/test_stage5_recording.py",
+   "module": "dkpas_tests/test_stage5_recording.py",
+   "size": 3183,
+   "sha256": "fc9d082c8df6424398f7e99a4f9b21a5f88b1e12330ac010aca206ffe4a7da69"
+  },
+  {
+   "source": "DKP-AS/tests/test_stage_e.py",
+   "module": "dkpas_tests/test_stage_e.py",
+   "size": 9868,
+   "sha256": "40e9b101ed76b62c20310772b1e5e55869d2fbe3258fa4717681e69203bbc3b6"
+  },
+  {
+   "source": "DKP-AS/docs/ACCEPTANCE_MATRIX.csv",
+   "module": "docs/upstream/ACCEPTANCE_MATRIX.csv",
+   "size": 9181,
+   "sha256": "f3b7a6b7d5fe9d55ef9068df08be120c113fccb0b5bb7057e022811965d3944c"
+  },
+  {
+   "source": "DKP-AS/docs/ACCEPTANCE_MATRIX.json",
+   "module": "docs/upstream/ACCEPTANCE_MATRIX.json",
+   "size": 11047,
+   "sha256": "9fa7c2cda4a300eabb50c2a8b4d9584fee16abd1da5312b9c8a057df0d1ea0bf"
+  },
+  {
+   "source": "DKP-AS/docs/ACE_INTEGRATION.md",
+   "module": "docs/upstream/ACE_INTEGRATION.md",
+   "size": 12728,
+   "sha256": "e47fc86e57d5c17eb121dd0f226cfdbe7e79e3031a7c6f0246ec77edf8145172"
+  },
+  {
+   "source": "DKP-AS/docs/ARCHITECTURE.md",
+   "module": "docs/upstream/ARCHITECTURE.md",
+   "size": 3201,
+   "sha256": "e17838ac158f55cf7ed6e9205026743304aa7ae8e8440bbcbf8189be3f867b31"
+  },
+  {
+   "source": "DKP-AS/docs/AS-QA-003_FIX_REPORT.md",
+   "module": "docs/upstream/AS-QA-003_FIX_REPORT.md",
+   "size": 4842,
+   "sha256": "f1e76c135cd99cf7e069f5e637002a872120038441e41300bc7de622f64ff99e"
+  },
+  {
+   "source": "DKP-AS/docs/AUDIO_QUALITY_REPORT.md",
+   "module": "docs/upstream/AUDIO_QUALITY_REPORT.md",
+   "size": 1902,
+   "sha256": "e06a5b0d3281936f62e948946df70a67136c45f31206ff7b9a6f4ac67a704704"
+  },
+  {
+   "source": "DKP-AS/docs/BENCHMARK_REPORT.md",
+   "module": "docs/upstream/BENCHMARK_REPORT.md",
+   "size": 1482,
+   "sha256": "ee124b1e1a9a34b6ef763263d6c3f0d2c99b16f1c0528ef1553eeb9af157a893"
+  },
+  {
+   "source": "DKP-AS/docs/BUILD_REPORT.md",
+   "module": "docs/upstream/BUILD_REPORT.md",
+   "size": 2076,
+   "sha256": "b40951fab647ff689f8a4adac45ba233de45fe3a40ffda75204dfd5c46414c63"
+  },
+  {
+   "source": "DKP-AS/CHANGELOG.md",
+   "module": "docs/upstream/CHANGELOG.md",
+   "size": 7527,
+   "sha256": "fad3fb7776e1f0847a9af32e203e774e7d07904317c7e0f7a54df4e7d5c6aac9"
+  },
+  {
+   "source": "DKP-AS/CLAUDE_PENDING_TASKS.md",
+   "module": "docs/upstream/CLAUDE_PENDING_TASKS.md",
+   "size": 5085,
+   "sha256": "911380afef445106d4fc0d48f520d73369298e3243e46dae0682bf55d76ff6f9"
+  },
+  {
+   "source": "DKP-AS/docs/CLAUDE_PENDING_TASKS.md",
+   "module": "docs/upstream/CLAUDE_PENDING_TASKS.md",
+   "size": 2635,
+   "sha256": "975c150694669ebca25eb75bf634a3ddfe0bc737fbbb30638c76cca6961d8a7b"
+  },
+  {
+   "source": "DKP-AS/docs/DEVELOPER_GUIDE.md",
+   "module": "docs/upstream/DEVELOPER_GUIDE.md",
+   "size": 1864,
+   "sha256": "993072589923394aaa22afc13a6ed3498267c3a1dfb59453aaad10de7da21f52"
+  },
+  {
+   "source": "DKP-AS/docs/ENGINE_API.md",
+   "module": "docs/upstream/ENGINE_API.md",
+   "size": 2271,
+   "sha256": "155bf68547484b8ea06401d5511f0e66233ac62a48d27bd0982d2e0cfbb7dd4e"
+  },
+  {
+   "source": "DKP-AS/docs/ENVIRONMENT_RECOVERY.md",
+   "module": "docs/upstream/ENVIRONMENT_RECOVERY.md",
+   "size": 4384,
+   "sha256": "d81d2e0ae7708c6b3d3a71dcc13a69c5a1f6ae0c453250fabfcfee95e746ac62"
+  },
+  {
+   "source": "DKP-AS/docs/FEATURE_MATRIX.csv",
+   "module": "docs/upstream/FEATURE_MATRIX.csv",
+   "size": 2714,
+   "sha256": "0ae3ba199db465fe66ecb663fa5f1c1b4d714b4dbc102642513674960449af2d"
+  },
+  {
+   "source": "DKP-AS/docs/FIX_REPORT.md",
+   "module": "docs/upstream/FIX_REPORT.md",
+   "size": 8365,
+   "sha256": "4129313bcc48fb86ea0caac7a76c76f6a9825310cfc2bcee8712c4232d4b808f"
+  },
+  {
+   "source": "DKP-AS/docs/FOSS_RESEARCH.md",
+   "module": "docs/upstream/FOSS_RESEARCH.md",
+   "size": 1600,
+   "sha256": "b00576925512705867eef69aab36195efa99dac7c2772834e58b824baa2d230d"
+  },
+  {
+   "source": "DKP-AS/docs/HANDOFF.md",
+   "module": "docs/upstream/HANDOFF.md",
+   "size": 2674,
+   "sha256": "09b24490931f0a617d058a37d5de80224d95a1b8d6839987cac7025912a0b0f1"
+  },
+  {
+   "source": "DKP-AS/docs/HARDWARE_TEST_PLAN.md",
+   "module": "docs/upstream/HARDWARE_TEST_PLAN.md",
+   "size": 1662,
+   "sha256": "abfe70df98c45aa60290aecc6ac01b9022bcb1bfeb6641e063d69f139aaf7986"
+  },
+  {
+   "source": "DKP-AS/docs/HOST_BASELINE.json",
+   "module": "docs/upstream/HOST_BASELINE.json",
+   "size": 4021,
+   "sha256": "e5fcdf11dbe3b02f9be0751b116957e20bf2049f70435cac160159012c260179"
+  },
+  {
+   "source": "DKP-AS/docs/HOST_CONTRACT_MAPPING.md",
+   "module": "docs/upstream/HOST_CONTRACT_MAPPING.md",
+   "size": 20239,
+   "sha256": "e95a902d5b348a678c0676cce250f1a76ac9c3002854f2f373a38a7bf695b007"
+  },
+  {
+   "source": "DKP-AS/docs/IMPLEMENTATION_NOTE_7A.md",
+   "module": "docs/upstream/IMPLEMENTATION_NOTE_7A.md",
+   "size": 4398,
+   "sha256": "73f2df2b9ed93a1356aebd6241efe89928e7b13e79b8cdf51c82489454117733"
+  },
+  {
+   "source": "DKP-AS/docs/IMPLEMENTATION_NOTE_7B_7I.md",
+   "module": "docs/upstream/IMPLEMENTATION_NOTE_7B_7I.md",
+   "size": 6342,
+   "sha256": "389cf96ee35ef57d459d454a7b815545ca93eaaae4be4e053b65857cff358a31"
+  },
+  {
+   "source": "DKP-AS/INPUT_ACK.json",
+   "module": "docs/upstream/INPUT_ACK.json",
+   "size": 4851,
+   "sha256": "37a95021c008533ba4199c98af2aaaf1adef35702f58d043bd02259303f2840e"
+  },
+  {
+   "source": "DKP-AS/docs/KNOWN_LIMITATIONS.md",
+   "module": "docs/upstream/KNOWN_LIMITATIONS.md",
+   "size": 1858,
+   "sha256": "2c6c0cb4f0caf23b73d2bc3ecf08f993f4515c82bacb8cf54867dd593beddcf5"
+  },
+  {
+   "source": "DKP-AS/docs/LICENSE_MATRIX.md",
+   "module": "docs/upstream/LICENSE_MATRIX.md",
+   "size": 1765,
+   "sha256": "1bb5dac41e766c2704822943021be829cade0c3f8fd816206898bf7f1bae3603"
+  },
+  {
+   "source": "DKP-AS/NOTICE",
+   "module": "docs/upstream/NOTICE",
+   "size": 2073,
+   "sha256": "b4dac4eb7f052b6c6c4ea60ba2df60f93d160d918d0e1c8586c28d92b0f82ba3"
+  },
+  {
+   "source": "DKP-AS/docs/PROJECT_FORMAT.md",
+   "module": "docs/upstream/PROJECT_FORMAT.md",
+   "size": 1757,
+   "sha256": "777663c01b050925f15ec8d36dfe62d0fcc642d426526ed9e993bf2783887865"
+  },
+  {
+   "source": "DKP-AS/PROJECT_STATE.json",
+   "module": "docs/upstream/PROJECT_STATE.json",
+   "size": 1795,
+   "sha256": "e50fc8f1d590fab0b56399874931b138963dabff6387af8db6cc404b8eb54fec"
+  },
+  {
+   "source": "DKP-AS/PROJECT_STATE.md",
+   "module": "docs/upstream/PROJECT_STATE.md",
+   "size": 2335,
+   "sha256": "9f7cb554de4d13e6bc8a7cc981d835e1f6a8f18112419e7f61a90d1c21f12397"
+  },
+  {
+   "source": "DKP-AS/README.md",
+   "module": "docs/upstream/README.md",
+   "size": 4077,
+   "sha256": "04ecf80ec879124f15d514d403ebce149437b4d4bc5bfa1796f0f7c6b57233a3"
+  },
+  {
+   "source": "DKP-AS/docs/SANDBOX_REPORT.md",
+   "module": "docs/upstream/SANDBOX_REPORT.md",
+   "size": 1366,
+   "sha256": "6f6c210508e3371f5008ff33f15a80efa2e8eb65b31c49deae42b1b6e0a577d1"
+  },
+  {
+   "source": "DKP-AS/docs/SBOM.spdx.json",
+   "module": "docs/upstream/SBOM.spdx.json",
+   "size": 4656,
+   "sha256": "b0798fc179b5504bc9b7a74f444796f632b7f59b61996556d9fbe9154a00ac97"
+  },
+  {
+   "source": "DKP-AS/docs/TEST_REPORT.md",
+   "module": "docs/upstream/TEST_REPORT.md",
+   "size": 1832,
+   "sha256": "4ab1762f42529992c8f895bd36d777030d70d18706fbe222bb65bf9985b8a821"
+  },
+  {
+   "source": "DKP-AS/THIRD_PARTY_SOURCES.md",
+   "module": "docs/upstream/THIRD_PARTY_SOURCES.md",
+   "size": 3144,
+   "sha256": "35b86fd6959d80bcc4653c9de3087acc727747fb91c4ffe510c78059c5be87e9"
+  },
+  {
+   "source": "DKP-AS/docs/THREAT_MODEL.md",
+   "module": "docs/upstream/THREAT_MODEL.md",
+   "size": 2392,
+   "sha256": "d9a3f18b9f25f09fd35f8ff606b02b7cd6382aa1acdd4288c40d324c9f1d008d"
+  },
+  {
+   "source": "DKP-AS/docs/USER_GUIDE.md",
+   "module": "docs/upstream/USER_GUIDE.md",
+   "size": 2034,
+   "sha256": "9f661f58570459f95bb6f1b61fada1d7e872de2a76a6703615c49eb3aca3a134"
+  },
+  {
+   "source": "DKP-AS/docs/adr/ADR-001.md",
+   "module": "docs/upstream/adr/ADR-001.md",
+   "size": 1674,
+   "sha256": "84e52c9f5cd8de7c12601e7a2f5ee2c366cecbec2b94c744b885c7006b801461"
+  },
+  {
+   "source": "DKP-AS/docs/adr/ADR-002.md",
+   "module": "docs/upstream/adr/ADR-002.md",
+   "size": 1053,
+   "sha256": "eafbf760b0d43eff8a7bf53537413661be2eb5d549faf60c33e5fc0e38e5c984"
+  },
+  {
+   "source": "DKP-AS/docs/adr/ADR-003.md",
+   "module": "docs/upstream/adr/ADR-003.md",
+   "size": 872,
+   "sha256": "3a6240d24d088cb080542a33cbc69f5f5c6a4711fa4dd2cbe2836e08175b0404"
+  },
+  {
+   "source": "DKP-AS/docs/adr/ADR-004.md",
+   "module": "docs/upstream/adr/ADR-004.md",
+   "size": 2823,
+   "sha256": "9348fe49d1a902f765a4f4846b06c0f4a975a490306129465204d0ae90d6c266"
+  },
+  {
+   "source": "DKP-AS/docs/adr/ADR-005.md",
+   "module": "docs/upstream/adr/ADR-005.md",
+   "size": 2691,
+   "sha256": "b5730d624925ab6b0e150846da9b7272e4f246eabdcf498858ab5b92e74d05be"
+  },
+  {
+   "source": "DKP-AS/dependency-lock.json",
+   "module": "docs/upstream/dependency-lock.json",
+   "size": 1608,
+   "sha256": "9d7216e27c2c1174df1856a84d3c0b755b27a4a60b77bf877450dbc253c559dd"
+  },
+  {
+   "source": "DKP-AS/docs/reviews/AS-QA-001/FINDINGS.md",
+   "module": "docs/upstream/reviews/AS-QA-001/FINDINGS.md",
+   "size": 5886,
+   "sha256": "8565c74c929f947338204d4e10df081ce716ee42604cbd9bd169e3e8b9d3c23a"
+  },
+  {
+   "source": "DKP-AS/docs/reviews/AS-QA-001/RESPONSE.md",
+   "module": "docs/upstream/reviews/AS-QA-001/RESPONSE.md",
+   "size": 4184,
+   "sha256": "7d99b863dabc696de04554a83fe3df36afe1cea978d695b14bfdf107c3686629"
+  },
+  {
+   "source": "DKP-AS/docs/reviews/AS-QA-002/FINDINGS.md",
+   "module": "docs/upstream/reviews/AS-QA-002/FINDINGS.md",
+   "size": 3929,
+   "sha256": "4a0543daec7f48bd7e42e3148564a532ecd3b00b148fc50acb5854363563d5dc"
+  },
+  {
+   "source": "DKP-AS/docs/reviews/AS-QA-002/RESPONSE.md",
+   "module": "docs/upstream/reviews/AS-QA-002/RESPONSE.md",
+   "size": 2457,
+   "sha256": "2e31161e0b4990d9f2344d6be298b44f48518d0e415aad08e03e40323ba4e5ad"
+  },
+  {
+   "source": "DKP-AS/docs/reviews/AS-QA-003/FINDINGS.md",
+   "module": "docs/upstream/reviews/AS-QA-003/FINDINGS.md",
+   "size": 7702,
+   "sha256": "2c22a39deceb2b2f1bc13f09b2983bc3fd51a59496b1a606e63f6ae7b1511b44"
+  },
+  {
+   "source": "DKP-AS/docs/reviews/AS-QA-003/RESPONSE.md",
+   "module": "docs/upstream/reviews/AS-QA-003/RESPONSE.md",
+   "size": 2754,
+   "sha256": "facb1cb34339987082df1595d3132fcd2d380a42b99da70e448ec98535f98966"
+  },
+  {
+   "source": "DKP-AS/docs/reviews/AS-QA-005/FINDINGS.md",
+   "module": "docs/upstream/reviews/AS-QA-005/FINDINGS.md",
+   "size": 4170,
+   "sha256": "c6cab2807ff6d4eb654104c4e6e028473ce9448b7b5b420584f18cb22e2fe428"
+  },
+  {
+   "source": "DKP-AS/fixtures/clicks_48k_2s.wav",
+   "module": "fixtures/clicks_48k_2s.wav",
+   "size": 576044,
+   "sha256": "30a3ee5e3b47db795de4843f3d220f1c02ac0adccb012793e160924e3683ce6b"
+  },
+  {
+   "source": "DKP-AS/fixtures/clipped_48k_2s.wav",
+   "module": "fixtures/clipped_48k_2s.wav",
+   "size": 576044,
+   "sha256": "41333ff15421d2bdb5a57890e82f77fdbb00ff9b99a45a9f0307ccb4b1e69ee8"
+  },
+  {
+   "source": "DKP-AS/fixtures/fixtures_manifest.json",
+   "module": "fixtures/fixtures_manifest.json",
+   "size": 5194,
+   "sha256": "f34013bbb6cfa40a5b3b55680aa016ce28cb8a65be782386848b1b84eb5b6c2d"
+  },
+  {
+   "source": "DKP-AS/fixtures/hum_50hz_48k_2s.wav",
+   "module": "fixtures/hum_50hz_48k_2s.wav",
+   "size": 576044,
+   "sha256": "a04d400a309c0be78e03d0b8a3c836735019fe0c275242b2d33820e4783301b3"
+  },
+  {
+   "source": "DKP-AS/fixtures/impulse_48k.wav",
+   "module": "fixtures/impulse_48k.wav",
+   "size": 144044,
+   "sha256": "254e3dc9e984a5b51bbd6b45cd1b551f39ec3b43927bf17bba32900017446470"
+  },
+  {
+   "source": "DKP-AS/fixtures/midi_roundtrip.mid",
+   "module": "fixtures/midi_roundtrip.mid",
+   "size": 105,
+   "sha256": "ed011690b0db7b330ca957636aaeced4daa0fcb8c5afbb44ba3703db86dbe718"
+  },
+  {
+   "source": "DKP-AS/fixtures/midi_scale.mid",
+   "module": "fixtures/midi_scale.mid",
+   "size": 114,
+   "sha256": "9e29f865e6faebc7074709204af3a22817e6427170227f7a0bf59294f9e6b78f"
+  },
+  {
+   "source": "DKP-AS/fixtures/pink_noise_48k_2s.wav",
+   "module": "fixtures/pink_noise_48k_2s.wav",
+   "size": 576044,
+   "sha256": "f46ae1eaf0f0adee64c26b1fd3c7c55603c5b7b433b2e1998c457c23facc8663"
+  },
+  {
+   "source": "DKP-AS/fixtures/sine_1000_48k_1s.wav",
+   "module": "fixtures/sine_1000_48k_1s.wav",
+   "size": 288044,
+   "sha256": "4939973ff2f8134f188c6fc53dd7869d0641f96149647536a413e29b3a0239ce"
+  },
+  {
+   "source": "DKP-AS/fixtures/sine_440_48k_2s.wav",
+   "module": "fixtures/sine_440_48k_2s.wav",
+   "size": 576044,
+   "sha256": "56f81775a7d4b10376a15a7feb40a6e763f2bec1621211f00fb224fcccf3afb1"
+  },
+  {
+   "source": "DKP-AS/fixtures/stereo_sweep_48k_4s.wav",
+   "module": "fixtures/stereo_sweep_48k_4s.wav",
+   "size": 1152044,
+   "sha256": "574965bd0b45ceaec3ee3712be5bbf4c791136b13e944041fe8a9d99902a9fce"
+  },
+  {
+   "source": "DKP-AS/fixtures/white_noise_48k_2s.wav",
+   "module": "fixtures/white_noise_48k_2s.wav",
+   "size": 576044,
+   "sha256": "1b657251b5cb7333a0049a2e6eeb37bd9bbe217a51fbc8fadefebe45e4d9ae3f"
+  },
+  {
+   "source": "DKP-AS/host_adapter/worker.py",
+   "module": "host_adapter/worker.py",
+   "size": 10662,
+   "sha256": "c6c1304dc8b988ac7c1d5e3b65a86166fe1d12ace06a45655db8948d6670e1cb"
+  },
+  {
+   "source": "DKP-AS/localization/en/catalog.json",
+   "module": "localization/en/catalog.json",
+   "size": 745,
+   "sha256": "d228bab612dfb2137e9bd783c10280efd7c978b90638f779bd1cec014a96bcc4"
+  },
+  {
+   "source": "DKP-AS/localization/ru/catalog.json",
+   "module": "localization/ru/catalog.json",
+   "size": 1000,
+   "sha256": "a38f67fe14f1d3416c9072b56b22d5fff2c2d030b749ae7308e65dc68254838b"
+  },
+  {
+   "source": "DKP-AS/native/CMakeLists.txt",
+   "module": "native/CMakeLists.txt",
+   "size": 7514,
+   "sha256": "29e8d4c95e82aeb97c523abd36aa384369f5e731339c50962bd1972ce342f62e"
+  },
+  {
+   "source": "DKP-AS/native/core/engine.cpp",
+   "module": "native/core/engine.cpp",
+   "size": 47242,
+   "sha256": "c5922117145821d93e57829eee9cd45ff183cafd6f32c171bbc9a8b086608041"
+  },
+  {
+   "source": "DKP-AS/native/core/graph.cpp",
+   "module": "native/core/graph.cpp",
+   "size": 16774,
+   "sha256": "cec459606bae1901bcf327a37dbe5b3c9efb0c3e2944cb80bb21181c16cd68ae"
+  },
+  {
+   "source": "DKP-AS/native/core/rt_guard.cpp",
+   "module": "native/core/rt_guard.cpp",
+   "size": 4975,
+   "sha256": "329bebf6901ff84a9d1cab3a32fb9d72d13ca276e290e3e24080c4578c1d86b2"
+  },
+  {
+   "source": "DKP-AS/native/core/spsc.h",
+   "module": "native/core/spsc.h",
+   "size": 2398,
+   "sha256": "4cf35a8e131f13e86ff274486589889fc9c47730d3ac9343892432e069eff9fd"
+  },
+  {
+   "source": "DKP-AS/native/devices/alsa_backend.cpp",
+   "module": "native/devices/alsa_backend.cpp",
+   "size": 594,
+   "sha256": "e828d8009b6eae834a50aff4b9ee3bdce05ff31229068d735ea94be8aabb01a7"
+  },
+  {
+   "source": "DKP-AS/native/devices/device_backend.cpp",
+   "module": "native/devices/device_backend.cpp",
+   "size": 14154,
+   "sha256": "e5a887d742dc532ce81012ad345963b5afac4a3fefc42909077e3ddfa7408606"
+  },
+  {
+   "source": "DKP-AS/native/devices/jack_backend.cpp",
+   "module": "native/devices/jack_backend.cpp",
+   "size": 274,
+   "sha256": "b6697e67d047fbaafeaa0d4a18777d207c4096ffc4a9312542f66337134e4355"
+  },
+  {
+   "source": "DKP-AS/native/devices/null_backend.cpp",
+   "module": "native/devices/null_backend.cpp",
+   "size": 328,
+   "sha256": "75c0d0806192f29fc0c4665c3cb5cb1f3047563276e23541a4ebef8b5ce1d213"
+  },
+  {
+   "source": "DKP-AS/native/dsp/delay.cpp",
+   "module": "native/dsp/delay.cpp",
+   "size": 1086,
+   "sha256": "356c59f74a30a6d4d2c0476d32b4702fa54e372104c778ad8a756c9e4402d710"
+  },
+  {
+   "source": "DKP-AS/native/dsp/filter.cpp",
+   "module": "native/dsp/filter.cpp",
+   "size": 1451,
+   "sha256": "26881d097edbb5dc258102c0630c0b52ba4a41c6cf67539fc4ab35dcdd10739d"
+  },
+  {
+   "source": "DKP-AS/native/dsp/gain.cpp",
+   "module": "native/dsp/gain.cpp",
+   "size": 1301,
+   "sha256": "9971a1aa72b5ff16b51ca3fbd6d0c92395f93502c9f298d725bba6e41c1d25b2"
+  },
+  {
+   "source": "DKP-AS/native/dsp/mixer.cpp",
+   "module": "native/dsp/mixer.cpp",
+   "size": 970,
+   "sha256": "a570367cce56c995cef34177393e456a5b592d3c630f65dfe02b06a802b0aec9"
+  },
+  {
+   "source": "DKP-AS/native/dsp/oscillator.cpp",
+   "module": "native/dsp/oscillator.cpp",
+   "size": 945,
+   "sha256": "3d5893db3a9355d258551ef201437531cab442423530a0b8354e6c8d1edfe7d5"
+  },
+  {
+   "source": "DKP-AS/native/include/dkpas/device.h",
+   "module": "native/include/dkpas/device.h",
+   "size": 2093,
+   "sha256": "fe87ef277ca878048fd39cda06407254a8470fde23ccb1fdfd4d76252b01983a"
+  },
+  {
+   "source": "DKP-AS/native/include/dkpas/dsp.h",
+   "module": "native/include/dkpas/dsp.h",
+   "size": 3145,
+   "sha256": "49618aef5f0f9f91a548303d1520cdf8c843f00b7a02fc5d46f48489674a9994"
+  },
+  {
+   "source": "DKP-AS/native/include/dkpas/engine.h",
+   "module": "native/include/dkpas/engine.h",
+   "size": 6098,
+   "sha256": "76f14a4b531c0118da77194b63dde353f045078454554db815579cd7c2ffb505"
+  },
+  {
+   "source": "DKP-AS/native/include/dkpas/graph.h",
+   "module": "native/include/dkpas/graph.h",
+   "size": 4207,
+   "sha256": "27173da832b2e94c8d937fcd4dc896bf8f33e356d941092322f8a08d8446a112"
+  },
+  {
+   "source": "DKP-AS/native/include/dkpas/midi.h",
+   "module": "native/include/dkpas/midi.h",
+   "size": 1336,
+   "sha256": "6f08f2ecb1f4d16826e9bce0323bd6ae8cb05ae19c9488fa8ed22d300483643b"
+  },
+  {
+   "source": "DKP-AS/native/include/dkpas/rt_counter.h",
+   "module": "native/include/dkpas/rt_counter.h",
+   "size": 3195,
+   "sha256": "c8ba74c6045a6827167e5736ca704a492536664b7dc46154a5390766d9429279"
+  },
+  {
+   "source": "DKP-AS/native/include/dkpas/rt_guard.h",
+   "module": "native/include/dkpas/rt_guard.h",
+   "size": 3196,
+   "sha256": "2ac181edd3a3bea61471cae5bb01fc97ecb1f9646880433b4d3e80403004efe5"
+  },
+  {
+   "source": "DKP-AS/native/include/dkpas/wav_writer.h",
+   "module": "native/include/dkpas/wav_writer.h",
+   "size": 335,
+   "sha256": "125a1b5f71c7cb3896db0d65e4300d386952d499ca151ea0d12b112e8baf1e1d"
+  },
+  {
+   "source": "DKP-AS/native/ipc/wav_writer.cpp",
+   "module": "native/ipc/wav_writer.cpp",
+   "size": 2002,
+   "sha256": "8763c09df243a83f572faf520eab383224a7f2e819f78e6f6604c836a7366483"
+  },
+  {
+   "source": "DKP-AS/native/midi/scheduler.cpp",
+   "module": "native/midi/scheduler.cpp",
+   "size": 235,
+   "sha256": "1a17ebc9e10a78e05c4b5833b8b8f7610f1d690bc65ac9ce0f62e50b0f3e832a"
+  },
+  {
+   "source": "DKP-AS/native/plugins/vst3/CMakeLists.txt",
+   "module": "native/plugins/vst3/CMakeLists.txt",
+   "size": 2386,
+   "sha256": "dfc3d064ee263ef177f9fc9444f49d5bcc8f37b223c85d85c4f974a31a0d31e5"
+  },
+  {
+   "source": "DKP-AS/native/plugins/vst3/dkpas_gain.cpp",
+   "module": "native/plugins/vst3/dkpas_gain.cpp",
+   "size": 4642,
+   "sha256": "aeec32874617e878bc0329cad8236a842413bb157da526fcadc337d409b298d3"
+  },
+  {
+   "source": "DKP-AS/native/plugins/vst3/host.cpp",
+   "module": "native/plugins/vst3/host.cpp",
+   "size": 7133,
+   "sha256": "0e2098dccf52a536e4b64edeb3cb4b0daaa07cd848a0ca45aded1e79b96ac4c3"
+  },
+  {
+   "source": "DKP-AS/native/tests/check.h",
+   "module": "native/tests/check.h",
+   "size": 490,
+   "sha256": "0dcb941915e2c1b09b430444f87ef255160963b33c45c6785b53a18f47edcd55"
+  },
+  {
+   "source": "DKP-AS/native/tests/rt_instrumented_test.cpp",
+   "module": "native/tests/rt_instrumented_test.cpp",
+   "size": 4561,
+   "sha256": "ee4fd61b0eefa894b5eb666dc34e409c42d119ed330c8e4e14558a26fc6b69b4"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_abi_invalid.cpp",
+   "module": "native/tests/test_abi_invalid.cpp",
+   "size": 7122,
+   "sha256": "2d18fdf8b129f747425ef627cfc43d8d5e256fcb6b2aa38dbf74bff12d8ebb58"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_as6r_lifecycle.cpp",
+   "module": "native/tests/test_as6r_lifecycle.cpp",
+   "size": 7663,
+   "sha256": "daa49da05aecbc70206edaf29670d36090e5d07f72c18105eedccf344d955712"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_device.cpp",
+   "module": "native/tests/test_device.cpp",
+   "size": 3169,
+   "sha256": "ffad79331fa5adf977e976518205d42fa66ac897cc7c5548f4b5827d5b0c4a65"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_dsp.cpp",
+   "module": "native/tests/test_dsp.cpp",
+   "size": 2047,
+   "sha256": "400005d73fbf9b53113cae0ebd1f46c8d5d04fdaf61286a273d27149db9c0eff"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_engine.cpp",
+   "module": "native/tests/test_engine.cpp",
+   "size": 1925,
+   "sha256": "6a410dcf552098742bf94808060c842cd3907fc76621d7c7feec2e8d77c881e1"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_fake_devices.cpp",
+   "module": "native/tests/test_fake_devices.cpp",
+   "size": 3066,
+   "sha256": "7108c69b67941772bd82507e4730312de458ab5c24345be82f03218a1d11917a"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_golden_project.cpp",
+   "module": "native/tests/test_golden_project.cpp",
+   "size": 5241,
+   "sha256": "190258d40338e926331b40ba07e88855e2d593c3710f5a843c8057aea63c7e09"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_graph_swap_rt.cpp",
+   "module": "native/tests/test_graph_swap_rt.cpp",
+   "size": 4495,
+   "sha256": "08466ebe7be2389a321d20d90b492160fd942805dafd05e7894cf5111b9544ce"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_graph_wiring.cpp",
+   "module": "native/tests/test_graph_wiring.cpp",
+   "size": 2529,
+   "sha256": "547f68a76e9f96597dcdf8d07fd1fd2a08197cf3d16032cf0e575db5506ebbfa"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_lifecycle_stress.cpp",
+   "module": "native/tests/test_lifecycle_stress.cpp",
+   "size": 7056,
+   "sha256": "6cb64bf38a1acc1a98f56aad1ba4c60a82307d0d011c70520a715b5dc9a50904"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_metrics.cpp",
+   "module": "native/tests/test_metrics.cpp",
+   "size": 2454,
+   "sha256": "825db28142260d379b142d0421fd041960d2b9877a3bac50b9edf5dfb048c15f"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_midi.cpp",
+   "module": "native/tests/test_midi.cpp",
+   "size": 1217,
+   "sha256": "1c3942c0e4bafcece31045d608d50d8807b71aff666d0ea885f1a2c8f0ef054c"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_midi_polyphony.cpp",
+   "module": "native/tests/test_midi_polyphony.cpp",
+   "size": 1632,
+   "sha256": "865daa9df606f3a9c9e15ec5c2d672a2e4bf54f50b6fa8f8e85a412fb72077e7"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_pdc.cpp",
+   "module": "native/tests/test_pdc.cpp",
+   "size": 2583,
+   "sha256": "56f17fed9c0fb00c468177753fb1217aca5006a3dd57af689606cb61432b55ce"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_render_wav.cpp",
+   "module": "native/tests/test_render_wav.cpp",
+   "size": 848,
+   "sha256": "69a957cc784e61f26bc11fdf84dcd10d3747c5b6c45c1bd354abf28ebb6b1070"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_rt_counter.cpp",
+   "module": "native/tests/test_rt_counter.cpp",
+   "size": 2240,
+   "sha256": "1856185277551fe8eb7241b2107d7c9e75f8d15b3baa4e8eb312887a50fd3e78"
+  },
+  {
+   "source": "DKP-AS/native/tests/test_streaming_capture.cpp",
+   "module": "native/tests/test_streaming_capture.cpp",
+   "size": 3573,
+   "sha256": "7b9701fc1707ce83117e6848768d34ee55f0ced6d6f43658da89c600a0604cde"
+  },
+  {
+   "source": "DKP-AS/native/tools/dkpas_native_render.cpp",
+   "module": "native/tools/dkpas_native_render.cpp",
+   "size": 932,
+   "sha256": "bbb571f1d12936d17ccd859749fa4b0649dc7c9aad234c732bfa4b6470e50081"
+  },
+  {
+   "source": "DKP-AS/resources/presets/README.md",
+   "module": "resources/presets/README.md",
+   "size": 157,
+   "sha256": "cddcd08dc4239b75fc8b172f7d6d4f427e4f27730d6d94804cc624fb00a8ea8f"
+  },
+  {
+   "source": "DKP-AS/resources/presets/subsynth_default.json",
+   "module": "resources/presets/subsynth_default.json",
+   "size": 577,
+   "sha256": "8678c804920bb6840e5c3306cee89c119d5f4b7f6d4c6a2be9d19a8609bc9d81"
+  },
+  {
+   "source": "DKP-AS/tools/bootstrap",
+   "module": "tools/bootstrap",
+   "size": 2255,
+   "sha256": "8c0830f6eea21158f18d96c99196dee3e1a63c80f51063e0710392cf2f684f44"
+  },
+  {
+   "source": "DKP-AS/tools/bootstrap.ps1",
+   "module": "tools/bootstrap.ps1",
+   "size": 654,
+   "sha256": "6a68a21a9b763c10f590f2bd250d10c6818c20d9d254cb094b479f491031299a"
+  },
+  {
+   "source": "DKP-AS/tools/bootstrap_third_party",
+   "module": "tools/bootstrap_third_party",
+   "size": 4729,
+   "sha256": "d77da7c80a0624c210747b1f86705d2a313851ba7cc7d22e16f9f0b68f32c7bd"
+  },
+  {
+   "source": "DKP-AS/tools/build_demo_project.py",
+   "module": "tools/build_demo_project.py",
+   "size": 8541,
+   "sha256": "b46a35f0c3f34df28a1c447cacee49c1a72b44482b55cc5751fe8f7d0dc6207f"
+  },
+  {
+   "source": "DKP-AS/tools/demo",
+   "module": "tools/demo",
+   "size": 888,
+   "sha256": "cc9ef39b69a6bf36ec7ba415c8fe06aac9c8e93b65c4fc04f16c2b18dd655779"
+  },
+  {
+   "source": "DKP-AS/tools/demo.ps1",
+   "module": "tools/demo.ps1",
+   "size": 523,
+   "sha256": "19f8e5afdabab439d1bb59ca1a9d34dd0a39087ce3453282d692a6347e9a29c9"
+  },
+  {
+   "source": "DKP-AS/tools/generate_docs_part1.py",
+   "module": "tools/generate_docs_part1.py",
+   "size": 11109,
+   "sha256": "338a93fe5cb5db8154772cda24545b714f0ef5dcc9b1bbdee6cd8cd4aa73af60"
+  },
+  {
+   "source": "DKP-AS/tools/generate_docs_part2.py",
+   "module": "tools/generate_docs_part2.py",
+   "size": 47321,
+   "sha256": "4e31f9dc7aea98a4c912e39906c72fda88abcb88da0d6eb7895a72d28c0a3ccd"
+  },
+  {
+   "source": "DKP-AS/tools/generate_fixtures.py",
+   "module": "tools/generate_fixtures.py",
+   "size": 6851,
+   "sha256": "1fd687aa8010b1018c0f9ef800d14c05469072547723ca57b411698680601f26"
+  },
+  {
+   "source": "DKP-AS/tools/generate_sbom.py",
+   "module": "tools/generate_sbom.py",
+   "size": 4385,
+   "sha256": "541c6a202af998a2c559b9460d98f5d1a48b4169e2588a86ce38ac8fe2d7c310"
+  },
+  {
+   "source": "DKP-AS/tools/package",
+   "module": "tools/package",
+   "size": 3177,
+   "sha256": "414ac0ac8da3d69e4eb8d9dc99b1ebdb612fa66cbf2192b1e059224d7cf580b9"
+  },
+  {
+   "source": "DKP-AS/tools/package.ps1",
+   "module": "tools/package.ps1",
+   "size": 1187,
+   "sha256": "8ebd48b5b77080bcf4a4b234f53f8cb11c434b13d8b205c238eb7c9752985078"
+  },
+  {
+   "source": "DKP-AS/tools/run_acceptance.py",
+   "module": "tools/run_acceptance.py",
+   "size": 16671,
+   "sha256": "f362967a9bba647016641cf8407a7fbf8da5d80dd1b2a57a151ef279e30c645e"
+  },
+  {
+   "source": "DKP-AS/tools/run_long_capture",
+   "module": "tools/run_long_capture",
+   "size": 3013,
+   "sha256": "f4734ba3990ea09df0d3c9ea0c603c04debfac3dbaff0c20ad60413d2dc9e6c6"
+  },
+  {
+   "source": "DKP-AS/tools/run_long_live",
+   "module": "tools/run_long_live",
+   "size": 2845,
+   "sha256": "40d3f9c28ecfa2aa5ab52f0e2c4bfec1dd8c912f0bf883e750b9f9e370201533"
+  },
+  {
+   "source": "DKP-AS/tools/run_sanitizers.sh",
+   "module": "tools/run_sanitizers.sh",
+   "size": 2341,
+   "sha256": "e70ddaf089c9b55a6a5d49c0bad4efb96c8702bf803cd4eb3bc5607426ed5c9a"
+  },
+  {
+   "source": "DKP-AS/tools/validate_evidence.py",
+   "module": "tools/validate_evidence.py",
+   "size": 4300,
+   "sha256": "d4f4462aa99b8380b1579ba2f90265a73128a45a1cc42719e4815be3510f421a"
+  },
+  {
+   "source": "DKP-AS/tools/verify",
+   "module": "tools/verify",
+   "size": 1719,
+   "sha256": "7a585f5cd9069b282eba69d9980d2e627397d92861cb0af1bcbbf91bbbcbef0c"
+  },
+  {
+   "source": "DKP-AS/tools/verify.ps1",
+   "module": "tools/verify.ps1",
+   "size": 883,
+   "sha256": "9ab70dd3f0b08a68ee58e4607615b08c31b320999e2b6f6bde41b951fe5f91cf"
+  },
+  {
+   "source": "DKP-AS/host_adapter/dkp-plugin.json",
+   "module": "upstream-dkp-plugin.json",
+   "size": 2012,
+   "sha256": "346a9163d9bece4e0f9ccbf7c375f58ae52456f280e0ca05f904f1e6159ee99c"
+  },
+  {
+   "source": "DKP-AS/pyproject.toml",
+   "module": "upstream-pyproject.toml",
+   "size": 721,
+   "sha256": "6b2f8b1cd407a0901500af0d47dcb89922c045a1a72d9f42c5d17bb1b1d05ff5"
+  }
+ ],
+ "not_imported": [
+  {
+   "path": ".github/workflows/ci.yml",
+   "size": 1639,
+   "sha256": "684afbaa7e0db4533e8de7e2ca72a94ac0a541cdaa5b4c725b6fc46655947fc0",
+   "reason": "CI поставщика (другая среда); проверка — CI DKP OS"
+  },
+  {
+   "path": ".gitignore",
+   "size": 296,
+   "sha256": "91d6f6e75ef94d1ce15947e9fdbebc648b47cdf086348b1822523679c83afb25",
+   "reason": "правила игнорирования поставщика"
+  },
+  {
+   "path": "DKP-AS/core",
+   "size": 53420032,
+   "sha256": "e237d3244d0472b2c9ce8551f8755ec4e162fdc4b095f2da04c8e1fa193de308",
+   "reason": "дамп памяти ELF (ET_CORE)"
+  },
+  {
+   "path": "DKP-AS/tools/Build.ps1",
+   "size": 1388,
+   "sha256": "d4ea2162a6c16523f3771cdbe76788ea0691434a19fa5a0d446d86b474cc8a70",
+   "reason": "совпадает без учёта регистра с DKP-AS/tools/build.ps1"
+  },
+  {
+   "path": "DKP-AS/tools/build.ps1",
+   "size": 440,
+   "sha256": "af527a6001bf9ebe1057408c2d3198535554dcf6db54de6538d274e410c5a89b",
+   "reason": "совпадает без учёта регистра с DKP-AS/tools/Build.ps1"
+  },
+  {
+   "path": "LICENSE",
+   "size": 1009,
+   "sha256": "e99a4be53e13cf0ad6e952ba8e210f6c590f28a20fe33ed61f4fc52d60c7d7ca",
+   "reason": "не отнесён ни к одной группе"
+  },
+  {
+   "path": "MANIFEST.sha256",
+   "size": 23037,
+   "sha256": "1552cd3676cfa3103e86bdae54aa3ca544d370d67b74b91cebe855258bedc34c",
+   "reason": "манифест поставки (включал дамп памяти core) — заменён SOURCE_MANIFEST.json"
+  },
+  {
+   "path": "dkp-as",
+   "size": 271,
+   "sha256": "dfc6de9d8f5cf1d47ba62374268a8b32b5b30323900dd12e0c93f04a013dfdd3",
+   "reason": "лаунчер поставщика (pip install -e, PYTHONPATH)"
+  },
+  {
+   "path": "dkp-as.cmd",
+   "size": 144,
+   "sha256": "00ab3448b28ab33063ba4f4354611c721d5a9b40ff8c2740b6cdd680fd9f004d",
+   "reason": "лаунчер поставщика"
+  },
+  {
+   "path": "evidence/acceptance_matrix.csv",
+   "size": 10827,
+   "sha256": "f1c2ac11f431f472cd4d15c186eb8b267b54dcfc6cbc30ee2feeffa812b4c4b0",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/host/deps_fetch.log",
+   "size": 897,
+   "sha256": "d8759dd2b967eb7ad0ea73e9bdeaf9fac432c2a9a5573d5f8b48fc5cc1fb2525",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/host/vst3_build.log",
+   "size": 221,
+   "sha256": "a491184a9cf4e7a12b22a6cb2c556480c2b214ca5a6b685f9f1058e2e32d81b5",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/host/vst3_clap_fetch.log",
+   "size": 990,
+   "sha256": "72a17e2b0d59cbbe08010e6694f2320d36363f3e76f2474f551a01b95fc0476f",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/host/vst3_plugin_build.log",
+   "size": 616,
+   "sha256": "11b668316486fefe306319ba3c304c1ea585ddf5f98a46e8eabaab66d0b35ada",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/long_run/2min_capture.log",
+   "size": 482,
+   "sha256": "f9c0df959fea7e95b80d7294189f0ef08dab6721b0e207e606abcf250107af01",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/sanitizers/asan_ubsan_abi_invalid.log",
+   "size": 96,
+   "sha256": "9bf02d881d24d9d4fe98cfd87b86ea0f8b809c14275e0cf65a8947475201f407",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/sanitizers/asan_ubsan_engine.log",
+   "size": 265,
+   "sha256": "554d4c94ce4417a7c125c60a69eb29df8c5428e17247afcf3a48e79ec6ae76d0",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/sanitizers/asan_ubsan_lifecycle_stress.log",
+   "size": 284,
+   "sha256": "b1a27b9aedd534562c4b60276e450c1401c5f140dae9040c56e8823179b1f65b",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/sanitizers/asan_ubsan_midi.log",
+   "size": 46,
+   "sha256": "1f54d2aab96823254870bc2713757be698dabfab84de26c481a725ae734caf12",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/sanitizers/asan_ubsan_pdc.log",
+   "size": 329,
+   "sha256": "b505ced7039a329ec4641eecd63ab0429529b4fdcd4b536fd6cfb67bc3643882",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/sanitizers/summary.txt",
+   "size": 588,
+   "sha256": "5a8050966c4bed2adee8d334a469976f4c05665cea173808addf65eaa7f37077",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/sanitizers/tsan_lifecycle_stress.log",
+   "size": 284,
+   "sha256": "45d79fc06d9e59f2cf9ea049ba843c5ffcc2ace1ace88a06c70645f293500008",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/v0_7_0/asan_ubsan_as6r_lifecycle.log",
+   "size": 261,
+   "sha256": "654aa27b8e55a6bdf8a613c6cc30052a2688a0031a07824104bc4af088f4d2b3",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/v0_7_0/native_ctest.log",
+   "size": 1901,
+   "sha256": "f68dec24fe41c63b303bf8589c7562b7eda8297191a0a869cb831fee06f1366e",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/v0_7_0/probe_capture_io.log",
+   "size": 128,
+   "sha256": "e33f962a828fc9aff22125d61fbb69ba271741cee55dc070aba269b4875004ce",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/v0_7_0/python_pytest.log",
+   "size": 1325,
+   "sha256": "f697b5e7a6aace65c29fa705499fd3bb7251d32f9944bf41e6c32de8b58e6851",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "evidence/v0_7_0/sbom_gen.log",
+   "size": 340,
+   "sha256": "1a78d8dc0069ae1902fcc65b57f9f0d5f36d7e719efcedf6d14a76c9d09a25a5",
+   "reason": "журналы и «доказательства» поставщика — не доказательства DKP OS; проверки повторяются заново"
+  },
+  {
+   "path": "examples/demo/demo.dkpas/assets/a_drums/drum_loop.wav",
+   "size": 576044,
+   "sha256": "5afcead97bbc329b2831aad93e70633714b60fe6182a747715b999ce55dd4e54",
+   "reason": "готовые результаты демонстрации (WAV, проект) — воспроизводятся tools/build_demo_project.py"
+  },
+  {
+   "path": "examples/demo/demo.dkpas/assets/a_lead/lead.mid",
+   "size": 103,
+   "sha256": "b31dfef66d9d278ba59f246aa352f4f523b0070c4a9aa1af8af2117f23987cfa",
+   "reason": "готовые результаты демонстрации (WAV, проект) — воспроизводятся tools/build_demo_project.py"
+  },
+  {
+   "path": "examples/demo/demo.dkpas/assets/a_pad/pad_loop.wav",
+   "size": 576044,
+   "sha256": "9e498e955305ea88f61424ade3e33774b686d888e313134b99309f7eaba19999",
+   "reason": "готовые результаты демонстрации (WAV, проект) — воспроизводятся tools/build_demo_project.py"
+  },
+  {
+   "path": "examples/demo/demo.dkpas/journal.jsonl",
+   "size": 119,
+   "sha256": "9c06e633a147ca46a9f40df9490803b01543a1744d833dbfc36c62c8e541df1a",
+   "reason": "готовые результаты демонстрации (WAV, проект) — воспроизводятся tools/build_demo_project.py"
+  },
+  {
+   "path": "examples/demo/demo.dkpas/manifest.json",
+   "size": 6655,
+   "sha256": "326929c6d6b1cbd5ab5361287ee47d98d2f1e17d163084f72025c54c48e70c86",
+   "reason": "готовые результаты демонстрации (WAV, проект) — воспроизводятся tools/build_demo_project.py"
+  },
+  {
+   "path": "examples/demo/master.wav",
+   "size": 1325420,
+   "sha256": "02242b4cd00c2937cb6be163816eee289d6c82abfb8c757b8d10b0d7b948a0f7",
+   "reason": "готовые результаты демонстрации (WAV, проект) — воспроизводятся tools/build_demo_project.py"
+  },
+  {
+   "path": "examples/demo/master_analysis.json",
+   "size": 533,
+   "sha256": "fd63af41a7599a314c758963afc6dbf4b390851968841959d04c3fabb0a6c081",
+   "reason": "готовые результаты демонстрации (WAV, проект) — воспроизводятся tools/build_demo_project.py"
+  },
+  {
+   "path": "licenses/AGPL-3.0.full.txt",
+   "size": 34527,
+   "sha256": "06b332e1fa559c005a0fc8099741d88beb63d2433548c23931d2c396ca41aa72",
+   "reason": "текст лицензии отличается от официального на 4 байта — заменён официальным текстом GNU (LICENSE)"
+  },
+  {
+   "path": "licenses/AGPL-3.0.txt",
+   "size": 2111,
+   "sha256": "6ab499b6e4ade41a1ba0145e43a95f904a273251d652625841eeb5dbe7886220",
+   "reason": "текст лицензии отличается от официального на 4 байта — заменён официальным текстом GNU (LICENSE)"
+  },
+  {
+   "path": "ui/dkp_as_viewer.html",
+   "size": 10623,
+   "sha256": "f8eb93796b82c3bb337f65c7f4c75b1e90784bddab1e082ca26eeed7d5fd467d",
+   "reason": "статическая HTML-страница поставщика, в продукте не используется"
+  }
+ ]
+}

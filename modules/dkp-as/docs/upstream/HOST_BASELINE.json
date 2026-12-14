@@ -1,0 +1,51 @@
+{
+  "schema": "HOST_BASELINE/2.0",
+  "generated": "2026-12-09",
+  "host_repo": "https://github.com/anahronic/DKP-OS.git",
+  "verified_method": "git ls-remote --heads (read-only) + shallow fetch --depth 50 of refs/heads/phase-2-code-studio into a disposable /tmp dir. No push, no modify, no write to the DKP-OS repo.",
+  "branches": {
+    "main": "c8a488adbe0675187affa7bfb1ab1df026f92c7f (02.12.2026 — the OLD baseline; lags behind)",
+    "phase-1-foundation": "140903580a12646a1335fc3ce360539c65fbc140",
+    "phase-2-code-studio": "206f7a471b421cd39037f6b32651a7b83fe2d643 (CURRENT host branch with the out-of-process module host)"
+  },
+  "remote_HEAD": "c8a488adbe0675187affa7bfb1ab1df026f92c7f (main — NOT the newest working branch)",
+  "chosen_baseline_commit": "206f7a471b421cd39037f6b32651a7b83fe2d643 (phase-2-code-studio)",
+  "journal_commits_verified_present": {
+    "fa6a8d1": "PRESENT — [DKP-DEV-002] 2Q/KL-042: out-of-process module host (verified via git cat-file -e)",
+    "3ee35db": "PRESENT — module commands run only on user action (private by default, shared:true explicit)",
+    "4433586": "PRESENT — AI for subsystems only through DKP-OS (ai.generate -> ace.generate)",
+    "1e0640c": "PRESENT — ACE lab stand in the DKP OS (isolated sandbox)"
+  },
+  "host_contract_files_present": [
+    "dkpreadeditor/core/api.py", "dkpreadeditor/core/host.py",
+    "dkpreadeditor/core/module_host.py", "dkpreadeditor/core/module_boot.py",
+    "dkpreadeditor/core/sandbox.py", "dkpreadeditor/core/sandbox_service.py",
+    "dkpreadeditor/core/modules.py", "dkpreadeditor/core/commands.py",
+    "dkpreadeditor/core/grants.py", "tests/contracts/api_snapshot.json",
+    "tests/contracts/test_ct_module_host.py", "tests/contracts/test_ct_sandbox_service.py"
+  ],
+  "verified_host_architecture": {
+    "isolation": "out-of-process (manifest field \"isolation\": \"out-of-process\")",
+    "sandbox": "isolated level — AppContainer / bubblewrap; no network downgrade; module code NEVER loaded into host process",
+    "rpc_protocol": "dkp-module-rpc/1 JSON Lines over stdin/stdout (requests/events/cancel); oversized/invalid lines terminate session",
+    "module_lifecycle": "dkp.hello discovery -> register scoped commands -> serve -> shutdown/cancel; crash/violation -> module removed, manager marks failed",
+    "command_permissions": "private by default; shared:true declares a command shared; module commands run only on user action unless shared; permissions: read/write/net (scoped)",
+    "data_grants": "module code read-only; module data dir writable; ACL revoked at session close",
+    "ai": "ai.generate -> ace.generate (local DKP-ACE); confidential by default; no external provider without ai.external grant; response has provenance; request+response NOT logged",
+    "network": "module has no network; host net.fetch loads HTTPS only from user-approved hosts",
+    "secrets": "secret.get/set via identity port (module keys only) at approved grants"
+  },
+  "adapter_target_manifest": {
+    "file": "host_adapter/dkp-plugin.json",
+    "isolation": "out-of-process",
+    "namespace": "as",
+    "rpc": "dkp-module-rpc/1 JSON Lines stdin/stdout (control plane only)",
+    "audio_data_plane": "native local shared memory / bounded channels — JSON Lines is NOT a transport for RT audio/waveform/plugin buffers",
+    "worker_entry": "host_adapter/worker.py"
+  },
+  "integration_status": {
+    "actual_host_run": "BLOCKED — running the DKP-OS SandboxManager requires the DKP-OS process + an isolated sandbox backend (AppContainer/bubblewrap) not available in this build sandbox. Contract tests run against a faithful mock of the dkp-module-rpc/1 protocol.",
+    "standalone": "FULLY WORKING — the DAW runs without ACE/host via the native engine + device layer."
+  },
+  "honesty_note": "All signatures are from the actual phase-2-code-studio source (file:line / api_snapshot.json), verified by read-only fetch. The v0.4.0 baseline (c8a488a) lacked these files entirely; this baseline supersedes it."
+}

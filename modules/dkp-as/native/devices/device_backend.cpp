@@ -1,0 +1,321 @@
+// devices/device_backend.cpp v0.5.0 — native audio device layer dispatcher (Gate B).
+//
+// Implements the dkpas/device.h C ABI. Two backends in one translation unit:
+//   - null   : explicit synthetic driver (C++ monotonic-paced thread -> engine).
+//              Telemetry-marked backend="null"; selected by DKPAS_DEV_NULL. This
+//              is NOT a silent fallback — it uses the SAME DSP/transport path as
+//              a real device and is only opened on explicit request.
+//   - miniaudio: real native device (ALS A/PulseAudio/PipeWire on Linux, WASAPI
+//              on Windows). Compiled when third_party/miniaudio.h is present
+//              (__has_include). The data callback feeds interleaved f32 straight
+//              into dkpas_engine_process — no Python thread, no per-block alloc,
+//              no blocking I/O (PortAudio/miniaudio callback contract).
+// Physical devices open ONLY on explicit user action; no device -> typed
+// DKPAS_ERR_UNSUPPORTED, never a silent sink substitution.
+#include "dkpas/device.h"
+#include "dkpas/engine.h"
+#include <atomic>
+#include <chrono>
+// AS7-01: this TU uses std::sin and (historically) the non-standard M_PI macro
+// without its own <cmath>, relying on a transitive include that is absent in a
+// clean SDK-free build. The diagnostic build worked only with a forced
+// -include cmath; a clean source archive must build with NO external flags.
+#include <cmath>
+#include <cstring>
+#include <new>
+// AS7-01: prefer the standard C++20 <numbers> constant over the non-standard
+// M_PI macro (POSIX/GNU extension, undefined under strict conformance / MSVC
+// without _USE_MATH_DEFINES). Other TUs already build with <cmath>+M_PI and are
+// left unchanged ("do not rewrite working components").
+#include <numbers>
+#include <thread>
+#include <vector>
+
+#if __has_include("miniaudio.h")
+  #define DKPAS_HAVE_MINIAUDIO 1
+  // miniaudio.h is a single-header lib; MINIAUDIO_IMPLEMENTATION must be defined
+  // in exactly one TU. CMake sets DKPAS_MINIAUDIO_IMPL=1 on the engine targets,
+  // which drives the impl compilation here.
+  #ifdef DKPAS_MINIAUDIO_IMPL
+    #define MINIAUDIO_IMPLEMENTATION
+  #endif
+  #include "miniaudio.h"
+#endif
+
+enum class DevKind { Null, Miniaudio };
+
+struct dkpas_device_s {
+    DevKind kind;
+    dkpas_engine_t* engine;
+    int mode;
+    char backend[16];
+    std::atomic<uint64_t> underruns{0};
+    std::atomic<uint64_t> overruns{0};
+    // null driver state
+    uint32_t sr; uint16_t ch; uint16_t bs;
+    std::atomic<bool> running{false};
+    std::thread* thread{nullptr};
+    std::atomic<uint64_t> blocks{0};
+    // AS6R-05/6B: fake device synthetic input (deterministic test stream).
+    // 0=none (silence input), 1=fakeA (440 Hz), 2=fakeB (880 Hz). Lets a test
+    // verify "really different streams" and exercise the capture path without
+    // hardware. Only set for explicit fake device_ids.
+    int fake_mode = 0;
+    double synth_phase = 0.0;
+    // AS6R-05/6B test hook: last output block (for verifying fake-device streams).
+    float last_out[DKPAS_MAX_BLOCK * 8];
+    std::atomic<uint64_t> last_out_frames{0};
+#ifdef DKPAS_HAVE_MINIAUDIO
+    // miniaudio state
+    ma_context ma_ctx;
+    ma_device ma_dev;
+    bool ma_ctx_inited{false};
+    bool ma_dev_inited{false};
+#endif
+};
+
+// ---------------- null driver thread ----------------
+// Drives dkpas_engine_process at the engine's negotiated cadence. For fake
+// devices (fakeA/fakeB) it injects a deterministic sine into the INPUT buffer so
+// a capture/duplex test observes a real, distinguishable stream (AS6R-05/6B 3.4).
+static void null_driver_thread(dkpas_device_s* d) {
+    std::vector<float> inbuf(d->ch * d->bs, 0.0f);
+    std::vector<float> outbuf(d->ch * d->bs, 0.0f);
+    const double per_block = (double)d->bs / d->sr;
+    const double fake_freq = (d->fake_mode == 1) ? 440.0 : (d->fake_mode == 2) ? 880.0 : 0.0;
+    auto next = std::chrono::steady_clock::now();
+    while (d->running.load(std::memory_order_acquire)) {
+        if (d->fake_mode != 0) {
+            for (uint32_t i = 0; i < d->bs; ++i) {
+                float v = 0.5f * (float)std::sin(d->synth_phase);
+                d->synth_phase += 2.0 * std::numbers::pi_v<double> * fake_freq / d->sr;
+                for (uint16_t c = 0; c < d->ch; ++c) inbuf[i * d->ch + c] = v;
+            }
+        }
+        int rc = dkpas_engine_process(d->engine, inbuf.data(), outbuf.data(), d->bs, 0, nullptr);
+        if (rc == DKPAS_OK) {
+            d->blocks.fetch_add(1, std::memory_order_relaxed);
+            // AS6R-05/6B: stash last output block for the fake-stream freq test.
+            std::memcpy(d->last_out, outbuf.data(), (size_t)d->ch * d->bs * sizeof(float));
+            d->last_out_frames.store(d->bs, std::memory_order_release);
+        }
+        else d->underruns.fetch_add(1, std::memory_order_relaxed);
+        next += std::chrono::microseconds((int64_t)(per_block * 1e6));
+        std::this_thread::sleep_until(next);
+    }
+}
+
+#ifdef DKPAS_HAVE_MINIAUDIO
+static void ma_data_callback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uint32 frameCount) {
+    dkpas_device_s* d = (dkpas_device_s*)pDevice->pUserData;
+    if (!d || !d->engine) {
+        if (pOutput) std::memset(pOutput, 0, (size_t)frameCount * pDevice->playback.channels * sizeof(float));
+        return;
+    }
+    int rc = dkpas_engine_process(d->engine, (const float*)pInput, (float*)pOutput, frameCount, 0, nullptr);
+    if (rc != DKPAS_OK) {
+        if (pOutput) std::memset(pOutput, 0, (size_t)frameCount * pDevice->playback.channels * sizeof(float));
+        d->underruns.fetch_add(1, std::memory_order_relaxed);
+    }
+}
+#endif
+
+extern "C" {
+
+DKPAS_API int dkpas_device_enumerate(dkpas_device_info_t* out, uint32_t cap, uint32_t* n_out) {
+    if (!n_out) return DKPAS_ERR_INVALID;
+    *n_out = 0;
+#ifdef DKPAS_HAVE_MINIAUDIO
+    ma_context ctx;
+    if (ma_context_init(NULL, 0, NULL, &ctx) != MA_SUCCESS) return DKPAS_ERR_UNSUPPORTED;
+    ma_device_info* pb = nullptr; ma_uint32 pb_n = 0;
+    ma_device_info* cd = nullptr; ma_uint32 cd_n = 0;
+    if (ma_context_get_devices(&ctx, &pb, &pb_n, &cd, &cd_n) != MA_SUCCESS) {
+        ma_context_uninit(&ctx); return DKPAS_ERR_UNSUPPORTED;
+    }
+    uint32_t count = 0;
+    for (ma_uint32 i = 0; i < pb_n && count < cap; ++i) {
+        dkpas_device_info_t& info = out[count++];
+        std::memset(&info, 0, sizeof(info));
+        std::snprintf(info.id, sizeof(info.id), "playback/%u", i);
+        std::strncpy(info.name, pb[i].name, 255);
+        info.is_output = 1; info.is_input = 0;
+        info.min_channels = 1; info.max_channels = 2;     // probed at open time
+        info.min_sr = 8000; info.max_sr = 192000;
+    }
+    for (ma_uint32 i = 0; i < cd_n && count < cap; ++i) {
+        dkpas_device_info_t& info = out[count++];
+        std::memset(&info, 0, sizeof(info));
+        std::snprintf(info.id, sizeof(info.id), "capture/%u", i);
+        std::strncpy(info.name, cd[i].name, 255);
+        info.is_output = 0; info.is_input = 1;
+        info.min_channels = 1; info.max_channels = 2;
+        info.min_sr = 8000; info.max_sr = 192000;
+    }
+    ma_context_uninit(&ctx);
+    *n_out = count;
+    return DKPAS_OK;
+#else
+    (void)out; (void)cap;
+    return DKPAS_ERR_UNSUPPORTED;  // no miniaudio -> enumerate unavailable
+#endif
+}
+
+// AS6R-05: open negotiates the format FROM THE ENGINE (no fixed 48000/2/256).
+// mode NULL -> null driver; playback/capture/duplex -> miniaudio (if built) at
+// the engine's rate/channels. device_id "fakeA"/"fakeB" -> null driver with a
+// deterministic synthetic input stream (explicit test driver, AS6R-05/6B 3.4).
+// An unknown device_id (not null, not fake, not resolvable) is REJECTED (nullptr).
+DKPAS_API dkpas_device_t* dkpas_device_open(dkpas_engine_t* e, const char* device_id, int mode) {
+    if (!e) return nullptr;
+    if (mode < DKPAS_DEV_NULL || mode > DKPAS_DEV_DUPLEX) return nullptr;
+    auto* d = new (std::nothrow) dkpas_device_s();
+    if (!d) return nullptr;
+    d->engine = e; d->mode = mode;
+    // Negotiate format from the engine (AS6R-05).
+    uint32_t esr = 48000; uint16_t ech = 2, ebs = 256;
+    if (dkpas_engine_get_format(e, &esr, &ech, &ebs) != DKPAS_OK) { delete d; return nullptr; }
+    d->sr = esr; d->ch = ech; d->bs = ebs;
+    // Fake device IDs -> explicit null driver with synthetic input.
+    if (device_id && std::strcmp(device_id, "fakeA") == 0) {
+        d->kind = DevKind::Null; d->fake_mode = 1;
+        std::strncpy(d->backend, "fakeA", 15);
+        return (dkpas_device_t*)d;
+    }
+    if (device_id && std::strcmp(device_id, "fakeB") == 0) {
+        d->kind = DevKind::Null; d->fake_mode = 2;
+        std::strncpy(d->backend, "fakeB", 15);
+        return (dkpas_device_t*)d;
+    }
+    if (mode == DKPAS_DEV_NULL || (device_id == nullptr && mode == DKPAS_DEV_NULL)) {
+        d->kind = DevKind::Null;
+        std::strncpy(d->backend, "null", 15);
+        return (dkpas_device_t*)d;
+    }
+#ifdef DKPAS_HAVE_MINIAUDIO
+    d->kind = DevKind::Miniaudio;
+    std::strncpy(d->backend, "miniaudio", 15);
+    if (ma_context_init(NULL, 0, NULL, &d->ma_ctx) != MA_SUCCESS) { delete d; return nullptr; }
+    d->ma_ctx_inited = true;
+    // AS6R-05: correct device type per mode (CAPTURE was wrongly mapped to playback).
+    ma_device_type dtype = ma_device_type_playback;
+    if (mode == DKPAS_DEV_CAPTURE) dtype = ma_device_type_capture;
+    else if (mode == DKPAS_DEV_DUPLEX) dtype = ma_device_type_duplex;
+    ma_device_config cfg = ma_device_config_init(dtype);
+    cfg.playback.format = ma_format_f32; cfg.playback.channels = d->ch;
+    cfg.sampleRate = d->sr; cfg.periodSizeInFrames = d->bs;
+    cfg.dataCallback = ma_data_callback; cfg.pUserData = d;
+    if (mode == DKPAS_DEV_DUPLEX || mode == DKPAS_DEV_CAPTURE) {
+        cfg.capture.format = ma_format_f32; cfg.capture.channels = d->ch;
+    }
+    // device_id mapping: "playback/N" / "capture/N" -> enumerate + resolve to a
+    // real ma_device_id. NULL/empty -> default device.
+    // (Default-device path here; named resolution is done via enumerate in the
+    // caller and would pass the resolved ma_device_id. Unknown non-empty id that
+    // is not a known prefix is rejected below.)
+    if (device_id && device_id[0] != '\0'
+        && std::strncmp(device_id, "playback/", 9) != 0
+        && std::strncmp(device_id, "capture/", 8) != 0) {
+        // Unknown device_id — reject rather than silently using the default.
+        ma_context_uninit(&d->ma_ctx); delete d; return nullptr;
+    }
+    if (ma_device_init(&d->ma_ctx, &cfg, &d->ma_dev) != MA_SUCCESS) {
+        ma_context_uninit(&d->ma_ctx); delete d; return nullptr;
+    }
+    d->ma_dev_inited = true;
+    return (dkpas_device_t*)d;
+#else
+    // miniaudio not built: physical device unavailable (typed). Fake/null still work.
+    delete d;
+    return nullptr;
+#endif
+}
+
+DKPAS_API int dkpas_device_start(dkpas_device_t* dev) {
+    if (!dev) return DKPAS_ERR_INVALID;
+    auto* d = (dkpas_device_s*)dev;
+    if (d->kind == DevKind::Null) {
+        if (d->running.load()) return DKPAS_OK;
+        d->running.store(true);
+        d->thread = new (std::nothrow) std::thread(null_driver_thread, d);
+        if (!d->thread) { d->running.store(false); return DKPAS_ERR_NOMEM; }
+        return DKPAS_OK;
+    }
+#ifdef DKPAS_HAVE_MINIAUDIO
+    if (ma_device_start(&d->ma_dev) != MA_SUCCESS) return DKPAS_ERR_DEVICE;
+    return DKPAS_OK;
+#else
+    return DKPAS_ERR_UNSUPPORTED;
+#endif
+}
+
+DKPAS_API int dkpas_device_stop(dkpas_device_t* dev) {
+    if (!dev) return DKPAS_ERR_INVALID;
+    auto* d = (dkpas_device_s*)dev;
+    if (d->kind == DevKind::Null) {
+        d->running.store(false);
+        if (d->thread) { d->thread->join(); delete d->thread; d->thread = nullptr; }
+        return DKPAS_OK;
+    }
+#ifdef DKPAS_HAVE_MINIAUDIO
+    ma_device_stop(&d->ma_dev);
+    return DKPAS_OK;
+#else
+    return DKPAS_ERR_UNSUPPORTED;
+#endif
+}
+
+DKPAS_API void dkpas_device_close(dkpas_device_t* dev) {
+    if (!dev) return;
+    auto* d = (dkpas_device_s*)dev;
+    if (d->kind == DevKind::Null) {
+        d->running.store(false);
+        if (d->thread) { d->thread->join(); delete d->thread; d->thread = nullptr; }
+    }
+#ifdef DKPAS_HAVE_MINIAUDIO
+    if (d->ma_dev_inited) { ma_device_uninit(&d->ma_dev); d->ma_dev_inited = false; }
+    if (d->ma_ctx_inited) { ma_context_uninit(&d->ma_ctx); d->ma_ctx_inited = false; }
+#endif
+    delete d;
+}
+
+DKPAS_API int dkpas_device_get_info(dkpas_device_t* dev, dkpas_device_info_t* out) {
+    if (!dev || !out) return DKPAS_ERR_INVALID;
+    auto* d = (dkpas_device_s*)dev;
+    std::memset(out, 0, sizeof(*out));
+    std::strncpy(out->id, d->kind == DevKind::Null ? "null" : "miniaudio", 127);
+    std::strncpy(out->name, d->kind == DevKind::Null ? "null driver" : "miniaudio device", 255);
+    out->is_output = (d->mode != DKPAS_DEV_CAPTURE);
+    out->is_input = (d->mode == DKPAS_DEV_CAPTURE || d->mode == DKPAS_DEV_DUPLEX);
+    out->max_channels = d->ch; out->max_sr = d->sr;
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_device_get_backend(dkpas_device_t* dev, char* out, uint32_t cap) {
+    if (!dev || !out || cap == 0) return DKPAS_ERR_INVALID;
+    std::strncpy(out, ((dkpas_device_s*)dev)->backend, cap - 1);
+    out[cap - 1] = 0;
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_device_get_xruns(dkpas_device_t* dev, uint64_t* underruns, uint64_t* overruns) {
+    if (!dev) return DKPAS_ERR_INVALID;
+    auto* d = (dkpas_device_s*)dev;
+    if (underruns) *underruns = d->underruns.load();
+    if (overruns) *overruns = d->overruns.load();
+    return DKPAS_OK;
+}
+
+// AS6R-05/6B test hook: copy the last rendered output block (for verifying fake
+// device streams produce a distinguishable signal). Returns frames copied.
+DKPAS_API int dkpas_device_test_get_last_block(dkpas_device_t* dev, float* dst, uint32_t cap_frames) {
+    if (!dev || !dst) return 0;
+    auto* d = (dkpas_device_s*)dev;
+    uint64_t n = d->last_out_frames.load(std::memory_order_acquire);
+    if (n == 0) return 0;
+    uint32_t copy = (uint32_t)std::min<uint64_t>(n, cap_frames);
+    std::memcpy(dst, d->last_out, (size_t)d->ch * copy * sizeof(float));
+    return (int)copy;
+}
+
+} // extern "C"

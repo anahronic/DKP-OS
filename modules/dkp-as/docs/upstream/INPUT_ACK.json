@@ -1,0 +1,40 @@
+{
+  "ack_id": "INPUT_ACK",
+  "release": "DKP-AS v0.7.0",
+  "date": "2026-12-10",
+  "executor": "Z.ai",
+  "coordinator_decision_on_v0.6.0": "CHANGES_REQUIRED (mentor route: coordinator is now technical mentor, not only auditor)",
+  "specifications_read": [
+    {"id": "DKP-AS-DEV-001", "sha256": "c9188323341a1d246e73728b31c29f6c06229ec49e6d02fbf69abb68b0c6956a"},
+    {"id": "DKP-AS-DEV-002", "sha256": "28dfde7c077a634503132c2ede6fdec3ee96b99838bfb51c7383a4fda5bd7974"},
+    {"id": "DKP-AS-DEV-003", "sha256": "378d4d21cfff1220d3a1e6934b86b42b45e60c326a0f64fbd88b5cf3065383be"},
+    {"id": "DKP-AS-DEV-004", "sha256": "518896d22fca88f28301165ba7d444ea71d4637132161f5e64dd39dc853df7cf"},
+    {"id": "DKP-AS-DEV-005", "sha256": "324b887bafee85f503ebbe91afb7159dab15790419b75e38ed4bd40042e86840"},
+    {"id": "DKP-AS-DEV-006", "sha256": "0d8ede57980ffcf559bcfa3749834604f4e95e6c4a5ac802919af0be0e0c7596"},
+    {"id": "DKP-AS-DEV-007", "sha256": "3be6388d2b6344cc6fe203107b8014e2a3e3a6bbbdc53790bf71359f66b65ce4"}
+  ],
+  "input_zip": {"file": "DKP-AS_ZAI_INPUT_v0.7.0.zip", "sha256": "f6fcd94fd2e8a19094d2e6894edc0ee6490ce9b6f66c183e3e01fcbabeb4584e", "manifest_files_ok": 21},
+  "baseline_v0_6_0": {"sha256": "f741b3adb2d2ec31332b637a6849363fb1190f14e1a7ad89118abf2981571a4b", "native_core_present": true},
+  "qa_artifacts_read": {
+    "as7_build_log": "SDK-free unmodified build FAILS: device_backend.cpp:80 std::sin not in std (no <cmath>); :81 M_PI undeclared. Only the diag build with -DCMAKE_CXX_FLAGS='-include cmath' compiled (17/17 CTest).",
+    "as7_diag_ctest_log": "17/17 PASS WITH the forced -include cmath workaround (source NOT modified).",
+    "capture_io_result_log": "stop_rc=0 captured_samples=4096 dropped=0 final_bytes=4096 expected=12332 -> FAIL: success reported for truncated WAV under RLIMIT_FSIZE=4096.",
+    "probe_capture_io_py": "Linux child process: RLIMIT_FSIZE=4096, SIGXFSZ ignored, 8*256*2ch*24bit capture. A successful capture must NOT be reported for a truncated file."
+  },
+  "code_read_defects_from_dev007": [
+    "AS7-01 build: device_backend.cpp uses std::sin + M_PI without its own <cmath>; clean SDK-free archive requires a forced -include (workaround on build cmd, not source).",
+    "AS7-10 capture I/O: capture_writer/write_wav_header/finalize_wav/stop_capture ignore every fwrite/fflush/fseek/fclose/rename rc; captured counts attempted samples not written; truncated WAV reported as success; old destination overwritten by rename of incomplete tmp.",
+    "7B no single controller: GUI builds its own graph + starts device; host worker has a second fake state variable; offline export mutates live engine; Python reference is an invisible fallback.",
+    "7C export: app.py::_export and render_to both hardcode 4s; clip_frame_span mixes ticks/sample; test sets 48000*15 manually and skips GUI.",
+    "7D playback/mixer: NativeEngine.start hardcodes _open_device('null') mode=0; _on_mute edits the field directly; _update_meters reads stale fields; mute=master-to-all; Python _transport_loop fallback in production.",
+    "7E SessionCompiler: compile_session_to_native_graph drops master/routes/mute/solo, references session.input_channels (absent), silently skips FX; golden_project builds the graph by hand so it never tests lowering.",
+    "7F record: TransportBar.record_clicked not wired in MainWindow._connect; NativeEngine.record_input generates sine in Python and buffers everything; capture I/O errors ignored.",
+    "7G plugins: VST3 standalone main only; no reusable PluginInstance API; no broker/worker; CLAP NOT_RUN.",
+    "7H host: worker.py play/stop only flip _state, _position never advances; as.project.open always accepted; render returns 440Hz demo or silence on any error; absolute path accepted without scope; ai.generate in command spec but module_boot permits only read/write/net.",
+    "7I GUI/storage: _file_open uses getOpenFileName then isdir; Save As copies Session JSON not asset bytes; MIDI piano roll duplicates last note; project_root cwd fallback."
+  ],
+  "gate_plan": "7A clean build (cmath/std::numbers; SDK-free + SDK-enabled; Release + Debug) -> 7B StudioController single orchestration -> 7C unified export -> 7D real playback+mixer -> 7E SessionCompiler GraphPlan -> 7F record UI + capture I/O fix. Then 7G plugins, 7H host, 7I GUI/storage, 7J acceptance. Checkpoint ZIP+SHA after each GREEN stage.",
+  "host_baseline": "phase-2-code-studio read-only baseline b7543a4 (short SHA, full SHA to be resolved on fetch); DKP-OS NOT modified.",
+  "missing_files": "none",
+  "invariants": "DEV-001..006 in force (P0/P1, measurable criteria, AGPL license, product self-sufficiency, no main DKP-OS changes). Mentor route: trace UI->controller->Session->C++ engine->device/file->observable result; reproduce failure RED then GREEN; no standalone demos of integrated functions."
+}

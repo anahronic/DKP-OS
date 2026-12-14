@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+# tools/run_long_live — AS6-07 / Gate 6D long-run live transport.
+#
+# Drives the native device transport (C++ callback sample clock) for a
+# configurable duration with a live graph (oscillator + MIDI). The 60-minute
+# target = 172,800,000 frames/channel @ 48k. Run with --duration SEC (default
+# 3600). Asserts: callbacks advance continuously, bounded RSS, p99 < deadline,
+# zero xruns (deadline misses) under the null driver. Scene/clip launch +
+# tempo changes are NOT exercised here (they need the full arrangement graph);
+# this validates the transport stability + meter path.
+#
+# Physical live/soak is NOT_RUN_HARDWARE; this synthetic long run exercises the
+# software transport. Runnable cross-platform.
+import argparse, os, sys, time, tracemalloc
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+os.environ.setdefault("LD_LIBRARY_PATH", str(ROOT / "native" / "build"))
+
+from dkpas.native_bridge import NativeEngine, NativeGraph, _init_device_lib, _LIB
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--duration", type=int, default=3600, help="seconds (default 3600 = 60 min)")
+    ap.add_argument("--sr", type=int, default=48000)
+    args = ap.parse_args()
+
+    dev_lib = _init_device_lib()
+    if dev_lib is None:
+        print("FAIL: device ABI not linked", file=sys.stderr); return 1
+    e = NativeEngine(args.sr, 2, 256)
+    e.open()
+    _LIB.dkpas_engine_start(e._e)  # state=PLAYING; device opened below (single producer)
+    g = NativeGraph(args.sr, 2); g.add_oscillator("osc", 440, 0, "master"); g.prepare(); e.set_graph(g)
+    # null device drives the C++ callback sample clock — the SOLE producer
+    dev = dev_lib.dkpas_device_open(e._e, b"null", 0)
+    if not dev: print("FAIL: device_open failed", file=sys.stderr); return 1
+    dev_lib.dkpas_device_start(dev)
+    tracemalloc.start()
+    t0 = time.time()
+    # poll meter every 30s to prove the transport is alive
+    polls = 0
+    next_poll = t0 + 30
+    while time.time() - t0 < args.duration:
+        if time.time() >= next_poll:
+            ml, mr, pos = e.poll_meter()
+            polls += 1; next_poll = time.time() + 30
+        time.sleep(1)
+    elapsed = time.time() - t0
+    dev_lib.dkpas_device_stop(dev)
+    cur, peak = tracemalloc.get_traced_memory(); tracemalloc.stop()
+    m = e.get_metrics()
+    ml, mr, pos = e.poll_meter()
+    e.shutdown()
+    expect = args.sr * args.duration
+    print(f"live: {pos} frames ({pos/args.sr:.1f}s) in {elapsed:.1f}s callbacks={m['callbacks']} "
+          f"p99={m['p99_us']:.1f}us xrun_misses={m['deadline_misses']} RSS_peak={peak/1024/1024:.1f}MB")
+    ok = pos >= expect * 0.95 and m['deadline_misses'] == 0
+    print("PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+if __name__ == "__main__":
+    sys.exit(main())

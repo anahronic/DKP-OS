@@ -1,0 +1,169 @@
+# DKP-AS native C++20 audio core v0.3.0
+# Builds: shared lib libdkpas_engine.so (for the GUI ctypes bridge) + static lib
+# + an RT-instrumented build (operator new/delete + malloc --wrap) for AS-QA-003-03.
+# cmake + Unix Makefiles (or Ninja). gcc 14.2 / clang / MSVC.
+cmake_minimum_required(VERSION 3.18)
+project(dkpas_native VERSION 0.6.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT MSVC)
+    add_compile_options(-Wall -Wextra -Wno-unused-parameter -Wno-unused-variable -O2)
+endif()
+
+option(DKPAS_ENABLE_ASAN "Enable AddressSanitizer" OFF)
+option(DKPAS_ENABLE_UBSAN "Enable UBSanitizer" OFF)
+option(DKPAS_ENABLE_TSAN "Enable ThreadSanitizer" OFF)
+option(DKPAS_DEVICE_ALSA "Compile ALSA device adapter" OFF)
+option(DKPAS_DEVICE_JACK "Compile JACK device adapter" OFF)
+option(DKPAS_BUILD_SHARED "Build shared lib .so/.dll for the GUI bridge" ON)
+
+if(DKPAS_ENABLE_ASAN)
+    add_compile_options(-fsanitize=address -fno-omit-frame-pointer -g)
+    add_link_options(-fsanitize=address)
+endif()
+if(DKPAS_ENABLE_UBSAN)
+    add_compile_options(-fsanitize=undefined -fno-omit-frame-pointer -g)
+    add_link_options(-fsanitize=undefined)
+endif()
+if(DKPAS_ENABLE_TSAN)
+    add_compile_options(-fsanitize=thread -fno-omit-frame-pointer -g)
+    add_link_options(-fsanitize=thread)
+endif()
+
+set(ENGINE_SOURCES
+    core/engine.cpp
+    core/graph.cpp
+    core/rt_guard.cpp
+    dsp/oscillator.cpp
+    dsp/gain.cpp
+    dsp/delay.cpp
+    dsp/filter.cpp
+    dsp/mixer.cpp
+    midi/scheduler.cpp
+    devices/null_backend.cpp
+    ipc/wav_writer.cpp
+)
+# Gate B: miniaudio real device backend. Compiled when third_party/miniaudio.h
+# is present (fetched+SHA-verified by tools/bootstrap_third_party). __has_include
+# in device_backend.cpp gates the miniaudio code so the file compiles either way.
+# Kept OUT of ENGINE_SOURCES so the RT-instrumented tests (which compile
+# ENGINE_SOURCES directly with --wrap=malloc) don't pull in miniaudio's malloc.
+set(DKPAS_TP "${CMAKE_SOURCE_DIR}/../third_party")
+set(DKPAS_DEVICE_SOURCES devices/device_backend.cpp)
+if(EXISTS "${DKPAS_TP}/miniaudio.h")
+    set(DKPAS_HAVE_MINIAUDIO TRUE)
+endif()
+if(DKPAS_DEVICE_ALSA)
+    add_library(dkpas_alsa_adapter STATIC devices/alsa_backend.cpp)
+    target_include_directories(dkpas_alsa_adapter PUBLIC include)
+endif()
+if(DKPAS_DEVICE_JACK)
+    add_library(dkpas_jack_adapter STATIC devices/jack_backend.cpp)
+    target_include_directories(dkpas_jack_adapter PUBLIC include)
+endif()
+
+# Gate B: apply miniaudio include dir + platform links to an engine target.
+function(dkpas_device_links tgt)
+    if(DKPAS_HAVE_MINIAUDIO)
+        target_include_directories(${tgt} PRIVATE ${DKPAS_TP})
+        target_compile_definitions(${tgt} PRIVATE DKPAS_MINIAUDIO_IMPL=1)
+        if(UNIX AND NOT APPLE)
+            target_link_libraries(${tgt} PUBLIC pthread dl m)
+        endif()
+        if(WIN32)
+            target_link_libraries(${tgt} PUBLIC ole32 winmm ksuser)
+        endif()
+    endif()
+endfunction()
+
+# ---- shared library (for the Python ctypes bridge / GUI) ----
+if(DKPAS_BUILD_SHARED)
+    add_library(dkpas_engine SHARED ${ENGINE_SOURCES} ${DKPAS_DEVICE_SOURCES})
+    target_include_directories(dkpas_engine PUBLIC include)
+    target_compile_features(dkpas_engine PUBLIC cxx_std_20)
+    find_package(Threads REQUIRED)
+    target_link_libraries(dkpas_engine PUBLIC Threads::Threads)
+    dkpas_device_links(dkpas_engine)
+    set_target_properties(dkpas_engine PROPERTIES
+        VERSION 0.6.0 SOVERSION 0
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+    )
+    target_compile_definitions(dkpas_engine PRIVATE DKPAS_ENGINE_EXPORTS=1)
+endif()
+
+# ---- static library (for tests + RT-instrumented build) ----
+add_library(dkpas_engine_static STATIC ${ENGINE_SOURCES} ${DKPAS_DEVICE_SOURCES})
+target_include_directories(dkpas_engine_static PUBLIC include)
+target_compile_features(dkpas_engine_static PUBLIC cxx_std_20)
+find_package(Threads REQUIRED)
+target_link_libraries(dkpas_engine_static PUBLIC Threads::Threads)
+dkpas_device_links(dkpas_engine_static)
+set_target_properties(dkpas_engine_static PROPERTIES OUTPUT_NAME dkpas_engine_s)
+
+# ---- standalone render executable ----
+add_executable(dkpas_native_render tools/dkpas_native_render.cpp)
+target_link_libraries(dkpas_native_render PRIVATE dkpas_engine_static)
+
+# ---- tests: real CHECK (nonzero exit), active in Debug AND Release ----
+enable_testing()
+function(dkpas_test name src)
+    add_executable(${name} ${src})
+    target_link_libraries(${name} PRIVATE dkpas_engine_static)
+    add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+dkpas_test(test_engine tests/test_engine.cpp)
+dkpas_test(test_dsp tests/test_dsp.cpp)
+dkpas_test(test_pdc tests/test_pdc.cpp)
+dkpas_test(test_render_wav tests/test_render_wav.cpp)
+dkpas_test(test_midi tests/test_midi.cpp)
+
+# new v0.3.0 tests: real graph wiring, MIDI polyphony across blocks, metrics
+dkpas_test(test_graph_wiring tests/test_graph_wiring.cpp)
+dkpas_test(test_midi_polyphony tests/test_midi_polyphony.cpp)
+dkpas_test(test_metrics tests/test_metrics.cpp)
+
+# v0.5.0 regression tests (AS4R/AS5): lifecycle stress + invalid ABI + device.
+dkpas_test(test_lifecycle_stress tests/test_lifecycle_stress.cpp)
+dkpas_test(test_abi_invalid tests/test_abi_invalid.cpp)
+dkpas_test(test_device tests/test_device.cpp)
+dkpas_test(test_as6r_lifecycle tests/test_as6r_lifecycle.cpp)
+dkpas_test(test_fake_devices tests/test_fake_devices.cpp)
+dkpas_test(test_golden_project tests/test_golden_project.cpp)
+dkpas_test(test_streaming_capture tests/test_streaming_capture.cpp)
+
+# AS5-02: enhanced RT graph-swap oracle (instrumented). Verifies a swap does
+# 0 alloc/free/lock in the callback AND changes the signal 440->880 Hz AND
+# bumps generation +1 AND preserves continuity. Mirrors qa/run_rt_graph_swap.sh.
+# AS5-02: enhanced RT graph-swap oracle (instrumented). Verifies a swap does
+# 0 alloc/free/lock in the callback AND changes the signal 440->880 Hz AND
+# bumps generation +1 AND preserves continuity. Mirrors qa/run_rt_graph_swap.sh.
+# AS6R-09: the GNU --wrap flags are Linux/GCC-ld only; on MSVC the instrumented
+# build is NOT_RUN (the test is skipped, not silently faked).
+if(NOT MSVC)
+add_executable(test_graph_swap_rt tests/test_graph_swap_rt.cpp ${ENGINE_SOURCES})
+target_include_directories(test_graph_swap_rt PRIVATE include)
+target_compile_definitions(test_graph_swap_rt PRIVATE DKPAS_RT_INSTRUMENT=1)
+target_link_options(test_graph_swap_rt PRIVATE
+    -Wl,--wrap=malloc -Wl,--wrap=free -Wl,--wrap=calloc -Wl,--wrap=realloc)
+target_link_libraries(test_graph_swap_rt PRIVATE Threads::Threads)
+add_test(NAME test_graph_swap_rt COMMAND test_graph_swap_rt)
+endif()
+
+# RT-instrumented build for AS-QA-003-03: operator new/delete overloads +
+# malloc --wrap. The rt_instrumented_test injects a vector alloc + malloc +
+# lock inside the callback and asserts each is detected (positive control),
+# then 100k clean blocks with counters == 0 (negative control).
+if(NOT MSVC)
+add_executable(rt_instrumented_test tests/rt_instrumented_test.cpp
+    ${ENGINE_SOURCES})
+target_include_directories(rt_instrumented_test PRIVATE include)
+target_compile_definitions(rt_instrumented_test PRIVATE DKPAS_RT_INSTRUMENT=1)
+target_link_options(rt_instrumented_test PRIVATE
+    -Wl,--wrap=malloc -Wl,--wrap=free -Wl,--wrap=calloc -Wl,--wrap=realloc)
+target_link_libraries(rt_instrumented_test PRIVATE Threads::Threads)
+add_test(NAME rt_instrumented_test COMMAND rt_instrumented_test)
+endif()

@@ -1,0 +1,161 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "DKP-Audio-Studio-0.1.0",
+  "documentNamespace": "https://dkp-as.local/spdx/dkp-audio-studio-0.1.0-1796902586",
+  "creationInfo": {
+    "created": "2026-12-10T11:36:26Z",
+    "creators": [
+      "Tool: dkpas-tools-generate-sbom",
+      "Organization: DKP-AS"
+    ],
+    "licenseListVersion": "3.21"
+  },
+  "packages": [
+    {
+      "name": "dkp-audio-studio",
+      "SPDXID": "PKG-dkpas",
+      "versionInfo": "0.1.0",
+      "licenseConcluded": "AGPL-3.0-or-later",
+      "licenseDeclared": "AGPL-3.0-or-later",
+      "downloadLocation": "this archive",
+      "filesAnalyzed": false,
+      "supplier": "Organization: dkp-audio-studio",
+      "description": "runtime dependency"
+    },
+    {
+      "name": "numpy",
+      "SPDXID": "PKG-numpy",
+      "versionInfo": "2.1.3",
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "downloadLocation": "https://github.com/numpy/numpy",
+      "filesAnalyzed": false,
+      "supplier": "Organization: numpy",
+      "description": "runtime dependency"
+    },
+    {
+      "name": "scipy",
+      "SPDXID": "PKG-scipy",
+      "versionInfo": "1.14.1",
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "downloadLocation": "https://github.com/scipy/scipy",
+      "filesAnalyzed": false,
+      "supplier": "Organization: scipy",
+      "description": "runtime dependency"
+    },
+    {
+      "name": "soundfile",
+      "SPDXID": "PKG-soundfile",
+      "versionInfo": "0.13.1",
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "downloadLocation": "https://github.com/bastibe/python-soundfile",
+      "filesAnalyzed": false,
+      "supplier": "Organization: soundfile",
+      "description": "runtime dependency"
+    },
+    {
+      "name": "pytest",
+      "SPDXID": "PKG-pytest",
+      "versionInfo": "9.0.2",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "downloadLocation": "https://github.com/pytest-dev/pytest",
+      "filesAnalyzed": false,
+      "supplier": "Organization: pytest",
+      "description": "own code"
+    },
+    {
+      "name": "matplotlib",
+      "SPDXID": "PKG-matplotlib",
+      "versionInfo": "3.9.2",
+      "licenseConcluded": "PSF-2.0",
+      "licenseDeclared": "PSF-2.0",
+      "downloadLocation": "https://github.com/matplotlib/matplotlib",
+      "filesAnalyzed": false,
+      "supplier": "Organization: matplotlib",
+      "description": "own code"
+    },
+    {
+      "name": "PIL",
+      "SPDXID": "PKG-pillow",
+      "versionInfo": "11.3.0",
+      "licenseConcluded": "HPND",
+      "licenseDeclared": "HPND",
+      "downloadLocation": "https://github.com/python-pillow/Pillow",
+      "filesAnalyzed": false,
+      "supplier": "Organization: PIL",
+      "description": "own code"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "PKG-dkpas"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "PKG-numpy"
+    },
+    {
+      "spdxElementId": "PKG-dkpas",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "PKG-numpy"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "PKG-scipy"
+    },
+    {
+      "spdxElementId": "PKG-dkpas",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "PKG-scipy"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "PKG-soundfile"
+    },
+    {
+      "spdxElementId": "PKG-dkpas",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "PKG-soundfile"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "PKG-pytest"
+    },
+    {
+      "spdxElementId": "PKG-dkpas",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "PKG-pytest"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "PKG-matplotlib"
+    },
+    {
+      "spdxElementId": "PKG-dkpas",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "PKG-matplotlib"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "PKG-pillow"
+    },
+    {
+      "spdxElementId": "PKG-dkpas",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "PKG-pillow"
+    }
+  ]
+}

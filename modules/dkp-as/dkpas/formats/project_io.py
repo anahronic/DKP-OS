@@ -1,0 +1,456 @@
+"""``.dkpas`` native project format — directory bundle + pack/unpack.
+
+Layout::
+
+    myproject.dkpas/
+        manifest.json          # session JSON (canonical state)
+        journal.jsonl          # append-only revision log with checksums
+        assets/                # managed audio/midi/sf2/sfz assets
+            <asset_id>/<name>
+        backups/               # rolling backups of previous manifest revisions
+        LOCK                   # writer-lock sentinel (atomic create)
+
+Save protocol (atomic, journal-backed):
+  1. Acquire LOCK (O_CREAT|O_EXCL). If present and fresh -> read-only.
+  2. Serialize session to manifest.json.tmp in the same filesystem.
+  3. fsync the tmp file.
+  4. Append a journal line ``{rev, sha256, ts}``.
+  5. fsync journal.
+  6. Atomic replace manifest.json.tmp -> manifest.json.
+  7. Release LOCK.
+
+Migration: ``schema_version`` is checked; unknown major version is refused
+(``UnknownSchemaVersion``). A backup of the old manifest is taken before
+any in-place migration.
+
+Pack/unpack: ZIP archive with per-entry path validation (no absolute paths,
+no ``..``, no symlink escape, no entry exceeding MAX_UNPACKED_BYTES, total
+size capped to guard against ZIP bombs).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import struct
+import time
+import zipfile
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Tuple
+
+from ..domain.model import Session
+from ..util import (
+    SCHEMA_VERSION, safe_join, sha256_bytes, sha256_file, stable_json_dumpb,
+)
+
+BUNDLE_SUFFIX = ".dkpas"
+MANIFEST_NAME = "manifest.json"
+JOURNAL_NAME = "journal.jsonl"
+ASSETS_DIR = "assets"
+BACKUPS_DIR = "backups"
+LOCK_NAME = "LOCK"
+
+LOCK_STALE_SECONDS = 600
+MAX_BACKUPS = 8
+MAX_ASSET_BYTES = 1 << 32        # 4 GiB per asset
+MAX_BUNDLE_BYTES = 1 << 35       # 32 GiB total
+MAX_UNPACKED_BYTES = 1 << 35
+MAX_ENTRIES = 100_000
+
+
+class ProjectIOError(Exception):
+    pass
+
+
+class UnknownSchemaVersion(ProjectIOError):
+    pass
+
+
+class TornWrite(ProjectIOError):
+    pass
+
+
+class PathTraversal(ProjectIOError):
+    pass
+
+
+class LockedByOtherWriter(ProjectIOError):
+    pass
+
+
+@dataclass
+class ProjectManifest:
+    schema_version: int
+    revision: int
+    session_sha256: str
+    saved_iso: str
+
+    def to_dict(self) -> Dict[str, object]:
+        return {"schema_version": self.schema_version, "revision": self.revision,
+                "session_sha256": self.session_sha256, "saved_iso": self.saved_iso}
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, object]) -> "ProjectManifest":
+        return cls(int(d["schema_version"]), int(d.get("revision", 0)),
+                   str(d["session_sha256"]), str(d.get("saved_iso", "")))
+
+
+def _fsync(path: str) -> None:
+    """fsync a file path; swallow ENOTSUP (some filesystems)."""
+    try:
+        with open(path, "rb") as f:
+            os.fsync(f.fileno())
+    except OSError:
+        pass
+
+
+def _lock_path(bundle: str) -> str:
+    return os.path.join(bundle, LOCK_NAME)
+
+
+def acquire_lock(bundle: str, stale_seconds: int = LOCK_STALE_SECONDS) -> bool:
+    os.makedirs(bundle, exist_ok=True)
+    lp = _lock_path(bundle)
+    try:
+        fd = os.open(lp, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o644)
+    except FileExistsError:
+        # check staleness
+        try:
+            mtime = os.path.getmtime(lp)
+        except OSError:
+            return False
+        if time.time() - mtime > stale_seconds:
+            # stale; reclaim
+            try:
+                os.remove(lp)
+                fd = os.open(lp, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o644)
+            except OSError:
+                return False
+        else:
+            return False
+    os.write(fd, f"{os.getpid()}\n".encode())
+    os.close(fd)
+    return True
+
+
+def release_lock(bundle: str) -> None:
+    try:
+        os.remove(_lock_path(bundle))
+    except FileNotFoundError:
+        pass
+
+
+def save_session(bundle: str, session: Session, overwrite: bool = True) -> str:
+    """Atomically save a session to a .dkpas bundle. Returns manifest sha256."""
+    if not bundle.endswith(BUNDLE_SUFFIX):
+        raise ProjectIOError(f"bundle path must end with {BUNDLE_SUFFIX}: {bundle}")
+    if os.path.exists(bundle) and not overwrite and os.path.isdir(bundle):
+        raise ProjectIOError("bundle exists; pass overwrite=True")
+    os.makedirs(bundle, exist_ok=True)
+    os.makedirs(os.path.join(bundle, ASSETS_DIR), exist_ok=True)
+    os.makedirs(os.path.join(bundle, BACKUPS_DIR), exist_ok=True)
+    if not acquire_lock(bundle):
+        raise LockedByOtherWriter(bundle)
+    try:
+        manifest_path = os.path.join(bundle, MANIFEST_NAME)
+        # backup existing manifest
+        if os.path.exists(manifest_path):
+            backup_manifest(bundle)
+        # serialize session
+        session_dict = session.to_dict()
+        payload = stable_json_dumpb({"session": session_dict})
+        sha = sha256_bytes(payload)
+        tmp = manifest_path + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        # journal append BEFORE replace (so a torn replace can be detected)
+        append_journal(bundle, session.revision + 1, sha)
+        os.replace(tmp, manifest_path)
+        _fsync(os.path.dirname(manifest_path))
+        return sha
+    finally:
+        release_lock(bundle)
+
+
+def append_journal(bundle: str, revision: int, sha: str) -> None:
+    jp = os.path.join(bundle, JOURNAL_NAME)
+    line = json.dumps({"rev": revision, "sha256": sha,
+                       "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
+                      sort_keys=True) + "\n"
+    with open(jp, "a", encoding="utf-8") as f:
+        f.write(line)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def read_journal(bundle: str) -> List[Dict[str, object]]:
+    jp = os.path.join(bundle, JOURNAL_NAME)
+    if not os.path.exists(jp):
+        return []
+    out = []
+    with open(jp, "r", encoding="utf-8") as f:
+        for ln in f:
+            ln = ln.strip()
+            if not ln:
+                continue
+            out.append(json.loads(ln))
+    return out
+
+
+def backup_manifest(bundle: str) -> None:
+    mp = os.path.join(bundle, MANIFEST_NAME)
+    if not os.path.exists(mp):
+        return
+    bd = os.path.join(bundle, BACKUPS_DIR)
+    name = f"manifest.r{time.time_ns()}.json"
+    shutil.copy2(mp, os.path.join(bd, name))
+    # rolling cleanup
+    backs = sorted([f for f in os.listdir(bd) if f.startswith("manifest.r")],
+                   key=lambda n: os.path.getmtime(os.path.join(bd, n)))
+    for old in backs[:-MAX_BACKUPS]:
+        try:
+            os.remove(os.path.join(bd, old))
+        except OSError:
+            pass
+
+
+def load_session(bundle: str, allow_migrate: bool = True) -> Tuple[Session, ProjectManifest]:
+    """Load a session, verifying checksum and schema version. Recover from
+    torn writes by restoring the latest valid backup if the manifest fails
+    checksum verification."""
+    if not os.path.isdir(bundle):
+        raise ProjectIOError(f"not a bundle: {bundle}")
+    mp = os.path.join(bundle, MANIFEST_NAME)
+    if not os.path.exists(mp):
+        raise ProjectIOError("manifest missing")
+    with open(mp, "rb") as f:
+        payload = f.read()
+    actual_sha = sha256_bytes(payload)
+    data = json.loads(payload.decode("utf-8"))
+    session_dict = data["session"]
+    schema = int(session_dict.get("schema_version", SCHEMA_VERSION))
+    if schema != SCHEMA_VERSION:
+        if allow_migrate and schema < SCHEMA_VERSION:
+            session_dict = migrate_session_dict(session_dict, schema, SCHEMA_VERSION)
+        else:
+            raise UnknownSchemaVersion(f"schema {schema} != supported {SCHEMA_VERSION}")
+    # verify journal last entry matches sha
+    journal = read_journal(bundle)
+    expected_sha = journal[-1]["sha256"] if journal else actual_sha
+    if expected_sha != actual_sha:
+        # attempt recovery from backup
+        recovered = _recover_from_backup(bundle, expected_sha)
+        if recovered is None:
+            raise TornWrite(f"manifest sha mismatch: expected={expected_sha} actual={actual_sha}")
+        payload = recovered
+        actual_sha = sha256_bytes(payload)
+        data = json.loads(payload.decode("utf-8"))
+        session_dict = data["session"]
+    session = Session.from_dict(session_dict)
+    # manifest reports the (possibly migrated) schema version actually loaded
+    manifest = ProjectManifest(session.schema_version, session.revision, actual_sha,
+                               time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    manifest.migrated_from = schema if schema != session.schema_version else None
+    return session, manifest
+
+
+def _recover_from_backup(bundle: str, expected_sha: str) -> Optional[bytes]:
+    bd = os.path.join(bundle, BACKUPS_DIR)
+    if not os.path.isdir(bd):
+        return None
+    backs = sorted([f for f in os.listdir(bd) if f.startswith("manifest.r")],
+                   key=lambda n: os.path.getmtime(os.path.join(bd, n)), reverse=True)
+    for b in backs:
+        with open(os.path.join(bd, b), "rb") as f:
+            payload = f.read()
+        if sha256_bytes(payload) == expected_sha:
+            # restore it as the manifest
+            with open(os.path.join(bundle, MANIFEST_NAME), "wb") as f:
+                f.write(payload)
+            return payload
+    return None
+
+
+def migrate_session_dict(d: Dict[str, object], old: int, new: int) -> Dict[str, object]:
+    """Versioned migration. Each step transforms the dict in place.
+
+    v1 -> v2: add clip.timebase (default 'beat'), ensure scenes list exists,
+    add clip stretch/pitch defaults, render_spec stem_policy. Additive only.
+    """
+    d = dict(d)
+    cur = old
+    while cur < new:
+        if cur == 1:
+            clips = d.get("clips", [])
+            for c in clips:
+                if "timebase" not in c:
+                    c["timebase"] = "beat"
+                if "stretch_ratio" not in c:
+                    c["stretch_ratio"] = 1.0
+                if "pitch_semitones" not in c:
+                    c["pitch_semitones"] = 0.0
+            if "scenes" not in d:
+                d["scenes"] = []
+            rs = d.get("render_spec", {})
+            if "stem_policy" not in rs:
+                rs["stem_policy"] = "post_fader"
+            d["render_spec"] = rs
+            cur = 2
+        else:
+            break
+    d["schema_version"] = new
+    return d
+
+
+# --------------------------------------------------------------------------
+# Asset management
+# --------------------------------------------------------------------------
+
+def asset_path(bundle: str, asset_id: str, name: str) -> str:
+    """Return the safe managed path for an asset. Validates traversal."""
+    if not asset_id.replace("-", "").replace("_", "").isalnum():
+        raise PathTraversal(f"bad asset id: {asset_id}")
+    base = os.path.join(bundle, ASSETS_DIR, asset_id)
+    os.makedirs(base, exist_ok=True)
+    # safe basename only
+    bn = os.path.basename(name)
+    if not bn or bn in (".", ".."):
+        raise PathTraversal(f"bad asset name: {name}")
+    return safe_join(base, bn)
+
+
+def import_asset(bundle: str, src_path: str, asset_id: str, name: Optional[str] = None) -> str:
+    """Copy an external file into the bundle's assets dir. Returns rel_path."""
+    bn = name or os.path.basename(src_path)
+    dst = asset_path(bundle, asset_id, bn)
+    size = os.path.getsize(src_path)
+    if size > MAX_ASSET_BYTES:
+        raise ProjectIOError(f"asset too large: {size}")
+    shutil.copyfile(src_path, dst)
+    return os.path.relpath(dst, bundle).replace(os.sep, "/")
+
+
+def asset_abspath(bundle: str, rel_path: str) -> str:
+    """Resolve a managed rel_path inside the bundle, guarding traversal."""
+    if os.path.isabs(rel_path):
+        raise PathTraversal(f"absolute asset path: {rel_path}")
+    norm = os.path.normpath(rel_path)
+    if norm.startswith("..") or ".." in norm.split(os.sep):
+        raise PathTraversal(f"traversal in rel_path: {rel_path}")
+    return safe_join(bundle, norm)
+
+
+# --------------------------------------------------------------------------
+# Pack / unpack — ZIP with traversal + bomb protection
+# --------------------------------------------------------------------------
+
+def pack_bundle(bundle: str, zip_path: str, overwrite: bool = False) -> str:
+    """Pack a .dkpas directory bundle into a ZIP. Skips LOCK/backups/tmp."""
+    if os.path.exists(zip_path) and not overwrite:
+        raise ProjectIOError(f"refuse overwrite: {zip_path}")
+    if not os.path.isdir(bundle):
+        raise ProjectIOError(f"not a bundle dir: {bundle}")
+    total = 0
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED,
+                         allowZip64=True) as zf:
+        for root, dirs, files in os.walk(bundle):
+            # skip lock, backups, tmp
+            dirs[:] = [d for d in dirs if d not in (BACKUPS_DIR,)]
+            for fn in files:
+                if fn == LOCK_NAME or fn.endswith(".tmp"):
+                    continue
+                full = os.path.join(root, fn)
+                rel = os.path.relpath(full, bundle)
+                # normalize separators
+                rel_zip = rel.replace(os.sep, "/")
+                if rel_zip.startswith("/") or ".." in rel_zip.split("/"):
+                    raise PathTraversal(f"bad entry: {rel_zip}")
+                size = os.path.getsize(full)
+                total += size
+                if total > MAX_BUNDLE_BYTES:
+                    raise ProjectIOError("bundle too large to pack")
+                zf.write(full, rel_zip)
+    return zip_path
+
+
+def unpack_bundle(zip_path: str, dest_bundle: str, overwrite: bool = False) -> str:
+    """Extract a packed .dkpas ZIP into dest_bundle with traversal/bomb guard."""
+    if os.path.exists(dest_bundle) and not overwrite:
+        raise ProjectIOError(f"refuse overwrite: {dest_bundle}")
+    if not zipfile.is_zipfile(zip_path):
+        raise ProjectIOError("not a zip")
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        entries = zf.infolist()
+        if len(entries) > MAX_ENTRIES:
+            raise ProjectIOError(f"too many entries: {len(entries)}")
+        total = 0
+        os.makedirs(dest_bundle, exist_ok=True)
+        for info in entries:
+            name = info.filename
+            if name.startswith("/") or "\\" in name or ".." in name.replace("\\", "/").split("/"):
+                raise PathTraversal(f"unsafe entry: {name}")
+            target = os.path.normpath(os.path.join(dest_bundle, name))
+            if not target.startswith(os.path.normpath(dest_bundle) + os.sep) and target != os.path.normpath(dest_bundle):
+                raise PathTraversal(f"escapes bundle: {name}")
+            if info.is_dir():
+                os.makedirs(target, exist_ok=True)
+                continue
+            total += info.file_size
+            if total > MAX_UNPACKED_BYTES:
+                raise ProjectIOError("zip bomb: exceeds MAX_UNPACKED_BYTES")
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with zf.open(info) as src, open(target, "wb") as dst:
+                shutil.copyfileobj(src, dst, length=1 << 20)
+    return dest_bundle
+
+
+def collect_assets(bundle: str) -> List[str]:
+    """Return rel_paths of all assets present in the bundle."""
+    base = os.path.join(bundle, ASSETS_DIR)
+    if not os.path.isdir(base):
+        return []
+    out = []
+    for root, _, files in os.walk(base):
+        for fn in files:
+            full = os.path.join(root, fn)
+            out.append(os.path.relpath(full, bundle).replace(os.sep, "/"))
+    return sorted(out)
+
+
+def missing_assets(bundle: str, session: Session) -> List[str]:
+    """Compare session.assets against files actually present."""
+    present = set(collect_assets(bundle))
+    missing = []
+    for a in session.assets:
+        if a.rel_path not in present:
+            missing.append(a.id)
+    return missing
+
+
+def garbage_collect(bundle: str, session: Session, dry_run: bool = True) -> List[str]:
+    """Find asset files not referenced by the session. Returns rel_paths.
+    With dry_run=False, removes them (originals in source are never touched)."""
+    referenced = {a.rel_path for a in session.assets}
+    present = collect_assets(bundle)
+    orphans = [p for p in present if p not in referenced]
+    if not dry_run:
+        for p in orphans:
+            try:
+                os.remove(asset_abspath(bundle, p))
+            except OSError:
+                pass
+    return orphans
+
+
+__all__ = [
+    "BUNDLE_SUFFIX", "MANIFEST_NAME", "JOURNAL_NAME", "ASSETS_DIR", "BACKUPS_DIR",
+    "LOCK_NAME", "ProjectIOError", "UnknownSchemaVersion", "TornWrite",
+    "PathTraversal", "LockedByOtherWriter", "ProjectManifest",
+    "acquire_lock", "release_lock", "save_session", "load_session",
+    "append_journal", "read_journal", "backup_manifest",
+    "asset_path", "import_asset", "asset_abspath",
+    "pack_bundle", "unpack_bundle", "collect_assets", "missing_assets", "garbage_collect",
+]
