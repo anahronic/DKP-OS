@@ -249,6 +249,81 @@ class TransportBar(QtWidgets.QWidget):
 # Main window
 # --------------------------------------------------------------------------
 
+class AudioSettingsDialog(QtWidgets.QDialog):
+    """Audio Settings (D3, AS8R-03): physical devices by stable id with the system default first, mode
+    (playback / record = duplex / capture), and the explicit test drivers in their own, visibly marked group.
+    Nothing is opened here — the device is used only when the user presses Play or Record."""
+
+    MODES = (("Playback", 1), ("Record + monitor (duplex)", 3), ("Record only (capture)", 2))
+
+    def __init__(self, controller, current=None, parent=None):
+        super().__init__(parent)
+        from ..application import DeviceConfig
+        self.setWindowTitle("Audio Settings")
+        self._ctrl = controller
+        self._DeviceConfig = DeviceConfig
+        info = controller.list_devices()
+        self.devices = info
+        lay = QtWidgets.QFormLayout(self)
+        self.mode = QtWidgets.QComboBox()
+        for label, mode in self.MODES:
+            self.mode.addItem(label, mode)
+        self.device = QtWidgets.QComboBox()
+        self.note = QtWidgets.QLabel()
+        self.note.setWordWrap(True)
+        lay.addRow("Mode", self.mode)
+        lay.addRow("Device", self.device)
+        lay.addRow(self.note)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok
+                                             | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        lay.addRow(buttons)
+        self.mode.currentIndexChanged.connect(self._fill)
+        if current is not None:
+            k = self.mode.findData(int(current.mode))
+            self.mode.setCurrentIndex(k if k >= 0 else 0)
+        self._fill()
+        if current is not None:
+            for i in range(self.device.count()):
+                d = self.device.itemData(i)
+                if d and d.get("id") == current.device_id and d.get("test") == current.is_test_device:
+                    self.device.setCurrentIndex(i)
+                    break
+
+    def _fill(self):
+        mode = int(self.mode.currentData())
+        self.device.clear()
+        want_out, want_in = mode in (1, 3), mode in (2, 3)
+        physical = [d for d in self.devices["physical"]
+                    if (want_out and d["output"] and mode != 2) or (want_in and d["input"] and mode == 2)]
+        default_label = {1: "System default output", 2: "System default input",
+                         3: "System default input + output"}[mode]
+        self.device.addItem(default_label, {"id": None, "test": False, "name": default_label})
+        for d in sorted(physical, key=lambda x: (not x["default"], x["name"])):
+            self.device.addItem(f"{d['name']}{'  (default)' if d['default'] else ''}  [{d['backend']}]",
+                                {"id": d["id"], "test": False, "name": d["name"]})
+        self.device.insertSeparator(self.device.count())
+        for t in self.devices["test"]:
+            self.device.addItem(t["label"], {"id": t["id"], "test": True, "name": t["label"]})
+        notes = []
+        if self.devices.get("error"):
+            notes.append(f"Device list unavailable: {self.devices['error']}")
+        elif not self.devices["physical"]:
+            notes.append("No physical audio device was found on this computer.")
+        notes.append("[TEST] devices are synthetic test drivers, not sound cards.")
+        self.note.setText("\n".join(notes))
+
+    def config(self):
+        mode = int(self.mode.currentData())
+        d = self.device.currentData() or {"id": None, "test": False, "name": ""}
+        if d["test"]:
+            return self._DeviceConfig.test(d["id"], mode=mode)
+        if d["id"] is None:
+            return self._DeviceConfig.system_default(mode)
+        return self._DeviceConfig.physical(d["id"], d["name"], mode=mode)
+
+
 class MainWindow(QtWidgets.QMainWindow):
     """The DKP-AS desktop shell. All edits go through the UndoStack; the view
     reads session snapshots. Render/export drive the offline engine."""
@@ -269,9 +344,9 @@ class MainWindow(QtWidgets.QMainWindow):
                                       asset_loader=None, block_size=256)
         self._ctrl.stack = self.undo  # share the GUI's stack identity
         self.undo.session = self.session
-        self._device_config = DeviceConfig(backend="fakeA", device_id="fakeA",
-                                           mode=2, is_test_device=True,
-                                           label="fakeA (440 Hz test input)")
+        # D3 (AS8R-03): the system default output until the user chooses in Audio Settings; a test driver
+        # only by explicit choice (marked [TEST])
+        self._device_config = DeviceConfig.system_default()
         self._recording = False
         # native runtime kept for back-compat with closeEvent; controller owns the real one
         self._native = None
@@ -348,6 +423,9 @@ class MainWindow(QtWidgets.QMainWindow):
         em.addAction(self._act("Redo", self._redo, QKeySequence.Redo))
         em.addAction(self._act("Add Audio Track", lambda: self._add_track(TRACK_AUDIO)))
         em.addAction(self._act("Add MIDI Track", lambda: self._add_track(TRACK_INSTRUMENT)))
+        am = mb.addMenu("Audio")
+        self.audio_settings_action = self._act("Audio Settings...", self._audio_settings)
+        am.addAction(self.audio_settings_action)
 
     def _act(self, name, slot, seq=None):
         a = QAction(name, self); a.triggered.connect(slot)
@@ -640,6 +718,19 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.transport.rec.setChecked(False)
                 self.status.showMessage(f"Capture failed (no asset committed): {e!r}")
 
+    def _audio_settings(self):
+        dlg = AudioSettingsDialog(self._ctrl, self._device_config, self)
+        if dlg.exec() == QtWidgets.QDialog.DialogCode.Accepted:
+            self.set_audio_device(dlg.config())
+            return True
+        return False
+
+    def set_audio_device(self, cfg):
+        """Confirm a device choice (Audio Settings). Takes effect at the next Play/Record."""
+        self._device_config = cfg
+        self._ctrl.select_device(cfg)
+        self.status.showMessage(f"Audio device: {cfg.label}")
+
     def _update_meters(self):
         # AS7-03 (7D): read REAL native meters + position via the controller
         # (poll_meter), not stale Python-side fields. Per-strip meters come from
@@ -649,6 +740,12 @@ class MainWindow(QtWidgets.QMainWindow):
         if self._ctrl._engine is None:
             return
         st = self._ctrl.status()
+        if st.get("device_lost"):
+            # D3: the device disappeared (unplugged, reroute failed) — stop and say so; no silent switch
+            self._meter_timer.stop()
+            self._ctrl.stop()
+            self.status.showMessage("Audio device lost — playback stopped. Choose a device in Audio Settings.")
+            return
         self.transport.set_position(int(st.get("position", 0)), self.session.sample_rate)
         ml = st.get("meter_l", -120.0); mr = st.get("meter_r", -120.0)
         master_level = max(ml, mr)

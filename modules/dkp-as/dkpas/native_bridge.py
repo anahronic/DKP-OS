@@ -16,7 +16,7 @@ import ctypes
 import os
 import threading
 import time
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 
@@ -168,14 +168,47 @@ def _init_device_lib():
             ("dkpas_device_close", [ctypes.c_void_p], None),
             ("dkpas_device_get_backend", [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32], ctypes.c_int),
             ("dkpas_device_get_xruns", [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_uint64)], ctypes.c_int),
+            ("dkpas_device_get_state", [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)], ctypes.c_int),
+            ("dkpas_device_enumerate", [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32)], ctypes.c_int),
+            ("dkpas_device_info_size", [], ctypes.c_uint32),
         ]:
             f = getattr(_LIB, name, None)
             if f is None: return None
             f.argtypes = args; f.restype = ret
             setattr(d, name, f)
+        if d.dkpas_device_info_size() != ctypes.sizeof(_DeviceInfo):
+            return None                       # ABI mismatch: refuse rather than misread the struct
         return d
     except Exception:
         return None
+
+
+class _DeviceInfo(ctypes.Structure):
+    """Mirror of dkpas_device_info_t (device.h, D3 layout; size checked against the library)."""
+    _fields_ = [("id", ctypes.c_char * 128), ("name", ctypes.c_char * 256), ("is_input", ctypes.c_int),
+                ("is_output", ctypes.c_int), ("min_channels", ctypes.c_uint32), ("max_channels", ctypes.c_uint32),
+                ("min_sr", ctypes.c_uint32), ("max_sr", ctypes.c_uint32), ("is_default", ctypes.c_int),
+                ("backend", ctypes.c_char * 32)]
+
+
+def list_devices(cap: int = 64) -> List[dict]:
+    """Physical audio devices (D3). Raises NativeError when the device layer is unavailable (core-only build or
+    ABI mismatch) — an empty list means "no device on this machine", never "unknown"."""
+    dev = _init_device_lib()
+    if dev is None:
+        raise NativeError("device_enumerate (device layer unavailable)", -3)
+    arr = (_DeviceInfo * cap)()
+    n = ctypes.c_uint32(0)
+    rc = int(dev.dkpas_device_enumerate(ctypes.cast(arr, ctypes.c_void_p), cap, ctypes.byref(n)))
+    if rc != DKPAS_OK:
+        raise NativeError("device_enumerate", rc)
+    out = []
+    for i in range(n.value):
+        x = arr[i]
+        out.append({"id": x.id.decode("utf-8", "replace"), "name": x.name.decode("utf-8", "replace"),
+                    "input": bool(x.is_input), "output": bool(x.is_output), "default": bool(x.is_default),
+                    "backend": x.backend.decode("ascii", "replace")})
+    return out
 
 
 class NativeGraph:
@@ -300,16 +333,17 @@ class NativeEngine:
             # DKP OS (AS8R-03): no hidden device here — the controller opens the device the user selected
             # (a test driver only by explicit choice). Without a device the engine is driven offline.
     def _open_device(self, device_id: str):
+        """Explicit test driver (null/fakeA/fakeB) for low-level tests. DKP OS (D3): no Python paced loop when
+        the device layer is missing — a typed error instead of a silent substitute transport."""
         if self._device is not None: return
-        if self._dev_lib is None:  # no device ABI linked — fall back to a Python
-            # paced loop ONLY as an explicit degraded mode (logged). Production
-            # builds link the device ABI so this branch is not taken.
-            self._transport_stop = threading.Event()
-            self._transport_thread = threading.Thread(target=self._transport_loop, daemon=True)
-            self._transport_thread.start(); return
+        if self._dev_lib is None:
+            raise NativeError("device_open (device layer unavailable)", -3)
         dev = self._dev_lib.dkpas_device_open(self._e, device_id.encode() if device_id else None, 0)
-        if not dev: raise RuntimeError(f"device_open({device_id}) failed")
-        self._dev_lib.dkpas_device_start(dev)
+        if not dev: raise NativeError(f"device_open({device_id})", -4)
+        rc = int(self._dev_lib.dkpas_device_start(dev))
+        if rc != DKPAS_OK:
+            self._dev_lib.dkpas_device_close(dev)
+            raise NativeError(f"device_start({device_id})", rc)
         self._device = dev
     def stop(self):
         if self._playing:

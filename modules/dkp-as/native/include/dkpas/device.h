@@ -28,12 +28,25 @@ typedef struct {
     uint32_t max_channels;
     uint32_t min_sr;
     uint32_t max_sr;
+    // DKP OS (D3, ABI 0.7.0+dkp1): appended fields
+    int is_default;        // the system default device of its direction
+    char backend[32];      // "wasapi", "alsa", "pulseaudio", "jack", "coreaudio", ...
 } dkpas_device_info_t;
 
-// enumerate available physical devices (returns count; cap bounds the out array)
+// Size of dkpas_device_info_t — bindings check it before using the struct (ABI guard).
+DKPAS_API uint32_t dkpas_device_info_size(void);
+
+// enumerate available physical devices (returns count; cap bounds the out array). Device ids are stable while
+// the device stays connected: "playback:<16 hex>:<n>" / "capture:<16 hex>:<n>" (hash of the backend name and
+// device name, n — ordinal among devices with the same name). DKP OS (D3): the id really selects the device.
 DKPAS_API int dkpas_device_enumerate(dkpas_device_info_t* out, uint32_t cap, uint32_t* n_out);
-// open a device bound to an engine. device_id NULL = default. mode selects null/playback/capture/duplex.
+// open a device bound to an engine. device_id NULL/"" = the default device(s) of the mode. mode selects
+// null/playback/capture/duplex. Duplex with explicit devices: "<playback id>+<capture id>". An id that does not
+// resolve to a connected device is rejected (NULL) — never a silent switch to the default device.
 DKPAS_API dkpas_device_t* dkpas_device_open(dkpas_engine_t* e, const char* device_id, int mode);
+// D3: running = callbacks are being delivered; lost = the backend stopped the device without a stop request
+// (unplugged, reroute failure). A lost device does not restart by itself.
+DKPAS_API int dkpas_device_get_state(dkpas_device_t* d, int* running, int* lost);
 DKPAS_API int dkpas_device_start(dkpas_device_t* d);
 DKPAS_API int dkpas_device_stop(dkpas_device_t* d);
 DKPAS_API void dkpas_device_close(dkpas_device_t* d);

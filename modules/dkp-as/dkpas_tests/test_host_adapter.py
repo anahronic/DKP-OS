@@ -23,7 +23,8 @@ WORKER = HERE.parent / "host_adapter" / "worker.py"
 
 def _spawn():
     env = dict(os.environ)
-    env["PYTHONPATH"] = str(HERE.parent / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    # DKP OS layout: the dkpas package is in the module root (there is no src/ directory)
+    env["PYTHONPATH"] = str(HERE.parent) + os.pathsep + env.get("PYTHONPATH", "")
     return subprocess.Popen(
         [sys.executable, str(WORKER)],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

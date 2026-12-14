@@ -29,6 +29,7 @@
 // without _USE_MATH_DEFINES). Other TUs already build with <cmath>+std::numbers::pi and are
 // left unchanged ("do not rewrite working components").
 #include <numbers>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -55,6 +56,8 @@ struct dkpas_device_s {
     // null driver state
     uint32_t sr; uint16_t ch; uint16_t bs;
     std::atomic<bool> running{false};
+    std::atomic<bool> stop_requested{false};   // D3: a stop we asked for (not a lost device)
+    std::atomic<bool> lost{false};             // D3: backend stopped the device on its own
     std::thread* thread{nullptr};
     std::atomic<uint64_t> blocks{0};
     // AS6R-05/6B: fake device synthetic input (deterministic test stream).
@@ -70,6 +73,8 @@ struct dkpas_device_s {
     // miniaudio state
     ma_context ma_ctx;
     ma_device ma_dev;
+    ma_device_id pb_id;     // D3: resolved device ids (must outlive ma_device_init)
+    ma_device_id cap_id;
     bool ma_ctx_inited{false};
     bool ma_dev_inited{false};
 #endif
@@ -124,8 +129,69 @@ static void ma_data_callback(ma_device* pDevice, void* pOutput, const void* pInp
 }
 #endif
 
+#ifdef DKPAS_HAVE_MINIAUDIO
+// D3: only real audio backends. miniaudio's own "null" backend presents a synthetic "NULL Playback Device" as if
+// it were hardware when the system has no audio stack (seen on WSL/CI) — that is a hidden substitute; the
+// explicit test drivers (null/fakeA/fakeB, DevKind::Null) are the only synthetic devices and are always marked.
+static ma_result init_real_context(ma_context* ctx) {
+    static const ma_backend real[] = {
+        ma_backend_wasapi, ma_backend_dsound, ma_backend_winmm, ma_backend_coreaudio, ma_backend_sndio,
+        ma_backend_audio4, ma_backend_oss, ma_backend_pulseaudio, ma_backend_alsa, ma_backend_jack,
+        ma_backend_aaudio, ma_backend_opensl, ma_backend_webaudio};
+    return ma_context_init(real, (ma_uint32)(sizeof(real) / sizeof(real[0])), NULL, ctx);
+}
+
+// D3: the backend stopped the device without our request (unplugged device, failed reroute) -> "lost".
+static void ma_notification(const ma_device_notification* n) {
+    if (!n || !n->pDevice) return;
+    auto* d = (dkpas_device_s*)n->pDevice->pUserData;
+    if (!d) return;
+    if (n->type == ma_device_notification_type_stopped && !d->stop_requested.load(std::memory_order_acquire))
+        d->lost.store(true, std::memory_order_release);
+}
+
+// D3: stable ids "<kind>:<fnv64(backend|name) hex>:<ordinal among equal names>" — an index ("playback/N") moves
+// when another device is plugged in, and the old code ignored it altogether (always the default device).
+static uint64_t fnv1a(const char* s, uint64_t h = 1469598103934665603ULL) {
+    for (; s && *s; ++s) { h ^= (unsigned char)*s; h *= 1099511628211ULL; }
+    return h;
+}
+static std::string device_id_string(const char* kind, const char* backend, ma_device_info* infos, ma_uint32 i) {
+    unsigned ordinal = 0;
+    for (ma_uint32 j = 0; j < i; ++j)
+        if (std::strcmp(infos[j].name, infos[i].name) == 0) ++ordinal;
+    uint64_t h = fnv1a(infos[i].name, fnv1a("|", fnv1a(backend)));
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "%s:%016llx:%u", kind, (unsigned long long)h, ordinal);
+    return buf;
+}
+// Resolve one id against the context's current device list. Legacy "playback/N" is an index (now honoured).
+static bool resolve_device_id(ma_context* ctx, const std::string& want, bool playback, ma_device_id* out) {
+    ma_device_info* pb = nullptr; ma_uint32 pb_n = 0;
+    ma_device_info* cd = nullptr; ma_uint32 cd_n = 0;
+    if (ma_context_get_devices(ctx, &pb, &pb_n, &cd, &cd_n) != MA_SUCCESS) return false;
+    ma_device_info* infos = playback ? pb : cd;
+    ma_uint32 n = playback ? pb_n : cd_n;
+    const char* kind = playback ? "playback" : "capture";
+    const std::string legacy = std::string(kind) + "/";
+    if (want.compare(0, legacy.size(), legacy) == 0) {
+        char* end = nullptr;
+        unsigned long idx = std::strtoul(want.c_str() + legacy.size(), &end, 10);
+        if (!end || *end != '\0' || end == want.c_str() + legacy.size() || idx >= n) return false;
+        *out = infos[idx].id;
+        return true;
+    }
+    const char* backend = ma_get_backend_name(ctx->backend);
+    for (ma_uint32 i = 0; i < n; ++i) {
+        if (device_id_string(kind, backend, infos, i) == want) { *out = infos[i].id; return true; }
+    }
+    return false;
+}
+#endif
+
 // AS8R-01 (DKP OS): stop the device's callbacks (thread join / ma_device_stop waits for the callback)
 static void stop_callbacks(dkpas_device_s* d) {
+    d->stop_requested.store(true, std::memory_order_release);
     if (d->kind == DevKind::Null) {
         d->running.store(false);
         if (d->thread) { d->thread->join(); delete d->thread; d->thread = nullptr; }
@@ -157,28 +223,32 @@ DKPAS_API int dkpas_device_enumerate(dkpas_device_info_t* out, uint32_t cap, uin
     *n_out = 0;
 #ifdef DKPAS_HAVE_MINIAUDIO
     ma_context ctx;
-    if (ma_context_init(NULL, 0, NULL, &ctx) != MA_SUCCESS) return DKPAS_ERR_UNSUPPORTED;
+    if (init_real_context(&ctx) != MA_SUCCESS) return DKPAS_OK;   // no audio system: honestly zero devices
     ma_device_info* pb = nullptr; ma_uint32 pb_n = 0;
     ma_device_info* cd = nullptr; ma_uint32 cd_n = 0;
     if (ma_context_get_devices(&ctx, &pb, &pb_n, &cd, &cd_n) != MA_SUCCESS) {
         ma_context_uninit(&ctx); return DKPAS_ERR_UNSUPPORTED;
     }
     uint32_t count = 0;
+    const char* backend = ma_get_backend_name(ctx.backend);
+    if (!out) cap = 0;
     for (ma_uint32 i = 0; i < pb_n && count < cap; ++i) {
         dkpas_device_info_t& info = out[count++];
         std::memset(&info, 0, sizeof(info));
-        std::snprintf(info.id, sizeof(info.id), "playback/%u", i);
+        std::snprintf(info.id, sizeof(info.id), "%s", device_id_string("playback", backend, pb, i).c_str());
         std::strncpy(info.name, pb[i].name, 255);
-        info.is_output = 1; info.is_input = 0;
+        std::strncpy(info.backend, backend ? backend : "", sizeof(info.backend) - 1);
+        info.is_output = 1; info.is_input = 0; info.is_default = pb[i].isDefault ? 1 : 0;
         info.min_channels = 1; info.max_channels = 2;     // probed at open time
         info.min_sr = 8000; info.max_sr = 192000;
     }
     for (ma_uint32 i = 0; i < cd_n && count < cap; ++i) {
         dkpas_device_info_t& info = out[count++];
         std::memset(&info, 0, sizeof(info));
-        std::snprintf(info.id, sizeof(info.id), "capture/%u", i);
+        std::snprintf(info.id, sizeof(info.id), "%s", device_id_string("capture", backend, cd, i).c_str());
         std::strncpy(info.name, cd[i].name, 255);
-        info.is_output = 0; info.is_input = 1;
+        std::strncpy(info.backend, backend ? backend : "", sizeof(info.backend) - 1);
+        info.is_output = 0; info.is_input = 1; info.is_default = cd[i].isDefault ? 1 : 0;
         info.min_channels = 1; info.max_channels = 2;
         info.min_sr = 8000; info.max_sr = 192000;
     }
@@ -225,7 +295,7 @@ DKPAS_API dkpas_device_t* dkpas_device_open(dkpas_engine_t* e, const char* devic
 #ifdef DKPAS_HAVE_MINIAUDIO
     d->kind = DevKind::Miniaudio;
     std::strncpy(d->backend, "miniaudio", 15);
-    if (ma_context_init(NULL, 0, NULL, &d->ma_ctx) != MA_SUCCESS) { delete d; return nullptr; }
+    if (init_real_context(&d->ma_ctx) != MA_SUCCESS) { delete d; return nullptr; }   // no audio system
     d->ma_ctx_inited = true;
     // AS6R-05: correct device type per mode (CAPTURE was wrongly mapped to playback).
     ma_device_type dtype = ma_device_type_playback;
@@ -235,19 +305,32 @@ DKPAS_API dkpas_device_t* dkpas_device_open(dkpas_engine_t* e, const char* devic
     cfg.playback.format = ma_format_f32; cfg.playback.channels = d->ch;
     cfg.sampleRate = d->sr; cfg.periodSizeInFrames = d->bs;
     cfg.dataCallback = ma_data_callback; cfg.pUserData = d;
+    cfg.notificationCallback = ma_notification;
     if (mode == DKPAS_DEV_DUPLEX || mode == DKPAS_DEV_CAPTURE) {
         cfg.capture.format = ma_format_f32; cfg.capture.channels = d->ch;
     }
-    // device_id mapping: "playback/N" / "capture/N" -> enumerate + resolve to a
-    // real ma_device_id. NULL/empty -> default device.
-    // (Default-device path here; named resolution is done via enumerate in the
-    // caller and would pass the resolved ma_device_id. Unknown non-empty id that
-    // is not a known prefix is rejected below.)
-    if (device_id && device_id[0] != '\0'
-        && std::strncmp(device_id, "playback/", 9) != 0
-        && std::strncmp(device_id, "capture/", 8) != 0) {
-        // Unknown device_id — reject rather than silently using the default.
-        ma_context_uninit(&d->ma_ctx); delete d; return nullptr;
+    // D3 (DKP OS): the id really selects the device. NULL/"" -> the default device(s) of the mode;
+    // "<playback id>+<capture id>" for duplex; an id that does not resolve now is rejected (no silent default).
+    if (device_id && device_id[0] != '\0') {
+        std::string want(device_id), pb_want, cap_want;
+        size_t plus = want.find('+');
+        if (mode == DKPAS_DEV_DUPLEX && plus != std::string::npos) {
+            pb_want = want.substr(0, plus); cap_want = want.substr(plus + 1);
+        } else if (mode == DKPAS_DEV_PLAYBACK || mode == DKPAS_DEV_DUPLEX) {
+            if (want.rfind("playback", 0) == 0) pb_want = want; else cap_want = want;
+        } else {
+            cap_want = want;
+        }
+        bool ok = true;
+        if (!pb_want.empty()) {
+            ok = mode != DKPAS_DEV_CAPTURE && resolve_device_id(&d->ma_ctx, pb_want, true, &d->pb_id);
+            if (ok) cfg.playback.pDeviceID = &d->pb_id;
+        }
+        if (ok && !cap_want.empty()) {
+            ok = mode != DKPAS_DEV_PLAYBACK && resolve_device_id(&d->ma_ctx, cap_want, false, &d->cap_id);
+            if (ok) cfg.capture.pDeviceID = &d->cap_id;
+        }
+        if (!ok) { ma_context_uninit(&d->ma_ctx); delete d; return nullptr; }
     }
     if (ma_device_init(&d->ma_ctx, &cfg, &d->ma_dev) != MA_SUCCESS) {
         ma_context_uninit(&d->ma_ctx); delete d; return nullptr;
@@ -265,6 +348,8 @@ DKPAS_API int dkpas_device_start(dkpas_device_t* dev) {
     if (!dev) return DKPAS_ERR_INVALID;
     auto* d = (dkpas_device_s*)dev;
     if (!d->engine.load()) return DKPAS_ERR_STATE;      // AS8R-01: engine already shut down
+    d->stop_requested.store(false, std::memory_order_release);
+    d->lost.store(false, std::memory_order_release);
     if (d->kind == DevKind::Null) {
         if (d->running.load()) return DKPAS_OK;
         d->running.store(true);
@@ -283,6 +368,7 @@ DKPAS_API int dkpas_device_start(dkpas_device_t* dev) {
 DKPAS_API int dkpas_device_stop(dkpas_device_t* dev) {
     if (!dev) return DKPAS_ERR_INVALID;
     auto* d = (dkpas_device_s*)dev;
+    d->stop_requested.store(true, std::memory_order_release);
     if (d->kind == DevKind::Null) {
         d->running.store(false);
         if (d->thread) { d->thread->join(); delete d->thread; d->thread = nullptr; }
@@ -318,6 +404,21 @@ DKPAS_API int dkpas_device_get_info(dkpas_device_t* dev, dkpas_device_info_t* ou
     out->is_output = (d->mode != DKPAS_DEV_CAPTURE);
     out->is_input = (d->mode == DKPAS_DEV_CAPTURE || d->mode == DKPAS_DEV_DUPLEX);
     out->max_channels = d->ch; out->max_sr = d->sr;
+    return DKPAS_OK;
+}
+
+DKPAS_API uint32_t dkpas_device_info_size(void) { return (uint32_t)sizeof(dkpas_device_info_t); }
+
+DKPAS_API int dkpas_device_get_state(dkpas_device_t* dev, int* running, int* lost) {
+    if (!dev) return DKPAS_ERR_INVALID;
+    auto* d = (dkpas_device_s*)dev;
+    bool run = false;
+    if (d->kind == DevKind::Null) run = d->running.load(std::memory_order_acquire);
+#ifdef DKPAS_HAVE_MINIAUDIO
+    else if (d->ma_dev_inited) run = ma_device_is_started(&d->ma_dev) != 0;
+#endif
+    if (running) *running = run ? 1 : 0;
+    if (lost) *lost = d->lost.load(std::memory_order_acquire) ? 1 : 0;
     return DKPAS_OK;
 }
 

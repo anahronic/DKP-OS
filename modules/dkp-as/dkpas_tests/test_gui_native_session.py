@@ -23,6 +23,26 @@ def qapp():
     yield app
 
 
+def _choose_test_device(w, name, mode=1):
+    """Drive the real Audio Settings action: the dialog is shown (exec patched to pick the [TEST] entry)."""
+    from dkpas.gui.app import AudioSettingsDialog
+    real_exec = AudioSettingsDialog.exec
+
+    def pick(dlg):
+        dlg.mode.setCurrentIndex(dlg.mode.findData(mode))
+        for i in range(dlg.device.count()):
+            d = dlg.device.itemData(i)
+            if d and d.get("test") and d.get("id") == name:
+                dlg.device.setCurrentIndex(i)
+                return QtWidgets.QDialog.DialogCode.Accepted
+        raise AssertionError(f"{name} is not offered in Audio Settings")
+    AudioSettingsDialog.exec = pick
+    try:
+        w.audio_settings_action.trigger()
+    finally:
+        AudioSettingsDialog.exec = real_exec
+
+
 class TestGuiNativeSession:
     def test_play_drives_native_runtime(self, qapp, tmp_path):
         """GUI Play must start the native C++ transport (not Python render)."""
@@ -40,6 +60,10 @@ class TestGuiNativeSession:
         # add a MIDI note (A4 440Hz) via the piano roll — persistent MIDI
         w._on_piano_note(69, 0, 960, 100)
         qapp.processEvents()
+        # DKP OS (D3): the default is the system output; the test chooses the [TEST] driver through the real
+        # "Audio -> Audio Settings..." action, as a user without a sound card would
+        _choose_test_device(w, "fakeA", mode=1)
+        assert w._device_config.is_test_device and w._device_config.label.startswith("[TEST] fakeA")
         # click Play (real Qt button click)
         w.transport.play.click()
         qapp.processEvents()

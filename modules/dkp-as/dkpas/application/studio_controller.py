@@ -72,20 +72,43 @@ TEST_DEVICES = {"null", "fakeA", "fakeB"}
 class DeviceConfig:
     """A persisted, user-confirmed device choice. ``backend`` is "miniaudio" for
     a physical device or "null"/"fakeA"/"fakeB" for an explicit test driver.
-    ``device_id`` is the native id ("playback/N", "capture/N", "null", "fakeA",
-    "fakeB") or None for the default physical device."""
-    backend: str = "null"
-    device_id: Optional[str] = "null"
+    ``device_id`` is the native id (stable "playback:<hash>:<n>" / "capture:…", "<playback>+<capture>" for
+    duplex, "null", "fakeA", "fakeB") or None for the system default device of the mode.
+
+    DKP OS (D3, AS8R-03): the default is the system default *physical* output — a test driver only by explicit
+    choice and visibly marked ("[TEST] …"); no device -> a typed error, never a synthetic substitute."""
+    backend: str = "miniaudio"
+    device_id: Optional[str] = None
     mode: int = DEV_PLAYBACK
     sample_rate: int = 48000
     channels: int = 2
     block_size: int = 256
-    is_test_device: bool = True
-    label: str = "null driver (test)"
+    is_test_device: bool = False
+    label: str = "System default output"
 
     @property
     def is_capture(self) -> bool:
         return self.mode in (DEV_CAPTURE, DEV_DUPLEX)
+
+    @classmethod
+    def system_default(cls, mode: int = DEV_PLAYBACK) -> "DeviceConfig":
+        label = {DEV_PLAYBACK: "System default output", DEV_CAPTURE: "System default input",
+                 DEV_DUPLEX: "System default input + output"}.get(mode, "System default device")
+        return cls(backend="miniaudio", device_id=None, mode=mode, is_test_device=False, label=label)
+
+    @classmethod
+    def physical(cls, device_id: str, name: str, mode: int = DEV_PLAYBACK) -> "DeviceConfig":
+        if not device_id or device_id in TEST_DEVICES:
+            raise ValueError(f"not a physical device id: {device_id!r}")
+        return cls(backend="miniaudio", device_id=device_id, mode=mode, is_test_device=False, label=name)
+
+    @classmethod
+    def test(cls, name: str = "fakeA", mode: int = DEV_DUPLEX) -> "DeviceConfig":
+        """Explicit test driver: null (silence), fakeA (440 Hz input), fakeB (880 Hz input)."""
+        if name not in TEST_DEVICES:
+            raise ValueError(f"unknown test device {name!r}")
+        what = {"null": "silent input", "fakeA": "440 Hz synthetic input", "fakeB": "880 Hz synthetic input"}[name]
+        return cls(backend=name, device_id=name, mode=mode, is_test_device=True, label=f"[TEST] {name} — {what}")
 
 
 @dataclass
@@ -323,12 +346,25 @@ class StudioController:
         opens THIS device. DEV-007 §4."""
         self._device = config
 
+    def list_devices(self) -> Dict[str, Any]:
+        """Devices for the Audio Settings UI (D3): physical devices of this machine (stable ids, default flag,
+        backend) and the explicit test drivers, which are always marked as such. ``error`` — the device layer
+        could not enumerate (never silently an empty list)."""
+        from ..native_bridge import NativeError, list_devices
+        tests = [{"id": n, "label": DeviceConfig.test(n).label, "test": True} for n in ("fakeA", "fakeB", "null")]
+        try:
+            physical = list_devices()
+            err = None
+        except NativeError as e:
+            physical, err = [], str(e)
+        return {"physical": physical, "test": tests, "error": err}
+
     def _effective_device(self) -> DeviceConfig:
         """Resolve the device for play(). If a track is record-armed and the
         chosen device is playback-only, upgrade to DUPLEX (capture+playback) so
-        monitoring+capture work. If no device selected, default to the explicit
-        null test driver (clearly marked), NOT a hidden physical substitution."""
-        cfg = self._device or DeviceConfig()
+        monitoring+capture work. No device selected -> the SYSTEM DEFAULT physical output (D3, AS8R-03); a test
+        driver only by explicit choice; no device on the machine -> typed error at open, no substitute."""
+        cfg = self._device or DeviceConfig.system_default()
         if not cfg.is_test_device and cfg.mode == DEV_PLAYBACK:
             armed = any(t.record_armed for t in self.session.tracks
                         if t.kind in (TRACK_AUDIO, TRACK_INSTRUMENT))
@@ -365,59 +401,86 @@ class StudioController:
                 self.select_device(device)
             cfg = self._effective_device()
             eng = self._ensure_engine()
+            if getattr(eng, "_playing", False) and getattr(eng, "_device", None) is not None \
+                    and getattr(eng, "_device_config", None) == cfg:
+                # D3: a repeated Play never starts a second producer on the same engine
+                return {"state": "playing", "device": cfg.label, "revision": self.session.revision}
             if not self._push_revision():
                 raise ControllerError("busy" if self.pending_revision else "invalid",
                                       self.last_apply_error or "engine queue busy — try again")
             eng.seek(0)
-            # Open the confirmed device (mode from cfg). NO hardcoded "null".
-            self._open_device_for(eng, cfg)
             try:
-                eng.start()
+                eng.start()                 # engine PLAYING before the device delivers callbacks
             except Exception as e:
-                # rollback: release device, stop engine (the engine still owns its graph — not freed here)
-                self._release_device(eng)
+                raise ControllerError("device", f"engine start failed: {e}") from e
+            try:
+                # the confirmed device (mode from cfg); NO hardcoded "null", no fallback
+                self._open_device_for(eng, cfg)
+            except ControllerError:
                 try:
-                    eng.stop()
+                    eng.stop()              # rollback: nothing keeps running (the engine still owns its graph)
                 except Exception:
                     pass
-                raise ControllerError("device", f"engine start failed: {e}") from e
+                raise
             return {"state": "playing", "device": cfg.label,
                     "revision": self.session.revision}
 
     def _open_device_for(self, eng, cfg: DeviceConfig) -> None:
-        """Open the device from cfg via the native device ABI. mode is taken
-        from cfg (playback/capture/duplex/null)."""
-        from ..native_bridge import _init_device_lib  # noqa: F401 (kept for clarity)
+        """Open the device from cfg via the native device ABI (mode from cfg). Exactly one producer per engine
+        (D3): the same open device is reused; a different one is released first. Every ABI rc is checked."""
         dev_lib = getattr(eng, "_dev_lib", None)
         if dev_lib is None:
             raise ControllerError("unavailable",
-                                  "device ABI not linked (SDK-free build); "
-                                  "select a test device or rebuild with miniaudio")
+                                  "device layer not available in this build (ABI missing or mismatched)")
+        if getattr(eng, "_device", None) is not None:
+            if getattr(eng, "_device_config", None) == cfg:
+                return
+            self._release_device(eng)
         dev_id = cfg.device_id
         dev = dev_lib.dkpas_device_open(eng._e,
                                         dev_id.encode() if dev_id else None,
                                         int(cfg.mode))
         if not dev:
-            raise ControllerError("device",
-                                  f"device_open({cfg.device_id}, mode={cfg.mode}) failed")
-        rc = dev_lib.dkpas_device_start(dev)
+            if cfg.is_test_device:
+                why = f"test device {cfg.device_id!r} could not be opened"
+            elif dev_id:
+                why = (f"audio device {cfg.label!r} is not available (unplugged, renamed or busy) — "
+                       f"choose a device in Audio Settings")
+            else:
+                why = ("no audio device available for this mode on this computer — choose a device "
+                       "(or, for testing, an explicitly marked test device) in Audio Settings")
+            raise ControllerError("device", why)
+        rc = int(dev_lib.dkpas_device_start(dev))
         if rc != 0:
             dev_lib.dkpas_device_close(dev)
             raise ControllerError("device",
-                                  f"device_start({cfg.device_id}) rc={rc}")
+                                  f"device_start({cfg.device_id or 'default'}) rc={rc}")
         eng._device = dev
         eng._device_config = cfg
 
     def _release_device(self, eng) -> None:
+        """Stop and close exactly once (the handle is dropped before anything else can use it)."""
         dev_lib = getattr(eng, "_dev_lib", None)
         dev = getattr(eng, "_device", None)
-        if dev is not None and dev_lib is not None:
-            try:
-                dev_lib.dkpas_device_stop(dev)
-                dev_lib.dkpas_device_close(dev)
-            except Exception:
-                pass
         eng._device = None
+        eng._device_config = None
+        if dev is not None and dev_lib is not None:
+            dev_lib.dkpas_device_stop(dev)
+            dev_lib.dkpas_device_close(dev)
+
+    def device_state(self) -> Dict[str, Any]:
+        """{"open", "running", "lost", "label"} of the current device (D3: a lost device is reported, not
+        silently replaced)."""
+        eng = self._engine
+        dev = getattr(eng, "_device", None) if eng is not None else None
+        if dev is None:
+            return {"open": False, "running": False, "lost": False, "label": None}
+        import ctypes
+        running, lost = ctypes.c_int(0), ctypes.c_int(0)
+        eng._dev_lib.dkpas_device_get_state(dev, ctypes.byref(running), ctypes.byref(lost))
+        cfg = getattr(eng, "_device_config", None)
+        return {"open": True, "running": bool(running.value), "lost": bool(lost.value),
+                "label": cfg.label if cfg else None}
 
     def stop(self) -> Dict[str, Any]:
         with self._lock:
@@ -454,6 +517,7 @@ class StudioController:
                 "applied_revision": self.applied_revision, "pending_revision": self.pending_revision,
                 "apply_error": self.last_apply_error,
                 "device": dev.label if dev else None,
+                "device_lost": self.device_state()["lost"],
                 "native": True}
 
     # ---- export (offline, from an immutable snapshot) ------------------
@@ -549,12 +613,20 @@ class StudioController:
             if not self._push_revision():
                 raise ControllerError("busy" if self.pending_revision else "invalid",
                                       self.last_apply_error or "engine queue busy — try again")
-            self._open_device_for(eng, cfg)
             try:
-                eng.start()
+                eng.start()                 # engine first, then the device (D3: one producer)
             except Exception as e:
-                self._release_device(eng)
                 raise ControllerError("device", f"capture start failed: {e}") from e
+            try:
+                # Play -> Record with a playback-only device: the device is replaced by the capture-capable one,
+                # never a second producer next to it
+                self._open_device_for(eng, cfg)
+            except ControllerError:
+                try:
+                    eng.stop()
+                except Exception:
+                    pass
+                raise
             rc = eng.start_capture_bridge(dest)  # type: ignore[attr-defined]
             if rc != 0:
                 self._release_device(eng); eng.stop()
