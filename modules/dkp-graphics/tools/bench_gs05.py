@@ -73,8 +73,8 @@ def run(pkg, size, strokes, cap_gb):
     ps = psutil.Process(proc.pid)
     peak, killed, t0 = 0, False, time.perf_counter()
     while proc.poll() is None:
-        try:
-            rss = ps.memory_info().rss
+        try:                     # дерево процессов: на Windows python.exe из venv — лаунчер дочернего процесса
+            rss = ps.memory_info().rss + sum(c.memory_info().rss for c in ps.children(recursive=True))
             peak = max(peak, rss)
             if rss > cap_gb * 1024 ** 3:
                 proc.kill()
