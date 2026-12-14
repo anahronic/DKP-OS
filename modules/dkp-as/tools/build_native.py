@@ -101,8 +101,14 @@ def main(argv=None) -> int:
     run([cmake, "--build", build, "--config", a.config, "-j", str(os.cpu_count() or 4)])
     if not a.no_tests:
         ctest = shutil.which("ctest") or str(Path(cmake).with_name("ctest"))
-        run([ctest, "--test-dir", build, "-C", a.config, "--output-on-failure"],
-            env={**os.environ, "ASAN_OPTIONS": "detect_leaks=1"})
+        env = dict(os.environ)
+        env.setdefault("ASAN_OPTIONS", "detect_leaks=1")
+        cmd = [ctest, "--test-dir", build, "-C", a.config, "--output-on-failure"]
+        if a.sanitize == "tsan" and platform.system() == "Linux" and shutil.which("setarch"):
+            # TSan (GCC 11) не запускается при mmap_rnd_bits=32 («unexpected memory mapping»): процесс тестов —
+            # без случайного размещения памяти; настройки системы не меняются
+            cmd = ["setarch", platform.machine(), "-R"] + cmd
+        run(cmd, env=env)
     names = {"Windows": ("dkpas_engine.dll", "libdkpas_engine.dll"), "Darwin": ("libdkpas_engine.dylib",)}.get(
         platform.system(), ("libdkpas_engine.so",))
     for sub in ("", a.config):

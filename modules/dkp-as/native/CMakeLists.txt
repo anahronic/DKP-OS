@@ -11,6 +11,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(NOT MSVC)
     add_compile_options(-Wall -Wextra -Wno-unused-parameter -Wno-unused-variable -O2)
 endif()
+if(MSVC)
+    # DKP OS (DKP-DEV-011 D9): исходники в UTF-8, стандартный C++ без расширений MSVC, без макросов min/max
+    add_compile_options(/utf-8 /EHsc /permissive- /W3)
+    add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX)
+endif()
 
 option(DKPAS_ENABLE_ASAN "Enable AddressSanitizer" OFF)
 option(DKPAS_ENABLE_UBSAN "Enable UBSanitizer" OFF)
@@ -146,7 +151,13 @@ dkpas_test(test_as8r_ownership tests/test_as8r_ownership.cpp)
 # bumps generation +1 AND preserves continuity. Mirrors qa/run_rt_graph_swap.sh.
 # AS6R-09: the GNU --wrap flags are Linux/GCC-ld only; on MSVC the instrumented
 # build is NOT_RUN (the test is skipped, not silently faked).
-if(NOT MSVC)
+# DKP OS (D9): the instrumented tests intercept malloc/new themselves, which conflicts with the
+# sanitizer runtime's interception; they run in the regular build, not in ASan/TSan builds.
+set(DKPAS_SANITIZED OFF)
+if(DKPAS_ENABLE_ASAN OR DKPAS_ENABLE_TSAN)
+    set(DKPAS_SANITIZED ON)
+endif()
+if(NOT MSVC AND NOT DKPAS_SANITIZED)
 add_executable(test_graph_swap_rt tests/test_graph_swap_rt.cpp ${ENGINE_SOURCES})
 target_include_directories(test_graph_swap_rt PRIVATE include)
 target_compile_definitions(test_graph_swap_rt PRIVATE DKPAS_RT_INSTRUMENT=1)
@@ -160,7 +171,7 @@ endif()
 # malloc --wrap. The rt_instrumented_test injects a vector alloc + malloc +
 # lock inside the callback and asserts each is detected (positive control),
 # then 100k clean blocks with counters == 0 (negative control).
-if(NOT MSVC)
+if(NOT MSVC AND NOT DKPAS_SANITIZED)
 add_executable(rt_instrumented_test tests/rt_instrumented_test.cpp
     ${ENGINE_SOURCES})
 target_include_directories(rt_instrumented_test PRIVATE include)

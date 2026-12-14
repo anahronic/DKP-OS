@@ -20,6 +20,8 @@ int main() {
     CHECK(stat(path, &st) == 0);
     CHECK(st.st_size > 1000);  // substantial
     printf("rendered %s (%lld bytes) OK\n", path, (long long)st.st_size);
+    dkpas_graph_destroy(g);  // DKP OS (D9): the graph was leaked (LeakSanitizer, 26 MB)
+    std::remove(path);
     printf("test_render_wav: PASS\n");
     return 0;
 }

@@ -55,10 +55,14 @@ struct CaptureState;  // forward decl (defined after Engine; AS6-06 streaming ca
 // overwrite a slot the reader is mid-copy on without the reader detecting the
 // stamp change and discarding it. CAP=4096 is ample for p50..p99 over thousands
 // of callbacks. The monotonic push counter is preserved for counts/overflow.
+// DKP OS (D9, TSan): the value itself must be atomic too — a plain double read while the producer writes it is a
+// data race under the C++ memory model even with the sequence stamps (TSan reported it in test_as6r_lifecycle).
+// Correct seqlock (Boehm): relaxed atomic payload + release/acquire fences; lock-free, no allocation (RT-safe).
 struct MetricSlot {
-    double us = 0.0;
+    std::atomic<double> us{0.0};
     std::atomic<uint64_t> seq{0};  // even = stable, odd = being written
 };
+static_assert(std::atomic<double>::is_always_lock_free, "metric ring must stay lock-free on the audio thread");
 struct MetricRing {
     static constexpr uint32_t CAP = 4096;
     MetricSlot slots[CAP];
@@ -67,7 +71,8 @@ struct MetricRing {
         uint64_t k = push_count.fetch_add(1, std::memory_order_relaxed);
         uint32_t i = (uint32_t)(k % CAP);
         slots[i].seq.store(2 * k + 1, std::memory_order_relaxed);        // mark writing (odd)
-        slots[i].us = v;
+        std::atomic_thread_fence(std::memory_order_release);
+        slots[i].us.store(v, std::memory_order_relaxed);
         slots[i].seq.store(2 * k + 2, std::memory_order_release);        // publish (even)
     }
     // Collect up to `want` stable samples into `dst`; returns count collected.
@@ -81,8 +86,9 @@ struct MetricRing {
             uint32_t i = (uint32_t)((k - 1) % CAP);
             uint64_t s0 = slots[i].seq.load(std::memory_order_acquire);
             if (s0 == 0 || (s0 & 1)) continue;                  // empty or being written
-            double v = slots[i].us;
-            uint64_t s1 = slots[i].seq.load(std::memory_order_acquire);
+            double v = slots[i].us.load(std::memory_order_relaxed);
+            std::atomic_thread_fence(std::memory_order_acquire);
+            uint64_t s1 = slots[i].seq.load(std::memory_order_relaxed);
             if (s1 != s0) continue;                             // overwritten during read — discard
             dst[n++] = v;
         }

@@ -1,13 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Z.ai (исходная реализация), DKP OS contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Pytest configuration — make src/ importable for all tests."""
+"""Pytest configuration: the ``dkpas`` package is importable from the module root (DKP OS layout,
+modules/dkp-as/dkpas); Qt runs offscreen. The native engine is found by ``dkpas.native_bridge``
+(DKPAS_ENGINE_LIB or the tools/build_native.py output directory)."""
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.abspath(os.path.join(HERE, "..", "src"))
+SRC = os.path.abspath(os.path.join(HERE, ".."))
 if SRC not in sys.path:
     sys.path.insert(0, SRC)
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
 

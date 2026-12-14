@@ -67,6 +67,17 @@
         "dkp-graphics"
       ],
       "purpose": "Фильтры и преобразования (SciPy, BSD-3-Clause), послойный PSD (psd-tools, MIT), трассировка растра и ретушь (OpenCV headless, Apache-2.0, с FFmpeg LGPL); около 90 МБ"
+    },
+    {
+      "id": "audio",
+      "title": "DKP Audio Studio: аудиофайлы WAV, FLAC, OGG",
+      "required": false,
+      "consent": false,
+      "file": "requirements-audio.txt",
+      "required_by": [
+        "dkp-as"
+      ],
+      "purpose": "Чтение и запись звуковых файлов (python-soundfile, BSD-3-Clause, с libsndfile LGPL-2.1+); около 3 МБ. Нативный движок — modules/dkp-as/tools/build_native.py"
     }
   ]
 }

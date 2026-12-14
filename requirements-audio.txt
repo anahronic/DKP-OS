@@ -1,0 +1,6 @@
+# Необязательно: DKP Audio Studio (подсистема dkp-as, S-30 этап D) — чтение и запись WAV/FLAC/OGG.
+# Лицензии: python-soundfile — BSD-3-Clause; колесо содержит libsndfile (LGPL-2.1+, динамическая библиотека,
+# заменяемая пользователем). SciPy (BSD-3-Clause) — в группе graphics; нативный движок собирается
+# modules/dkp-as/tools/build_native.py (miniaudio 0.11.26, MIT-0 или Unlicense, проверка SHA-256).
+# Без группы: Audio Studio недоступна с объяснением.
+soundfile==0.14.0

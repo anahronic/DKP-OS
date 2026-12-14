@@ -19,7 +19,7 @@ jobs:
   test:
     name: ${{ matrix.os }} / Python 3.12
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -52,6 +52,24 @@ jobs:
       - name: Optional graphics group for DKP Graphics Studio
         # S-30 C3: SciPy, psd-tools, OpenCV headless — тесты подсистемы dkp-graphics требуют их в CI
         run: python -m pip install -r requirements-graphics.txt -c constraints.txt
+
+      - name: Optional audio group for DKP Audio Studio
+        # S-30 этап D: python-soundfile (BSD-3-Clause, libsndfile LGPL-2.1+)
+        run: python -m pip install -r requirements-audio.txt -c constraints.txt
+
+      - name: Native engine of DKP Audio Studio (CMake, CTest)
+        # Windows — MSVC, Linux — GCC; miniaudio 0.11.26 скачивается с проверкой SHA-256. Библиотека — в
+        # modules/dkp-as/native/build, её находит dkpas.native_bridge; без неё тесты dkp-as пропускаются не по
+        # причине PLATFORM, и проверка проваливается (движок обязателен)
+        run: python modules/dkp-as/tools/build_native.py
+
+      - name: Native engine under AddressSanitizer + UBSan (Linux)
+        # AS8R-01: владение графом и устройствами без use-after-free и утечек
+        if: runner.os == 'Linux'
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: python modules/dkp-as/tools/build_native.py --build-dir modules/dkp-as/native/build/asan --config Debug --sanitize asan
 
       - name: Optional learning engine (torch CPU) for DKP-ACE
         # нейротренер DKP-ACE (S-25 §6.4); без torch обучение отключено, тесты требуют его в CI

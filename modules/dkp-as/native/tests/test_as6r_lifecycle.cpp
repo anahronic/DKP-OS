@@ -71,6 +71,9 @@ int main() {
         dkpas_engine_open(e); dkpas_engine_start(e);
         auto* g0 = mk_osc(48000, 2, 440); dkpas_engine_set_graph(e, g0);
         float out[256] = {};
+        // DKP OS (D9): apply g0 BEFORE the generation baseline. Otherwise g0 could be swapped in during the loop
+        // and counted as one more generation than the loop's own applied swaps (flaky: delta = applied + 1).
+        dkpas_engine_process(e, nullptr, out, 128, 0, nullptr);
         // Pause the reclaimer so retire fills deterministically.
         dkpas_engine_test_pause_reclaimer(e, 1);
         uint64_t live_before = dkpas_test_graphs_live();
