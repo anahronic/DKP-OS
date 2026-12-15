@@ -210,6 +210,8 @@ DKPAS_API int dkpas_graph_live_midi_slot(dkpas_graph_t* g, const char* track_id,
 DKPAS_API int dkpas_graph_live_follow(dkpas_graph_t* g, const char* track_id, uint32_t slot, double after_beats,
                                       uint32_t action);
 DKPAS_API int dkpas_graph_live_scene(dkpas_graph_t* g, uint32_t scene, double bpm);
+/* the project's ticks per beat: live tempo changes land on this grid (0 = anywhere) */
+DKPAS_API int dkpas_graph_set_ppq(dkpas_graph_t* g, uint32_t ppq);
 /* ops: 1 launch(track, slot), 2 stop(track), 3 scene(slot), 4 stop all, 5 back to arrangement(track or all),
  * 6 panic, 7 tempo(bpm), 8 tempo committed to the project, 9 cancel queued(track), 10 reset. flags: 1 legato */
 DKPAS_API int dkpas_engine_live_command(dkpas_engine_t* e, uint32_t op, const char* track_id, int32_t slot,

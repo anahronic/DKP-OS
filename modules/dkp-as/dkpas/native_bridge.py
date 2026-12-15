@@ -215,6 +215,7 @@ if _LIB is not None:
                                         ctypes.c_int])
     _sig("dkpas_graph_live_follow", [_P, _S, _U32, _D, _U32])
     _sig("dkpas_graph_live_scene", [_P, _U32, _D])
+    _sig("dkpas_graph_set_ppq", [_P, _U32])
     _sig("dkpas_engine_live_command", [_P, _U32, _S, ctypes.c_int32, _D, _U32, _D, _PU64])
     _sig("dkpas_engine_live_events", [_P, ctypes.POINTER(_LiveEvent), _U32, _PU32])
     _sig("dkpas_engine_live_reset", [_P])
@@ -483,6 +484,8 @@ class NativeGraph:
     def live_follow(self, track_id: str, slot: int, after_beats: float, action: int):
         self._err(f"live_follow({track_id}, {slot})", int(_LIB.dkpas_graph_live_follow(
             self._h(), track_id.encode(), int(slot), float(after_beats), int(action))))
+    def set_ppq(self, ppq: int):
+        self._err("set_ppq", int(_LIB.dkpas_graph_set_ppq(self._h(), int(ppq))))
     def live_scene(self, scene: int, bpm: float):
         self._err(f"live_scene({scene})", int(_LIB.dkpas_graph_live_scene(self._h(), int(scene), float(bpm))))
     def plugin_attach(self, node_id: str, shm_path: str):

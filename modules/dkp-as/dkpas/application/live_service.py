@@ -301,7 +301,8 @@ class LiveSession:
         """A tempo change made live (scene tempo or tempo command) becomes part of the project's tempo map at the
         same position, so later graphs, exports and the arrangement agree with what was heard."""
         s = self._session()
-        tick = int(s.tempo_map.seconds_to_tick(sample / float(s.sample_rate)))
+        # the engine put the change on the tick grid with its own arithmetic: the same arithmetic gives the tick
+        tick = int(round(EngineTempo(s).beat_at(int(sample)) * s.ppq))
         old = copy.deepcopy(s.tempo_map.events)
 
         def apply(sess, tick=tick, bpm=float(bpm)):

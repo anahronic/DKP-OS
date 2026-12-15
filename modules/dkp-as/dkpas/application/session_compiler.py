@@ -541,6 +541,7 @@ def _build(g, session: Session, loader, cache, include_metronome: bool, monitor_
     from ..formats.audio import AudioData
     samples, bpm, num, den = _tempo(session)
     g.set_tempo(samples, bpm, num, den)
+    g.set_ppq(int(session.ppq))                     # R1-E: live tempo changes on the project's tick grid
     live = mix_params(session)
     tracks = [t for t in session.tracks if t.kind != TRACK_MASTER]
     takes = {t.id: t for t in session.takes}

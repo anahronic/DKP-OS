@@ -193,6 +193,15 @@ static void queue(LiveRuntime& rt, LiveTrackRT& r, std::uint8_t op, std::int32_t
 }
 
 static void tempo_apply(Graph& g, LiveRuntime& rt, std::int64_t at, double bpm, std::uint64_t seq, std::int64_t pos) {
+    // the project stores tempo changes in ticks: a live change lands on the tick grid, so the project and every
+    // later graph put it on the same sample (quantised boundaries are on the grid already)
+    if (g.tempo.ppq > 0.0) {
+        const double q = g.tempo.ppq;
+        double b = std::round(g.tempo.beat_at(at) * q) / q;
+        std::int64_t s = g.tempo.sample_at(b);
+        if (s < pos) { b += 1.0 / q; s = g.tempo.sample_at(b); }
+        at = s;
+    }
     if (!g.tempo.change_at(at, bpm)) { rt.log(LIVE_EV_FAILED, 0, -5, at, bpm, seq); return; }
     if (rt.n_tempo < rt.tempo.size()) rt.tempo[rt.n_tempo++] = {at, bpm};
     rt.log(LIVE_EV_TEMPO, 0, -1, at, bpm, seq);

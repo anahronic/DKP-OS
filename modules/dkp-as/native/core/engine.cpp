@@ -1670,6 +1670,14 @@ DKPAS_API int dkpas_graph_live_follow(dkpas_graph_t* g, const char* track_id, ui
     return DKPAS_OK;
 }
 
+DKPAS_API int dkpas_graph_set_ppq(dkpas_graph_t* g, uint32_t ppq) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    if (ppq > 96000) return DKPAS_ERR_INVALID;
+    gr->tempo.ppq = (double)ppq;
+    return DKPAS_OK;
+}
+
 DKPAS_API int dkpas_graph_live_scene(dkpas_graph_t* g, uint32_t scene, double bpm) {
     auto* gr = owned_graph(g);
     if (!gr) return DKPAS_ERR_STATE;

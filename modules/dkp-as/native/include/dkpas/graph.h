@@ -68,6 +68,7 @@ struct TempoMap {
     // R1-E: tempo change from sample `at` on (later segments are replaced); RT-safe within the reserved capacity
     bool change_at(std::int64_t at, double bpm);
     double sr = 48000.0;
+    double ppq = 0.0;            // R1-E: the project's ticks per beat; live tempo changes land on this grid (0: any)
 };
 
 // ---- automation lane (absolute sample positions) ----
