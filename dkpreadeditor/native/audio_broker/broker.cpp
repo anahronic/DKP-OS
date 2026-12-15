@@ -103,11 +103,15 @@ void notification(const ma_device_notification* n) {
         g_hdr->state.store(dkp_audio::LOST, std::memory_order_release);
 }
 
+// The device threads of the broker run at real-time priority (WASAPI threads additionally in the MMCSS "Pro Audio"
+// class, see open): a 60-minute loopback run under build load showed render glitches with the default priority.
 ma_result init_context(ma_context* ctx) {
     static const ma_backend real[] = {
         ma_backend_wasapi, ma_backend_dsound, ma_backend_winmm, ma_backend_coreaudio, ma_backend_sndio,
         ma_backend_audio4, ma_backend_oss, ma_backend_pulseaudio, ma_backend_alsa, ma_backend_jack};
-    return ma_context_init(real, (ma_uint32)(sizeof(real) / sizeof(real[0])), nullptr, ctx);
+    ma_context_config cc = ma_context_config_init();
+    cc.threadPriority = ma_thread_priority_realtime;
+    return ma_context_init(real, (ma_uint32)(sizeof(real) / sizeof(real[0])), &cc, ctx);
 }
 
 std::uint64_t fnv1a(const char* s, std::uint64_t h = 1469598103934665603ULL) {
@@ -285,6 +289,7 @@ int main(int argc, char** argv) {
         }
         cfg.sampleRate = sr;
         cfg.periodSizeInFrames = period;
+        cfg.wasapi.usage = ma_wasapi_usage_pro_audio;
         cfg.dataCallback = data_callback;
         cfg.notificationCallback = notification;
         ma_device_id lid;
@@ -294,6 +299,7 @@ int main(int argc, char** argv) {
             ma_device_config lc = ma_device_config_init(ma_device_type_loopback);
             lc.capture.pDeviceID = &lid; lc.capture.format = ma_format_f32; lc.capture.channels = ch;
             lc.sampleRate = sr; lc.periodSizeInFrames = period;
+            lc.wasapi.usage = ma_wasapi_usage_pro_audio;
             lc.dataCallback = play.empty() ? data_callback : loopback_callback;
             lc.notificationCallback = notification;
             if (ma_device_init(&ctx, &lc, &lb) != MA_SUCCESS) { ma_context_uninit(&ctx); return 3; }

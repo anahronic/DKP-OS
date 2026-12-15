@@ -73,6 +73,15 @@ def _project(dest, level=LEVEL):
     return s
 
 
+def _commit():
+    import subprocess
+    try:
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                              timeout=20).stdout.strip()
+    except Exception:
+        return None
+
+
 HDR = struct.Struct("<8s8I9Q2I")       # dkp_audio::Header up to state/stop
 
 
@@ -110,7 +119,7 @@ def test_long_recording_on_a_real_device(main_window):
     handle = w.modules._handles[MID][1]
     loopback = REC.startswith("loopback:")
     report = {"level_dbfs": round(20 * np.log10(LEVEL), 1), "minutes": MINUTES, "playback": PLAY, "record": REC, "mode": "loopback" if loopback else "input",
-              "sample_rate": SR, "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
+              "sample_rate": SR, "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "commit": _commit()}
     try:
         dest = os.path.join(handle.state_dir, "phys.dkpas")
         ref = _project(dest)
@@ -169,6 +178,10 @@ def test_long_recording_on_a_real_device(main_window):
             # shifts every following period); channels: R = -L
             spec_ref = np.conj(np.fft.rfft(ref))
             offsets, bad_channel, silent = [], 0, 0
+            # dropouts: the Windows mix path is not amplitude-transparent (resampling/effects of the endpoint), so a
+            # gap is found as a collapse of the correlation with the aligned reference in 512-frame windows
+            W = 512
+            gaps, gap_at, coef_min = 0, [], 1.0
             pos = PERIOD                                            # skip the first period (start-up)
             while pos + PERIOD <= n:
                 _, x = _read_pcm24(take, pos, PERIOD)
@@ -178,13 +191,31 @@ def test_long_recording_on_a_real_device(main_window):
                 else:
                     # circular cross-correlation of one period with the reference sequence
                     full = np.fft.irfft(np.fft.rfft(x[:, 0]) * spec_ref, PERIOD)
-                    offsets.append(int(np.argmax(full)))
+                    off = int(np.argmax(full))
+                    offsets.append(off)
                     if np.max(np.abs(x[:, 0] + x[:, 1])) > 0.01 * LEVEL:      # R = -L within 1 % of the level
                         bad_channel += 1
+                    k = (PERIOD // W) * W
+                    a = x[:k, 0].reshape(-1, W)
+                    r = np.roll(ref, off)[:k].reshape(-1, W)
+                    coef = np.sum(a * r, axis=1) / np.sqrt(np.sum(a * a, axis=1) * np.sum(r * r, axis=1) + 1e-30)
+                    base = float(np.median(coef))
+                    bad = np.flatnonzero(coef < 0.5 * base)
+                    coef_min = min(coef_min, float(np.min(coef)) / max(base, 1e-9))
+                    if len(bad):
+                        gaps += int(len(bad))
+                        if len(gap_at) < 20:
+                            gap_at.append({"t_s": round((pos + int(bad[0]) * W) / SR, 3), "windows": int(len(bad))})
                 pos += PERIOD
             valid = [o for o in offsets if o is not None]
-            jumps = sum(1 for a, b in zip(offsets, offsets[1:]) if a is not None and b is not None and a != b)
+            jump_list = [{"t_s": round((k + 2) * PERIOD / SR, 1), "frames": int((b - a + PERIOD // 2) % PERIOD
+                                                                                 - PERIOD // 2)}
+                         for k, (a, b) in enumerate(zip(offsets, offsets[1:]))
+                         if a is not None and b is not None and a != b]
+            jumps = len(jump_list)
             report.update({"periods_checked": len(offsets), "periods_silent": silent, "phase_jumps": jumps,
+                           "phase_jump_list": jump_list[:50], "dropout_windows": gaps, "dropouts": gap_at,
+                           "window_coef_min_rel": round(coef_min, 4),
                            "distinct_offsets": len(set(valid)), "channel_mismatch_periods": bad_channel})
         else:
             _, x = _read_pcm24(take, 0, min(n, SR * 10))
@@ -216,3 +247,4 @@ def test_long_recording_on_a_real_device(main_window):
     assert report["file_frames"] == report["frames"]
     if loopback:
         assert report["phase_jumps"] == 0 and report["channel_mismatch_periods"] == 0 and report["periods_silent"] == 0
+        assert report["dropout_windows"] == 0
