@@ -193,6 +193,17 @@ class ASHandler:
             {"id": "as.meter.control", "title": "Audio Studio: измеритель громкости (сброс, пауза)",
              "permissions": ["write"], "shared": False, "params": {"type": "object", "properties": {
                  "op": {"type": "string", "enum": ["reset", "pause", "run"]}}, "required": ["op"]}},
+            {"id": "as.restore.analyze", "title": "Audio Studio: анализ клипа (щелчки, гул, клиппинг)",
+             "permissions": ["read"], "shared": False,
+             "params": {"type": "object", "properties": {"clip_id": {"type": "string"}}, "required": ["clip_id"]}},
+            {"id": "as.restore.preview", "title": "Audio Studio: реставрация — прослушивание A/B", "permissions": ["read"],
+             "shared": False, "params": {"type": "object", "properties": {
+                 "clip_id": {"type": "string"}, "chain": {"type": "array"}, "start": {"type": "integer"},
+                 "length": {"type": "integer"}, "selection": {"type": "array"}}, "required": ["clip_id", "chain"]}},
+            {"id": "as.restore.apply", "title": "Audio Studio: реставрация клипа", "permissions": ["write"],
+             "shared": False, "params": {"type": "object", "properties": {
+                 "clip_id": {"type": "string"}, "chain": {"type": "array"}, "selection": {"type": "array"}},
+                 "required": ["clip_id", "chain"]}},
             {"id": "as.render.stems", "title": "Audio Studio: экспорт стемов", "permissions": ["write"],
              "shared": False, "params": {"type": "object", "properties": {"path": {"type": "string"}},
                                           "required": ["path"]}},
@@ -262,6 +273,23 @@ class ASHandler:
             return {"loudness": self._ctrl.loudness()}
         if method == "as.meter.control":
             return self._ctrl.loudness_control(str(params.get("op")))
+        if method.startswith("as.restore."):
+            from dkpas.application.restoration_service import RestorationError  # type: ignore
+            try:
+                rs = self._ctrl.restoration
+                if method == "as.restore.analyze":
+                    return rs.analyze(str(params["clip_id"]))
+                if method == "as.restore.preview":
+                    r = rs.preview(str(params["clip_id"]), list(params["chain"]), int(params.get("start", 0)),
+                                   params.get("length"), params.get("selection"))
+                    return {k: v for k, v in r.items() if k not in ("processed", "difference")}
+                if method == "as.restore.apply":
+                    return rs.apply(str(params["clip_id"]), list(params["chain"]), params.get("selection"))
+            except RestorationError as e:
+                e.code = {"not_found": "invalid_params", "invalid": "invalid_params", "state": "context_unavailable",
+                          "cancelled": "cancelled"}.get(e.code, "failed")
+                raise
+            raise KeyError(method)
         if method == "as.render.stems":
             return self._ctrl.export_stems(self._scope_check(str(params["path"])))
         if method.startswith("as.live."):

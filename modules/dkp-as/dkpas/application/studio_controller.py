@@ -163,6 +163,8 @@ class StudioController:
         # R1-E: Live session (grid launches, scenes, capture into the arrangement, slot recording, mappings)
         from .live_service import LiveSession
         self.live = LiveSession(self)
+        from .restoration_service import RestorationService        # R1-F: restoration on clips (derived assets)
+        self.restoration = RestorationService(self)
         # R1-D: plugin hosts of this session (created on first use)
         self._plugins = None
         self.plugin_registry = None
