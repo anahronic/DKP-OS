@@ -72,7 +72,26 @@ int main() {
         if (dkpas_engine_set_graph(e, full) != DKPAS_OK) { printf("R1 set_graph failed\n"); return 1; }
         for (int i = 0; i < 4; ++i) process_clean(e, out, 128);           // the swap happens at a block boundary
         dkpas_rt_reset();
-        for (int i = 0; i < 100000; ++i) process_clean(e, out, 128);
+        uint64_t live_ev = 0;
+        for (int i = 0; i < 100000; ++i) {
+            // R1-E: Live commands between blocks (control side); their transitions run inside the measured callbacks
+            if (i % 500 == 0) {
+                const double q[4] = {0.0, 1.0, -1.0, 0.25};
+                const int k = i / 500;
+                dkpas_engine_live_command(e, 1, k % 2 ? "t1" : "t2", k % 3, q[k % 4], (uint32_t)(k % 5 == 0), 0.0, nullptr);
+                if (k % 3 == 0) dkpas_engine_live_command(e, 3, nullptr, k % 2, q[(k + 1) % 4], 0, 0.0, nullptr);
+                if (k % 7 == 0) dkpas_engine_live_command(e, 5, nullptr, -1, 0.0, 0, 0.0, nullptr);
+                if (k % 11 == 0) dkpas_engine_live_command(e, 7, nullptr, -1, -1.0, 0, 90.0 + k % 30, nullptr);
+                if (k % 13 == 0) dkpas_engine_live_command(e, 6, nullptr, -1, 0.0, 0, 0.0, nullptr);
+                dkpas_live_event_t lev[256];
+                uint32_t got = 0;
+                dkpas_engine_live_events(e, lev, 256, &got);
+                live_ev += got;
+            }
+            process_clean(e, out, 128);
+        }
+        printf("R1 NEGATIVE: Live transitions in the measured callbacks: %llu events\n", (unsigned long long)live_ev);
+        if (live_ev < 200) { printf("R1 NEGATIVE FAIL: too few Live transitions\n"); return 1; }
         dkpas_rt_metrics_t m2;
         dkpas_engine_get_rt_metrics(e, &m2);
         printf("R1 NEGATIVE: 100000 blocks (all processors); own alloc=%llu free=%llu lock=%llu violation=%d\n",

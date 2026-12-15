@@ -268,6 +268,14 @@ struct ClipPlayerProc : Processor, ClipHost {
     }
 };
 
+// ---------------- Live launcher (R1-E) ----------------
+// The audio of a track's session slots. The graph renders it from the block's segments (core/live.cpp) right after
+// this (empty) process call, so the launcher has the same place in the graph as the arrangement clip player.
+struct LauncherProc : Processor {
+    bool is_source() const override { return true; }
+    void process(ProcessContext&) override {}
+};
+
 // ---------------- metronome ----------------
 struct MetronomeProc : Processor {
     float level = 0.5f;
@@ -384,6 +392,7 @@ std::unique_ptr<Processor> make_basic_processor(const char* type, double sr, std
     if (t == "fx.utility") return std::make_unique<StripProc>(false, true);
     if (t == "input") return std::make_unique<InputProc>();
     if (t == "clips") return std::make_unique<ClipPlayerProc>();
+    if (t == "launcher") return std::make_unique<LauncherProc>();
     if (t == "metronome") return std::make_unique<MetronomeProc>();
     if (t == "fx.latency") return std::make_unique<LatencyProc>();
     if (t == "osc") return std::make_unique<OscProc>(440.0, 0, sr);

@@ -98,6 +98,7 @@ class ASHandler:
         self._play_device = DeviceConfig(backend="fakeA", device_id="fakeA",
                                          mode=DEV_DUPLEX, is_test_device=True,
                                          label="fakeA (host test, 440 Hz)")
+        self._ctrl.select_device(self._play_device)  # R1-E: a Live launch starts the transport on this device
 
     def commands(self):
         # Permissions are the HONEST set the handler actually needs. as.render is
@@ -129,6 +130,52 @@ class ASHandler:
                  "required": ["start", "end"]}},
             {"id": "as.record.stop", "title": "Audio Studio: остановить запись", "permissions": ["write"],
              "shared": False},
+        ] + self._live_commands()
+
+    @staticmethod
+    def _live_commands():
+        """R1-E: Live session. Every launch/stop happens at the engine's quantised sample; as.live.poll returns
+        the grid state and the transitions with their exact samples."""
+        S = {"type": "string"}
+        I = {"type": "integer"}
+        Q = {"type": ["string", "number"]}
+
+        def cmd(cid, title, perm, props=None, required=()):
+            c = {"id": cid, "title": f"Audio Studio Live: {title}", "permissions": [perm], "shared": False}
+            if props is not None:
+                c["params"] = {"type": "object", "properties": props, "required": list(required)}
+            return c
+        return [
+            cmd("as.live.poll", "состояние сетки", "read"),
+            cmd("as.live.launch", "запустить клип", "write", {"track_id": S, "scene": I, "quantization": Q},
+                ("track_id", "scene")),
+            cmd("as.live.release", "отпустить клип (gate/repeat)", "write", {"track_id": S, "scene": I},
+                ("track_id", "scene")),
+            cmd("as.live.scene", "запустить сцену", "write", {"scene": I, "quantization": Q}, ("scene",)),
+            cmd("as.live.stop", "остановить дорожку", "write", {"track_id": S, "quantization": Q}, ("track_id",)),
+            cmd("as.live.stop_all", "остановить все клипы", "write", {"quantization": Q}),
+            cmd("as.live.back", "вернуться к аранжировке", "write", {"track_id": S}),
+            cmd("as.live.panic", "аварийная остановка", "write"),
+            cmd("as.live.tempo", "сменить темп", "write", {"bpm": {"type": "number"}, "quantization": Q}, ("bpm",)),
+            cmd("as.live.master_mute", "заглушить мастер", "write", {"muted": {"type": "boolean"}}),
+            cmd("as.live.capture.start", "записывать исполнение в аранжировку", "write"),
+            cmd("as.live.capture.stop", "завершить запись исполнения", "write"),
+            cmd("as.live.record.start", "записать клип в пустой слот", "write",
+                {"track_id": S, "scene": I, "quantization": Q}, ("track_id", "scene")),
+            cmd("as.live.record.stop", "закончить запись клипа", "write", {"quantization": Q}),
+            cmd("as.live.learn", "назначить контроллер", "write", {"action": S, "track_id": S, "scene": I},
+                ("action",)),
+            cmd("as.live.midi", "сообщение контроллера", "write",
+                {"kind": I, "channel": I, "data1": I, "data2": I}, ("kind", "channel", "data1", "data2")),
+            cmd("as.live.key", "клавиша", "write", {"name": S, "pressed": {"type": "boolean"}}, ("name",)),
+            cmd("as.live.slot.set", "поместить клип в слот", "write",
+                {"track_id": S, "scene": I, "clip_id": S, "take_id": S, "midi_asset_id": S, "loop": {"type": "boolean"},
+                 "launch_mode": S, "quantization": Q, "follow_action": S, "follow_after": {"type": "number"},
+                 "legato": {"type": "boolean"}}, ("track_id", "scene")),
+            cmd("as.live.slot.clear", "очистить слот", "write", {"track_id": S, "scene": I}, ("track_id", "scene")),
+            cmd("as.live.scene.set", "сцена (имя, темп)", "write",
+                {"scene": I, "name": S, "tempo": {"type": ["number", "null"]}}, ("scene",)),
+            cmd("as.live.quantization", "квантование запуска", "write", {"value": S}, ("value",)),
             # DKP OS (D8): command permissions come only from the host dictionary (read/write/net) — the
             # supplier's "ai.generate" here made the real ProcessModuleHost refuse the whole module. AI preview/
             # apply are not implemented yet: they are not offered; a direct call is a typed refusal.
@@ -191,6 +238,16 @@ class ASHandler:
             return self._render(params)
         if method in ("as.project.open", "as.project.import"):
             return self._open_project(params)
+        if method.startswith("as.live."):
+            from dkpas.application.live_service import LiveError  # type: ignore
+            try:
+                return self._live(method[len("as.live."):], params)
+            except LiveError as e:
+                # DKP OS command vocabulary: a refused Live action is a parameter or context problem, not a crash
+                e.code = {"not_found": "invalid_params", "invalid": "invalid_params", "unsupported": "invalid_params",
+                          "state": "context_unavailable", "device": "context_unavailable",
+                          "busy": "budget_exceeded"}.get(e.code, "failed")
+                raise
         if method in ("as.ai.preview", "as.ai.apply"):
             # Without the host grant: permission_denied. With it: not implemented in this version — a typed
             # "unavailable", never a fake result (the supplier fell through to KeyError after the request).
@@ -198,6 +255,54 @@ class ASHandler:
                 raise PermissionError("ai.generate grant not present")
             raise FeatureUnavailable("AI preview/apply is not available in this version of DKP Audio Studio")
         raise KeyError(method)
+
+    def _live(self, op, p):
+        """R1-E: Live commands (dkpas.application.live_service)."""
+        lv = self._ctrl.live
+        q = p.get("quantization")
+        if op == "poll":
+            return lv.poll()
+        if op == "launch":
+            return lv.launch(str(p["track_id"]), int(p["scene"]), q)
+        if op == "release":
+            return lv.release(str(p["track_id"]), int(p["scene"])) or {}
+        if op == "scene":
+            return lv.launch_scene(int(p["scene"]), q)
+        if op == "stop":
+            return lv.stop(str(p["track_id"]), q)
+        if op == "stop_all":
+            return lv.stop_all(q)
+        if op == "back":
+            return lv.back_to_arrangement(p.get("track_id"))
+        if op == "panic":
+            return lv.panic()
+        if op == "tempo":
+            return lv.set_tempo(float(p["bpm"]), q)
+        if op == "master_mute":
+            return lv.master_mute(p.get("muted"))
+        if op == "capture.start":
+            return lv.capture_start()
+        if op == "capture.stop":
+            return lv.capture_stop()
+        if op == "record.start":
+            return lv.record_slot(str(p["track_id"]), int(p["scene"]), q)
+        if op == "record.stop":
+            return lv.record_slot_stop(q)
+        if op == "learn":
+            return lv.learn(str(p["action"]), p.get("track_id"), int(p.get("scene", -1)))
+        if op == "midi":
+            return lv.handle_midi(int(p["kind"]), int(p["channel"]), int(p["data1"]), int(p["data2"])) or {}
+        if op == "key":
+            return lv.handle_key(str(p["name"]), bool(p.get("pressed", True))) or {}
+        if op == "slot.set":
+            return self._ctrl.live_set_slot(str(p["track_id"]), int(p["scene"]), p)
+        if op == "slot.clear":
+            return self._ctrl.live_clear_slot(str(p["track_id"]), int(p["scene"]))
+        if op == "scene.set":
+            return self._ctrl.live_set_scene(int(p["scene"]), p.get("name"), p.get("tempo", "keep"))
+        if op == "quantization":
+            return self._ctrl.live_set_quantization(str(p["value"]))
+        raise KeyError(f"as.live.{op}")
 
     def _select_device(self, params):
         """Choose the device of play/record: a physical device through DKP OS (needs the permission of its

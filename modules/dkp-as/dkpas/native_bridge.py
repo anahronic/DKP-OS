@@ -16,7 +16,7 @@ import ctypes
 import os
 import threading
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -160,6 +160,11 @@ if _LIB is not None:
         _fields_ = [("sample_offset", ctypes.c_uint64), ("kind", ctypes.c_uint8), ("channel", ctypes.c_uint8),
                     ("data1", ctypes.c_uint8), ("data2", ctypes.c_uint8)]
 
+    class _LiveEvent(ctypes.Structure):   # dkpas_live_event_t
+        _fields_ = [("kind", ctypes.c_uint32), ("slot", ctypes.c_int32), ("sample", ctypes.c_int64),
+                    ("beat", ctypes.c_double), ("track", ctypes.c_uint64), ("seq", ctypes.c_uint64),
+                    ("fade", ctypes.c_uint32), ("midi", ctypes.c_uint8 * 4)]
+
     def _sig(name, args, ret=ctypes.c_int):
         fn = getattr(_LIB, name)
         fn.argtypes = args
@@ -201,6 +206,20 @@ if _LIB is not None:
     _sig("dkpas_graph_plugin_attach", [_P, _S, _S])
     _sig("dkpas_graph_plugin_map_param", [_P, _S, _U32, _U32, ctypes.c_double, ctypes.c_double])
     _sig("dkpas_engine_get_plugin_stats", [_P, _S, _PU64, _PU64])
+    # R1-E: Live session
+    _D, _PD = ctypes.c_double, ctypes.POINTER(ctypes.c_double)
+    _sig("dkpas_graph_live_track", [_P, _S, _S, _S, _S])
+    _sig("dkpas_graph_live_audio_slot", [_P, _S, _U32, _U64, _U64, _U64, _U64, _U64, _U64, ctypes.c_int, _F, _F,
+                                         _U64, _U64, ctypes.c_int])
+    _sig("dkpas_graph_live_midi_slot", [_P, _S, _U32, _U32, _PD, _PU8, _PU8, _PU8, _PU8, _D, _D, _D, _D,
+                                        ctypes.c_int])
+    _sig("dkpas_graph_live_follow", [_P, _S, _U32, _D, _U32])
+    _sig("dkpas_graph_live_scene", [_P, _U32, _D])
+    _sig("dkpas_engine_live_command", [_P, _U32, _S, ctypes.c_int32, _D, _U32, _D, _PU64])
+    _sig("dkpas_engine_live_events", [_P, ctypes.POINTER(_LiveEvent), _U32, _PU32])
+    _sig("dkpas_engine_live_reset", [_P])
+    _sig("dkpas_engine_live_capture_midi", [_P, ctypes.c_int])
+    _sig("dkpas_engine_live_stats", [_P, _PU64, _PU64])
 
 # MIDI kinds of the C ABI (dkpas/engine.h, dkpas/midi.h)
 MIDI_NOTE_OFF, MIDI_NOTE_ON, MIDI_CC, MIDI_PITCH_BEND, MIDI_PROGRAM, MIDI_CHANNEL_PRESSURE, MIDI_POLY_PRESSURE = range(7)
@@ -256,6 +275,15 @@ def assets_alive() -> int:
 
 def is_available() -> bool:
     return _LIB is not None
+
+
+def node_key(node_id: str) -> int:
+    """FNV-1a 64 of an id, as the engine keys nodes and Live tracks (dkpas::node_key)."""
+    h = 1469598103934665603
+    for ch in node_id.encode("utf-8"):
+        h ^= ch
+        h = (h * 1099511628211) & 0xFFFFFFFFFFFFFFFF
+    return h
 
 
 def api_version() -> int:
@@ -432,6 +460,31 @@ class NativeGraph:
         self._err(f"add_midi({node_id})", int(_LIB.dkpas_graph_add_midi64(
             self._h(), node_id.encode(), arr(ctypes.c_int64, samples), arr(ctypes.c_uint8, kinds),
             arr(ctypes.c_uint8, chans), arr(ctypes.c_uint8, d1), arr(ctypes.c_uint8, d2), n)))
+    # ---- R1-E: Live session slots ----
+    def live_track(self, track_id: str, audio_node: str = "", midi_node: str = "", gate_node: str = ""):
+        self._err(f"live_track({track_id})", int(_LIB.dkpas_graph_live_track(
+            self._h(), track_id.encode(), audio_node.encode(), midi_node.encode(), gate_node.encode())))
+    def live_audio_slot(self, track_id: str, slot: int, asset: int, src: int, length: int, start: int = 0,
+                        loop_start: int = 0, loop_end: int = 0, loop: bool = True, gain: float = 1.0,
+                        pan: float = 0.0, fade_in: int = 0, fade_out: int = 0, reverse: bool = False):
+        self._err(f"live_audio_slot({track_id}, {slot})", int(_LIB.dkpas_graph_live_audio_slot(
+            self._h(), track_id.encode(), int(slot), int(asset), int(src), int(length), int(start), int(loop_start),
+            int(loop_end), 1 if loop else 0, float(gain), float(pan), int(fade_in), int(fade_out),
+            1 if reverse else 0)))
+    def live_midi_slot(self, track_id: str, slot: int, beats, kinds, chans, d1, d2, length_beats: float,
+                       start_beat: float = 0.0, loop_start: float = 0.0, loop_end: float = 0.0, loop: bool = True):
+        n = len(beats)
+        arr = lambda t, xs: (t * max(1, n))(*[int(x) for x in xs])  # noqa: E731
+        self._err(f"live_midi_slot({track_id}, {slot})", int(_LIB.dkpas_graph_live_midi_slot(
+            self._h(), track_id.encode(), int(slot), n, (ctypes.c_double * max(1, n))(*[float(b) for b in beats]),
+            arr(ctypes.c_uint8, kinds), arr(ctypes.c_uint8, chans), arr(ctypes.c_uint8, d1), arr(ctypes.c_uint8, d2),
+            float(length_beats), float(start_beat), float(loop_start), float(loop_end if loop else length_beats),
+            1 if loop else 0)))
+    def live_follow(self, track_id: str, slot: int, after_beats: float, action: int):
+        self._err(f"live_follow({track_id}, {slot})", int(_LIB.dkpas_graph_live_follow(
+            self._h(), track_id.encode(), int(slot), float(after_beats), int(action))))
+    def live_scene(self, scene: int, bpm: float):
+        self._err(f"live_scene({scene})", int(_LIB.dkpas_graph_live_scene(self._h(), int(scene), float(bpm))))
     def plugin_attach(self, node_id: str, shm_path: str):
         self._err(f"plugin_attach({node_id})", int(_LIB.dkpas_graph_plugin_attach(self._h(), node_id.encode(),
                                                                                   shm_path.encode())))
@@ -612,6 +665,44 @@ class NativeEngine:
         v = ctypes.c_uint32(0)
         rc = int(_LIB.dkpas_engine_get_latency(self._live(), ctypes.byref(v)))
         return int(v.value) if rc == DKPAS_OK else 0
+    # ---- R1-E: Live session ----
+    LIVE_OPS = {"launch": 1, "stop": 2, "scene": 3, "stop_all": 4, "back": 5, "panic": 6, "tempo": 7,
+                "tempo_commit": 8, "cancel": 9, "reset": 10}
+    LIVE_EVENTS = {1: "queued", 2: "started", 3: "stopped", 4: "back", 5: "tempo", 6: "cancelled", 7: "midi_in",
+                   8: "failed", 9: "ended"}
+    def live_command(self, op: str, track_id: Optional[str] = None, slot: int = -1, quant: float = 0.0,
+                     legato: bool = False, bpm: float = 0.0) -> Optional[int]:
+        """Queue a Live command (applied at the next block start, transition at the quantised sample). Returns the
+        command sequence number, None if the queue is full (BUSY)."""
+        seq = ctypes.c_uint64(0)
+        rc = int(_LIB.dkpas_engine_live_command(self._live(), int(self.LIVE_OPS[op]), (track_id or "").encode(),
+                                                int(slot), float(quant), 1 if legato else 0, float(bpm),
+                                                ctypes.byref(seq)))
+        if rc == DKPAS_ERR_BUSY:
+            return None
+        _check(f"engine_live_command({op})", rc)
+        return int(seq.value)
+    def live_events(self, max_events: int = 1024) -> List[Dict[str, Any]]:
+        """Drain the Live event log: [{kind, track_key, slot, sample, beat, seq, fade, midi}] in order."""
+        buf = (_LiveEvent * int(max_events))()
+        got = ctypes.c_uint32(0)
+        _check("engine_live_events", _LIB.dkpas_engine_live_events(self._live(), buf, int(max_events),
+                                                                   ctypes.byref(got)))
+        out = []
+        for i in range(int(got.value)):
+            e = buf[i]
+            out.append({"kind": self.LIVE_EVENTS.get(int(e.kind), str(int(e.kind))), "track_key": int(e.track),
+                        "slot": int(e.slot), "sample": int(e.sample), "beat": float(e.beat), "seq": int(e.seq),
+                        "fade": int(e.fade), "midi": tuple(int(x) for x in e.midi)})
+        return out
+    def live_reset(self):
+        _check("engine_live_reset", _LIB.dkpas_engine_live_reset(self._live()))
+    def live_capture_midi(self, on: bool):
+        _check("engine_live_capture_midi", _LIB.dkpas_engine_live_capture_midi(self._live(), 1 if on else 0))
+    def live_stats(self) -> Tuple[int, int]:
+        a, b = ctypes.c_uint64(0), ctypes.c_uint64(0)
+        _check("engine_live_stats", _LIB.dkpas_engine_live_stats(self._live(), ctypes.byref(a), ctypes.byref(b)))
+        return int(a.value), int(b.value)
     def plugin_stats(self, node_id: str) -> Optional[Tuple[int, int]]:
         """(chunks missed or dropped, chunks submitted) of a plugin node of the active graph."""
         miss, chunks = ctypes.c_uint64(0), ctypes.c_uint64(0)
@@ -793,6 +884,6 @@ def topology_key(session) -> str:
     return _tk(session)
 
 
-__all__ = ["is_available", "api_version", "NativeGraph", "NativeEngine", "AssetCache", "assets_alive",
+__all__ = ["is_available", "api_version", "node_key", "NativeGraph", "NativeEngine", "AssetCache", "assets_alive",
            "compile_session_to_native_graph", "mix_params", "topology_key", "PARAM_GAIN_LINEAR", "PARAM_PAN",
            "CompileError", "validate_for_compile"]

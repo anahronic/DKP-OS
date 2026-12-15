@@ -83,6 +83,9 @@ class UndoStack:
         self.session.routes = copy.deepcopy(src.routes)
         self.session.markers = copy.deepcopy(src.markers)
         self.session.scenes = copy.deepcopy(src.scenes)
+        self.session.slots = copy.deepcopy(getattr(src, "slots", []))          # R1-E
+        self.session.launch_quantization = getattr(src, "launch_quantization", "1 bar")
+        self.session.live_mappings = copy.deepcopy(getattr(src, "live_mappings", []))
         self.session.render_spec = copy.deepcopy(src.render_spec)
         self.session.metadata = copy.deepcopy(src.metadata)
         self.session.ui_layout = copy.deepcopy(src.ui_layout)

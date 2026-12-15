@@ -27,6 +27,7 @@
 #include "dkpas/processors.h"
 #include "dkpas/truepeak.h"
 #include "spsc.h"
+#include "live.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -171,6 +172,8 @@ struct Engine {
     // R1-ENG: meters/latency/scope read the active graph under meter_mu; the reclaimer holds it while freeing graphs
     std::mutex meter_mu;
     std::atomic<bool> playing_flag{true};
+    // R1-E: Live session runtime (survives graph rebuilds)
+    LiveRuntime live;
 };
 
 // Global live-graph counter (AS6R-03 ownership accounting). Incremented on
@@ -424,17 +427,17 @@ static void apply_seek_cmds(Engine* e) {
 
 // Deliver live MIDI to the addressed node (or the MIDI target, else the first node that accepts MIDI) with the
 // event's sample offset inside this block. AS4R-07: the process() events argument is consumed too.
-static void deliver_live(CompiledGraphV2* g, uint64_t key, uint64_t target, const dkpas_midi_event_t& ev,
-                         uint32_t frames, std::atomic<uint64_t>& dropped) {
-    if (ev.kind > dkpas::MIDI_KIND_MAX || ev.channel > 15 || ev.data1 > 127 || ev.data2 > 127) { dropped++; return; }
+static int32_t deliver_live(CompiledGraphV2* g, uint64_t key, uint64_t target, const dkpas_midi_event_t& ev,
+                            uint32_t frames, std::atomic<uint64_t>& dropped) {
+    if (ev.kind > dkpas::MIDI_KIND_MAX || ev.channel > 15 || ev.data1 > 127 || ev.data2 > 127) { dropped++; return -1; }
     int32_t idx = -1;
     if (key) idx = g->find_key(key);
     else if (target) idx = g->find_key(target);
     if (idx < 0 && !key)
         for (uint32_t i = 0; i < g->nodes.size(); ++i) if (g->nodes[i].proc->wants_midi()) { idx = (int32_t)i; break; }
-    if (idx < 0 || !g->nodes[idx].proc->wants_midi()) { dropped++; return; }
+    if (idx < 0 || !g->nodes[idx].proc->wants_midi()) { dropped++; return -1; }
     dkpas::Node& nd = g->nodes[idx];
-    if (nd.n_live >= nd.live.size()) { dropped++; return; }
+    if (nd.n_live >= nd.live.size()) { dropped++; return -1; }
     dkpas::ScheduledMidi sm;
     sm.sample = (int64_t)std::min<uint64_t>(ev.sample_offset, frames ? frames - 1 : 0);
     sm.ev.sample = sm.sample; sm.ev.kind = (dkpas::MidiKind)ev.kind; sm.ev.channel = ev.channel;
@@ -444,6 +447,19 @@ static void deliver_live(CompiledGraphV2* g, uint64_t key, uint64_t target, cons
     while (k > 0 && nd.live[k - 1].sample > sm.sample) { nd.live[k] = nd.live[k - 1]; --k; }
     nd.live[k] = sm;
     nd.n_live++;
+    return idx;
+}
+
+// R1-E: live MIDI input is logged with its absolute sample for recording (session slot, arrangement capture)
+static void log_midi_in(Engine* e, CompiledGraphV2* g, int32_t idx, const dkpas_midi_event_t& ev, uint32_t frames) {
+    if (idx < 0 || !e->live.capture_midi.load(std::memory_order_relaxed)) return;
+    dkpas::LiveEvt le;
+    le.kind = dkpas::LIVE_EV_MIDI_IN;
+    le.key = g->nodes[idx].key;
+    le.sample = e->position.load(std::memory_order_relaxed) +
+                (int64_t)std::min<uint64_t>(ev.sample_offset, frames ? frames - 1 : 0);
+    le.midi[0] = ev.kind; le.midi[1] = ev.channel; le.midi[2] = ev.data1; le.midi[3] = ev.data2;
+    if (!e->live.evts.push(le)) e->live.evt_dropped.fetch_add(1, std::memory_order_relaxed);
 }
 
 static void apply_live_midi(Engine* e, CompiledGraphV2* g, uint32_t frames, uint32_t n_events, const void* events) {
@@ -452,11 +468,12 @@ static void apply_live_midi(Engine* e, CompiledGraphV2* g, uint32_t frames, uint
     Engine::LiveMidi m;
     for (uint32_t k = 0; k < 1024 && e->live_midi.pop(m); ++k) {
         m.ev.sample_offset = 0;                       // queued from the control thread: start of the next block
-        deliver_live(g, m.key, target, m.ev, frames, e->midi_dropped);
+        log_midi_in(e, g, deliver_live(g, m.key, target, m.ev, frames, e->midi_dropped), m.ev, frames);
     }
     if (n_events && events) {
         const dkpas_midi_event_t* evs = (const dkpas_midi_event_t*)events;
-        for (uint32_t k = 0; k < n_events; ++k) deliver_live(g, 0, target, evs[k], frames, e->midi_dropped);
+        for (uint32_t k = 0; k < n_events; ++k)
+            log_midi_in(e, g, deliver_live(g, 0, target, evs[k], frames, e->midi_dropped), evs[k], frames);
     }
 }
 
@@ -469,6 +486,7 @@ DKPAS_API dkpas_engine_t* dkpas_engine_create(uint32_t sr, uint16_t ch, uint16_t
     auto* e = new (std::nothrow) Engine();
     if (!e) return nullptr;
     e->sample_rate = sr; e->channels = ch; e->block_size = bs;
+    e->live.declick = std::max<uint32_t>(1, (uint32_t)std::lround(0.002 * sr));   // R1-E: 2 ms switch fade
     e->state.store(State::CREATED);
     e->master_buf = (float*)std::malloc(sizeof(float) * ch * dkpas::MAX_BLOCK);
     e->input_buf = (float*)std::calloc(ch * dkpas::MAX_BLOCK, sizeof(float));
@@ -616,7 +634,10 @@ static int render_block(Engine* en, const float* in, float* out, uint32_t frames
             const int64_t ls = en->loop_start.load(std::memory_order_relaxed), le = en->loop_end.load(std::memory_order_relaxed);
             if (lp && le > ls && pos < le && pos + n > le) n = (uint32_t)(le - pos);
             g->input_ptr = in ? en->input_buf + (size_t)done * ch : nullptr;   // AS6R-05/6D: input to Input nodes
+            g->live_rt = &en->live;                                         // R1-E: session state and commands
+            dkpas::live_sync(*g, en->live, en->generation.load(std::memory_order_relaxed), pos);
             g->process_block(pos, n, en->master_buf + (size_t)done * ch);
+            dkpas::live_end(en->live, pos + n);
             done += n;
             if (lp && le > ls && pos + n == le) {
                 en->position.store(ls, std::memory_order_release);
@@ -1536,6 +1557,200 @@ DKPAS_API int dkpas_engine_get_rt_metrics(dkpas_engine_t* e, dkpas_rt_metrics_t*
         out->p99_us = percentile_sorted(tmp, take, 99);
         out->max_us = tmp[take - 1];
     }
+    return DKPAS_OK;
+}
+
+// ---------------- R1-E: Live session ----------------
+static dkpas::LiveTrackDef* live_def(CompiledGraphV2* gr, const char* track_id, bool create) {
+    if (!track_id || !track_id[0] || std::strlen(track_id) > 200) return nullptr;
+    const uint64_t key = dkpas::node_key(track_id);
+    for (auto& d : gr->live) if (d.key == key) return d.id == track_id ? &d : nullptr;
+    if (!create || gr->live.size() >= dkpas::LIVE_MAX_TRACKS) return nullptr;
+    gr->live.emplace_back();
+    gr->live.back().id = track_id;
+    gr->live.back().key = key;
+    return &gr->live.back();
+}
+
+static dkpas::LiveSlot* live_slot(CompiledGraphV2* gr, const char* track_id, uint32_t slot) {
+    dkpas::LiveTrackDef* d = live_def(gr, track_id, false);
+    if (!d || slot >= dkpas::LIVE_MAX_SLOTS) return nullptr;
+    if (d->slots.size() <= slot) d->slots.resize(slot + 1);
+    return &d->slots[slot];
+}
+
+DKPAS_API int dkpas_graph_live_track(dkpas_graph_t* g, const char* track_id, const char* audio_node,
+                                     const char* midi_node, const char* gate_node) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    dkpas::LiveTrackDef* d = live_def(gr, track_id, true);
+    if (!d) return DKPAS_ERR_INVALID;
+    d->audio_id = audio_node ? audio_node : "";
+    d->midi_id = midi_node ? midi_node : "";
+    d->gate_id = gate_node ? gate_node : "";
+    return DKPAS_OK;
+}
+
+static inline void live_pan(float pan, float& l, float& r) {    // the clip player's constant-power pan (unity at 0)
+    if (pan == 0.0f) { l = r = 1.0f; return; }
+    double a = ((double)pan + 1.0) * 0.25 * std::numbers::pi;
+    l = (float)std::cos(a);
+    r = (float)std::sin(a);
+}
+
+DKPAS_API int dkpas_graph_live_audio_slot(dkpas_graph_t* g, const char* track_id, uint32_t slot, uint64_t asset,
+                                          uint64_t src, uint64_t len, uint64_t start, uint64_t loop_start,
+                                          uint64_t loop_end, int loop, float gain, float pan, uint64_t fade_in,
+                                          uint64_t fade_out, int reverse) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    dkpas::AssetRef a = dkpas::asset_lookup(asset);
+    if (!a) return DKPAS_ERR_INVALID;
+    if (a->sample_rate != gr->sample_rate) return DKPAS_ERR_UNSUPPORTED;
+    if (len == 0 || src >= a->frames || len > a->frames - src || start >= len || !std::isfinite(gain) || gain < 0 ||
+        gain > 16 || !std::isfinite(pan) || pan < -1 || pan > 1 || fade_in > len || fade_out > len ||
+        (loop && !(loop_start < loop_end && loop_end <= len)))
+        return DKPAS_ERR_INVALID;
+    dkpas::LiveSlot* s = live_slot(gr, track_id, slot);
+    if (!s) return DKPAS_ERR_INVALID;
+    *s = dkpas::LiveSlot{};
+    s->valid = true; s->midi = false; s->asset = std::move(a);
+    s->src = src; s->len = len; s->start = start; s->loop = loop != 0;
+    s->loop_start = loop ? loop_start : 0; s->loop_end = loop ? loop_end : 0;
+    s->gain = gain; s->fade_in = fade_in; s->fade_out = fade_out; s->reverse = reverse != 0;
+    live_pan(pan, s->gl, s->gr);
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_live_midi_slot(dkpas_graph_t* g, const char* track_id, uint32_t slot, uint32_t n,
+                                         const double* beats, const uint8_t* kinds, const uint8_t* ch_,
+                                         const uint8_t* d1, const uint8_t* d2, double len_b, double start_b,
+                                         double loop_start_b, double loop_end_b, int loop) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    if ((n && (!beats || !kinds || !ch_ || !d1 || !d2)) || n > dkpas::MAX_MIDI_EVENTS) return DKPAS_ERR_INVALID;
+    if (!(std::isfinite(len_b) && len_b > 0 && len_b <= 1e6) || !(start_b >= 0 && start_b < len_b) ||
+        (loop && !(loop_start_b >= 0 && loop_start_b < loop_end_b && loop_end_b <= len_b)))
+        return DKPAS_ERR_INVALID;
+    std::vector<dkpas::LiveBeatEvent> evs;
+    evs.reserve(n);
+    for (uint32_t k = 0; k < n; ++k) {
+        if (!std::isfinite(beats[k]) || beats[k] < 0 || beats[k] > len_b || kinds[k] > dkpas::MIDI_KIND_MAX ||
+            ch_[k] > 15 || d1[k] > 127 || d2[k] > 127)
+            return DKPAS_ERR_INVALID;
+        dkpas::LiveBeatEvent e;
+        e.beat = beats[k];
+        e.ev.kind = (dkpas::MidiKind)kinds[k]; e.ev.channel = ch_[k]; e.ev.data1 = d1[k]; e.ev.data2 = d2[k];
+        evs.push_back(e);
+    }
+    std::stable_sort(evs.begin(), evs.end(), [](const dkpas::LiveBeatEvent& a, const dkpas::LiveBeatEvent& b) {
+        if (a.beat != b.beat) return a.beat < b.beat;
+        return (a.ev.kind == dkpas::MidiKind::NoteOff ? 0 : 1) < (b.ev.kind == dkpas::MidiKind::NoteOff ? 0 : 1);
+    });
+    dkpas::LiveSlot* s = live_slot(gr, track_id, slot);
+    if (!s) return DKPAS_ERR_INVALID;
+    *s = dkpas::LiveSlot{};
+    s->valid = true; s->midi = true; s->events = std::move(evs);
+    s->len_b = len_b; s->start_b = start_b; s->loop = loop != 0;
+    s->loop_start_b = loop ? loop_start_b : 0.0; s->loop_end_b = loop ? loop_end_b : len_b;
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_live_follow(dkpas_graph_t* g, const char* track_id, uint32_t slot, double after_beats,
+                                      uint32_t action) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    dkpas::LiveTrackDef* d = live_def(gr, track_id, false);
+    if (!d || slot >= d->slots.size() || !d->slots[slot].valid || action > dkpas::FOLLOW_OTHER ||
+        !(std::isfinite(after_beats) && after_beats >= 0 && after_beats <= 1e6))
+        return DKPAS_ERR_INVALID;
+    if (action != dkpas::FOLLOW_NONE && after_beats < 1.0 / 64.0) return DKPAS_ERR_INVALID;
+    d->slots[slot].follow = (uint8_t)action;
+    d->slots[slot].follow_b = after_beats;
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_live_scene(dkpas_graph_t* g, uint32_t scene, double bpm) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    if (scene >= dkpas::LIVE_MAX_SLOTS || !(bpm == 0.0 || (bpm >= 1.0 && bpm <= 999.0))) return DKPAS_ERR_INVALID;
+    if (gr->scene_bpm.size() <= scene) gr->scene_bpm.resize(scene + 1, 0.0);
+    gr->scene_bpm[scene] = bpm;
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_engine_live_command(dkpas_engine_t* e, uint32_t op, const char* track_id, int32_t slot,
+                                        double quant, uint32_t flags, double bpm, uint64_t* seq_out) {
+    if (!e || op < dkpas::LIVE_OP_LAUNCH || op > dkpas::LIVE_OP_RESET || !std::isfinite(quant) ||
+        quant > 64.0 || quant < -64.0 || !std::isfinite(bpm))
+        return DKPAS_ERR_INVALID;
+    if (op == dkpas::LIVE_OP_TEMPO && !(bpm >= 1.0 && bpm <= 999.0)) return DKPAS_ERR_INVALID;
+    if ((op == dkpas::LIVE_OP_LAUNCH || op == dkpas::LIVE_OP_SCENE) && (slot < 0 || slot >= (int32_t)dkpas::LIVE_MAX_SLOTS))
+        return DKPAS_ERR_INVALID;
+    if ((op == dkpas::LIVE_OP_LAUNCH || op == dkpas::LIVE_OP_STOP || op == dkpas::LIVE_OP_CANCEL) &&
+        (!track_id || !track_id[0]))
+        return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    if (en->state.load() == State::CLOSED) return DKPAS_ERR_STATE;
+    dkpas::LiveCmd c;
+    c.op = (uint8_t)op;
+    c.key = track_id && track_id[0] ? dkpas::node_key(track_id) : 0;
+    c.slot = slot; c.quant = quant; c.flags = flags; c.bpm = bpm;
+    std::lock_guard<std::mutex> lk(en->live.cmd_mu);
+    c.seq = en->live.next_seq + 1;
+    if (!en->live.cmds.push(c)) return DKPAS_ERR_BUSY;
+    en->live.next_seq = c.seq;
+    if (seq_out) *seq_out = c.seq;
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_engine_live_events(dkpas_engine_t* e, dkpas_live_event_t* out, uint32_t max, uint32_t* got) {
+    if (!e || !got || (max && !out)) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    std::lock_guard<std::mutex> lk(en->live.evt_mu);
+    uint32_t k = 0;
+    dkpas::LiveEvt ev;
+    while (k < max && en->live.evts.pop(ev)) {
+        out[k].kind = ev.kind; out[k].slot = ev.slot; out[k].sample = ev.sample; out[k].beat = ev.beat;
+        out[k].track = ev.key; out[k].seq = ev.seq; out[k].fade = ev.fade;
+        std::memcpy(out[k].midi, ev.midi, 4);
+        ++k;
+    }
+    *got = k;
+    return DKPAS_OK;
+}
+
+// Clear the Live state (project change). Stopped engine: applied now (no callback runs); playing: queued.
+DKPAS_API int dkpas_engine_live_reset(dkpas_engine_t* e) {
+    if (!e) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    const State s = en->state.load();
+    if (s == State::PLAYING || s == State::RECORDING)
+        return dkpas_engine_live_command(e, dkpas::LIVE_OP_RESET, nullptr, -1, 0.0, 0, 0.0, nullptr);
+    wait_quiescent(en);
+    {
+        std::lock_guard<std::mutex> lk(en->live.cmd_mu);
+        dkpas::LiveCmd c;
+        while (en->live.cmds.pop(c)) {}
+    }
+    en->live.n = 0;
+    en->live.n_tempo = 0;
+    en->live.generation = ~0ull;
+    en->live.last_end = -1;
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_engine_live_capture_midi(dkpas_engine_t* e, int on) {
+    if (!e) return DKPAS_ERR_INVALID;
+    ((Engine*)e)->live.capture_midi.store(on != 0, std::memory_order_relaxed);
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_engine_live_stats(dkpas_engine_t* e, uint64_t* events_dropped, uint64_t* midi_dropped) {
+    if (!e) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    if (events_dropped) *events_dropped = en->live.evt_dropped.load();
+    if (midi_dropped) *midi_dropped = en->live.mev_dropped.load();
     return DKPAS_OK;
 }
 

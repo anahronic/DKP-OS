@@ -30,6 +30,13 @@ inline dkpas_graph_t* r1_full_graph(uint32_t sr, int variant = 0) {
     ok(dkpas_graph_add_node(g, "t1:clips", "clips", "", "t1:src"));
     ok(dkpas_graph_add_clip(g, "t1:clips", a1, 0, 0, sr, 0.8f, -0.2f, 480, 4800, 0));
     ok(dkpas_graph_add_clip(g, "t1:clips", a1, sr, 0, sr, 0.5f, 0.3f, 0, 0, 1));
+    // R1-E: session slots on track 1 (audio, launcher + arrangement gate) and track 2 (MIDI into the synth)
+    ok(dkpas_graph_add_node(g, "t1:live", "launcher", "", "t1:src"));
+    ok(dkpas_graph_live_track(g, "t1", "t1:live", "", "t1:clips"));
+    ok(dkpas_graph_live_audio_slot(g, "t1", 0, a1, 0, sr, 0, 0, sr / 2, 1, 0.7f, 0.1f, 64, 0, 0));
+    ok(dkpas_graph_live_audio_slot(g, "t1", 1, a2, 0, sr / 2, 100, 0, 0, 0, 0.5f, -0.4f, 0, 480, 1));
+    ok(dkpas_graph_live_follow(g, "t1", 0, 2.0, 8));
+    ok(dkpas_graph_live_scene(g, 1, 100.0 + variant));
     ok(dkpas_graph_add_node(g, "t1:eq", "fx.eq", "t1:src", "t1:eqo"));
     ok(dkpas_graph_node_param(g, "t1:eq", DKPAS_P_EQ_BAND0 + 2, 4.0f));
     ok(dkpas_graph_node_param(g, "t1:eq", DKPAS_P_EQ_HP_ON, 1.0f));
@@ -52,6 +59,15 @@ inline dkpas_graph_t* r1_full_graph(uint32_t sr, int variant = 0) {
         s.push_back(sr * 3); k.push_back(2); c.push_back(0); d1.push_back(64); d2.push_back(127);   // sustain
         s.push_back(sr * 4); k.push_back(3); c.push_back(0); d1.push_back(0); d2.push_back(80);     // pitch bend
         ok(dkpas_graph_add_midi64(g, "t2:inst", s.data(), k.data(), c.data(), d1.data(), d2.data(), (uint32_t)s.size()));
+    }
+    ok(dkpas_graph_live_track(g, "t2", "", "t2:inst", ""));
+    {
+        const double b[6] = {0.0, 0.5, 1.0, 1.5, 2.75, 3.0};
+        const uint8_t k[6] = {1, 0, 1, 0, 1, 2}, c[6] = {0, 0, 0, 0, 1, 0}, d1[6] = {60, 60, 64, 64, 67, 1},
+                      d2[6] = {100, 0, 90, 0, 110, 64};
+        ok(dkpas_graph_live_midi_slot(g, "t2", 0, 6, b, k, c, d1, d2, 4.0, 0.0, 0.0, 4.0, 1));
+        ok(dkpas_graph_live_midi_slot(g, "t2", 1, 6, b, k, c, d1, d2, 4.0, 1.0, 0.5, 3.0, 1));
+        ok(dkpas_graph_live_follow(g, "t2", 1, 3.0, 7));
     }
     ok(dkpas_graph_add_node(g, "t2:sat", "fx.saturator", "t2:src", "t2:so"));
     ok(dkpas_graph_node_param(g, "t2:sat", DKPAS_P_SAT_OVERSAMPLE, 4.0f));

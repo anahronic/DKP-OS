@@ -158,6 +158,9 @@ class StudioController:
         # (module sandbox) a physical device is never opened directly, even where the OS would allow it.
         self.device_broker = None
         self.host_only_devices = bool(os.environ.get("DKP_MODULE_ID"))
+        # R1-E: Live session (grid launches, scenes, capture into the arrangement, slot recording, mappings)
+        from .live_service import LiveSession
+        self.live = LiveSession(self)
         # R1-D: plugin hosts of this session (created on first use)
         self._plugins = None
         self.plugin_registry = None
@@ -245,6 +248,7 @@ class StudioController:
         self.session = sess
         self.stack = UndoStack(self.session)
         self.project_root = root
+        self.live.reset_state()                      # R1-E: the grid state belongs to the old project
         self.asset_issues = list(issues)
         self._publish_revision()
         self.saved_revision = self.session.revision
@@ -531,6 +535,102 @@ class StudioController:
             s.track(track_id).monitor_mode = v
         return self.execute_edit(Command(f"monitor {track_id}", apply, undo))
 
+    # ---- R1-E: Live grid editing (undoable) -------------------------------------------------------------------
+    def live_set_slot(self, track_id: str, scene: int, spec: Dict[str, Any]) -> Dict[str, Any]:
+        """Put a clip into a grid cell: from an arrangement clip (``clip_id``), a take (audio) or a MIDI asset.
+        Replaces the cell's clip (one clip per cell)."""
+        from ..domain.model import SessionSlot, new_uuid
+        try:
+            tr = self.session.track(track_id)
+        except KeyError:
+            raise ControllerError("not_found", f"no track {track_id}") from None
+        kw: Dict[str, Any] = {}
+        if spec.get("clip_id"):
+            c = next((x for x in self.session.clips if x.id == spec["clip_id"]), None)
+            if c is None:
+                raise ControllerError("not_found", f"no clip {spec['clip_id']}")
+            if c.kind == "audio":
+                kw.update(kind="audio", take_id=c.take_id, gain=c.gain, pan=c.pan, reversed=c.reversed)
+                if c.timebase == "sample":
+                    kw.update(length=int(c.length_ticks))
+            else:
+                kw.update(kind="midi", midi_asset_id=c.midi_asset_id, length=int(c.length_ticks))
+        elif spec.get("take_id"):
+            kw.update(kind="audio", take_id=str(spec["take_id"]))
+        elif spec.get("midi_asset_id"):
+            kw.update(kind="midi", midi_asset_id=str(spec["midi_asset_id"]))
+        else:
+            raise ControllerError("invalid_params", "slot.set needs clip_id, take_id or midi_asset_id")
+        if kw["kind"] == "audio" and tr.kind != TRACK_AUDIO:
+            raise ControllerError("invalid_params", "audio clips go to audio tracks")
+        if kw["kind"] == "midi" and tr.kind not in (TRACK_INSTRUMENT, "midi"):
+            raise ControllerError("invalid_params", "MIDI clips go to instrument tracks")
+        for k in ("loop", "launch_mode", "quantization", "follow_action", "follow_after", "legato", "name"):
+            if k in spec and spec[k] is not None:
+                kw[k] = spec[k]
+        try:
+            slot = SessionSlot(id=f"sl-{new_uuid()[:12]}", track_id=track_id, scene=int(scene), **kw)
+        except (TypeError, ValueError) as e:
+            raise ControllerError("invalid_params", str(e)) from None
+        old = copy.deepcopy(self.session.slots)
+
+        def apply(s: Session, slot=slot) -> None:
+            s.slots = [x for x in s.slots if not (x.track_id == slot.track_id and x.scene == slot.scene)]
+            s.slots.append(copy.deepcopy(slot))
+
+        def undo(s: Session, old=old) -> None:
+            s.slots = copy.deepcopy(old)
+        rev = self.execute_edit(Command(f"live slot {track_id}/{scene}", apply, undo))
+        return {"slot": slot.to_dict(), "revision": rev}
+
+    def live_clear_slot(self, track_id: str, scene: int) -> Dict[str, Any]:
+        old = copy.deepcopy(self.session.slots)
+
+        def apply(s: Session) -> None:
+            s.slots = [x for x in s.slots if not (x.track_id == track_id and x.scene == int(scene))]
+
+        def undo(s: Session, old=old) -> None:
+            s.slots = copy.deepcopy(old)
+        return {"revision": self.execute_edit(Command(f"live clear {track_id}/{scene}", apply, undo))}
+
+    def live_set_scene(self, scene: int, name: Optional[str] = None, tempo: Any = "keep") -> Dict[str, Any]:
+        """Name and tempo of a scene row (rows up to ``scene`` are created as needed)."""
+        from ..domain.model import Scene
+        scene = int(scene)
+        if not (0 <= scene < 256):
+            raise ControllerError("invalid_params", "scene out of range")
+        old = copy.deepcopy(self.session.scenes)
+        if tempo not in ("keep", None):
+            tempo = float(tempo)
+            if not (1.0 <= tempo <= 999.0):
+                raise ControllerError("invalid_params", "scene tempo out of range")
+
+        def apply(s: Session) -> None:
+            while len(s.scenes) <= scene:
+                s.scenes.append(Scene(f"scene-{len(s.scenes)}", f"Scene {len(s.scenes) + 1}"))
+            sc = s.scenes[scene]
+            if name is not None:
+                sc.name = str(name)[:200]
+            if tempo != "keep":
+                sc.tempo = tempo
+
+        def undo(s: Session, old=old) -> None:
+            s.scenes = copy.deepcopy(old)
+        return {"revision": self.execute_edit(Command(f"live scene {scene}", apply, undo))}
+
+    def live_set_quantization(self, value: str) -> Dict[str, Any]:
+        from ..domain.model import QUANTIZATION
+        if value not in QUANTIZATION:
+            raise ControllerError("invalid_params", f"quantization: one of {', '.join(QUANTIZATION)}")
+        old = self.session.launch_quantization
+
+        def apply(s: Session) -> None:
+            s.launch_quantization = value
+
+        def undo(s: Session, old=old) -> None:
+            s.launch_quantization = old
+        return {"revision": self.execute_edit(Command("launch quantization", apply, undo))}
+
     def select_device(self, config: DeviceConfig) -> None:
         """Confirm a device choice. Persisted as the controller's device; play()
         opens THIS device. DEV-007 §4."""
@@ -724,6 +824,7 @@ class StudioController:
                 return {"state": "stopped", "position": self._engine.position, "recording": res}
             self._release_device(self._engine)
             self._engine.stop()
+            self.live.engine_stopped()              # R1-E: clips stop with the transport
             return {"state": "stopped", "position": self._engine.position}
 
     def set_loop(self, start: int, end: int, enabled: bool = True) -> Dict[str, Any]:
@@ -887,6 +988,7 @@ class StudioController:
             self._capture_meta = {}
             self._release_device(eng)
             eng.stop()
+            self.live.engine_stopped()
             if rc != 0:
                 raise ControllerError("failed",
                     f"capture I/O error rc={rc}: {frames} frames written, {dropped_frames} dropped; "

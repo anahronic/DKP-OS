@@ -65,6 +65,8 @@ struct TempoMap {
     double beats_per_bar(std::int64_t sample) const;
     // first sample >= `from` that lies on a grid of `quant_beats` (0 = immediate, <0 = bars*(-q))
     std::int64_t next_boundary(std::int64_t from, double quant) const;
+    // R1-E: tempo change from sample `at` on (later segments are replaced); RT-safe within the reserved capacity
+    bool change_at(std::int64_t at, double bpm);
     double sr = 48000.0;
 };
 
@@ -84,6 +86,62 @@ struct AutoLane {
 
 struct Graph;
 struct ScopeRing;
+struct LiveRuntime;
+
+// ---- Live (R1-E): session slots of a track, played by the same graph and transport as the arrangement ----
+// A slot is an audio region (samples) or a MIDI clip (beats, follows the tempo map). The runtime state (what plays,
+// what is queued, where it started) belongs to the engine (LiveRuntime) and survives graph rebuilds; the graph holds
+// the slot contents and, per block, the segments computed from that state.
+constexpr std::uint32_t LIVE_MAX_TRACKS = 256;
+constexpr std::uint32_t LIVE_MAX_SLOTS = 256;
+constexpr std::uint32_t LIVE_MAX_SEGS = 16;
+constexpr std::uint32_t LIVE_MAX_BLOCK_EVENTS = 512;
+enum : std::uint8_t { FOLLOW_NONE = 0, FOLLOW_STOP, FOLLOW_AGAIN, FOLLOW_NEXT, FOLLOW_PREV, FOLLOW_FIRST,
+                      FOLLOW_LAST, FOLLOW_ANY, FOLLOW_OTHER };
+struct LiveBeatEvent { double beat; MidiEvent ev; };
+struct LiveSlot {
+    bool valid = false;
+    bool midi = false;
+    // audio: region [src, src + len) of the asset; positions relative to the clip
+    AssetRef asset;
+    std::uint64_t src = 0, len = 0, start = 0, loop_start = 0, loop_end = 0, fade_in = 0, fade_out = 0;
+    float gain = 1.0f, gl = 1.0f, gr = 1.0f;
+    bool reverse = false;
+    // midi: events by beat relative to the clip (sorted, note-offs first at equal beats)
+    std::vector<LiveBeatEvent> events;
+    double len_b = 4.0, start_b = 0.0, loop_start_b = 0.0, loop_end_b = 4.0;
+    bool loop = true;
+    // follow action after `follow_b` beats of playback (0 = none)
+    double follow_b = 0.0;
+    std::uint8_t follow = FOLLOW_NONE;
+};
+struct LiveSeg {
+    std::int64_t a = 0, b = 0;            // [a, b) transport samples
+    std::int32_t slot = -1;               // slot playing in this segment, -1 none
+    std::int64_t start = 0;               // transport sample of the clip start (clip position = start marker)
+    double start_beat = 0.0;
+    std::int64_t fade_at = 0;             // the clip fades out over [fade_at - fade_len, fade_at)
+    std::uint32_t fade_len = 0;
+    bool owns = false;                    // the session owns the track: arrangement silent
+    std::int64_t arr_out_at = 0;          // arrangement fades out over [arr_out_at - arr_out_len, arr_out_at)
+    std::uint32_t arr_out_len = 0;
+    std::int64_t arr_in_at = 0;           // arrangement fades in over [arr_in_at, arr_in_at + arr_in_len)
+    std::uint32_t arr_in_len = 0;
+};
+struct LiveTrackDef {
+    std::string id;
+    std::uint64_t key = 0;                         // node_key(track id)
+    std::string audio_id, midi_id, gate_id;        // launcher node, MIDI node (instrument), arrangement node
+    std::int32_t audio_node = -1, midi_node = -1, gate_node = -1;
+    std::vector<LiveSlot> slots;                   // by scene index
+    std::uint32_t rt = 0xffffffffu;                // cached runtime index
+    // per block
+    std::array<LiveSeg, LIVE_MAX_SEGS> seg{};
+    std::uint32_t nseg = 0;
+    std::array<ScheduledMidi, LIVE_MAX_BLOCK_EVENTS> mev{};   // offsets relative to the block
+    std::uint32_t nmev = 0;
+    std::uint32_t mev_dropped = 0;
+};
 
 struct ProcessContext {
     std::int64_t pos = 0;           // transport sample of the first frame
@@ -167,6 +225,8 @@ struct Node {
     // live MIDI delivered by the engine for this block (bounded)
     std::array<ScheduledMidi, 256> live{};
     std::uint32_t n_live = 0;
+    // R1-E: Live roles of this node (index into Graph::live, -1 none)
+    std::int32_t live_audio = -1, live_gate = -1, live_midi = -1;
 };
 
 struct Graph {
@@ -176,6 +236,11 @@ struct Graph {
     std::vector<Node> nodes;
     std::vector<Bus> buses;
     std::vector<std::uint32_t> order;
+    // R1-E: Live session slots (graph contents) and the engine runtime (set by the engine per block, else null)
+    std::vector<LiveTrackDef> live;
+    std::vector<double> scene_bpm;
+    LiveRuntime* live_rt = nullptr;
+    bool panic_block = false;                     // all-notes-off to every MIDI node at the start of this block
     std::vector<std::pair<std::uint64_t, std::uint32_t>> key_index;  // sorted for RT lookup
     TempoMap tempo;
     std::uint32_t total_latency = 0;   // latency at the "master" bus
@@ -195,6 +260,7 @@ struct Graph {
     std::array<const float*, MAX_PARAMS> s_autom{};
     std::vector<float> autom_buf;      // MAX_PARAMS * MAX_BLOCK
     std::array<ScheduledMidi, MAX_BLOCK_EVENTS> s_events{};
+    std::array<ScheduledMidi, MAX_BLOCK_EVENTS> s_events2{};
 
     std::int32_t add_node(const char* id, const char* type, const char* in_bus, const char* out_bus,
                           std::unique_ptr<Processor> proc);

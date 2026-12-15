@@ -41,7 +41,7 @@ set(ENGINE_SOURCES
     core/engine.cpp
     core/graph.cpp
     core/proc_basic.cpp
-    core/proc_plugin.cpp
+    core/proc_plugin.cpp core/live.cpp
     core/shm_map.cpp
     core/assets.cpp
     core/rt_guard.cpp
@@ -211,6 +211,8 @@ dkpas_test(test_d4_params tests/test_d4_params.cpp)
 dkpas_test(test_d6_capture tests/test_d6_capture.cpp)
 # R1-ENG: every processor type, concurrent live control and graph swaps (sanitizers)
 dkpas_test(test_r1_graph tests/test_r1_graph.cpp)
+# R1-E: Live session — quantised launch, scenes, tempo, MIDI loops, gate, follow actions, panic, rebuild, loop
+dkpas_test(test_r1_live tests/test_r1_live.cpp)
 
 # AS5-02: enhanced RT graph-swap oracle (instrumented). Verifies a swap does
 # 0 alloc/free/lock in the callback AND changes the signal 440->880 Hz AND

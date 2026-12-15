@@ -163,17 +163,138 @@ class Marker:
 
 @dataclass
 class Scene:
+    """A row of the Live session grid. Its index in Session.scenes is the slot index of every track."""
     id: str
     name: str
     color: str = "#cccccc"
     follow_action: str = "stop"   # stop|next|previous|none
+    tempo: Optional[float] = None  # R1-E: launching the scene sets this tempo at the launch boundary
+
+    def __post_init__(self) -> None:
+        if self.tempo is not None:
+            require_finite(self.tempo, "scene tempo")
+            if not (1.0 <= float(self.tempo) <= 999.0):
+                raise ValueError("scene tempo out of range")
 
     def to_dict(self) -> Dict[str, Any]:
-        return {"id": self.id, "name": self.name, "color": self.color, "follow_action": self.follow_action}
+        return {"id": self.id, "name": self.name, "color": self.color, "follow_action": self.follow_action,
+                "tempo": self.tempo}
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Scene":
-        return cls(d["id"], d["name"], d.get("color", "#cccccc"), d.get("follow_action", "stop"))
+        t = d.get("tempo")
+        return cls(d["id"], d["name"], d.get("color", "#cccccc"), d.get("follow_action", "stop"),
+                   float(t) if t is not None else None)
+
+
+# R1-E: Live session ------------------------------------------------------------------------------------------
+LAUNCH_MODES = ("trigger", "gate", "toggle", "repeat")
+FOLLOW_ACTIONS = ("none", "stop", "again", "next", "previous", "first", "last", "any", "other")
+# launch quantisation -> engine value (0 immediate, >0 beats, <0 bars)
+QUANTIZATION = {"none": 0.0, "1/32": 0.125, "1/16": 0.25, "1/8": 0.5, "1/4": 1.0, "1/2": 2.0,
+                "1 bar": -1.0, "2 bars": -2.0, "4 bars": -4.0, "8 bars": -8.0}
+LIVE_ACTIONS = ("launch", "scene", "stop", "stop_all", "back", "panic", "master_mute", "record")
+
+
+@dataclass
+class SessionSlot:
+    """A clip in the Live session grid (track column x scene row). Audio: a take, positions in frames. MIDI: a MIDI
+    asset, positions in ticks (follow the tempo map). The same transport and graph play it as the arrangement."""
+    id: str
+    track_id: str
+    scene: int
+    kind: str = "audio"                  # audio | midi
+    take_id: Optional[str] = None
+    midi_asset_id: Optional[str] = None
+    length: int = 0                      # audio frames / MIDI ticks; 0 = the whole take / one bar of MIDI
+    start: int = 0                       # start marker (relative to the clip)
+    loop: bool = True
+    loop_start: int = 0
+    loop_end: int = 0                    # 0 = the clip length
+    gain: float = 1.0
+    pan: float = 0.0
+    reversed: bool = False
+    fade_in: int = 0                     # audio frames
+    fade_out: int = 0
+    launch_mode: str = "trigger"
+    quantization: Optional[str] = None   # None = the session's launch quantisation
+    legato: bool = False
+    follow_action: str = "none"
+    follow_after: float = 0.0            # beats of playback before the follow action
+    name: str = ""
+    color: str = "#4a90d9"
+
+    def __post_init__(self) -> None:
+        safe_id(self.id)
+        safe_id(self.track_id)
+        if not (0 <= int(self.scene) < 256):
+            raise ValueError("slot scene out of range")
+        if self.kind not in ("audio", "midi"):
+            raise ValueError(f"bad slot kind: {self.kind}")
+        if self.kind == "audio" and not self.take_id:
+            raise ValueError("audio slot without a take")
+        if self.kind == "midi" and not self.midi_asset_id:
+            raise ValueError("MIDI slot without a MIDI asset")
+        for name in ("length", "start", "loop_start", "loop_end", "fade_in", "fade_out"):
+            if int(getattr(self, name)) < 0:
+                raise ValueError(f"negative slot {name}")
+        require_finite(self.gain, "gain")
+        require_finite(self.pan, "pan")
+        require_finite(self.follow_after, "follow_after")
+        if not (0.0 <= self.gain <= 16.0) or not (-1.0 <= self.pan <= 1.0) or self.follow_after < 0:
+            raise ValueError("slot gain/pan/follow out of range")
+        if self.launch_mode not in LAUNCH_MODES:
+            raise ValueError(f"bad launch mode: {self.launch_mode}")
+        if self.quantization is not None and self.quantization not in QUANTIZATION:
+            raise ValueError(f"bad quantization: {self.quantization}")
+        if self.follow_action not in FOLLOW_ACTIONS:
+            raise ValueError(f"bad follow action: {self.follow_action}")
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {k: getattr(self, k) for k in (
+            "id", "track_id", "scene", "kind", "take_id", "midi_asset_id", "length", "start", "loop", "loop_start",
+            "loop_end", "gain", "pan", "reversed", "fade_in", "fade_out", "launch_mode", "quantization", "legato",
+            "follow_action", "follow_after", "name", "color")}
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "SessionSlot":
+        return cls(
+            d["id"], d["track_id"], int(d["scene"]), d.get("kind", "audio"), d.get("take_id"),
+            d.get("midi_asset_id"), int(d.get("length", 0)), int(d.get("start", 0)), bool(d.get("loop", True)),
+            int(d.get("loop_start", 0)), int(d.get("loop_end", 0)), float(d.get("gain", 1.0)),
+            float(d.get("pan", 0.0)), bool(d.get("reversed", False)), int(d.get("fade_in", 0)),
+            int(d.get("fade_out", 0)), d.get("launch_mode", "trigger"), d.get("quantization"),
+            bool(d.get("legato", False)), d.get("follow_action", "none"), float(d.get("follow_after", 0.0)),
+            d.get("name", ""), d.get("color", "#4a90d9"))
+
+
+@dataclass
+class LiveMapping:
+    """A controller (MIDI note/CC) or computer-key binding to a Live action. source: "note:<ch>:<n>",
+    "cc:<ch>:<n>" or "key:<name>"."""
+    source: str
+    action: str
+    track_id: Optional[str] = None
+    scene: int = -1
+
+    def __post_init__(self) -> None:
+        parts = str(self.source).split(":")
+        ok = (len(parts) == 3 and parts[0] in ("note", "cc") and parts[1].isdigit() and parts[2].isdigit()
+              and 0 <= int(parts[1]) <= 15 and 0 <= int(parts[2]) <= 127) or \
+             (len(parts) == 2 and parts[0] == "key" and 0 < len(parts[1]) <= 32)
+        if not ok:
+            raise ValueError(f"bad mapping source: {self.source}")
+        if self.action not in LIVE_ACTIONS:
+            raise ValueError(f"bad mapping action: {self.action}")
+        if self.track_id is not None:
+            safe_id(self.track_id)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {"source": self.source, "action": self.action, "track_id": self.track_id, "scene": self.scene}
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "LiveMapping":
+        return cls(d["source"], d["action"], d.get("track_id"), int(d.get("scene", -1)))
 
 
 # --------------------------------------------------------------------------
@@ -680,6 +801,9 @@ class Session:
     routes: List[Route] = field(default_factory=list)
     markers: List[Marker] = field(default_factory=list)
     scenes: List[Scene] = field(default_factory=list)
+    slots: List[SessionSlot] = field(default_factory=list)          # R1-E: Live session grid
+    launch_quantization: str = "1 bar"
+    live_mappings: List[LiveMapping] = field(default_factory=list)
     render_spec: RenderSpec = field(default_factory=RenderSpec)
     metadata: Dict[str, Any] = field(default_factory=dict)
     ui_layout: Dict[str, Any] = field(default_factory=dict)
@@ -712,6 +836,21 @@ class Session:
         for t in self.takes:
             if t.asset_id not in asset_ids:
                 raise ValueError(f"take {t.id} -> dangling asset {t.asset_id}")
+        # R1-E: Live grid — one slot per (track, scene), references resolve
+        seen_cells, slot_ids = set(), set()
+        for sl in getattr(self, "slots", []):
+            if sl.track_id not in track_ids:
+                raise ValueError(f"slot {sl.id} -> dangling track {sl.track_id}")
+            if sl.take_id and sl.take_id not in take_ids:
+                raise ValueError(f"slot {sl.id} -> dangling take {sl.take_id}")
+            if sl.midi_asset_id and sl.midi_asset_id not in asset_ids:
+                raise ValueError(f"slot {sl.id} -> dangling midi asset {sl.midi_asset_id}")
+            if (sl.track_id, sl.scene) in seen_cells or sl.id in slot_ids:
+                raise ValueError(f"duplicate slot {sl.id} ({sl.track_id}, scene {sl.scene})")
+            seen_cells.add((sl.track_id, sl.scene))
+            slot_ids.add(sl.id)
+        if getattr(self, "launch_quantization", "1 bar") not in QUANTIZATION:
+            raise ValueError(f"bad launch quantization: {self.launch_quantization}")
         # exactly one master track
         masters = [t for t in self.tracks if t.kind == TRACK_MASTER]
         if len(masters) > 1:
@@ -750,6 +889,9 @@ class Session:
             "routes": [r.to_dict() for r in self.routes],
             "markers": [m.to_dict() for m in self.markers],
             "scenes": [s.to_dict() for s in self.scenes],
+            "slots": [s.to_dict() for s in self.slots],
+            "launch_quantization": self.launch_quantization,
+            "live_mappings": [m.to_dict() for m in self.live_mappings],
             "render_spec": self.render_spec.to_dict(),
             "metadata": dict(self.metadata),
             "ui_layout": dict(self.ui_layout),
@@ -776,6 +918,9 @@ class Session:
         s.routes = [Route.from_dict(r) for r in d.get("routes", [])]
         s.markers = [Marker.from_dict(m) for m in d.get("markers", [])]
         s.scenes = [Scene.from_dict(sx) for sx in d.get("scenes", [])]
+        s.slots = [SessionSlot.from_dict(x) for x in d.get("slots", [])]
+        s.launch_quantization = d.get("launch_quantization", "1 bar")
+        s.live_mappings = [LiveMapping.from_dict(x) for x in d.get("live_mappings", [])]
         s.render_spec = RenderSpec.from_dict(d.get("render_spec", {}))
         s.metadata = dict(d.get("metadata", {}))
         s.ui_layout = dict(d.get("ui_layout", {}))
@@ -792,6 +937,7 @@ class Session:
 __all__ = [
     "PPQ_DEFAULT", "TimeSignature", "TempoEvent", "TempoMap",
     "Marker", "Scene", "AutomationPoint", "AutomationLane",
+    "SessionSlot", "LiveMapping", "LAUNCH_MODES", "FOLLOW_ACTIONS", "QUANTIZATION", "LIVE_ACTIONS",
     "INTERP_LINEAR", "INTERP_STEP",
     "Asset", "ASSET_KIND_AUDIO", "ASSET_KIND_MIDI", "ASSET_KIND_SF2", "ASSET_KIND_SFZ",
     "Take", "Clip", "Route", "DeviceState", "PresetRef", "Track",

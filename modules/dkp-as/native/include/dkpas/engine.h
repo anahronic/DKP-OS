@@ -11,7 +11,7 @@ extern "C" {
 typedef struct dkpas_engine_s dkpas_engine_t;
 typedef struct dkpas_graph_s dkpas_graph_t;
 
-#define DKPAS_API_VERSION 0x00080000ULL  // 0.8.0 — graph v3: routing, PDC at merges, automation, FX, instruments, assets (R1)
+#define DKPAS_API_VERSION 0x00090000ULL  // 0.9.0 — Live session (R1-E) on top of graph v3 (0.8.0)
 #define DKPAS_MAX_BLOCK 4096            // max frames per process_block (caller capacity)
 #define DKPAS_OK 0
 #define DKPAS_ERR_INVALID -1
@@ -191,6 +191,43 @@ DKPAS_API int dkpas_engine_get_midi_dropped(dkpas_engine_t* e, uint64_t* dropped
 DKPAS_API int dkpas_engine_get_node_meter(dkpas_engine_t* e, const char* node_id, float* out4);
 DKPAS_API int dkpas_engine_get_latency(dkpas_engine_t* e, uint32_t* total);
 DKPAS_API int dkpas_engine_read_scope(dkpas_engine_t* e, const char* node_id, float* out, uint32_t n, uint32_t* got);
+
+/* R1-E: Live session. A Live track has session slots (scene index) played by a "launcher" node (audio) and/or an
+ * instrument node (MIDI), and an arrangement node that is silenced while the session owns the track. Slots are part
+ * of the graph; what plays and what is queued belongs to the engine and survives graph rebuilds.
+ * Quantisation: 0 immediate (after a 2 ms declick), >0 beats, <0 bars (-1 = 1 bar, -2 = 2 bars, -4 = 4 bars). */
+DKPAS_API int dkpas_graph_live_track(dkpas_graph_t* g, const char* track_id, const char* audio_node,
+                                     const char* midi_node, const char* gate_node);
+DKPAS_API int dkpas_graph_live_audio_slot(dkpas_graph_t* g, const char* track_id, uint32_t slot, uint64_t asset,
+                                          uint64_t src, uint64_t len, uint64_t start, uint64_t loop_start,
+                                          uint64_t loop_end, int loop, float gain, float pan, uint64_t fade_in,
+                                          uint64_t fade_out, int reverse);
+DKPAS_API int dkpas_graph_live_midi_slot(dkpas_graph_t* g, const char* track_id, uint32_t slot, uint32_t n,
+                                         const double* beats, const uint8_t* kinds, const uint8_t* ch_,
+                                         const uint8_t* d1, const uint8_t* d2, double len_b, double start_b,
+                                         double loop_start_b, double loop_end_b, int loop);
+/* follow actions: 0 none, 1 stop, 2 again, 3 next, 4 previous, 5 first, 6 last, 7 any, 8 other */
+DKPAS_API int dkpas_graph_live_follow(dkpas_graph_t* g, const char* track_id, uint32_t slot, double after_beats,
+                                      uint32_t action);
+DKPAS_API int dkpas_graph_live_scene(dkpas_graph_t* g, uint32_t scene, double bpm);
+/* ops: 1 launch(track, slot), 2 stop(track), 3 scene(slot), 4 stop all, 5 back to arrangement(track or all),
+ * 6 panic, 7 tempo(bpm), 8 tempo committed to the project, 9 cancel queued(track), 10 reset. flags: 1 legato */
+DKPAS_API int dkpas_engine_live_command(dkpas_engine_t* e, uint32_t op, const char* track_id, int32_t slot,
+                                        double quant, uint32_t flags, double bpm, uint64_t* seq_out);
+typedef struct dkpas_live_event_s {
+    uint32_t kind;     /* 1 queued, 2 started, 3 stopped, 4 back, 5 tempo, 6 cancelled, 7 midi in, 8 failed, 9 ended */
+    int32_t slot;      /* queued: slot, -1 stop, -3 back */
+    int64_t sample;    /* exact transport sample of the transition */
+    double beat;       /* beat at `sample`; tempo: bpm */
+    uint64_t track;    /* FNV-1a 64 of the track id (0: global) */
+    uint64_t seq;      /* command sequence (0: follow action / end of clip) */
+    uint32_t fade;     /* stopped: declick fade that ends at `sample` */
+    uint8_t midi[4];   /* midi in: kind, channel, data1, data2 */
+} dkpas_live_event_t;
+DKPAS_API int dkpas_engine_live_events(dkpas_engine_t* e, dkpas_live_event_t* out, uint32_t max, uint32_t* got);
+DKPAS_API int dkpas_engine_live_reset(dkpas_engine_t* e);
+DKPAS_API int dkpas_engine_live_capture_midi(dkpas_engine_t* e, int on);
+DKPAS_API int dkpas_engine_live_stats(dkpas_engine_t* e, uint64_t* events_dropped, uint64_t* midi_dropped);
 
 #ifdef __cplusplus
 }

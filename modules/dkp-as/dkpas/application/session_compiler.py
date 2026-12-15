@@ -396,6 +396,13 @@ def topology_key(session: Session) -> str:
         if r.get("kind") in ("pre_fader", "post_fader"):
             r.pop("gain", None)
             r.pop("muted", None)
+    # R1-E: launch behaviour and controller mappings are not part of the graph; slot contents and scene tempi are
+    d.pop("launch_quantization", None)
+    d.pop("live_mappings", None)
+    d["scenes"] = [{"tempo": sc.get("tempo")} for sc in d.get("scenes", [])]
+    for sl in d.get("slots", []):
+        for k in ("launch_mode", "quantization", "legato", "name", "color"):
+            sl.pop(k, None)
     d["_in_memory"] = {a.id: hashlib.sha256(bytes(a._smf_bytes)).hexdigest()
                        for a in session.assets if getattr(a, "_smf_bytes", None) is not None}
     return hashlib.sha256(json.dumps(d, sort_keys=True, default=str).encode()).hexdigest()
@@ -675,12 +682,103 @@ def _build(g, session: Session, loader, cache, include_metronome: bool, monitor_
             g.add_node(f"sc:{r.id}", "send", f"t:{r.src_track_id}:pre", f"t:{r.dst_track_id}:sc")
     # master
     m = session.master()
+    _live(g, session, load_audio, loader)
     g.add_node("m:silence", "send", "", MASTER_SRC)
     chain("m", m, MASTER_SRC, "", MASTER_PRE, MASTER_FADER, "master", "m:pre")
     g.track_nodes["master"] = {"src": MASTER_SRC, "pre": MASTER_PRE, "fader": MASTER_FADER, "post": "master"}
     if include_metronome:
         g.add_node("metronome", "metronome", "", "master")
     _automation(g, session)
+
+
+FOLLOW_CODES = {"none": 0, "stop": 1, "again": 2, "next": 3, "previous": 4, "first": 5, "last": 6, "any": 7,
+                "other": 8}
+
+
+def slot_midi_events(session: Session, slot, loader):
+    """(beats, kinds, channels, d1, d2, length_beats) of a MIDI slot: SMF ticks -> beats of the session PPQ."""
+    asset = next(a for a in session.assets if a.id == slot.midi_asset_id)
+    smf = loader(asset)
+    if smf is None:
+        raise CompileError("missing_asset", f"slot {slot.id}: MIDI asset {asset.id} could not be read")
+    ppq = float(session.ppq)
+    bar_ticks = int(round(session.tempo_map.events[0].signature.numerator * 4 * ppq
+                          / session.tempo_map.events[0].signature.denominator)) if session.tempo_map.events else int(4 * ppq)
+    length_t = int(slot.length) if slot.length else bar_ticks
+    beats, kinds, chans, d1, d2 = [], [], [], [], []
+    for mtrack in smf.tracks:
+        for ev in mtrack.events:
+            kind = _KIND.get(ev.kind)
+            if kind is None:
+                continue
+            a, b = int(ev.data1) & 127, int(ev.data2) & 127
+            if kind == 1 and b == 0:
+                kind = 0
+            t = int(ev.tick)
+            if t >= length_t and kind != 0:
+                continue                                  # after the clip end (note-offs end at the clip end)
+            beats.append(min(t, length_t) / ppq)
+            kinds.append(kind); chans.append(int(ev.channel) & 15); d1.append(a); d2.append(b)
+    return beats, kinds, chans, d1, d2, length_t / ppq
+
+
+def _live(g, session: Session, load_audio, loader) -> None:
+    """R1-E: the session grid. Audio slots play from a launcher node into the track's source bus (the arrangement
+    clip player is the gate); MIDI slots play through the track's instrument. Scene tempi go with the graph."""
+    slots = getattr(session, "slots", [])
+    for i, sc in enumerate(session.scenes):
+        if getattr(sc, "tempo", None):
+            g.live_scene(i, float(sc.tempo))
+    if not slots:
+        return
+    takes = {t.id: t for t in session.takes}
+    assets = {a.id: a for a in session.assets}
+    for t in session.tracks:
+        mine = [sl for sl in slots if sl.track_id == t.id]
+        if not mine:
+            continue
+        nodes = g.track_nodes.get(t.id, {})
+        audio = [sl for sl in mine if sl.kind == "audio"]
+        midi = [sl for sl in mine if sl.kind == "midi"]
+        if audio and t.kind != TRACK_AUDIO:
+            raise CompileError("unsupported", f"track {t.id}: audio slots need an audio track")
+        if midi and t.kind not in (TRACK_INSTRUMENT, TRACK_MIDI):
+            raise CompileError("unsupported", f"track {t.id}: MIDI slots need an instrument track")
+        if midi and "inst" not in nodes:
+            raise CompileError("unsupported", f"track {t.id}: MIDI slots need an enabled instrument")
+        launcher = ""
+        if audio:
+            launcher = f"t:{t.id}:live"
+            g.add_node(launcher, "launcher", "", nodes["src"])
+            nodes["live"] = launcher
+        g.live_track(t.id, launcher, nodes.get("inst", "") if midi else "",
+                     nodes.get("clips", "") if t.kind == TRACK_AUDIO else "")
+        for sl in mine:
+            if sl.kind == "audio":
+                take = takes[sl.take_id]
+                asset = assets[take.asset_id]
+                h = load_audio(asset)
+                src = int(getattr(take, "start_frame", 0) or 0)
+                avail = int(asset.frames or 0) - src if asset.frames else int(take.length_frames)
+                take_len = min(int(take.length_frames or avail), avail)
+                length = min(int(sl.length) or take_len, take_len)
+                if length <= 0 or sl.start >= length:
+                    raise CompileError("invalid", f"slot {sl.id}: empty audio region")
+                loop_end = int(sl.loop_end) or length
+                if sl.loop and not (0 <= sl.loop_start < loop_end <= length):
+                    raise CompileError("invalid", f"slot {sl.id}: loop outside the clip")
+                g.live_audio_slot(t.id, sl.scene, h, src, length, int(sl.start), int(sl.loop_start), loop_end,
+                                  bool(sl.loop), float(sl.gain), _clamp(sl.pan, -1, 1), min(int(sl.fade_in), length),
+                                  min(int(sl.fade_out), length), bool(sl.reversed))
+            else:
+                beats, kinds, chans, d1, d2, len_b = slot_midi_events(session, sl, loader)
+                ppq = float(session.ppq)
+                loop_end_b = (int(sl.loop_end) / ppq) if sl.loop_end else len_b
+                g.live_midi_slot(t.id, sl.scene, beats, kinds, chans, d1, d2, len_b, int(sl.start) / ppq,
+                                 int(sl.loop_start) / ppq, loop_end_b, bool(sl.loop))
+            if sl.follow_action != "none" and sl.follow_after > 0:
+                g.live_follow(t.id, sl.scene, float(sl.follow_after), FOLLOW_CODES[sl.follow_action])
+        g.track_nodes[t.id] = nodes
 
 
 def _plugin_node(g, node: str, dev, track: Track, session: Session, in_bus: str, out_bus: str) -> bool:

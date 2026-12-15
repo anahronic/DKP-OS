@@ -2,6 +2,7 @@
 // point and sidechain, sample-accurate automation, scheduled MIDI. No allocation in process_block.
 #include "dkpas/graph.h"
 #include "dkpas/rt_guard.h"
+#include "live.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
@@ -232,6 +233,35 @@ bool Graph::prepare() {
         for (auto s : succ[i]) if (--indeg[s] == 0) ready.push_back(s);
     }
     if (order.size() != N) return fail("routing cycle (%u nodes in a feedback loop)", (unsigned)(N - order.size()));
+    // R1-E: Live roles (launcher audio, arrangement gate, MIDI destination of session clips)
+    for (auto& nd : nodes) nd.live_audio = nd.live_gate = nd.live_midi = -1;
+    for (std::size_t i = 0; i < live.size(); ++i) {
+        LiveTrackDef& d = live[i];
+        d.audio_node = d.audio_id.empty() ? -1 : find(d.audio_id.c_str());
+        d.midi_node = d.midi_id.empty() ? -1 : find(d.midi_id.c_str());
+        d.gate_node = d.gate_id.empty() ? -1 : find(d.gate_id.c_str());
+        if ((!d.audio_id.empty() && d.audio_node < 0) || (!d.midi_id.empty() && d.midi_node < 0) ||
+            (!d.gate_id.empty() && d.gate_node < 0))
+            return fail("live track %s: unknown node", d.id.c_str());
+        if (d.audio_node >= 0) {
+            if (nodes[d.audio_node].type != "launcher" || nodes[d.audio_node].live_audio >= 0)
+                return fail("live track %s: %s is not a free launcher node", d.id.c_str(), d.audio_id.c_str());
+            nodes[d.audio_node].live_audio = (std::int32_t)i;
+        }
+        if (d.midi_node >= 0) {
+            if (!nodes[d.midi_node].proc->wants_midi() || nodes[d.midi_node].live_midi >= 0)
+                return fail("live track %s: %s does not take MIDI", d.id.c_str(), d.midi_id.c_str());
+            nodes[d.midi_node].live_midi = (std::int32_t)i;
+        }
+        if (d.gate_node >= 0) {
+            if (nodes[d.gate_node].live_gate >= 0) return fail("live track %s: gate node shared", d.id.c_str());
+            nodes[d.gate_node].live_gate = (std::int32_t)i;
+        }
+        for (auto& s : d.slots)
+            if (s.valid && s.midi && d.midi_node < 0) return fail("live track %s: MIDI slot without an instrument", d.id.c_str());
+            else if (s.valid && !s.midi && d.audio_node < 0) return fail("live track %s: audio slot without a launcher", d.id.c_str());
+        d.rt = 0xffffffffu;
+    }
     // processors
     for (auto& n : nodes)
         if (!n.proc->prepare(sample_rate, MAX_BLOCK, channels)) return fail("node %s: prepare failed", n.id.c_str());
@@ -290,6 +320,7 @@ bool Graph::prepare() {
     for (std::size_t i = 1; i < key_index.size(); ++i)
         if (key_index[i].first == key_index[i - 1].first) return fail("node id hash collision");
     if (tempo.segs.empty()) tempo.segs.push_back(TempoSeg{});
+    tempo.segs.reserve(tempo.segs.size() + 1024);     // R1-E: live tempo changes never allocate on the audio thread
     tempo.sr = sample_rate;
     valid = true;
     error[0] = 0;
@@ -322,6 +353,7 @@ void Graph::process_block(std::int64_t pos, std::uint32_t n, float* master_out) 
     const std::uint32_t ch = channels;
     for (auto& b : buses)
         for (std::uint32_t c = 0; c < b.channels; ++c) std::memset(b.ptr[c], 0, n * sizeof(float));
+    if (!live.empty()) live_begin_block(*this, pos, n);   // R1-E: session segments of this block
     for (auto oi : order) {
         Node& nd = nodes[oi];
         ProcessContext ctx;
@@ -369,8 +401,17 @@ void Graph::process_block(std::int64_t pos, std::uint32_t n, float* master_out) 
         ctx.autom = any_auto ? s_autom.data() : nullptr;
         // MIDI: scheduled events in [pos, pos+n) plus live events, offsets relative to the block
         std::uint32_t ne = 0;
+        const ScheduledMidi* evp = s_events.data();
         if (nd.proc->wants_midi()) {
             const std::int64_t end = pos + n;
+            const LiveTrackDef* ld = nd.live_midi >= 0 ? &live[nd.live_midi] : nullptr;
+            if (panic_block) {                              // R1-E: emergency all-notes-off
+                s_events[ne].sample = 0;
+                s_events[ne].ev = MidiEvent{};
+                s_events[ne].ev.sample = 0;
+                s_events[ne].ev.kind = MidiKind::AllNotesOff;
+                ++ne;
+            }
             std::uint32_t cur = nd.sched_cursor;
             const std::uint32_t total = (std::uint32_t)nd.schedule.size();
             if (cur > total || (cur > 0 && nd.schedule[cur - 1].sample >= pos) ||
@@ -393,15 +434,28 @@ void Graph::process_block(std::int64_t pos, std::uint32_t n, float* master_out) 
                 } else {
                     s_events[ne] = nd.schedule[cur++];
                     s_events[ne].sample -= pos;
+                    // R1-E: arrangement events are silent where the session owns the track
+                    if (ld && live_owned(*ld, pos + s_events[ne].sample)) continue;
                 }
                 ++ne;
             }
             nd.sched_cursor = cur;
             nd.n_live = 0;
+            if (ld && ld->nmev) {                           // merge the session's events (first at equal offsets)
+                std::uint32_t i = 0, j = 0, m = 0;
+                while ((i < ne || j < ld->nmev) && m < MAX_BLOCK_EVENTS) {
+                    if (j < ld->nmev && (i >= ne || ld->mev[j].sample <= s_events[i].sample)) s_events2[m++] = ld->mev[j++];
+                    else s_events2[m++] = s_events[i++];
+                }
+                evp = s_events2.data();
+                ne = m;
+            }
         }
-        ctx.events = s_events.data();
+        ctx.events = evp;
         ctx.n_events = ne;
         nd.proc->process(ctx);
+        if (nd.live_audio >= 0) live_render_audio(*this, live[nd.live_audio], pos, n, s_out.data(), ch);
+        if (nd.live_gate >= 0) live_gate(live[nd.live_gate], pos, n, s_out.data(), ch);
         for (auto& lane : nd.lanes) if (lane.param < MAX_PARAMS) s_autom[lane.param] = nullptr;
         if (nd.pdc) nd.pdc_line.process(s_out.data(), n);
         Bus& ob = buses[nd.out_bus];
@@ -420,6 +474,7 @@ void Graph::process_block(std::int64_t pos, std::uint32_t n, float* master_out) 
             }
         }
     }
+    panic_block = false;
     Bus& m = buses[master_bus];
     for (std::uint32_t i = 0; i < n; ++i)
         for (std::uint32_t c = 0; c < ch; ++c) master_out[(std::size_t)i * ch + c] = m.ptr[c][i];
