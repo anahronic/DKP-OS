@@ -56,5 +56,6 @@ Linux (WSL Ubuntu 22.04, g++ 11.4, CMake 3.22, miniaudio 0.11.26 с провер
 `docs/specifications/DKP-AS-DEV-001…007.md` — без изменений из входного комплекта `DKP-AS_ZAI_INPUT_v0.7.0.zip`
 (SHA-256 `f6fcd94fd2e8a19094d2e6894edc0ee6490ce9b6f66c183e3e01fcbabeb4584e`, импорт `tools/vendor_import.py`;
 SHA-256 каждого файла совпадает с манифестом комплекта). Из них `tools/build_catalog.py` строит
-`docs/ACCEPTANCE_CATALOG.json` и `.md`; статусы — только `docs/catalog_status.json` (проверено в DKP OS), заявления
+`docs/ACCEPTANCE_CATALOG.json` и `.md`; статусы и поля инвентаризации — только `docs/inventory/current.json`
+(проверено в DKP OS; исходная инвентаризация DKP-DEV-011-R1 — `docs/inventory/baseline_4a65cc0.json`), заявления
 поставщика из `docs/upstream/ACCEPTANCE_MATRIX.*` не переносятся.

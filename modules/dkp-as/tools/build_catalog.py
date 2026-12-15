@@ -1,12 +1,13 @@
 # SPDX-FileCopyrightText: 2026 DKP OS contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Единый каталог критериев приёмки DKP Audio Studio (DKP-DEV-011 D9, AS8R-09).
+"""Единый каталог критериев приёмки DKP Audio Studio (DKP-DEV-011 D9, AS8R-09; DKP-DEV-011-R1 этап A).
 
 Источники критериев — исходные ТЗ DEV-001…007 (``docs/specifications``, хеши — входной комплект f6fcd94f…) и
-AS8R-01…09, D10…D13 из S-30. Статусы и доказательства — только из ``docs/catalog_status.json`` (проверено в
-DKP OS); всё, чего там нет, — ``NOT_REVERIFIED``: заявления поставщика (docs/upstream/ACCEPTANCE_MATRIX) не
-переносятся. Результат — ``docs/ACCEPTANCE_CATALOG.json`` и ``.md``; тест ``dkpas_tests/test_catalog.py``
-сверяет их с источниками и проверяет, что у каждого PASS есть существующие тесты.
+AS8R-01…09, D10…D13 из S-30. Статус и поля инвентаризации (реализация, расположение, способ проверки, дефекты,
+исправления, доказательства) — только из ``docs/inventory/current.json`` (проверено в DKP OS); исходный статус
+на базовом коммите R1 — ``docs/inventory/baseline_4a65cc0.json``. Заявления поставщика (docs/upstream) не
+переносятся. Результат — ``docs/ACCEPTANCE_CATALOG.json`` и ``.md``; тест ``dkpas_tests/test_catalog.py`` сверяет
+их с источниками и проверяет, что у каждого PASS есть существующие тесты.
 
     python modules/dkp-as/tools/build_catalog.py [--check]
 """
@@ -19,10 +20,11 @@ from pathlib import Path
 
 MODULE = Path(__file__).resolve().parents[1]
 SPECS = MODULE / "docs" / "specifications"
-STATUS = MODULE / "docs" / "catalog_status.json"
+INVENTORY = MODULE / "docs" / "inventory" / "current.json"
+BASELINE = MODULE / "docs" / "inventory" / "baseline_4a65cc0.json"
 OUT_JSON = MODULE / "docs" / "ACCEPTANCE_CATALOG.json"
 OUT_MD = MODULE / "docs" / "ACCEPTANCE_CATALOG.md"
-STATUSES = ("PASS", "PARTIAL", "FAIL", "NOT_IMPLEMENTED", "NOT_RUN_HARDWARE", "NOT_RUN", "NOT_REVERIFIED")
+STATUSES = ("PASS", "PARTIAL", "FAIL", "BLOCKED", "NOT_TESTED")   # словарь DKP-DEV-011-R1
 ID_RE = re.compile(r"^\|\s*((?:AT|AS\d+R?|AS-QA-\d{3})-\d{2})\s*\|(.*)\|\s*$")
 PRIO = {"P0", "P1", "P2", "HIGH", "MEDIUM", "LOW", "CRITICAL"}
 S30 = [
@@ -64,32 +66,48 @@ def parse_specs() -> list:
     return out
 
 
+FIELDS = ("implementation", "location", "verification", "defects", "fixes", "evidence", "work_package")
+
+
 def build() -> dict:
-    status = json.loads(STATUS.read_text(encoding="utf-8"))
+    inv = json.loads(INVENTORY.read_text(encoding="utf-8"))["criteria"]
+    base = json.loads(BASELINE.read_text(encoding="utf-8"))["criteria"]
     rows = []
     for r in parse_specs():
-        st = status.get(f"{r['source']}:{r['id']}") or status.get(r["id"]) or {}
-        rows.append({**r, "status": st.get("status", "NOT_REVERIFIED"), "evidence": st.get("evidence", []),
-                     "note": st.get("note", "заявление поставщика не перепроверено в DKP OS"
-                                       if "status" not in st else "")})
+        st = inv.get(f"{r['source']}:{r['id']}") or inv.get(r["id"])
+        if st is None:
+            raise SystemExit(f"{r['id']}: no inventory entry in {INVENTORY.name}")
+        b = base.get(f"{r['source']}:{r['id']}") or base.get(r["id"]) or {}
+        rows.append({**r, "baseline_status": b.get("status", ""), "status": st["status"],
+                     **{k: st.get(k, [] if k in ("location", "evidence") else "") for k in FIELDS}})
     counts = {s: sum(1 for x in rows if x["status"] == s) for s in STATUSES}
-    return {"schema": 1, "module": "dkp-as", "version": "0.7.0+dkp1", "counts": counts, "criteria": rows}
+    return {"schema": 2, "module": "dkp-as", "version": "0.7.0+dkp1", "counts": counts, "criteria": rows}
+
+
+def _cell(text) -> str:
+    if isinstance(text, list):
+        text = "; ".join(f"`{e}`" for e in text)
+    return str(text or "").replace("|", "/").replace("\n", " ")
 
 
 def render_md(cat: dict) -> str:
-    lines = ["# DKP Audio Studio — каталог критериев приёмки (DKP-DEV-011, D9)", "",
-             "Сгенерировано `tools/build_catalog.py` из `docs/specifications/DKP-AS-DEV-001…007.md` и S-30; статусы — "
-             "`docs/catalog_status.json` (проверено в DKP OS). `NOT_REVERIFIED` — заявление поставщика не "
-             "перепроверено и не принимается.", "",
+    lines = ["# DKP Audio Studio — каталог критериев приёмки (DKP-DEV-011-R1)", "",
+             "Сгенерировано `tools/build_catalog.py` из `docs/specifications/DKP-AS-DEV-001…007.md` и S-30; статусы и "
+             "поля — `docs/inventory/current.json` (проверено в DKP OS), «Было» — базовая инвентаризация на 4a65cc0. "
+             "Статусы: PASS, FAIL, PARTIAL, BLOCKED, NOT_TESTED. Число тестов не считается доказательством полноты.", "",
              "Итог: " + ", ".join(f"**{k}** {v}" for k, v in cat["counts"].items() if v), "",
-             "| ID | Источник | Приоритет | Требование | Статус | Доказательства / примечание |",
-             "|----|----------|-----------|------------|--------|-----------------------------|"]
+             "| ID | Источник | Требование | Было → статус | Реализация и расположение | Проверка и доказательства "
+             "| Дефекты → исправления |",
+             "|----|----------|------------|---------------|---------------------------|---------------------------"
+             "|------------------------|"]
     for r in cat["criteria"]:
         req = r["requirement"].replace("|", "/")[:160]
-        ev = "; ".join(f"`{e}`" for e in r["evidence"])
-        note = (r["note"] or "").replace("|", "/")
-        lines.append(f"| {r['id']} | {r['source']} | {r['priority']} | {req} | {r['status']} | "
-                     f"{ev}{' — ' if ev and note else ''}{note} |")
+        impl = _cell(r["implementation"]) + (" — " + _cell(r["location"]) if r["location"] else "")
+        ver = _cell(r["verification"]) + (" — " + _cell(r["evidence"]) if r["evidence"] else "")
+        fix = _cell(r["defects"]) + " → " + _cell(r["fixes"]) + (f" ({r['work_package']})"
+                                                                  if r["work_package"] not in ("", "—") else "")
+        lines.append(f"| {r['id']} | {r['source']} | {req} | {r['baseline_status']} → **{r['status']}** | {impl} | "
+                     f"{ver} | {fix} |")
     return "\n".join(lines) + "\n"
 
 

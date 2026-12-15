@@ -25,9 +25,14 @@ def test_catalog_is_generated_from_sources():
     assert {("DEV-001", f"AT-{i:02d}") for i in range(1, 33)} <= ids
     assert {("S-30", f"AS8R-{i:02d}") for i in range(1, 10)} <= ids
     assert all(r["status"] in BC.STATUSES for r in cat["criteria"])
-    statuses = json.loads(BC.STATUS.read_text(encoding="utf-8"))
     known = {r["id"] for r in cat["criteria"]} | {f"{r['source']}:{r['id']}" for r in cat["criteria"]}
-    assert set(statuses) <= known, set(statuses) - known          # no status for a criterion that does not exist
+    for src in (BC.INVENTORY, BC.BASELINE):
+        inv = json.loads(src.read_text(encoding="utf-8"))["criteria"]
+        assert set(inv) <= known, set(inv) - known                 # no entry for a criterion that does not exist
+        assert all(v["status"] in BC.STATUSES for v in inv.values())
+    for r in cat["criteria"]:                                       # R1 stage A: every inventory field is filled
+        assert r["baseline_status"] in BC.STATUSES, r["id"]
+        assert r["implementation"] and r["verification"] and r["defects"] and r["fixes"], r["id"]
 
 
 def _collected():
@@ -52,7 +57,15 @@ def test_pass_entries_have_existing_tests():
             assert r["status"] != "PASS"
             continue
         assert r["evidence"], f"{r['id']}: {r['status']} without evidence"
-        for ev in r["evidence"]:
+        checkable = [ev for ev in r["evidence"] if not ev.startswith("CI ")]
+        assert checkable, f"{r['id']}: only a CI reference, no test in the repository"
+        for ev in checkable:
+            if ev.startswith("tests/"):                             # DKP OS host-level test file
+                assert (REPO / ev.split("::")[0]).is_file(), f"{r['id']}: {ev}"
+                continue
+            if ev.endswith(".py") and "::" not in ev:                # a whole test file: must contain collected tests
+                assert any(c.startswith(ev + "::") for c in collected), f"{r['id']}: {ev}"
+                continue
             if ev.startswith("native/"):
                 assert (MODULE / ev).is_file(), f"{r['id']}: {ev} missing"
                 assert ev.split("/")[-1].replace(".cpp", "") in (MODULE / "native" / "CMakeLists.txt").read_text(
