@@ -64,9 +64,9 @@ int main() {
     REQUIRE(g);
     REQUIRE(dkpas_graph_add_oscillator(g, "osc", 440, 0, "master") == DKPAS_OK);
     REQUIRE(dkpas_graph_prepare(g) == DKPAS_OK);
-    REQUIRE(dkpas_render_wav(g, "/tmp/_abir.wav", 1024, 0) == DKPAS_ERR_INVALID);
-    REQUIRE(dkpas_render_wav(g, "/tmp/_abir.wav", 1024, DKPAS_MAX_BLOCK + 1) == DKPAS_ERR_INVALID);
-    REQUIRE(dkpas_render_wav(g, "/tmp/_abir.wav", 0, 128) == DKPAS_ERR_INVALID);
+    REQUIRE(dkpas_render_wav(g, "_abir.wav", 1024, 0) == DKPAS_ERR_INVALID);
+    REQUIRE(dkpas_render_wav(g, "_abir.wav", 1024, DKPAS_MAX_BLOCK + 1) == DKPAS_ERR_INVALID);
+    REQUIRE(dkpas_render_wav(g, "_abir.wav", 0, 128) == DKPAS_ERR_INVALID);
     REQUIRE(dkpas_render_wav(g, nullptr, 1024, 128) == DKPAS_ERR_INVALID);
 
     // --- MIDI validation (AS4R-06): null arrays, n>MAX_MIDI_EVENTS, bad kind/channel ---

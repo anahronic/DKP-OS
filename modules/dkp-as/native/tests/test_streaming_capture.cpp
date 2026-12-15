@@ -30,7 +30,9 @@ int main() {
     auto* d = dkpas_device_open(e, "fakeA", DKPAS_DEV_CAPTURE);
     REQUIRE(d);
     // arm streaming capture BEFORE the device starts
-    const char* path = "/tmp/dkpas_stream_capture_test.wav";
+    // DKP OS (D9): a file in the test directory (CTest runs in the build folder); "/tmp/..." does not exist on
+    // Windows runners (it resolved to C:\tmp only where such a folder happened to exist)
+    const char* path = "dkpas_stream_capture_test.wav";
     std::remove(path);
     REQUIRE(dkpas_engine_start_capture(e, path) == DKPAS_OK);
     REQUIRE(dkpas_device_start(d) == DKPAS_OK);
