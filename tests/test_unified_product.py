@@ -32,6 +32,13 @@ def test_all_subsystems_in_one_application(main_window, dialogs, tmp_path):
     w = main_window
     _need_isolated(w)
     w.modules.discover()
+    # общий профиль тестов: начать с чистого состояния (подсистема могла остаться активной или failed после
+    # тестов сбоев других наборов)
+    for mid in MODULES:
+        if mid in w.modules._handles:
+            w.modules.deactivate(mid)
+        if w.modules.get(mid).state == "failed":
+            w.modules.reset(mid)
     before = {c.id for c in REGISTRY.list()}
     ns = {}
     try:
@@ -39,7 +46,11 @@ def test_all_subsystems_in_one_application(main_window, dialogs, tmp_path):
             info = w.modules.get(mid)
             ns[mid] = info.manifest["namespaces"]["commands"]
             w.modules.enable(mid, list(info.manifest.get("permissions", [])))
-            assert w.modules.activate(mid)["state"] == "active", (mid, w.modules.get(mid).error)
+            try:
+                state = w.modules.activate(mid)["state"]
+            except Exception as e:                            # noqa: BLE001 — show the module's own error
+                pytest.fail(f"{mid} не активирован: {e}\n{w.modules.get(mid).error}")
+            assert state == "active", (mid, w.modules.get(mid).error)
         added = {c.id for c in REGISTRY.list()} - before
         owners = {}
         for cid in added:
