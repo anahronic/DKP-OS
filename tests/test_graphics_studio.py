@@ -33,6 +33,7 @@ def gs(main_window, qtbot, dialogs):
     if MID in w.modules._handles:
         w.modules._handles[MID][1].ctx.recovery.clear_all()
         w.modules.deactivate(MID)
+    w.modules.disable(MID)          # общий профиль тестов: следующие окна не активируют подсистему сами
 
 
 def _png(path, rgba):
