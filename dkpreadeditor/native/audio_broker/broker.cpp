@@ -51,7 +51,8 @@ float* g_pb = nullptr;
 float* g_cap = nullptr;
 std::atomic<bool> g_stop{false};
 
-// Playback: take `n` frames from the ring; a short ring is an underrun (counted), the rest is silence.
+// Playback: take `n` frames from the ring; a short ring is an underrun (counted), the rest is silence. Before the
+// engine's first block the stream has not started: that silence is not an underrun.
 void pull_playback(float* out, std::uint32_t n) {
     Header* h = g_hdr;
     const std::uint32_t ch = h->channels;
@@ -63,7 +64,7 @@ void pull_playback(float* out, std::uint32_t n) {
     dkp_audio::ring_get(g_pb, h->capacity, ch, r, out, take);
     if (take < n) {
         std::memset(out + (std::size_t)take * ch, 0, (std::size_t)(n - take) * ch * sizeof(float));
-        h->underruns.fetch_add(1, std::memory_order_relaxed);
+        if (w > 0) h->underruns.fetch_add(1, std::memory_order_relaxed);
     }
     h->pb_read.store(r + take, std::memory_order_release);
 }

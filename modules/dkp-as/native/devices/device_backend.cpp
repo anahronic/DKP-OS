@@ -131,15 +131,39 @@ static void null_driver_thread(dkpas_device_s* d) {
 // With capture the pump is driven by the input (every engine block gets exactly `bs` real frames: no inserted
 // zeros in a recording); playback-only is driven by free space. The broker is lost when it reports LOST/FAILED
 // or its device heartbeat stops for one second (crash, hang, revoked by DKP OS).
+// Duplex through the broker is input-driven: each captured block produces one playback block, so the playback
+// lead set at start stays constant (both directions run on the device clock). The pump therefore primes the
+// playback ring with a cushion of silence that covers the scheduling jitter of this thread and of the broker
+// callbacks; after an underrun the cushion grows by one block (bounded), so one glitch does not repeat.
+static void shm_prime(dkp_audio::Header* h, float* pb, uint32_t ch, uint32_t bs, uint64_t frames,
+                      std::vector<float>& zero) {
+    const uint64_t cap = h->capacity;
+    std::fill(zero.begin(), zero.end(), 0.0f);
+    for (uint64_t done = 0; done < frames;) {
+        const uint64_t pw = h->pb_write.load(std::memory_order_relaxed);
+        const uint64_t pr = h->pb_read.load(std::memory_order_acquire);
+        if (pw - pr > cap || cap - (pw - pr) < bs) break;
+        dkp_audio::ring_put(pb, cap, ch, pw, zero.data(), bs);
+        h->pb_write.store(pw + bs, std::memory_order_release);
+        done += bs;
+    }
+}
+
 static void shm_pump(dkpas_device_s* d) {
 #ifdef _WIN32
     timeBeginPeriod(1);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);   // in-process only, allowed in sandbox
 #endif
     dkp_audio::Header* h = d->hdr;
     const uint32_t ch = h->channels, cap = h->capacity, bs = d->bs;
     const bool play = (h->flags & dkp_audio::FLAG_PLAYBACK) && d->mode != DKPAS_DEV_CAPTURE;
     const bool rec = (h->flags & dkp_audio::FLAG_CAPTURE) && d->mode != DKPAS_DEV_PLAYBACK;
     const uint64_t target = std::max<uint64_t>(2ull * h->period, 2ull * bs);
+    // duplex cushion: 2 device periods (at least one engine block), at most 8 periods / 4 blocks / half the ring
+    const uint64_t cushion0 = std::max<uint64_t>(2ull * h->period, bs);
+    const uint64_t cushion_max = std::min<uint64_t>(std::max<uint64_t>(8ull * h->period, 4ull * bs), cap / 2);
+    uint64_t cushion = 0, seen_underruns = 0;
+    bool primed = false;
     float* pb = dkp_audio::playback_ring(h);
     float* cr = dkp_audio::capture_ring(h);
     std::vector<float> in((size_t)ch * bs, 0.0f), out((size_t)ch * bs, 0.0f);
@@ -156,6 +180,23 @@ static void shm_pump(dkpas_device_s* d) {
             (st == dkp_audio::RUNNING && now - last_change > std::chrono::seconds(1))) {
             d->lost.store(true, std::memory_order_release);
             break;
+        }
+        if (play && rec && st == dkp_audio::RUNNING) {
+            if (!primed) {
+                cushion = cushion0;
+                shm_prime(h, pb, ch, bs, cushion, out);
+                seen_underruns = h->underruns.load(std::memory_order_acquire);
+                primed = true;
+            } else {
+                const uint64_t u = h->underruns.load(std::memory_order_acquire);
+                if (u != seen_underruns) {
+                    seen_underruns = u;
+                    if (cushion + bs <= cushion_max) {
+                        cushion += bs;
+                        shm_prime(h, pb, ch, bs, bs, out);
+                    }
+                }
+            }
         }
         bool progressed = false;
         for (int k = 0; k < 64 && st == dkp_audio::RUNNING; ++k) {

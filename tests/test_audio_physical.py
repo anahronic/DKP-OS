@@ -145,12 +145,16 @@ def test_long_recording_on_a_real_device(main_window):
             assert broker.poll() is None, "the broker stopped during the recording"
         res = REGISTRY.execute("as.record.stop")
         elapsed = time.perf_counter() - t0
-        last = samples[-1]
+        last, first = samples[-1], samples[0]
+        # device clock against the wall clock, measured on the broker counter between the first and the last
+        # sample (device opening at start is not part of the recording)
+        clock_ratio = (last["cap_write"] - first["cap_write"]) / (SR * (last["t"] - first["t"]))
         take = res["path"]
         n, _ = _read_pcm24(take, 0, 1)
         report.update({"elapsed_s": round(elapsed, 3), "frames": res["frames"], "file_frames": n,
                        "dropped_frames_engine": res["dropped"], "broker": {k: last[k] for k in
                        ("underruns", "overruns", "dropped_frames", "callbacks", "cap_write", "cap_read")},
+                       "device_clock_ratio": round(clock_ratio, 6),
                        "frames_per_wall_second": round(res["frames"] / elapsed, 2)})
         # memory: growth between the first and the last 10 % of the run (bounded caches excluded: none here)
         k = max(1, len(samples) // 10)
@@ -205,9 +209,10 @@ def test_long_recording_on_a_real_device(main_window):
         json.dump(report, f, ensure_ascii=False, indent=1)
         f.write("\n")
     print(json.dumps({k: v for k, v in report.items() if k != "samples"}, ensure_ascii=False, indent=1))
-    expected = elapsed * SR
     assert report["dropped_frames_engine"] == 0 and report["broker"]["dropped_frames"] == 0
-    assert abs(report["frames"] - expected) / expected < 0.002          # device clock vs wall clock (+-0.2 %)
+    assert report["broker"]["overruns"] == 0
+    assert abs(report["device_clock_ratio"] - 1.0) < 0.002              # device clock vs wall clock (+-0.2 %)
+    assert report["frames"] <= elapsed * SR                              # never more frames than time allows
     assert report["file_frames"] == report["frames"]
     if loopback:
         assert report["phase_jumps"] == 0 and report["channel_mismatch_periods"] == 0 and report["periods_silent"] == 0
