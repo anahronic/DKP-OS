@@ -75,6 +75,11 @@ int main() {
             if (i % 19 == 0) dkpas_engine_live_command(e, 8, nullptr, -1, 0.0, 0, 0.0, &seq);
             if (i % 23 == 0) dkpas_engine_live_command(e, 6, nullptr, -1, 0.0, 0, 0.0, &seq);
             dkpas_engine_live_capture_midi(e, i % 2);
+            {   // R1-F: live loudness readout and control while the audio thread meters (and graphs swap)
+                dkpas_loudness_t lo;
+                dkpas_engine_get_loudness(e, "m:loudness", &lo);
+                if (i % 9 == 0) dkpas_engine_loudness_control(e, "m:loudness", i % 3);
+            }
             {
                 dkpas_live_event_t lev[64];
                 uint32_t got_ev = 0;

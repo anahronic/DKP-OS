@@ -751,6 +751,11 @@ class RenderSpec:
     stem_policy: str = "post_fader"  # pre_fader | post_fader
     realtime: bool = False      # forced realtime (for external inserts)
     include_automatic_tail: bool = True
+    # R1-F: lossy quality 0..1 (OGG/OPUS/MP3), dither seed (None: random; a number only for reproducible tests),
+    # stems through the master chain (default: taken at the master input, so they sum to the mix before it)
+    quality: float = 0.7
+    dither_seed: Optional[int] = None
+    stem_master_chain: bool = False
 
     def __post_init__(self) -> None:
         if self.sample_rate not in (44100, 48000, 88200, 96000, 176400, 192000):
@@ -759,8 +764,15 @@ class RenderSpec:
             raise ValueError("bad channels")
         if self.bit_depth not in (0, 16, 24, 32):
             raise ValueError("bad bit_depth")
-        if self.format not in ("WAV", "AIFF", "FLAC", "OGG", "MP3", "WAVEX", "RF64"):
+        if self.format not in ("WAV", "AIFF", "FLAC", "OGG", "OPUS", "MP3", "WAVEX", "RF64", "W64"):
             raise ValueError("bad format")
+        require_finite(self.quality, "quality")
+        if not (0.0 <= self.quality <= 1.0):
+            raise ValueError("bad quality")
+        if self.normalize_to_lufs is not None:
+            require_finite(self.normalize_to_lufs, "normalize_to_lufs")
+            if not (-70.0 <= float(self.normalize_to_lufs) <= 0.0):
+                raise ValueError("bad normalisation target")
         require_non_negative(self.tail_seconds, "tail_seconds")
         if self.dither not in ("off", "triangular", "rectangular"):
             raise ValueError("bad dither")
@@ -774,7 +786,7 @@ class RenderSpec:
             "sample_rate", "channels", "bit_depth", "format",
             "start_tick", "end_tick", "tail_seconds", "dither",
             "normalize_to_lufs", "ceiling_db", "stems", "stem_policy",
-            "realtime", "include_automatic_tail"]}
+            "realtime", "include_automatic_tail", "quality", "dither_seed", "stem_master_chain"]}
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RenderSpec":
@@ -782,7 +794,7 @@ class RenderSpec:
             "sample_rate", "channels", "bit_depth", "format",
             "start_tick", "end_tick", "tail_seconds", "dither",
             "normalize_to_lufs", "ceiling_db", "stems", "stem_policy",
-            "realtime", "include_automatic_tail"] if k in d})
+            "realtime", "include_automatic_tail", "quality", "dither_seed", "stem_master_chain"] if k in d})
 
 
 @dataclass

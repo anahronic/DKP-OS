@@ -160,6 +160,12 @@ if _LIB is not None:
         _fields_ = [("sample_offset", ctypes.c_uint64), ("kind", ctypes.c_uint8), ("channel", ctypes.c_uint8),
                     ("data1", ctypes.c_uint8), ("data2", ctypes.c_uint8)]
 
+    class _Loudness(ctypes.Structure):    # dkpas_loudness_t
+        _fields_ = [("momentary", ctypes.c_double), ("short_term", ctypes.c_double), ("integrated", ctypes.c_double),
+                    ("lra", ctypes.c_double), ("max_momentary", ctypes.c_double), ("max_short_term", ctypes.c_double),
+                    ("true_peak_dbtp", ctypes.c_double), ("sample_peak_dbfs", ctypes.c_double),
+                    ("seconds", ctypes.c_double), ("gating_blocks", ctypes.c_uint64), ("running", ctypes.c_int32)]
+
     class _LiveEvent(ctypes.Structure):   # dkpas_live_event_t
         _fields_ = [("kind", ctypes.c_uint32), ("slot", ctypes.c_int32), ("sample", ctypes.c_int64),
                     ("beat", ctypes.c_double), ("track", ctypes.c_uint64), ("seq", ctypes.c_uint64),
@@ -216,6 +222,8 @@ if _LIB is not None:
     _sig("dkpas_graph_live_follow", [_P, _S, _U32, _D, _U32])
     _sig("dkpas_graph_live_scene", [_P, _U32, _D])
     _sig("dkpas_graph_set_ppq", [_P, _U32])
+    _sig("dkpas_engine_get_loudness", [_P, _S, ctypes.POINTER(_Loudness)])
+    _sig("dkpas_engine_loudness_control", [_P, _S, ctypes.c_int])
     _sig("dkpas_engine_live_command", [_P, _U32, _S, ctypes.c_int32, _D, _U32, _D, _PU64])
     _sig("dkpas_engine_live_events", [_P, ctypes.POINTER(_LiveEvent), _U32, _PU32])
     _sig("dkpas_engine_live_reset", [_P])
@@ -698,6 +706,22 @@ class NativeEngine:
                         "slot": int(e.slot), "sample": int(e.sample), "beat": float(e.beat), "seq": int(e.seq),
                         "fade": int(e.fade), "midi": tuple(int(x) for x in e.midi)})
         return out
+    def loudness(self, node_id: str = "m:loudness") -> Optional[Dict[str, Any]]:
+        """Live EBU Mode meter of an fx.loudness node: LUFS / LU / dBTP; None (not -200) where there is no value yet."""
+        v = _Loudness()
+        rc = int(_LIB.dkpas_engine_get_loudness(self._live(), node_id.encode(), ctypes.byref(v)))
+        if rc != DKPAS_OK:
+            return None
+        f = lambda x: None if x <= -199.0 else round(float(x), 3)  # noqa: E731
+        return {"momentary": f(v.momentary), "short_term": f(v.short_term), "integrated": f(v.integrated),
+                "lra": round(float(v.lra), 3), "max_momentary": f(v.max_momentary),
+                "max_short_term": f(v.max_short_term), "true_peak_dbtp": f(v.true_peak_dbtp),
+                "sample_peak_dbfs": f(v.sample_peak_dbfs), "seconds": round(float(v.seconds), 3),
+                "gating_blocks": int(v.gating_blocks), "running": bool(v.running),
+                "lra_stable": float(v.seconds) >= 60.0}
+    def loudness_control(self, op: str, node_id: str = "m:loudness"):
+        _check("engine_loudness_control", _LIB.dkpas_engine_loudness_control(
+            self._live(), node_id.encode(), {"reset": 0, "pause": 1, "run": 2}[op]))
     def live_reset(self):
         _check("engine_live_reset", _LIB.dkpas_engine_live_reset(self._live()))
     def live_capture_midi(self, on: bool):
@@ -862,13 +886,15 @@ def validate_for_compile(session) -> None:
 
 
 def compile_session_to_native_graph(session, loader, block_size=256, assets=None, include_metronome=False,
-                                    monitor_inputs=None, plugins=None, missing_plugins="error") -> NativeGraph:
+                                    monitor_inputs=None, plugins=None, missing_plugins="error", stem_of=None,
+                                    master_chain=True, loudness_meter=False) -> NativeGraph:
     """Session -> prepared native graph (R1-ENG, graph v3): tracks, clips, instruments, inserts, sends, returns,
     groups, sidechain, master chain, PDC, automation. See dkpas.application.session_compiler."""
     from .application.session_compiler import compile_session
     return compile_session(session, loader, assets=assets, block_size=block_size,
                            include_metronome=include_metronome, monitor_inputs=monitor_inputs, plugins=plugins,
-                           missing_plugins=missing_plugins)
+                           missing_plugins=missing_plugins, stem_of=stem_of, master_chain=master_chain,
+                           loudness_meter=loudness_meter)
 
 
 PARAM_GAIN_LINEAR, PARAM_PAN, PARAM_PAN_LAW_ALWAYS = 0, 1, 2

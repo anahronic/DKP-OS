@@ -125,10 +125,11 @@ def test_formats_checked_by_reader_and_unsupported_refused(tmp_path):
             (fmt, subtype, SR, 2, res.frames)
     n, sr, ch, b, _x = _read_wav_pcm(str(tmp_path / "o_WAV_16.wav"))
     assert (sr, ch, b) == (SR, 2, 16)
-    for spec in (RenderSpec(sample_rate=44100, channels=2), RenderSpec(sample_rate=SR, channels=2, format="FLAC",
-                                                                      bit_depth=32),
-                 RenderSpec(sample_rate=SR, channels=2, format="MP3"),
-                 RenderSpec(sample_rate=SR, channels=2, normalize_to_lufs=-14.0)):
+    # R1-F: another rate, MP3/OGG/Opus and normalisation are exported now (dkpas_tests/test_r1_export.py); what the
+    # formats cannot carry is refused before anything is written
+    for spec in (RenderSpec(sample_rate=SR, channels=2, format="FLAC", bit_depth=32),
+                 RenderSpec(sample_rate=96000, channels=2, format="MP3"),
+                 RenderSpec(sample_rate=44100, channels=2, format="OPUS")):
         target = tmp_path / "refused.wav"
         with pytest.raises(ControllerError) as e:
             c.export(str(target), spec)

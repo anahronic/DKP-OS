@@ -157,7 +157,7 @@ struct InputProc : Processor {
     bool is_source() const override { return true; }
     bool param_ok(std::uint32_t id, float v) const override {
         if (id == DKPAS_P_INPUT_FIRST) return v >= 0.0f && v < 64.0f && v == std::floor(v);
-        if (id == DKPAS_P_INPUT_COUNT) return v == 1.0f || v == 2.0f;
+        if (id == DKPAS_P_INPUT_COUNT) return v == 0.0f || v == 1.0f || v == 2.0f;   // 0: all channels 1:1 (R1-F)
         return false;
     }
     void set_param(std::uint32_t id, float v) override {
@@ -168,7 +168,10 @@ struct InputProc : Processor {
     void process(ProcessContext& c) override {
         const float* ip = c.engine_in;
         const std::uint32_t ich = c.engine_in_ch;
-        if (ip && ich > 0 && first < ich) {
+        if (ip && ich > 0 && count == 0) {                  // every engine input channel to the same bus channel
+            for (std::uint32_t k = 0; k < c.channels && k < ich; ++k)
+                for (std::uint32_t i = 0; i < c.n; ++i) c.out[k][i] = ip[(std::size_t)i * ich + k];
+        } else if (ip && ich > 0 && first < ich) {
             const std::uint32_t l = first, r = (count == 2 && first + 1 < ich) ? first + 1 : first;
             for (std::uint32_t i = 0; i < c.n; ++i) {
                 c.out[0][i] = ip[(std::size_t)i * ich + l];

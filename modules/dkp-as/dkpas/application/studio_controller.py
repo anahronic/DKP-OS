@@ -123,6 +123,8 @@ class ExportResult:
     bytes: int = 0
     sha256: str = ""
     engine: str = "native"
+    report: Optional[Dict[str, Any]] = None        # R1-F: render log (loudness, QC, conversion, dither)
+    report_path: Optional[str] = None
 
 
 class ControllerError(Exception):
@@ -692,7 +694,8 @@ class StudioController:
             self._asset_cache = AssetCache()       # shared by every rebuild: audio is never copied again
         g = compile_session_to_native_graph(session, loader, block_size=self._block_size,
                                             assets=self._asset_cache, monitor_inputs=monitor_inputs(session),
-                                            plugins=self.plugins(), missing_plugins="placeholder")
+                                            plugins=self.plugins(), missing_plugins="placeholder",
+                                            loudness_meter=True)          # R1-F: master EBU Mode meter
         self.plugin_warnings = list(getattr(g, "warnings", []))
         return g
 
@@ -894,7 +897,39 @@ class StudioController:
             raise ControllerError("invalid", str(e)) from None
         return ExportResult(path=res.path, frames=res.frames, sample_rate=res.sample_rate,
                             channels=res.channels, revision=res.revision, plan=res.plan, bytes=res.bytes,
-                            sha256=res.sha256, engine=res.engine)
+                            sha256=res.sha256, engine=res.engine, report=res.report, report_path=res.report_path)
+
+    def export_stems(self, directory: str, spec: Optional[RenderSpec] = None, *, cancel=None,
+                     progress=None) -> Dict[str, Any]:
+        """R1-F: one file per top-level stream (tracks, groups, returns into the master) and stems.json with the
+        stem policy (render_service.STEM_NOTE)."""
+        from .render_service import RenderError, render_stems
+        self._require_assets_ok("export")
+        s = spec or self.session.render_spec
+        snap, loader = self.snapshot()
+        from .plugin_service import ClonePlugins
+        clones = ClonePlugins(self._plugins.manager if self._plugins else None, self.plugin_registry,
+                              workdir=self._plugin_workdir(), trusted=self.trusted_plugins)
+        try:
+            results, manifest = render_stems(snap, loader, directory, s, block_size=self._block_size,
+                                             cancel=cancel, plugins=clones, progress=progress)
+        except RenderError as e:
+            raise ControllerError(e.code, str(e)) from None
+        return {"directory": os.path.abspath(directory), "manifest": manifest,
+                "stems": [{"path": r.path, "frames": r.frames, "sha256": r.sha256} for r in results]}
+
+    # ---- R1-F: live loudness meter of the master (EBU Mode) -----------------------------------------------
+    def loudness(self) -> Optional[Dict[str, Any]]:
+        eng = self._engine
+        return eng.loudness("m:loudness") if eng is not None else None
+
+    def loudness_control(self, op: str) -> Dict[str, Any]:
+        if op not in ("reset", "pause", "run"):
+            raise ControllerError("invalid_params", "loudness control: reset, pause or run")
+        if self._engine is None:
+            raise ControllerError("state", "the engine is not running")
+        self._engine.loudness_control(op, "m:loudness")
+        return {"loudness": op}
 
     # ---- recording ------------------------------------------------------
     def start_recording(self, destination: Optional[str] = None,

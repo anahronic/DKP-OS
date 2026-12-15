@@ -46,6 +46,7 @@ set(ENGINE_SOURCES
     core/assets.cpp
     core/rt_guard.cpp
     dsp/fx.cpp
+    dsp/loudness.cpp
     dsp/instruments.cpp
     dsp/oscillator.cpp
     dsp/gain.cpp

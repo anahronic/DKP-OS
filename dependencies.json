@@ -70,14 +70,14 @@
     },
     {
       "id": "audio",
-      "title": "DKP Audio Studio: аудиофайлы WAV, FLAC, OGG",
+      "title": "DKP Audio Studio: аудиофайлы WAV, FLAC, OGG, Opus, MP3; громкость и передискретизация",
       "required": false,
       "consent": false,
       "file": "requirements-audio.txt",
       "required_by": [
         "dkp-as"
       ],
-      "purpose": "Чтение и запись звуковых файлов (python-soundfile, BSD-3-Clause, с libsndfile LGPL-2.1+); около 3 МБ. Нативный движок — modules/dkp-as/tools/build_native.py"
+      "purpose": "Чтение и запись звуковых файлов (python-soundfile, BSD-3-Clause, с libsndfile LGPL-2.1+; кодеки FLAC, Vorbis, Opus, MPEG Layer III), фильтры измерителя громкости EBU R 128 и передискретизация экспорта (SciPy, BSD-3-Clause); около 3 МБ без SciPy (около 40 МБ с ним). Нативный движок — modules/dkp-as/tools/build_native.py"
     }
   ]
 }

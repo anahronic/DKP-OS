@@ -41,6 +41,18 @@ struct PluginHostLink {
 };
 std::unique_ptr<Processor> make_plugin_processor();
 
+// R1-F: live loudness meter (fx.loudness). read(): momentary, short-term, integrated (LUFS), LRA (LU), max M, max S,
+// true peak (dBTP), sample peak (dBFS), gating blocks, measured seconds. control(): 0 reset, 1 pause, 2 run.
+// adopt(): a rebuilt graph continues the measurement of the node it replaces.
+struct LoudnessHost {
+    virtual ~LoudnessHost() = default;
+    virtual void read(double* out10) const = 0;
+    virtual void control(int op) = 0;
+    virtual bool is_running() const = 0;
+    virtual void adopt(const LoudnessHost* old) = 0;
+};
+std::unique_ptr<Processor> make_loudness_processor();
+
 std::unique_ptr<Processor> make_basic_processor(const char* type, double sr, std::uint32_t channels);
 std::unique_ptr<Processor> make_fx_processor(const char* type, double sr, std::uint32_t channels);
 std::unique_ptr<Processor> make_instrument_processor(const char* type, double sr, std::uint32_t channels);

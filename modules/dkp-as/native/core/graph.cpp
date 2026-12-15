@@ -3,6 +3,7 @@
 #include "dkpas/graph.h"
 #include "dkpas/rt_guard.h"
 #include "live.h"
+#include "dkpas/processors.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
@@ -265,6 +266,7 @@ bool Graph::prepare() {
     // processors
     for (auto& n : nodes)
         if (!n.proc->prepare(sample_rate, MAX_BLOCK, channels)) return fail("node %s: prepare failed", n.id.c_str());
+    for (auto& n : nodes) n.loudness = dynamic_cast<LoudnessHost*>(n.proc.get()) != nullptr;
     // PDC: arrival latencies in topological order
     for (auto& b : buses) b.latency = 0;
     std::vector<bool> bus_done(buses.size(), false);

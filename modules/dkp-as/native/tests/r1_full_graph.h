@@ -116,6 +116,7 @@ inline dkpas_graph_t* r1_full_graph(uint32_t sr, int variant = 0) {
     ok(dkpas_graph_add_node(g, "m:meter", "fx.meter", "m:lo", "m:mo"));
     ok(dkpas_graph_add_node(g, "m:fader", "gain", "m:mo", "master"));
     ok(dkpas_graph_add_node(g, "metronome", "metronome", "", "master"));
+    ok(dkpas_graph_add_node(g, "m:loudness", "fx.loudness", "master", "m:loudness:out"));   // R1-F live meter
     ok(dkpas_graph_add_node(g, "osc", "osc", "", "master"));
     ok(dkpas_graph_node_param(g, "metronome", DKPAS_P_MET_LEVEL, 0.1f));
     // automation: fader gain (dB ramp), pan steps, EQ band gain, send level

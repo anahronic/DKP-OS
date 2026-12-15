@@ -52,6 +52,9 @@ def test_live_grid_built_and_played_from_the_sandbox(audio):
     assert len(tempo) == 1 and tempo[0]["beat"] == 100.0 and tempo[0]["sample"] % 24000 == 0
     started = [e for e in SEEN if e["kind"] == "started" and e["slot"] == 1]
     assert started and started[0]["sample"] == tempo[0]["sample"]       # the scene and its tempo on one sample
+    loud = REGISTRY.execute("as.meter.loudness")["loudness"]              # R1-F: the master's EBU Mode meter
+    assert loud is not None and loud["momentary"] is not None and loud["momentary"] > -40.0, loud
+    REGISTRY.execute("as.meter.control", {"op": "reset"})
     REGISTRY.execute("as.live.panic")
     st = _poll_until(lambda s: s["tracks"]["t1"].get("playing") is None)
     assert st["tracks"]["t1"]["playing"] is None

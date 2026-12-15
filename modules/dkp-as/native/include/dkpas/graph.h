@@ -228,6 +228,7 @@ struct Node {
     std::uint32_t n_live = 0;
     // R1-E: Live roles of this node (index into Graph::live, -1 none)
     std::int32_t live_audio = -1, live_gate = -1, live_midi = -1;
+    bool loudness = false;                 // R1-F: a loudness meter (continued across graph swaps)
 };
 
 struct Graph {

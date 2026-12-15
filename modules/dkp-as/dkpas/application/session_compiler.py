@@ -502,7 +502,8 @@ def _asset_key(asset) -> str:
 
 def compile_session(session: Session, loader: Callable, assets=None, block_size: int = 256,
                     include_metronome: bool = False, monitor_inputs: Optional[Dict[str, Tuple[int, int]]] = None,
-                    plugins=None, missing_plugins: str = "error"):
+                    plugins=None, missing_plugins: str = "error", stem_of=None, master_chain: bool = True,
+                    loudness_meter: bool = False):
     """Build and prepare the native graph of a session. ``assets`` is a native_bridge.AssetCache shared between
     compilations (no audio copy on rebuild); ``monitor_inputs`` maps track id -> (first input channel, count) for
     input monitoring; ``plugins`` provides running plugin hosts (``attach(device, sample_rate, block)`` ->
@@ -519,6 +520,8 @@ def compile_session(session: Session, loader: Callable, assets=None, block_size:
     g.warnings = []
     g.plugin_nodes = {}
     g.compile_options = {"plugins": plugins, "missing_plugins": missing_plugins, "block": int(block_size)}
+    g.stem_options = {"stem_of": set(stem_of) if stem_of is not None else None, "master_chain": bool(master_chain),
+                      "loudness_meter": bool(loudness_meter)}
     try:
         _build(g, session, loader, cache, include_metronome, monitor_inputs or {})
         try:
@@ -592,6 +595,9 @@ def _build(g, session: Session, loader, cache, include_metronome: bool, monitor_
         apply(fader_node, live[fader_node])
         if out_bus:
             g.add_node(f"{prefix}:out", "send", post_bus, out_bus)
+            stem = getattr(g, "stem_options", {}).get("stem_of")
+            if stem is not None and out_bus == MASTER_SRC and t is not None and t.id not in stem:
+                g.node_param(f"{prefix}:out", P.GAIN, 0.0)       # R1-F stems: only the chosen top-level streams
 
     for t in tracks:
         prefix = f"t:{t.id}"
@@ -685,7 +691,12 @@ def _build(g, session: Session, loader, cache, include_metronome: bool, monitor_
     m = session.master()
     _live(g, session, load_audio, loader)
     g.add_node("m:silence", "send", "", MASTER_SRC)
-    chain("m", m, MASTER_SRC, "", MASTER_PRE, MASTER_FADER, "master", "m:pre")
+    if getattr(g, "stem_options", {}).get("master_chain", True):
+        chain("m", m, MASTER_SRC, "", MASTER_PRE, MASTER_FADER, "master", "m:pre")
+    else:                                                # R1-F stems at the master input
+        g.add_node("m:stem", "send", MASTER_SRC, "master")
+    if getattr(g, "stem_options", {}).get("loudness_meter"):
+        g.add_node("m:loudness", "fx.loudness", "master", "m:loudness:out")   # R1-F: live EBU Mode meter
     g.track_nodes["master"] = {"src": MASTER_SRC, "pre": MASTER_PRE, "fader": MASTER_FADER, "post": "master"}
     if include_metronome:
         g.add_node("metronome", "metronome", "", "master")
@@ -824,8 +835,11 @@ def _automation(g, session: Session) -> None:
     from ..domain.model import DeviceState
     sr = session.sample_rate
     master = session.master()
+    master_chain = getattr(g, "stem_options", {}).get("master_chain", True)
     for t in session.tracks:
         prefix = "m" if t.kind == TRACK_MASTER else f"t:{t.id}"
+        if t.kind == TRACK_MASTER and not master_chain:
+            continue                                     # R1-F stems at the master input: no master chain
         for lane in t.automation:
             if not lane.points:
                 continue

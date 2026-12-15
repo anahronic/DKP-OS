@@ -723,6 +723,7 @@ std::unique_ptr<Processor> make_fx_processor(const char* type, double, std::uint
     if (t == "fx.chorus") return std::make_unique<ChorusProc>();
     if (t == "fx.filter") return std::make_unique<FilterFxProc>();
     if (t == "fx.meter") return std::make_unique<MeterProc>();
+    if (t == "fx.loudness") return make_loudness_processor();
     return nullptr;
 }
 

@@ -406,6 +406,15 @@ static CompiledGraphV2* apply_pending_swap(Engine* e) {
     if (!e->pending.pop(newg)) return e->active.load(std::memory_order_acquire);
     CompiledGraphV2* old = e->active.exchange(newg, std::memory_order_acq_rel);
     e->generation.fetch_add(1, std::memory_order_acq_rel);
+    if (old && newg) {          // R1-F: loudness meters continue their measurement in the rebuilt graph
+        for (auto& nd : newg->nodes) {
+            if (!nd.loudness) continue;
+            const int32_t oi = old->find_key(nd.key);
+            if (oi >= 0 && old->nodes[oi].loudness)
+                dynamic_cast<dkpas::LoudnessHost*>(nd.proc.get())->adopt(
+                    dynamic_cast<const dkpas::LoudnessHost*>(old->nodes[oi].proc.get()));
+        }
+    }
     if (old) {
         if (!e->retire.push(old)) {
             // Deferred was empty (checked above), so we can safely hold the owner here.
@@ -1294,6 +1303,39 @@ DKPAS_API int dkpas_engine_get_node_meter(dkpas_engine_t* e, const char* node_id
     int32_t i = g->find_key(dkpas::node_key(node_id));
     if (i < 0) return DKPAS_ERR_INVALID;
     return g->nodes[i].proc->meter(out4) ? DKPAS_OK : DKPAS_ERR_UNSUPPORTED;
+}
+
+// R1-F: live loudness meter of the active graph (fx.loudness node)
+DKPAS_API int dkpas_engine_get_loudness(dkpas_engine_t* e, const char* node_id, dkpas_loudness_t* out) {
+    if (!e || !node_id || !out) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    std::lock_guard<std::mutex> lk(en->meter_mu);
+    CompiledGraphV2* g = en->active.load(std::memory_order_acquire);
+    if (!g || !g->valid) return DKPAS_ERR_STATE;
+    int32_t i = g->find_key(dkpas::node_key(node_id));
+    if (i < 0) return DKPAS_ERR_INVALID;
+    auto* h = dynamic_cast<dkpas::LoudnessHost*>(g->nodes[i].proc.get());
+    if (!h) return DKPAS_ERR_UNSUPPORTED;
+    double v[10];
+    h->read(v);
+    out->momentary = v[0]; out->short_term = v[1]; out->integrated = v[2]; out->lra = v[3];
+    out->max_momentary = v[4]; out->max_short_term = v[5]; out->true_peak_dbtp = v[6]; out->sample_peak_dbfs = v[7];
+    out->gating_blocks = (uint64_t)v[8]; out->seconds = v[9]; out->running = h->is_running() ? 1 : 0;
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_engine_loudness_control(dkpas_engine_t* e, const char* node_id, int op) {
+    if (!e || !node_id || op < 0 || op > 2) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    std::lock_guard<std::mutex> lk(en->meter_mu);
+    CompiledGraphV2* g = en->active.load(std::memory_order_acquire);
+    if (!g || !g->valid) return DKPAS_ERR_STATE;
+    int32_t i = g->find_key(dkpas::node_key(node_id));
+    if (i < 0) return DKPAS_ERR_INVALID;
+    auto* h = dynamic_cast<dkpas::LoudnessHost*>(g->nodes[i].proc.get());
+    if (!h) return DKPAS_ERR_UNSUPPORTED;
+    h->control(op);
+    return DKPAS_OK;
 }
 
 DKPAS_API int dkpas_engine_get_latency(dkpas_engine_t* e, uint32_t* total) {

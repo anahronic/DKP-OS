@@ -27,6 +27,17 @@ import sys
 import wave
 from pathlib import Path
 
+# R1-F: inside the module sandbox, loading SciPy's BLAS DLL after the other native libraries of the module had been
+# loaded hung forever in the DLL initialisation (faulthandler: scipy/linalg/blas.py, create_module; seen in the
+# export of tests/test_audio_studio.py; a fresh sandboxed process loads it in 1.5 s). SciPy's DSP is therefore loaded
+# first, before NumPy's consumers and the engine; BLAS runs single-threaded (Audio Studio needs no BLAS threads).
+for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+try:                                    # load SciPy's DSP (and its BLAS) first, before any other native library
+    import scipy.signal  # noqa: F401,E402
+except ImportError:
+    pass
+
 PROTOCOL = "dkp-module-rpc/1"
 MAX_LINE = 1024 * 1024
 
@@ -176,6 +187,15 @@ class ASHandler:
             cmd("as.live.scene.set", "сцена (имя, темп)", "write",
                 {"scene": I, "name": S, "tempo": {"type": ["number", "null"]}}, ("scene",)),
             cmd("as.live.quantization", "квантование запуска", "write", {"value": S}, ("value",)),
+            # R1-F: master loudness meter (EBU Mode) and stems
+            {"id": "as.meter.loudness", "title": "Audio Studio: громкость мастера (EBU R 128)", "permissions": ["read"],
+             "shared": False},
+            {"id": "as.meter.control", "title": "Audio Studio: измеритель громкости (сброс, пауза)",
+             "permissions": ["write"], "shared": False, "params": {"type": "object", "properties": {
+                 "op": {"type": "string", "enum": ["reset", "pause", "run"]}}, "required": ["op"]}},
+            {"id": "as.render.stems", "title": "Audio Studio: экспорт стемов", "permissions": ["write"],
+             "shared": False, "params": {"type": "object", "properties": {"path": {"type": "string"}},
+                                          "required": ["path"]}},
             # DKP OS (D8): command permissions come only from the host dictionary (read/write/net) — the
             # supplier's "ai.generate" here made the real ProcessModuleHost refuse the whole module. AI preview/
             # apply are not implemented yet: they are not offered; a direct call is a typed refusal.
@@ -238,6 +258,12 @@ class ASHandler:
             return self._render(params)
         if method in ("as.project.open", "as.project.import"):
             return self._open_project(params)
+        if method == "as.meter.loudness":
+            return {"loudness": self._ctrl.loudness()}
+        if method == "as.meter.control":
+            return self._ctrl.loudness_control(str(params.get("op")))
+        if method == "as.render.stems":
+            return self._ctrl.export_stems(self._scope_check(str(params["path"])))
         if method.startswith("as.live."):
             from dkpas.application.live_service import LiveError  # type: ignore
             try:
@@ -348,7 +374,8 @@ class ASHandler:
         res = self._ctrl.export(scoped, engine="native")
         return {"path": res.path, "frames": res.frames,
                 "sample_rate": res.sample_rate, "channels": res.channels,
-                "revision": res.revision, "bytes": res.bytes, "sha256": res.sha256, "engine": res.engine}
+                "revision": res.revision, "bytes": res.bytes, "sha256": res.sha256, "engine": res.engine,
+                "loudness": (res.report or {}).get("loudness"), "qc": (res.report or {}).get("qc")}
 
     def shutdown(self):
         self._ctrl.shutdown()

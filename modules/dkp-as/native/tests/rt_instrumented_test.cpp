@@ -83,6 +83,7 @@ int main() {
                 if (k % 7 == 0) dkpas_engine_live_command(e, 5, nullptr, -1, 0.0, 0, 0.0, nullptr);
                 if (k % 11 == 0) dkpas_engine_live_command(e, 7, nullptr, -1, -1.0, 0, 90.0 + k % 30, nullptr);
                 if (k % 13 == 0) dkpas_engine_live_command(e, 6, nullptr, -1, 0.0, 0, 0.0, nullptr);
+                if (k % 17 == 0) dkpas_engine_loudness_control(e, "m:loudness", 0);   // reset runs in the callback
                 dkpas_live_event_t lev[256];
                 uint32_t got = 0;
                 dkpas_engine_live_events(e, lev, 256, &got);
