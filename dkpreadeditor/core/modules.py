@@ -289,13 +289,16 @@ class ModuleManager:
                     item[0].deactivate()
                 except Exception:
                     pass
+            if item is not None:
+                # аудит — до того, как состояние «failed» станет видно: наблюдатель не должен увидеть сбой без
+                # записи в журнале (S-30 G: гонка в test_process_module_crash_is_contained под нагрузкой)
+                self._audit("module.crash", mid, "failed", status=status, reason=str(reason)[:300])
             if m is not None and item is not None:
                 m.failures += 1
                 m.error = redaction.scrub(f"процесс модуля завершился: {status}\n{reason}")[:4000]
                 m.state = "failed"
                 self._save()
         if item is not None:
-            self._audit("module.crash", mid, "failed", status=status, reason=str(reason)[:300])
             self._notify()
 
     def _entry(self, m: ModuleInfo, spec: str):
