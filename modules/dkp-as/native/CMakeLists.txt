@@ -40,7 +40,11 @@ endif()
 set(ENGINE_SOURCES
     core/engine.cpp
     core/graph.cpp
+    core/proc_basic.cpp
+    core/assets.cpp
     core/rt_guard.cpp
+    dsp/fx.cpp
+    dsp/instruments.cpp
     dsp/oscillator.cpp
     dsp/gain.cpp
     dsp/delay.cpp
@@ -72,6 +76,9 @@ endif()
 
 # Gate B: apply miniaudio include dir + platform links to an engine target.
 function(dkpas_device_links tgt)
+    if(WIN32)
+        target_link_libraries(${tgt} PUBLIC winmm)     # R1-B: timer resolution of the broker pump
+    endif()
     if(DKPAS_HAVE_MINIAUDIO)
         target_include_directories(${tgt} PRIVATE ${DKPAS_TP})
         target_compile_definitions(${tgt} PRIVATE DKPAS_MINIAUDIO_IMPL=1)
@@ -108,6 +115,13 @@ find_package(Threads REQUIRED)
 target_link_libraries(dkpas_engine_static PUBLIC Threads::Threads)
 dkpas_device_links(dkpas_engine_static)
 set_target_properties(dkpas_engine_static PROPERTIES OUTPUT_NAME dkpas_engine_s)
+
+# ---- DKP OS audio device broker (R1-B): DKP OS code, built here so CI compiles it with the same miniaudio ----
+set(DKPAS_BROKER_DIR "${CMAKE_SOURCE_DIR}/../../../dkpreadeditor/native/audio_broker")
+if(EXISTS "${DKPAS_BROKER_DIR}/CMakeLists.txt")
+    set(DKP_AUDIO_MINIAUDIO_DIR "${DKPAS_TP}")
+    add_subdirectory(${DKPAS_BROKER_DIR} audio_broker)
+endif()
 
 # ---- standalone render executable ----
 add_executable(dkpas_native_render tools/dkpas_native_render.cpp)
@@ -148,6 +162,8 @@ dkpas_test(test_d3_devices tests/test_d3_devices.cpp)
 dkpas_test(test_d4_params tests/test_d4_params.cpp)
 # DKP OS (D6, AS8R-06): capture overflow drops whole blocks; start frame; frame counts
 dkpas_test(test_d6_capture tests/test_d6_capture.cpp)
+# R1-ENG: every processor type, concurrent live control and graph swaps (sanitizers)
+dkpas_test(test_r1_graph tests/test_r1_graph.cpp)
 
 # AS5-02: enhanced RT graph-swap oracle (instrumented). Verifies a swap does
 # 0 alloc/free/lock in the callback AND changes the signal 440->880 Hz AND

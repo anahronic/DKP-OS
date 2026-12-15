@@ -1,10 +1,19 @@
-// dkpas/graph.h v0.3.0 — executable native graph with real bus wiring, PDC by
-// DAG paths, and persistent polyphonic MIDI voices (AS-QA-003-04/05/08).
+// dkpas/graph.h v3 (DKP-DEV-011-R1, R1-ENG) — executable mixing graph.
 //
-// All audio buffers, node DSP state, PDC delay lines, voice array, MIDI event
-// scratch and meter arrays are PREALLOCATED on prepare. process_block does
-// ZERO heap allocation (no vector growth, no new/malloc) — verified by the
-// RT instrumentation (AS-QA-003-02/03).
+// A graph is a DAG of processor nodes connected through named buses. Every node reads at most one main input
+// bus and one sidechain bus, writes (adds) into one output bus and optionally into auxiliary output buses.
+// Tracks, inserts, pre/post-fader taps, sends, returns, groups, buses, sidechains and parallel chains are all
+// expressed with this one mechanism by the session compiler.
+//
+// Plugin delay compensation (PDC) is computed for every merge point: the latency of a bus is the maximum
+// arrival latency of its writers, and every writer that arrives earlier gets a compensating delay line. A node
+// with a sidechain aligns its main and sidechain inputs before processing. The total graph latency (master) is
+// reported to the render service and the recorder.
+//
+// Real-time contract: everything is allocated in prepare() on the control thread. process_block() performs no
+// heap allocation or deallocation, takes no lock and does no I/O (verified by the RT instrumentation tests).
+// Assets (audio data) are immutable, reference counted and shared between graphs, so a graph rebuild never
+// copies audio; the last reference is always dropped by the reclaimer thread or the control thread.
 #pragma once
 #include "dsp.h"
 #include "midi.h"
@@ -12,116 +21,191 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace dkpas {
 
-constexpr std::uint32_t MAX_NODES = 256;
-constexpr std::uint32_t MAX_BUSES = 64;
-constexpr std::uint32_t MAX_VOICES = 64;
-constexpr std::uint32_t MAX_MIDI_EVENTS = 4096;
 constexpr std::uint32_t MAX_BLOCK = 4096;
-
-enum class NodeKind { Oscillator, Gain, Filter, Delay, Instrument, AudioClip, Sink, Input };
-
-struct GraphNode {
-    NodeKind kind = NodeKind::Gain;
-    char id[64] = {0};
-    char in_bus[64] = {0};   // empty = source
-    char out_bus[64] = {0};  // where output goes
-    float send_gain = 1.0f;
-    Oscillator osc;
-    Gain gain;
-    Filter filter;
-    Delay delay;
-    float* clip_data = nullptr;
-    std::uint32_t clip_ch = 0;
-    std::uint32_t clip_frames = 0;
-    std::uint32_t clip_start = 0;
-    std::uint32_t clip_length = 0;
-    std::uint32_t algo_latency = 0;     // reported for PDC
-    std::uint32_t creative_latency = 0; // musical delay, NOT PDC-compensated
-    std::uint32_t voice_pool_idx = 0;
-    float* pdc_ring[2] = {nullptr, nullptr};
-    std::uint32_t pdc_wp = 0;
-    std::uint32_t pdc_delay = 0;
-    // DKP OS (D4, AS8R-04): live parameters. key = FNV-1a of id (RT lookup without string compares);
-    // targets are reached by a per-sample ramp over one block (no zipper noise, no graph swap, state kept).
-    std::uint64_t key = 0;
-    float gain_target = 1.0f;
-    float pan_target = 0.0f;
-    // FIX-08 track fader law: constant-power pan ALWAYS (-3 dB per side at centre). Off for internal gain nodes
-    // (FX gain), which keep unity at centre. Set by the session compiler for track gain nodes.
-    bool pan_law_always = false;
-};
+constexpr std::uint32_t MAX_NODES = 4096;
+constexpr std::uint32_t MAX_BUSES = 4096;
+constexpr std::uint32_t MAX_MIDI_EVENTS = 1u << 20;   // per node schedule
+constexpr std::uint32_t MAX_BLOCK_EVENTS = 1024;      // events delivered to one node in one block
+constexpr std::uint32_t MAX_PARAMS = 96;              // parameter ids per processor
+constexpr std::uint32_t MAX_AUX_OUT = 16;
+constexpr std::uint32_t MAX_LATENCY = 1u << 20;       // per node, samples
 
 std::uint64_t node_key(const char* id);
 
-struct Voice {
-    bool active = false;
-    std::uint8_t midi_note = 0;
-    std::uint8_t channel = 0;
-    double phase = 0.0;
-    double freq = 0.0;
-    float amp = 0.0f;
-    enum class Stage { Off, Attack, Decay, Sustain, Release };
-    Stage stage = Stage::Off;
-    double env = 0.0;
-    std::uint32_t stage_samples = 0;
+// ---- immutable audio asset (planar float32) ----
+struct Asset {
+    std::uint32_t channels = 0;
+    std::uint64_t frames = 0;
+    std::uint32_t sample_rate = 0;
+    std::vector<float> data;  // planar: channel c at data[c * frames]
+    const float* chan(std::uint32_t c) const { return data.data() + (std::size_t)c * frames; }
+};
+using AssetRef = std::shared_ptr<const Asset>;
+AssetRef asset_lookup(std::uint64_t handle);   // control thread only
+
+// ---- tempo map (for musical quantization, metronome and session launch) ----
+struct TempoSeg {
+    std::int64_t sample = 0;   // start of the segment
+    double beat = 0.0;         // beats (quarter notes) elapsed at `sample`
+    double bpm = 120.0;
+    std::uint8_t num = 4, den = 4;
+    double bar_beat = 0.0;     // beat at which a bar starts in this segment (bars counted from here)
+};
+struct TempoMap {
+    std::vector<TempoSeg> segs;  // sorted by sample; never empty after prepare
+    double beat_at(std::int64_t sample) const;
+    std::int64_t sample_at(double beat) const;
+    const TempoSeg& seg_at(std::int64_t sample) const;
+    double beats_per_bar(std::int64_t sample) const;
+    // first sample >= `from` that lies on a grid of `quant_beats` (0 = immediate, <0 = bars*(-q))
+    std::int64_t next_boundary(std::int64_t from, double quant) const;
+    double sr = 48000.0;
 };
 
-struct BusBuffer {
-    char name[64] = {0};
+// ---- automation lane (absolute sample positions) ----
+enum : std::uint8_t { AUTO_LINEAR = 0, AUTO_STEP = 1, AUTO_LINEAR_DB = 2 };
+struct AutoPoint { std::int64_t pos; float value; std::uint8_t shape; };
+struct AutoLane {
+    std::uint32_t param = 0;
+    std::vector<AutoPoint> pts;          // sorted by pos, at least one point
+    std::uint32_t cursor = 0;            // RT: segment cursor
+    std::atomic<bool> overridden{false}; // touch/latch: a manual value replaces the lane
+    AutoLane() = default;
+    AutoLane(const AutoLane& o) : param(o.param), pts(o.pts), cursor(o.cursor), overridden(o.overridden.load()) {}
+    void seek(std::int64_t pos);
+    void render(std::int64_t pos, std::uint32_t n, float* out);   // RT, sample accurate
+};
+
+struct Graph;
+struct ScopeRing;
+
+struct ProcessContext {
+    std::int64_t pos = 0;           // transport sample of the first frame
+    std::uint32_t n = 0;            // frames in this block
     std::uint32_t channels = 2;
-    float* data = nullptr;
-    bool written_this_block = false;
+    double sr = 48000.0;
+    const float* const* in = nullptr;   // planar main input or nullptr
+    const float* const* sc = nullptr;   // planar sidechain input or nullptr
+    float* const* out = nullptr;        // planar output (zeroed)
+    float* const* const* aux = nullptr; // aux[k] = planar aux output k (zeroed) or nullptr
+    std::uint32_t n_aux = 0;
+    const float* const* autom = nullptr;  // autom[param] = per-sample values, or nullptr if not automated
+    const ScheduledMidi* events = nullptr;  // sorted, offsets relative to pos (sample field = offset)
+    std::uint32_t n_events = 0;
+    const float* engine_in = nullptr;   // interleaved engine input for this block (Input nodes)
+    std::uint32_t engine_in_ch = 0;
+    const Graph* graph = nullptr;
+    bool playing = true;                // transport running (false: offline idle blocks still render tails)
 };
 
-struct MidiScheduleFixed {
-    std::array<ScheduledMidi, MAX_MIDI_EVENTS> events;
-    std::uint32_t count = 0;
-    void add(std::uint32_t sample, MidiEvent ev) {
-        if (count < MAX_MIDI_EVENTS) { events[count++] = {sample, ev}; }
-    }
-    void sort();
+// Processor: one DSP unit. prepare() may allocate; everything else is RT-safe.
+struct Processor {
+    virtual ~Processor() = default;
+    virtual bool prepare(double sr, std::uint32_t max_block, std::uint32_t channels) { return true; }
+    virtual void reset() {}                          // hard reset (seek): clear all DSP state
+    virtual void reposition(std::int64_t pos) {}     // transport jump (seek or loop wrap): source cursors
+    virtual void process(ProcessContext& c) = 0;
+    virtual std::uint32_t latency() const { return 0; }
+    virtual std::uint32_t tail() const { return 0; }
+    // parameters: set_param before prepare sets the initial value; during playback it is called on the audio
+    // thread from the parameter queue and must only store a target (smoothing happens in process)
+    virtual bool param_ok(std::uint32_t id, float v) const { return false; }
+    virtual void set_param(std::uint32_t id, float v) {}
+    virtual float get_param(std::uint32_t id) const { return 0.0f; }
+    virtual bool wants_midi() const { return false; }
+    virtual bool sample_accurate(std::uint32_t id) const { return false; }
+    // meters: peak L/R, rms L/R of the last block (post processing); false if the processor has no meter
+    virtual bool meter(float* out4) const { return false; }
+    virtual bool is_source() const { return false; }  // renders without an input bus (clips, instruments)
+    virtual bool structural(std::uint32_t id) const { return false; }  // fixed after prepare (e.g. latency)
+    virtual ScopeRing* scope_ring() { return nullptr; }                // analyzer data for the FFT view
 };
 
-struct CompiledGraphV2 {
-    std::array<GraphNode, MAX_NODES> nodes;
-    std::uint32_t node_count = 0;
-    std::array<BusBuffer, MAX_BUSES> buses;
-    std::uint32_t bus_count = 0;
+std::unique_ptr<Processor> make_processor(const char* type, double sr, std::uint32_t channels);
+
+// planar ring delay line, allocated in prepare
+struct DelayLine {
+    std::vector<float> buf;   // channels * len
+    std::uint32_t len = 0, ch = 0, wp = 0;
+    void init(std::uint32_t channels, std::uint32_t delay);
+    void clear();
+    // delay `n` frames of planar `io` in place (len == 0 is a no-op)
+    void process(float* const* io, std::uint32_t n);
+};
+
+struct Bus {
+    std::string name;
     std::uint32_t channels = 2;
+    std::vector<float> data;          // channels * MAX_BLOCK
+    std::array<float*, MAX_CHANNELS> ptr{};
+    std::uint32_t latency = 0;        // arrival latency (PDC) after prepare
+};
+
+struct Node {
+    std::string id;
+    std::uint64_t key = 0;
+    std::string type;
+    std::string in_name, sc_name, out_name;
+    std::vector<std::string> aux_names;
+    std::int32_t in_bus = -1, sc_bus = -1, out_bus = -1;
+    std::vector<std::int32_t> aux_bus;
+    std::unique_ptr<Processor> proc;
+    std::vector<AutoLane> lanes;
+    std::vector<ScheduledMidi> schedule;   // absolute sample in `sample`
+    std::uint32_t sched_cursor = 0;
+    // PDC
+    std::uint32_t in_lat = 0, out_lat = 0, pdc = 0, in_comp = 0, sc_comp = 0;
+    DelayLine pdc_line, in_line, sc_line;
+    std::vector<DelayLine> aux_lines;
+    // live MIDI delivered by the engine for this block (bounded)
+    std::array<ScheduledMidi, 256> live{};
+    std::uint32_t n_live = 0;
+};
+
+struct Graph {
     std::uint32_t sample_rate = 48000;
+    std::uint32_t channels = 2;
     std::uint32_t block_size = 256;
-    std::array<std::array<Voice, MAX_VOICES>, MAX_NODES> voice_pools;
-    std::array<MidiScheduleFixed, MAX_NODES> midi_schedules;
-    static constexpr std::uint32_t CLIP_POOL_FLOATS = 1024 * 1024 * 2;
-    std::array<float, CLIP_POOL_FLOATS> clip_pool;
-    std::uint32_t clip_pool_used = 0;
-    std::array<std::uint32_t, MAX_NODES> order;
-    std::uint32_t order_count = 0;
-    std::array<std::uint32_t, MAX_NODES> path_latency;
-    std::uint32_t max_path_latency = 0;
+    std::vector<Node> nodes;
+    std::vector<Bus> buses;
+    std::vector<std::uint32_t> order;
+    std::vector<std::pair<std::uint64_t, std::uint32_t>> key_index;  // sorted for RT lookup
+    TempoMap tempo;
+    std::uint32_t total_latency = 0;   // latency at the "master" bus
+    std::int32_t master_bus = -1;
     bool valid = false;
     char error[256] = {0};
-    // AS6R-05/6B/6D: pointer to the engine's interleaved input buffer for the
-    // current block. Set by the engine before process_block; an Input node copies
-    // it to its out_bus so capture/passthrough routes input -> output. nullptr when
-    // no input is provided (the Input node then emits silence).
-    const float* input_ptr = nullptr;
-    // AS4R-02: ownership-transfer flag. Set when dkpas_engine_set_graph succeeds;
-    // dkpas_graph_destroy refuses (handle invalidated) to prevent double-free.
     std::atomic<bool> engine_owned{false};
+    const float* input_ptr = nullptr;  // set by the engine before each block
+    std::uint32_t input_channels = 0;
+    bool playing = true;
+    // scratch (prepare)
+    std::vector<float> scratch;        // out, in-comp, sc-comp, aux, autom
+    std::array<float*, MAX_CHANNELS> s_out{}, s_in{}, s_sc{};
+    std::vector<std::array<float*, MAX_CHANNELS>> s_aux;
+    std::vector<float**> s_aux_ptr;
+    std::array<const float*, MAX_PARAMS> s_autom{};
+    std::vector<float> autom_buf;      // MAX_PARAMS * MAX_BLOCK
+    std::array<ScheduledMidi, MAX_BLOCK_EVENTS> s_events{};
 
+    std::int32_t add_node(const char* id, const char* type, const char* in_bus, const char* out_bus,
+                          std::unique_ptr<Processor> proc);
+    std::int32_t find(const char* id) const;          // control thread
+    std::int32_t find_key(std::uint64_t key) const;   // RT safe (binary search)
     bool prepare();
-    int32_t bus_index(const char* name) const;
-    int32_t add_node(const GraphNode& n);
-    int32_t find_key(std::uint64_t key) const;   // D4: node index by key, -1 if absent (RT-safe)
-    void process_block(std::uint64_t pos, std::uint32_t n, float* master_out_interleaved);
-    // AS4R-03: reset mutable DSP runtime state (pdc rings, filter, voices, delay)
-    // at a block boundary — called by the engine seek command, never concurrently
-    // with process_block (seek is applied by the callback between blocks).
-    void reset_runtime_state();
+    void process_block(std::int64_t pos, std::uint32_t n, float* master_out_interleaved);
+    void reset_runtime_state();                       // seek: hard reset + reposition
+    void reposition(std::int64_t pos);                // loop wrap: cursors only, tails continue
+    bool fail(const char* fmt, ...);
 };
+
+// Legacy name kept for the engine and existing tests.
+using CompiledGraphV2 = Graph;
 
 } // namespace dkpas

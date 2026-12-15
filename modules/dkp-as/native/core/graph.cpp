@@ -1,27 +1,15 @@
-// core/graph.cpp v0.3.0 — real bus wiring, per-path PDC, persistent MIDI voices.
-// Zero heap allocation in process_block (all preallocated on prepare).
+// core/graph.cpp v3 (DKP-DEV-011-R1, R1-ENG) — mixing graph: buses, topological order, PDC at every merge
+// point and sidechain, sample-accurate automation, scheduled MIDI. No allocation in process_block.
 #include "dkpas/graph.h"
 #include "dkpas/rt_guard.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <numbers>
 
 namespace dkpas {
-
-void MidiScheduleFixed::sort() {
-    std::sort(events.begin(), events.begin() + count,
-              [](const ScheduledMidi& a, const ScheduledMidi& b) { return a.sample < b.sample; });
-}
-
-int32_t CompiledGraphV2::bus_index(const char* name) const {
-    if (!name || !name[0]) return -1;
-    for (std::uint32_t i = 0; i < bus_count; ++i)
-        if (std::strcmp(buses[i].name, name) == 0) return (int32_t)i;
-    return -1;
-}
 
 std::uint64_t node_key(const char* id) {
     std::uint64_t h = 1469598103934665603ULL;
@@ -29,345 +17,412 @@ std::uint64_t node_key(const char* id) {
     return h;
 }
 
-int32_t CompiledGraphV2::add_node(const GraphNode& n) {
-    if (node_count >= MAX_NODES) { std::snprintf(error, sizeof(error), "max nodes"); return -1; }
-    for (std::uint32_t i = 0; i < node_count; ++i)
-        if (std::strcmp(nodes[i].id, n.id) == 0) { std::snprintf(error, sizeof(error), "dup id %s", n.id); return -1; }
-    nodes[node_count] = n;
-    nodes[node_count].key = node_key(n.id);
-    nodes[node_count].gain_target = n.gain.gain_linear;
-    nodes[node_count].pan_target = n.gain.pan;
-    return (int32_t)node_count++;
+// ---------------- tempo map ----------------
+const TempoSeg& TempoMap::seg_at(std::int64_t sample) const {
+    std::size_t lo = 0, hi = segs.size();
+    while (hi - lo > 1) {
+        std::size_t mid = (lo + hi) / 2;
+        if (segs[mid].sample <= sample) lo = mid; else hi = mid;
+    }
+    return segs[lo];
 }
 
-int32_t CompiledGraphV2::find_key(std::uint64_t k) const {
-    for (std::uint32_t i = 0; i < node_count; ++i)
-        if (nodes[i].key == k) return (int32_t)i;
+double TempoMap::beat_at(std::int64_t sample) const {
+    const TempoSeg& s = seg_at(sample);
+    return s.beat + (double)(sample - s.sample) * s.bpm / (60.0 * sr);
+}
+
+std::int64_t TempoMap::sample_at(double beat) const {
+    std::size_t i = 0;
+    while (i + 1 < segs.size() && segs[i + 1].beat <= beat) ++i;
+    const TempoSeg& s = segs[i];
+    return s.sample + (std::int64_t)std::llround((beat - s.beat) * 60.0 * sr / s.bpm);
+}
+
+double TempoMap::beats_per_bar(std::int64_t sample) const {
+    const TempoSeg& s = seg_at(sample);
+    return (double)s.num * 4.0 / (double)s.den;
+}
+
+std::int64_t TempoMap::next_boundary(std::int64_t from, double quant) const {
+    if (quant == 0.0) return from;
+    const TempoSeg& s = seg_at(from);
+    double b = beat_at(from);
+    double step;
+    double origin;
+    if (quant < 0.0) {                       // bars
+        step = beats_per_bar(from) * (-quant);
+        origin = s.bar_beat;
+    } else {                                 // beats (fractions allowed)
+        step = quant;
+        origin = s.bar_beat;
+    }
+    double k = std::ceil((b - origin) / step - 1e-9);
+    double target = origin + k * step;
+    std::int64_t smp = sample_at(target);
+    if (smp < from) smp = from;
+    return smp;
+}
+
+// ---------------- automation ----------------
+void AutoLane::seek(std::int64_t pos) {
+    std::uint32_t lo = 0, hi = (std::uint32_t)pts.size();
+    while (lo < hi) {                        // first point with pos > p
+        std::uint32_t mid = (lo + hi) / 2;
+        if (pts[mid].pos <= pos) lo = mid + 1; else hi = mid;
+    }
+    cursor = lo;                             // pts[cursor-1] <= pos < pts[cursor]
+}
+
+void AutoLane::render(std::int64_t pos, std::uint32_t n, float* out) {
+    const std::uint32_t np = (std::uint32_t)pts.size();
+    if (np == 0) { std::fill(out, out + n, 0.0f); return; }
+    if (cursor > np || (cursor > 0 && pts[cursor - 1].pos > pos) || (cursor < np && pts[cursor].pos <= pos)) seek(pos);
+    std::uint32_t i = 0;
+    while (i < n) {
+        const std::int64_t p = pos + i;
+        while (cursor < np && pts[cursor].pos <= p) ++cursor;
+        if (cursor == 0) {                   // before the first point: hold its value
+            std::int64_t until = pts[0].pos;
+            std::uint32_t m = (std::uint32_t)std::min<std::int64_t>((std::int64_t)n - i, until - p);
+            std::fill(out + i, out + i + m, pts[0].value);
+            i += m;
+            continue;
+        }
+        if (cursor == np) {                  // after the last point
+            std::fill(out + i, out + n, pts[np - 1].value);
+            return;
+        }
+        const AutoPoint& a = pts[cursor - 1];
+        const AutoPoint& b = pts[cursor];
+        std::uint32_t m = (std::uint32_t)std::min<std::int64_t>((std::int64_t)n - i, b.pos - p);
+        if (a.shape == AUTO_STEP || b.pos == a.pos) {
+            std::fill(out + i, out + i + m, a.value);
+        } else if (a.shape == AUTO_LINEAR_DB && a.value > 0.0f && b.value > 0.0f) {
+            const double la = std::log(a.value), lb = std::log(b.value), span = (double)(b.pos - a.pos);
+            for (std::uint32_t k = 0; k < m; ++k)
+                out[i + k] = (float)std::exp(la + (lb - la) * (double)(p + k - a.pos) / span);
+        } else {
+            const double span = (double)(b.pos - a.pos);
+            for (std::uint32_t k = 0; k < m; ++k)
+                out[i + k] = (float)((double)a.value + ((double)b.value - a.value) * (double)(p + k - a.pos) / span);
+        }
+        i += m;
+    }
+}
+
+// ---------------- delay line ----------------
+void DelayLine::init(std::uint32_t channels, std::uint32_t delay) {
+    ch = channels; len = delay; wp = 0;
+    buf.assign((std::size_t)channels * (delay ? delay : 1), 0.0f);
+}
+void DelayLine::clear() { std::fill(buf.begin(), buf.end(), 0.0f); wp = 0; }
+void DelayLine::process(float* const* io, std::uint32_t n) {
+    if (len == 0) return;
+    for (std::uint32_t c = 0; c < ch; ++c) {
+        float* ring = buf.data() + (std::size_t)c * len;
+        float* x = io[c];
+        std::uint32_t w = wp;
+        for (std::uint32_t i = 0; i < n; ++i) {
+            float t = ring[w];
+            ring[w] = x[i];
+            x[i] = t;
+            if (++w == len) w = 0;
+        }
+    }
+    wp = (std::uint32_t)(((std::uint64_t)wp + n) % len);
+}
+
+// ---------------- graph ----------------
+bool Graph::fail(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(error, sizeof(error), fmt, ap);
+    va_end(ap);
+    valid = false;
+    return false;
+}
+
+std::int32_t Graph::add_node(const char* id, const char* type, const char* in_bus, const char* out_bus,
+                             std::unique_ptr<Processor> proc) {
+    if (!id || !id[0] || std::strlen(id) > 200) { fail("invalid node id"); return -1; }
+    if (nodes.size() >= MAX_NODES) { fail("too many nodes"); return -1; }
+    if (!proc) { fail("node %s: unknown type %s", id, type ? type : "?"); return -1; }
+    if (find(id) >= 0) { fail("duplicate node id %s", id); return -1; }
+    Node n;
+    n.id = id;
+    n.key = node_key(id);
+    n.type = type ? type : "";
+    n.in_name = in_bus ? in_bus : "";
+    n.out_name = (out_bus && out_bus[0]) ? out_bus : "master";
+    n.proc = std::move(proc);
+    nodes.push_back(std::move(n));
+    return (std::int32_t)nodes.size() - 1;
+}
+
+std::int32_t Graph::find(const char* id) const {
+    if (!id) return -1;
+    for (std::size_t i = 0; i < nodes.size(); ++i)
+        if (nodes[i].id == id) return (std::int32_t)i;
     return -1;
 }
 
-// Constant-power pan law, applied only when a pan is set (supplier behaviour: centre = unity on both sides).
-static inline void pan_gains(float pan, std::uint32_t ch, float& l, float& r, bool always) {
-    if (ch < 2 || (pan == 0.0f && !always)) { l = r = 1.0f; return; }
-    double angle = (pan + 1.0f) * 0.25 * std::numbers::pi;
-    l = (float)std::cos(angle); r = (float)std::sin(angle);
+std::int32_t Graph::find_key(std::uint64_t key) const {
+    auto it = std::lower_bound(key_index.begin(), key_index.end(), std::make_pair(key, 0u),
+                               [](const std::pair<std::uint64_t, std::uint32_t>& a,
+                                  const std::pair<std::uint64_t, std::uint32_t>& b) { return a.first < b.first; });
+    if (it != key_index.end() && it->first == key) return (std::int32_t)it->second;
+    return -1;
 }
 
-static void collect_bus(CompiledGraphV2& g, const char* name) {
-    if (!name || !name[0]) return;
-    if (g.bus_index(name) >= 0) return;
-    if (g.bus_count >= MAX_BUSES) return;
-    std::strncpy(g.buses[g.bus_count].name, name, 63);
-    g.buses[g.bus_count].channels = g.channels;
-    g.bus_count++;
+static std::int32_t bus_of(std::vector<Bus>& buses, const std::string& name, std::uint32_t ch, bool create) {
+    if (name.empty()) return -1;
+    for (std::size_t i = 0; i < buses.size(); ++i)
+        if (buses[i].name == name) return (std::int32_t)i;
+    if (!create) return -1;
+    Bus b;
+    b.name = name;
+    b.channels = ch;
+    buses.push_back(std::move(b));
+    return (std::int32_t)buses.size() - 1;
 }
 
-bool CompiledGraphV2::prepare() {
-    collect_bus(*this, "master");
-    for (std::uint32_t i = 0; i < bus_count; ++i)
-        if (std::strcmp(buses[i].name, "master") == 0 && i != 0) {
-            BusBuffer tmp = buses[0]; buses[0] = buses[i]; buses[i] = tmp; break;
-        }
-    for (std::uint32_t i = 0; i < node_count; ++i) {
-        collect_bus(*this, nodes[i].in_bus);
-        collect_bus(*this, nodes[i].out_bus);
+bool Graph::prepare() {
+    if (engine_owned.load()) return fail("graph already owned by an engine");
+    if (channels == 0 || channels > MAX_CHANNELS) return fail("invalid channel count");
+    if (block_size == 0 || block_size > MAX_BLOCK) return fail("invalid block size");
+    buses.clear();
+    master_bus = bus_of(buses, "master", channels, true);
+    // every bus that is written by a node exists; a bus that is only read must be written by someone
+    for (auto& n : nodes) {
+        n.out_bus = bus_of(buses, n.out_name, channels, true);
+        n.aux_bus.clear();
+        for (auto& a : n.aux_names) n.aux_bus.push_back(bus_of(buses, a, channels, true));
     }
-    for (std::uint32_t i = 0; i < node_count; ++i) {
-        if (nodes[i].in_bus[0] && bus_index(nodes[i].in_bus) < 0) {
-            std::snprintf(error, sizeof(error), "node %s: unknown in_bus %s", nodes[i].id, nodes[i].in_bus);
-            valid = false; return false;
-        }
-        if (!nodes[i].out_bus[0]) { std::snprintf(error, sizeof(error), "node %s: empty out_bus", nodes[i].id); valid=false; return false; }
-        if (bus_index(nodes[i].out_bus) < 0) {
-            std::snprintf(error, sizeof(error), "node %s: unknown out_bus %s", nodes[i].id, nodes[i].out_bus);
-            valid = false; return false;
-        }
+    for (auto& n : nodes) {
+        n.in_bus = bus_of(buses, n.in_name, channels, false);
+        if (!n.in_name.empty() && n.in_bus < 0) return fail("node %s: unknown in_bus %s", n.id.c_str(), n.in_name.c_str());
+        n.sc_bus = bus_of(buses, n.sc_name, channels, false);
+        if (!n.sc_name.empty() && n.sc_bus < 0) return fail("node %s: unknown sidechain bus %s", n.id.c_str(), n.sc_name.c_str());
+        if (n.in_bus >= 0 && n.in_bus == n.out_bus) return fail("node %s: reads and writes bus %s", n.id.c_str(), n.in_name.c_str());
     }
-    for (std::uint32_t i = 0; i < bus_count; ++i)
-        if (!buses[i].data) buses[i].data = (float*)std::malloc(sizeof(float) * buses[i].channels * MAX_BLOCK);
-    for (std::uint32_t i = 0; i < node_count; ++i) {
-        if (nodes[i].kind == NodeKind::Delay) {
-            nodes[i].delay.channels = channels;
-            nodes[i].delay.set_delay(nodes[i].creative_latency);
-            nodes[i].delay.prepare(channels, sample_rate);
-            // AS-QA-003-05: creative delay has algo_latency=0 (set by add_delay);
-            // a latency_node (add_latency_node) keeps its reported algo_latency.
-        }
+    if (buses.size() > MAX_BUSES) return fail("too many buses");
+    // topological order (Kahn): a node depends on every writer of its input and sidechain buses
+    const std::size_t N = nodes.size();
+    std::vector<std::vector<std::uint32_t>> writers(buses.size());
+    for (std::uint32_t i = 0; i < N; ++i) {
+        writers[nodes[i].out_bus].push_back(i);
+        for (auto b : nodes[i].aux_bus) writers[b].push_back(i);
     }
-    // topo sort by bus deps (writers before readers)
-    std::array<bool, MAX_NODES> done{};
-    order_count = 0;
-    for (std::uint32_t round = 0; round < node_count + 1 && order_count < node_count; ++round) {
-        bool progressed = false;
-        for (std::uint32_t i = 0; i < node_count; ++i) {
-            if (done[i]) continue;
-            if (!nodes[i].in_bus[0]) { order[order_count++] = i; done[i] = true; progressed = true; continue; }
-            int32_t bi = bus_index(nodes[i].in_bus);
-            if (bi < 0) { order[order_count++] = i; done[i] = true; progressed = true; continue; }
-            bool ready = true;
-            for (std::uint32_t j = 0; j < node_count; ++j) {
-                if (done[j]) continue;
-                if (bus_index(nodes[j].out_bus) == bi) { ready = false; break; }
-            }
-            if (ready) { order[order_count++] = i; done[i] = true; progressed = true; }
-        }
-        if (!progressed) break;
-    }
-    if (order_count < node_count) {
-        std::snprintf(error, sizeof(error), "routing cycle (%u unresolved)", node_count - order_count);
-        valid = false; return false;
-    }
-    // PDC by paths (path_latency = accumulated algo latency from sources)
-    for (std::uint32_t i = 0; i < node_count; ++i) path_latency[i] = 0;
-    for (std::uint32_t iter = 0; iter < node_count + 1; ++iter) {
-        bool changed = false;
-        for (std::uint32_t idx = 0; idx < order_count; ++idx) {
-            std::uint32_t i = order[idx];
-            if (!nodes[i].in_bus[0]) { path_latency[i] = 0; continue; }
-            int32_t bi = bus_index(nodes[i].in_bus);
-            std::uint32_t best = 0;
-            for (std::uint32_t j = 0; j < node_count; ++j)
-                if (bus_index(nodes[j].out_bus) == bi) {
-                    std::uint32_t arrival = path_latency[j] + nodes[j].algo_latency;
-                    if (arrival > best) best = arrival;
-                }
-            if (best > path_latency[i]) { path_latency[i] = best; changed = true; }
-        }
-        if (!changed) break;
-    }
-    // PDC: delay applied ONLY at the master sum point (nodes writing to master),
-    // not at intermediate nodes (which would double-delay the signal).
-    int32_t master_idx = bus_index("master");
-    max_path_latency = 0;
-    if (master_idx >= 0) {
-        for (std::uint32_t i = 0; i < node_count; ++i)
-            if (bus_index(nodes[i].out_bus) == master_idx) {
-                std::uint32_t arrival = path_latency[i] + nodes[i].algo_latency;
-                if (arrival > max_path_latency) max_path_latency = arrival;
-            }
-    }
-    for (std::uint32_t i = 0; i < node_count; ++i) {
-        std::uint32_t arrival = path_latency[i] + nodes[i].algo_latency;
-        bool is_master_feeder = (master_idx >= 0 && bus_index(nodes[i].out_bus) == master_idx);
-        nodes[i].pdc_delay = is_master_feeder ? (max_path_latency - arrival) : 0;
-        if (nodes[i].pdc_delay > 0) {
-            for (std::uint32_t c = 0; c < 2; ++c)
-                nodes[i].pdc_ring[c] = (float*)std::calloc(nodes[i].pdc_delay, sizeof(float));
-            nodes[i].pdc_wp = 0;
+    std::vector<std::uint32_t> indeg(N, 0);
+    std::vector<std::vector<std::uint32_t>> succ(N);
+    for (std::uint32_t i = 0; i < N; ++i) {
+        for (std::int32_t b : {nodes[i].in_bus, nodes[i].sc_bus}) {
+            if (b < 0) continue;
+            for (auto w : writers[b]) { succ[w].push_back(i); ++indeg[i]; }
         }
     }
-    for (std::uint32_t i = 0; i < node_count; ++i)
-        if (nodes[i].kind == NodeKind::Instrument) {
-            nodes[i].voice_pool_idx = i;
-            for (auto& v : voice_pools[i]) v = Voice{};
-        }
+    order.clear();
+    std::vector<std::uint32_t> ready;
+    for (std::uint32_t i = 0; i < N; ++i) if (indeg[i] == 0) ready.push_back(i);
+    std::size_t head = 0;
+    while (head < ready.size()) {
+        std::uint32_t i = ready[head++];
+        order.push_back(i);
+        for (auto s : succ[i]) if (--indeg[s] == 0) ready.push_back(s);
+    }
+    if (order.size() != N) return fail("routing cycle (%u nodes in a feedback loop)", (unsigned)(N - order.size()));
+    // processors
+    for (auto& n : nodes)
+        if (!n.proc->prepare(sample_rate, MAX_BLOCK, channels)) return fail("node %s: prepare failed", n.id.c_str());
+    // PDC: arrival latencies in topological order
+    for (auto& b : buses) b.latency = 0;
+    std::vector<bool> bus_done(buses.size(), false);
+    for (auto i : order) {
+        Node& n = nodes[i];
+        std::uint32_t lin = n.in_bus >= 0 ? buses[n.in_bus].latency : 0;
+        std::uint32_t lsc = n.sc_bus >= 0 ? buses[n.sc_bus].latency : 0;
+        std::uint32_t eff = std::max(lin, lsc);
+        n.in_comp = eff - lin;
+        n.sc_comp = eff - lsc;
+        n.in_lat = eff;
+        std::uint32_t L = n.proc->latency();
+        if (L > MAX_LATENCY) return fail("node %s: latency %u too large", n.id.c_str(), L);
+        n.out_lat = eff + L;
+        // writers are processed before readers, so a bus latency is final once all its writers are visited
+        auto bump = [&](std::int32_t b) { if (n.out_lat > buses[b].latency) buses[b].latency = n.out_lat; };
+        bump(n.out_bus);
+        for (auto b : n.aux_bus) bump(b);
+    }
+    for (auto& n : nodes) {
+        n.pdc = buses[n.out_bus].latency - n.out_lat;
+        n.pdc_line.init(channels, n.pdc);
+        n.in_line.init(channels, n.in_comp);
+        n.sc_line.init(channels, n.sc_comp);
+        n.aux_lines.clear();
+        for (auto b : n.aux_bus) { DelayLine d; d.init(channels, buses[b].latency - n.out_lat); n.aux_lines.push_back(std::move(d)); }
+        n.sched_cursor = 0;
+        for (auto& l : n.lanes) { if (l.pts.empty()) return fail("node %s: empty automation lane", n.id.c_str()); l.seek(0); }
+    }
+    total_latency = buses[master_bus].latency;
+    for (auto& b : buses) {
+        b.data.assign((std::size_t)b.channels * MAX_BLOCK, 0.0f);
+        for (std::uint32_t c = 0; c < b.channels; ++c) b.ptr[c] = b.data.data() + (std::size_t)c * MAX_BLOCK;
+    }
+    std::size_t max_aux = 0;
+    for (auto& n : nodes) max_aux = std::max(max_aux, n.aux_bus.size());
+    if (max_aux > MAX_AUX_OUT) return fail("too many aux outputs");
+    scratch.assign((std::size_t)channels * MAX_BLOCK * (3 + max_aux), 0.0f);
+    for (std::uint32_t c = 0; c < channels; ++c) {
+        s_out[c] = scratch.data() + (std::size_t)c * MAX_BLOCK;
+        s_in[c] = scratch.data() + (std::size_t)(channels + c) * MAX_BLOCK;
+        s_sc[c] = scratch.data() + (std::size_t)(2 * channels + c) * MAX_BLOCK;
+    }
+    s_aux.assign(max_aux, {});
+    s_aux_ptr.assign(max_aux, nullptr);
+    for (std::size_t k = 0; k < max_aux; ++k)
+        for (std::uint32_t c = 0; c < channels; ++c)
+            s_aux[k][c] = scratch.data() + (std::size_t)((3 + k) * channels + c) * MAX_BLOCK;
+    autom_buf.assign((std::size_t)MAX_PARAMS * MAX_BLOCK, 0.0f);
+    key_index.clear();
+    for (std::uint32_t i = 0; i < N; ++i) key_index.emplace_back(nodes[i].key, i);
+    std::sort(key_index.begin(), key_index.end());
+    for (std::size_t i = 1; i < key_index.size(); ++i)
+        if (key_index[i].first == key_index[i - 1].first) return fail("node id hash collision");
+    if (tempo.segs.empty()) tempo.segs.push_back(TempoSeg{});
+    tempo.sr = sample_rate;
     valid = true;
+    error[0] = 0;
     return true;
 }
 
-static inline float* bus_chan(BusBuffer& b, std::uint32_t c) { return b.data + (std::size_t)c * MAX_BLOCK; }
-
-void CompiledGraphV2::process_block(std::uint64_t pos, std::uint32_t n, float* master_out) {
-    std::uint32_t ch = channels;
-    for (std::uint32_t b = 0; b < bus_count; ++b) {
-        buses[b].written_this_block = false;
-        for (std::uint32_t c = 0; c < buses[b].channels; ++c)
-            std::memset(bus_chan(buses[b], c), 0, n * sizeof(float));
+void Graph::reposition(std::int64_t pos) {
+    for (auto& n : nodes) {
+        for (auto& l : n.lanes) l.seek(pos);
+        // schedule cursor: first event at or after pos
+        auto it = std::lower_bound(n.schedule.begin(), n.schedule.end(), pos,
+                                   [](const ScheduledMidi& a, std::int64_t p) { return a.sample < p; });
+        n.sched_cursor = (std::uint32_t)(it - n.schedule.begin());
+        n.proc->reposition(pos);
     }
-    static thread_local float scratchL[MAX_BLOCK], scratchR[MAX_BLOCK];
-    for (std::uint32_t idx = 0; idx < order_count; ++idx) {
-        GraphNode& nd = nodes[order[idx]];
-        float* inL = nullptr; float* inR = nullptr;
-        if (nd.in_bus[0]) {
-            int32_t bi = bus_index(nd.in_bus);
-            if (bi >= 0) { inL = bus_chan(buses[bi], 0); inR = (ch >= 2) ? bus_chan(buses[bi], 1) : inL; }
-        }
-        float* outL = scratchL; float* outR = scratchR;
-        std::memset(outL, 0, n * sizeof(float));
-        std::memset(outR, 0, n * sizeof(float));
-
-        switch (nd.kind) {
-            case NodeKind::Oscillator: {
-                float mono[256]; std::uint32_t done = 0;
-                while (done < n) {
-                    std::uint32_t chunk = std::min(n - done, (std::uint32_t)256);
-                    nd.osc.render(mono, chunk);
-                    for (std::uint32_t i = 0; i < chunk; ++i) { outL[done+i] = mono[i]; outR[done+i] = mono[i]; }
-                    done += chunk;
-                }
-                break;
-            }
-            case NodeKind::Gain: {
-                // process INPUT from in_bus (real wiring — AS-QA-003-04)
-                // D4: gain/pan move to their targets with a per-sample ramp over this block
-                float pl0, pr0, pl1, pr1;
-                pan_gains(nd.gain.pan, ch, pl0, pr0, nd.pan_law_always);
-                pan_gains(nd.pan_target, ch, pl1, pr1, nd.pan_law_always);
-                const float L0 = nd.gain.gain_linear * pl0, R0 = nd.gain.gain_linear * pr0;
-                const float L1 = nd.gain_target * pl1, R1 = nd.gain_target * pr1;
-                if (L0 == L1 && R0 == R1) {
-                    for (std::uint32_t i = 0; i < n; ++i) {
-                        outL[i] = (inL ? inL[i] : 0.f) * L1;
-                        outR[i] = (inR ? inR[i] : 0.f) * R1;
-                    }
-                } else {
-                    const float inv = 1.0f / (float)n;
-                    for (std::uint32_t i = 0; i < n; ++i) {
-                        const float t = (float)(i + 1) * inv;
-                        outL[i] = (inL ? inL[i] : 0.f) * (L0 + (L1 - L0) * t);
-                        outR[i] = (inR ? inR[i] : 0.f) * (R0 + (R1 - R0) * t);
-                    }
-                }
-                nd.gain.gain_linear = nd.gain_target;
-                nd.gain.pan = nd.pan_target;
-                break;
-            }
-            case NodeKind::Filter: {
-                for (std::uint32_t i = 0; i < n; ++i) { outL[i] = inL ? inL[i] : 0.f; outR[i] = inR ? inR[i] : 0.f; }
-                double a = std::exp(-2.0 * std::numbers::pi * nd.filter.cutoff / sample_rate);
-                double s1 = nd.filter.s1, s2 = nd.filter.s2;
-                for (std::uint32_t i = 0; i < n; ++i) {
-                    s1 = (1.0 - a) * outL[i] + a * s1; outL[i] = (float)s1;
-                    s2 = (1.0 - a) * outR[i] + a * s2; outR[i] = (float)s2;
-                }
-                nd.filter.s1 = s1; nd.filter.s2 = s2;
-                break;
-            }
-            case NodeKind::Delay: {
-                for (std::uint32_t i = 0; i < n; ++i) { outL[i] = inL ? inL[i] : 0.f; outR[i] = inR ? inR[i] : 0.f; }
-                std::uint32_t d = nd.creative_latency;
-                if (d > 0) {
-                    for (std::uint32_t i = 0; i < n; ++i) {
-                        float tl = nd.delay.ring[0][nd.delay.wp], tr = nd.delay.ring[1][nd.delay.wp];
-                        nd.delay.ring[0][nd.delay.wp] = outL[i]; nd.delay.ring[1][nd.delay.wp] = outR[i];
-                        outL[i] = tl; outR[i] = tr;
-                        nd.delay.wp = (nd.delay.wp + 1) % d;
-                    }
-                }
-                break;
-            }
-            case NodeKind::Instrument: {
-                std::uint32_t vpi = nd.voice_pool_idx;
-                auto& pool = voice_pools[vpi];
-                auto& sched = midi_schedules[vpi];
-                for (std::uint32_t e = 0; e < sched.count; ++e) {
-                    if (sched.events[e].sample >= (std::uint32_t)pos + n) break;
-                    if (sched.events[e].sample >= (std::uint32_t)pos) {
-                        const MidiEvent& ev = sched.events[e].ev;
-                        if (ev.kind == MidiKind::NoteOn && ev.data2 > 0) {
-                            std::uint32_t slot = MAX_VOICES;
-                            for (std::uint32_t v = 0; v < MAX_VOICES; ++v) if (!pool[v].active) { slot = v; break; }
-                            if (slot == MAX_VOICES) slot = 0;
-                            pool[slot] = Voice{};
-                            pool[slot].active = true;
-                            pool[slot].midi_note = ev.data1; pool[slot].channel = ev.channel;
-                            pool[slot].freq = midi_to_freq(ev.data1); pool[slot].amp = ev.data2 / 127.0f;
-                            pool[slot].phase = 0.0; pool[slot].stage = Voice::Stage::Attack; pool[slot].env = 0.0;
-                        } else if (ev.kind == MidiKind::NoteOff) {
-                            for (auto& v : pool)
-                                if (v.active && v.midi_note == ev.data1 && v.channel == ev.channel
-                                    && v.stage != Voice::Stage::Release && v.stage != Voice::Stage::Off)
-                                    v.stage = Voice::Stage::Release;
-                        }
-                    }
-                }
-                double sr = sample_rate;
-                double aS = 0.005 * sr, dS = 0.05 * sr, sLvl = 0.7, rS = 0.2 * sr;
-                for (auto& v : pool) {
-                    if (!v.active || v.stage == Voice::Stage::Off) continue;
-                    for (std::uint32_t i = 0; i < n; ++i) {
-                        if (v.stage == Voice::Stage::Attack) { v.env += 1.0/aS; if (v.env>=1.0){v.env=1.0;v.stage=Voice::Stage::Decay;} }
-                        else if (v.stage == Voice::Stage::Decay) { v.env -= (1.0-sLvl)/dS; if (v.env<=sLvl){v.env=sLvl;v.stage=Voice::Stage::Sustain;} }
-                        else if (v.stage == Voice::Stage::Sustain) { v.env = sLvl; }
-                        else if (v.stage == Voice::Stage::Release) { v.env -= 1.0/rS; if (v.env<=0.0){v.env=0.0;v.stage=Voice::Stage::Off;v.active=false;} }
-                        float s = (float)(v.amp * v.env * std::sin(v.phase));
-                        outL[i] += s; outR[i] += s;
-                        v.phase += 2.0 * std::numbers::pi * v.freq / sr;
-                        if (v.phase > 2.0*std::numbers::pi) v.phase -= 2.0*std::numbers::pi;
-                    }
-                }
-                break;
-            }
-            case NodeKind::AudioClip: {
-                if (nd.clip_data) {
-                    for (std::uint32_t i = 0; i < n; ++i) {
-                        std::uint64_t abs_s = pos + i;
-                        if (abs_s < nd.clip_start || abs_s >= (std::uint64_t)nd.clip_start + nd.clip_length) continue;
-                        std::uint32_t src_idx = (std::uint32_t)(abs_s - nd.clip_start);
-                        if (src_idx >= nd.clip_frames) continue;
-                        outL[i] = nd.clip_data[src_idx] * nd.gain.gain_linear;
-                        outR[i] = (nd.clip_ch >= 2) ? nd.clip_data[nd.clip_frames + src_idx] * nd.gain.gain_linear : outL[i];
-                    }
-                }
-                break;
-            }
-            case NodeKind::Input: {
-                // AS6R-05/6B/6D: copy the engine's interleaved input buffer to
-                // outL/outR so a passthrough/capture graph routes input -> output.
-                const float* ip = input_ptr;
-                if (ip) {
-                    for (std::uint32_t i = 0; i < n; ++i) {
-                        outL[i] = ip[i * ch];
-                        outR[i] = (ch >= 2) ? ip[i * ch + 1] : outL[i];
-                    }
-                }
-                break;
-            }
-            case NodeKind::Sink: break;
-        }
-        if (nd.pdc_delay > 0 && nd.pdc_ring[0]) {
-            std::uint32_t d = nd.pdc_delay;
-            for (std::uint32_t i = 0; i < n; ++i) {
-                float tl = nd.pdc_ring[0][nd.pdc_wp], tr = nd.pdc_ring[1][nd.pdc_wp];
-                nd.pdc_ring[0][nd.pdc_wp] = outL[i]; nd.pdc_ring[1][nd.pdc_wp] = outR[i];
-                outL[i] = tl; outR[i] = tr;
-                nd.pdc_wp = (nd.pdc_wp + 1) % d;
-            }
-        }
-        int32_t obi = bus_index(nd.out_bus);
-        if (obi >= 0) {
-            float* bl = bus_chan(buses[obi], 0);
-            float* br = (ch >= 2) ? bus_chan(buses[obi], 1) : nullptr;
-            float sg = nd.send_gain;
-            for (std::uint32_t i = 0; i < n; ++i) { bl[i] += outL[i] * sg; if (br) br[i] += outR[i] * sg; }
-            buses[obi].written_this_block = true;
-        }
-    }
-    int32_t mi = bus_index("master");
-    if (mi >= 0) {
-        float* ml = bus_chan(buses[mi], 0);
-        float* mr = (ch >= 2) ? bus_chan(buses[mi], 1) : nullptr;
-        for (std::uint32_t i = 0; i < n; ++i) {
-            master_out[i * ch] = ml[i];
-            if (ch >= 2) master_out[i * ch + 1] = mr ? mr[i] : ml[i];
-            for (std::uint32_t c = 2; c < ch; ++c) master_out[i * ch + c] = 0.0f;
-        }
-    } else {
-        std::memset(master_out, 0, (std::size_t)n * ch * sizeof(float));
-    }
-    dkpas::RTInstrument::instance().record_block();
 }
 
-void CompiledGraphV2::reset_runtime_state() {
-    // AS4R-03: called by the engine seek command at a block boundary (by the
-    // callback thread, between blocks) so it never races process_block. Clears
-    // all mutable DSP state so playback resumes deterministically from the new
-    // position. No allocation.
-    for (std::uint32_t i = 0; i < node_count; ++i) {
-        GraphNode& nd = nodes[i];
-        if (nd.pdc_delay > 0) {
-            if (nd.pdc_ring[0]) std::memset(nd.pdc_ring[0], 0, nd.pdc_delay * sizeof(float));
-            if (nd.pdc_ring[1]) std::memset(nd.pdc_ring[1], 0, nd.pdc_delay * sizeof(float));
-            nd.pdc_wp = 0;
+void Graph::reset_runtime_state() {
+    for (auto& n : nodes) {
+        n.pdc_line.clear();
+        n.in_line.clear();
+        n.sc_line.clear();
+        for (auto& d : n.aux_lines) d.clear();
+        n.proc->reset();
+        n.n_live = 0;
+    }
+}
+
+void Graph::process_block(std::int64_t pos, std::uint32_t n, float* master_out) {
+    const std::uint32_t ch = channels;
+    for (auto& b : buses)
+        for (std::uint32_t c = 0; c < b.channels; ++c) std::memset(b.ptr[c], 0, n * sizeof(float));
+    for (auto oi : order) {
+        Node& nd = nodes[oi];
+        ProcessContext ctx;
+        ctx.pos = pos; ctx.n = n; ctx.channels = ch; ctx.sr = sample_rate; ctx.graph = this; ctx.playing = playing;
+        ctx.engine_in = input_ptr; ctx.engine_in_ch = input_channels;
+        for (std::uint32_t c = 0; c < ch; ++c) std::memset(s_out[c], 0, n * sizeof(float));
+        if (nd.in_bus >= 0) {
+            if (nd.in_comp) {
+                for (std::uint32_t c = 0; c < ch; ++c) std::memcpy(s_in[c], buses[nd.in_bus].ptr[c], n * sizeof(float));
+                nd.in_line.process(s_in.data(), n);
+                ctx.in = s_in.data();
+            } else {
+                ctx.in = buses[nd.in_bus].ptr.data();
+            }
         }
-        nd.filter.s1 = nd.filter.s2 = 0.0;
-        if (nd.kind == NodeKind::Delay) nd.delay.reset();
-        if (nd.kind == NodeKind::Oscillator) nd.osc.reset();
-        if (nd.kind == NodeKind::Instrument) {
-            for (auto& v : voice_pools[nd.voice_pool_idx]) v = Voice{};
+        if (nd.sc_bus >= 0) {
+            if (nd.sc_comp) {
+                for (std::uint32_t c = 0; c < ch; ++c) std::memcpy(s_sc[c], buses[nd.sc_bus].ptr[c], n * sizeof(float));
+                nd.sc_line.process(s_sc.data(), n);
+                ctx.sc = s_sc.data();
+            } else {
+                ctx.sc = buses[nd.sc_bus].ptr.data();
+            }
+        }
+        ctx.out = s_out.data();
+        const std::size_t na = nd.aux_bus.size();
+        for (std::size_t k = 0; k < na; ++k) {
+            for (std::uint32_t c = 0; c < ch; ++c) std::memset(s_aux[k][c], 0, n * sizeof(float));
+            s_aux_ptr[k] = s_aux[k].data();
+        }
+        ctx.aux = na ? s_aux_ptr.data() : nullptr;
+        ctx.n_aux = (std::uint32_t)na;
+        // automation: sample-accurate values for every automated, non-overridden parameter
+        bool any_auto = false;
+        for (std::size_t l = 0; l < nd.lanes.size(); ++l) {
+            AutoLane& lane = nd.lanes[l];
+            if (lane.param >= MAX_PARAMS) continue;
+            if (lane.overridden.load(std::memory_order_relaxed)) { s_autom[lane.param] = nullptr; continue; }
+            float* buf = autom_buf.data() + (std::size_t)lane.param * MAX_BLOCK;
+            lane.render(pos, n, buf);
+            s_autom[lane.param] = buf;
+            any_auto = true;
+        }
+        ctx.autom = any_auto ? s_autom.data() : nullptr;
+        // MIDI: scheduled events in [pos, pos+n) plus live events, offsets relative to the block
+        std::uint32_t ne = 0;
+        if (nd.proc->wants_midi()) {
+            const std::int64_t end = pos + n;
+            std::uint32_t cur = nd.sched_cursor;
+            const std::uint32_t total = (std::uint32_t)nd.schedule.size();
+            if (cur > total || (cur > 0 && nd.schedule[cur - 1].sample >= pos) ||
+                (cur < total && nd.schedule[cur].sample < pos)) {
+                auto it = std::lower_bound(nd.schedule.begin(), nd.schedule.end(), pos,
+                                           [](const ScheduledMidi& a, std::int64_t p) { return a.sample < p; });
+                cur = (std::uint32_t)(it - nd.schedule.begin());
+            }
+            std::uint32_t li = 0;
+            while ((cur < total && nd.schedule[cur].sample < end) || li < nd.n_live) {
+                bool take_live = li < nd.n_live &&
+                                 (cur >= total || nd.schedule[cur].sample >= end ||
+                                  nd.live[li].sample <= nd.schedule[cur].sample - pos);
+                if (ne >= MAX_BLOCK_EVENTS) {      // bounded: drop the rest of the block (never note-offs first)
+                    if (take_live) ++li; else ++cur;
+                    continue;
+                }
+                if (take_live) {
+                    s_events[ne] = nd.live[li++];
+                } else {
+                    s_events[ne] = nd.schedule[cur++];
+                    s_events[ne].sample -= pos;
+                }
+                ++ne;
+            }
+            nd.sched_cursor = cur;
+            nd.n_live = 0;
+        }
+        ctx.events = s_events.data();
+        ctx.n_events = ne;
+        nd.proc->process(ctx);
+        for (auto& lane : nd.lanes) if (lane.param < MAX_PARAMS) s_autom[lane.param] = nullptr;
+        if (nd.pdc) nd.pdc_line.process(s_out.data(), n);
+        Bus& ob = buses[nd.out_bus];
+        for (std::uint32_t c = 0; c < ch; ++c) {
+            float* d = ob.ptr[c];
+            const float* s = s_out[c];
+            for (std::uint32_t i = 0; i < n; ++i) d[i] += s[i];
+        }
+        for (std::size_t k = 0; k < na; ++k) {
+            nd.aux_lines[k].process(s_aux[k].data(), n);
+            Bus& ab = buses[nd.aux_bus[k]];
+            for (std::uint32_t c = 0; c < ch; ++c) {
+                float* d = ab.ptr[c];
+                const float* s = s_aux[k][c];
+                for (std::uint32_t i = 0; i < n; ++i) d[i] += s[i];
+            }
         }
     }
-    for (std::uint32_t b = 0; b < bus_count; ++b) buses[b].written_this_block = false;
+    Bus& m = buses[master_bus];
+    for (std::uint32_t i = 0; i < n; ++i)
+        for (std::uint32_t c = 0; c < ch; ++c) master_out[(std::size_t)i * ch + c] = m.ptr[c][i];
+    RTInstrument::instance().record_block();
 }
 
 } // namespace dkpas

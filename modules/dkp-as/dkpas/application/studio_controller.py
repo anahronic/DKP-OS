@@ -317,35 +317,31 @@ class StudioController:
         from ..native_bridge import mix_params
         self._graph_topology = topo
         self._mix_nodes = mix_nodes
-        self._mix_sent = {nid: v for nid, v in mix_params(self.session).items() if nid in mix_nodes}
+        self._mix_sent = {nid: dict(v) for nid, v in mix_params(self.session).items() if nid in mix_nodes}
         self._param_target_seq = None
         self.applied_revision, self.pending_revision, self.last_apply_error = rev, None, None
         return True
 
     def _push_params(self, rev: int) -> bool:
-        """Send changed mix values of this revision; BUSY keeps them for a retry (status/next edit)."""
-        from ..native_bridge import PARAM_GAIN_LINEAR, PARAM_PAN, NativeError, mix_params
+        """Send changed live values of this revision (R1: every node parameter — mute/solo, fader, pan, polarity,
+        send levels, device parameters); BUSY keeps them for a retry (status/next edit)."""
+        from ..native_bridge import NativeError, mix_params
         eng = self._engine
         last = None
         try:
-            for nid, (lin, pan) in mix_params(self.session).items():
+            for nid, params in mix_params(self.session).items():
                 if nid not in self._mix_nodes:
                     continue
-                old_lin, old_pan = self._mix_sent.get(nid, (None, None))
-                if old_lin != lin:
-                    seq = eng.set_param(nid, PARAM_GAIN_LINEAR, lin)
+                sent = self._mix_sent.setdefault(nid, {})
+                for pid, value in params.items():
+                    if sent.get(pid) == value:
+                        continue
+                    seq = eng.set_node_param(nid, pid, value)
                     if seq is None:
                         self.pending_revision = rev
                         return False
                     last = seq
-                    self._mix_sent[nid] = (lin, old_pan)
-                if old_pan != pan:
-                    seq = eng.set_param(nid, PARAM_PAN, pan)
-                    if seq is None:
-                        self.pending_revision = rev
-                        return False
-                    last = seq
-                    self._mix_sent[nid] = (lin, pan)
+                    sent[pid] = value
         except NativeError as e:
             self.last_apply_error = f"revision {rev}: {e}"
             self.pending_revision = None
@@ -458,9 +454,11 @@ class StudioController:
         return self._engine
 
     def _compile_graph(self, session: Session, loader: Callable[[Asset], object]):
-        from ..native_bridge import compile_session_to_native_graph
-        return compile_session_to_native_graph(session, loader,
-                                               block_size=self._block_size)
+        from ..native_bridge import AssetCache, compile_session_to_native_graph
+        if getattr(self, "_asset_cache", None) is None:
+            self._asset_cache = AssetCache()       # shared by every rebuild: audio is never copied again
+        return compile_session_to_native_graph(session, loader, block_size=self._block_size,
+                                               assets=self._asset_cache)
 
     def play(self, device: Optional[DeviceConfig] = None) -> Dict[str, Any]:
         """Compile the graph from the current revision, open the confirmed
@@ -776,6 +774,9 @@ class StudioController:
             self.pending_revision = None
             self._graph_topology, self._mix_nodes, self._mix_sent = None, {}, {}
             self._param_target_seq = None
+            cache, self._asset_cache = getattr(self, "_asset_cache", None), None
+            if cache is not None:
+                cache.clear()                    # graphs are gone: the native audio buffers are freed
 
 
 # --------------------------------------------------------------------------

@@ -12,7 +12,7 @@ int main() {
     dkpas_graph_add_midi_instrument(g, "synth", "master");
     // note_on A4 (69) at sample 0, velocity 100
     uint32_t samples[] = {0};
-    uint8_t kinds[] = {0};  // NoteOn
+    uint8_t kinds[] = {1};  // NoteOn (ABI: 0 NoteOff, 1 NoteOn, 2 CC)
     uint8_t ch[] = {0};
     uint8_t d1[] = {69};
     uint8_t d2[] = {100};

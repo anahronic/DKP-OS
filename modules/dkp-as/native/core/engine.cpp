@@ -23,6 +23,9 @@
 #include "dkpas/rt_guard.h"
 #include "dkpas/wav_writer.h"
 #include "dkpas/midi.h"
+#include "dkpas/params.h"
+#include "dkpas/processors.h"
+#include "dkpas/truepeak.h"
 #include "spsc.h"
 #include <algorithm>
 #include <atomic>
@@ -35,6 +38,7 @@
 #include <mutex>
 #include <new>
 #include <thread>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -151,6 +155,22 @@ struct Engine {
     // callback can call into a freed engine (control plane only; the callback never touches this).
     std::mutex dev_mu;
     std::vector<std::pair<void*, void (*)(void*)>> devices;
+    // R1-ENG: transport loop (applied by the callback at the loop end, soft reposition: tails continue)
+    std::atomic<int64_t> loop_start{0}, loop_end{0};
+    std::atomic<bool> loop_on{false};
+    std::atomic<uint64_t> loop_wraps{0};
+    // R1-ENG: live MIDI (control -> callback), addressed to a node key; 0 = the MIDI target node
+    struct LiveMidi { uint64_t key; dkpas_midi_event_t ev; };
+    SPSCRing<LiveMidi, 1024> live_midi;
+    std::mutex live_mu;                                   // serialises producers of live_midi
+    std::atomic<uint64_t> midi_target{0};
+    std::atomic<uint64_t> midi_dropped{0};
+    // R1-ENG: parameter validators for the active graph: a fresh processor of the same type per node key, built on
+    // the control thread from the graph before it is handed to the callback (never touches the live graph).
+    std::unordered_map<uint64_t, std::unique_ptr<dkpas::Processor>> validators;   // under param_mu
+    // R1-ENG: meters/latency/scope read the active graph under meter_mu; the reclaimer holds it while freeing graphs
+    std::mutex meter_mu;
+    std::atomic<bool> playing_flag{true};
 };
 
 // Global live-graph counter (AS6R-03 ownership accounting). Incremented on
@@ -246,12 +266,15 @@ static bool finalize_wav(std::FILE* fp, uint64_t captured_samples, uint16_t ch, 
     return true;
 }
 
-// AS7-10: the writer checks every 3-byte sample write. On a short write it
-// latches io_error, stops writing further samples, but keeps DRAINING the ring
-// (pop+discard) so the RT producer never blocks on a full ring — overflow is
-// counted honestly in `dropped`. Only fully-written samples increment `captured`.
+// AS7-10 / R1-B: the writer drains the ring in batches, converts to 24-bit PCM and writes each batch with ONE
+// fwrite (the supplier wrote every 3-byte sample with its own unbuffered fwrite: ~96 000 system calls per second
+// of stereo 48 kHz, which cannot keep up for long recordings). A short write (RLIMIT_FSIZE, ENOSPC) latches
+// io_error; only complete samples that reached the file are counted; the writer keeps draining so the RT producer
+// is never blocked and overflow is counted honestly in `dropped`.
 static void capture_writer(CaptureState* c) {
-    float tmp[1024];
+    static constexpr std::size_t BATCH = 16384;                // samples per batch (~170 ms of stereo 48 kHz)
+    std::vector<float> tmp(BATCH);
+    std::vector<uint8_t> pcm(BATCH * 3);
     while (c->active.load(std::memory_order_acquire) || c->ring.size_approx() > 0) {
         if (c->writer_paused.load(std::memory_order_acquire) && c->active.load(std::memory_order_acquire)) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -259,42 +282,33 @@ static void capture_writer(CaptureState* c) {
         }
         std::size_t n = 0;
         float f;
-        while (n < 1024 && c->ring.pop(f)) tmp[n++] = f;
-        if (n > 0) {
-            if (c->io_error.load(std::memory_order_relaxed) == 0) {
-                std::size_t written = 0;
-                for (std::size_t i = 0; i < n; ++i) {
-                    // D6: a 32-bit RIFF size cannot describe more than 4 GiB — stop with a typed error before
-                    // the header would overflow (no silent wrap-around)
-                    if (c->data_bytes + 3 > 0xFFFFFFFFull - 36) {
-                        c->io_error.store(DKPAS_ERR_OVERFLOW, std::memory_order_relaxed);
-                        break;
-                    }
-                    int32_t s = (int32_t)std::lround(tmp[i] * 8388607.0f);
-                    if (s > 8388607) {
-                        s = 8388607;
-                    }
-                    if (s < -8388608) {
-                        s = -8388608;
-                    }
-                    uint8_t b[3] = {(uint8_t)(s & 0xff), (uint8_t)((s >> 8) & 0xff), (uint8_t)((s >> 16) & 0xff)};
-                    if (std::fwrite(b, 1, 3, c->fp) != 3) {
-                        // short write (RLIMIT_FSIZE, ENOSPC, ...): latch first
-                        // error, stop writing, keep draining so producer is free.
-                        c->io_error.store(DKPAS_ERR_DEVICE, std::memory_order_relaxed);
-                        break;
-                    }
-                    ++written;
-                    c->data_bytes += 3;
-                }
-                if (written > 0) {
-                    c->captured.fetch_add(written, std::memory_order_relaxed);
-                }
-            }
-            // after an error we still pop the rest of this batch above next loop;
-            // the ring is drained so dropped reflects true overflow.
-        } else {
+        while (n < BATCH && c->ring.pop(f)) tmp[n++] = f;
+        if (n == 0) {
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            continue;
+        }
+        if (c->io_error.load(std::memory_order_relaxed) != 0) continue;   // drain only after an error
+        // D6: a 32-bit RIFF size cannot describe more than 4 GiB — stop with a typed error before the header
+        // would overflow (no silent wrap-around)
+        const uint64_t room = (0xFFFFFFFFull - 36 - c->data_bytes) / 3;
+        std::size_t take = n;
+        if (take > room) take = (std::size_t)room;
+        for (std::size_t i = 0; i < take; ++i) {
+            int32_t s = (int32_t)std::lround((double)tmp[i] * 8388607.0);
+            if (s > 8388607) s = 8388607;
+            if (s < -8388608) s = -8388608;
+            pcm[i * 3] = (uint8_t)(s & 0xff);
+            pcm[i * 3 + 1] = (uint8_t)((s >> 8) & 0xff);
+            pcm[i * 3 + 2] = (uint8_t)((s >> 16) & 0xff);
+        }
+        const std::size_t wrote = take ? std::fwrite(pcm.data(), 1, take * 3, c->fp) : 0;
+        const std::size_t whole = wrote / 3;
+        c->data_bytes += wrote;
+        if (whole > 0) c->captured.fetch_add(whole, std::memory_order_relaxed);
+        if (wrote != take * 3) {
+            c->io_error.store(DKPAS_ERR_DEVICE, std::memory_order_relaxed);   // short write: stop writing
+        } else if (take < n) {
+            c->io_error.store(DKPAS_ERR_OVERFLOW, std::memory_order_relaxed); // RIFF limit reached
         }
     }
     if (c->io_error.load(std::memory_order_relaxed) == 0) {
@@ -312,10 +326,7 @@ static void destroy_graph(CompiledGraphV2* g) {
 }
 static void free_graph(CompiledGraphV2* g) {
     if (!g) return;
-    for (uint32_t i = 0; i < g->bus_count; ++i) if (g->buses[i].data) std::free(g->buses[i].data);
-    for (uint32_t i = 0; i < g->node_count; ++i)
-        for (uint32_t c = 0; c < 2; ++c) if (g->nodes[i].pdc_ring[c]) std::free(g->nodes[i].pdc_ring[c]);
-    delete g;
+    delete g;                                    // v3: buses, delay lines, processors and asset refs are owned
     g_graphs_live.fetch_sub(1, std::memory_order_relaxed);
 }
 
@@ -323,7 +334,10 @@ static void reclaimer_loop(Engine* e) {
     while (e->reclaim_running.load(std::memory_order_acquire)) {
         if (!e->reclaim_paused.load(std::memory_order_acquire)) {
             CompiledGraphV2* g = nullptr;
-            while (e->retire.pop(g)) destroy_graph(g);
+            while (e->retire.pop(g)) {
+                std::lock_guard<std::mutex> lk(e->meter_mu);   // no meter/latency reader holds this graph
+                destroy_graph(g);
+            }
         }
         std::this_thread::sleep_for(std::chrono::microseconds(200));
     }
@@ -336,8 +350,6 @@ static void reclaimer_loop(Engine* e) {
 
 using dkpas::Engine;
 using dkpas::CompiledGraphV2;
-using dkpas::GraphNode;
-using dkpas::NodeKind;
 using dkpas::State;
 using dkpas::RTInstrument;
 using dkpas::MidiEvent;
@@ -406,41 +418,45 @@ static void apply_seek_cmds(Engine* e) {
     while (e->seek_cmds.pop(target)) {
         e->position.store(target, std::memory_order_release);
         CompiledGraphV2* g = e->active.load(std::memory_order_acquire);
-        if (g && g->valid) g->reset_runtime_state();
+        if (g && g->valid) { g->reset_runtime_state(); g->reposition(target); }
     }
 }
 
-// Apply live MIDI events (block-accurate: voices triggered at block start).
-// AS4R-07: the events parameter is now consumed, not ignored.
-static void apply_live_midi(Engine* e, CompiledGraphV2* g, uint32_t n_events, const void* events) {
-    if (!g || !g->valid || n_events == 0 || !events) return;
-    const dkpas_midi_event_t* evs = (const dkpas_midi_event_t*)events;
-    for (uint32_t k = 0; k < n_events; ++k) {
-        const dkpas_midi_event_t& ev = evs[k];
-        if (ev.kind > 2) continue;             // 0=NoteOff,1=NoteOn,2=CC
-        if (ev.channel > 15) continue;
-        for (uint32_t i = 0; i < g->node_count; ++i) {
-            if (g->nodes[i].kind != NodeKind::Instrument) continue;
-            auto& pool = g->voice_pools[g->nodes[i].voice_pool_idx];
-            if (ev.kind == 1 && ev.data2 > 0) {            // NoteOn
-                uint32_t slot = dkpas::MAX_VOICES;
-                for (uint32_t v = 0; v < dkpas::MAX_VOICES; ++v) if (!pool[v].active) { slot = v; break; }
-                if (slot == dkpas::MAX_VOICES) slot = 0;   // voice steal
-                pool[slot] = dkpas::Voice{};
-                pool[slot].active = true;
-                pool[slot].midi_note = ev.data1;
-                pool[slot].channel = ev.channel;
-                pool[slot].freq = dkpas::midi_to_freq(ev.data1);
-                pool[slot].amp = ev.data2 / 127.0f;
-                pool[slot].stage = dkpas::Voice::Stage::Attack;
-            } else if (ev.kind == 0 || (ev.kind == 1 && ev.data2 == 0)) {  // NoteOff
-                for (auto& v : pool)
-                    if (v.active && v.midi_note == ev.data1 && v.channel == ev.channel
-                        && v.stage != dkpas::Voice::Stage::Release && v.stage != dkpas::Voice::Stage::Off)
-                        v.stage = dkpas::Voice::Stage::Release;
-            }
-            break;  // one instrument per event for now
-        }
+// Deliver live MIDI to the addressed node (or the MIDI target, else the first node that accepts MIDI) with the
+// event's sample offset inside this block. AS4R-07: the process() events argument is consumed too.
+static void deliver_live(CompiledGraphV2* g, uint64_t key, uint64_t target, const dkpas_midi_event_t& ev,
+                         uint32_t frames, std::atomic<uint64_t>& dropped) {
+    if (ev.kind > dkpas::MIDI_KIND_MAX || ev.channel > 15 || ev.data1 > 127 || ev.data2 > 127) { dropped++; return; }
+    int32_t idx = -1;
+    if (key) idx = g->find_key(key);
+    else if (target) idx = g->find_key(target);
+    if (idx < 0 && !key)
+        for (uint32_t i = 0; i < g->nodes.size(); ++i) if (g->nodes[i].proc->wants_midi()) { idx = (int32_t)i; break; }
+    if (idx < 0 || !g->nodes[idx].proc->wants_midi()) { dropped++; return; }
+    dkpas::Node& nd = g->nodes[idx];
+    if (nd.n_live >= nd.live.size()) { dropped++; return; }
+    dkpas::ScheduledMidi sm;
+    sm.sample = (int64_t)std::min<uint64_t>(ev.sample_offset, frames ? frames - 1 : 0);
+    sm.ev.sample = sm.sample; sm.ev.kind = (dkpas::MidiKind)ev.kind; sm.ev.channel = ev.channel;
+    sm.ev.data1 = ev.data1; sm.ev.data2 = ev.data2;
+    // keep the per-node live list sorted by offset (insertion; bounded by 256)
+    uint32_t k = nd.n_live;
+    while (k > 0 && nd.live[k - 1].sample > sm.sample) { nd.live[k] = nd.live[k - 1]; --k; }
+    nd.live[k] = sm;
+    nd.n_live++;
+}
+
+static void apply_live_midi(Engine* e, CompiledGraphV2* g, uint32_t frames, uint32_t n_events, const void* events) {
+    if (!g || !g->valid) return;
+    const uint64_t target = e->midi_target.load(std::memory_order_relaxed);
+    Engine::LiveMidi m;
+    for (uint32_t k = 0; k < 1024 && e->live_midi.pop(m); ++k) {
+        m.ev.sample_offset = 0;                       // queued from the control thread: start of the next block
+        deliver_live(g, m.key, target, m.ev, frames, e->midi_dropped);
+    }
+    if (n_events && events) {
+        const dkpas_midi_event_t* evs = (const dkpas_midi_event_t*)events;
+        for (uint32_t k = 0; k < n_events; ++k) deliver_live(g, 0, target, evs[k], frames, e->midi_dropped);
     }
 }
 
@@ -513,7 +529,7 @@ DKPAS_API int dkpas_engine_seek(dkpas_engine_t* e, int64_t sample) {
     wait_quiescent(en);
     en->position.store(sample, std::memory_order_release);
     CompiledGraphV2* g = en->active.load(std::memory_order_acquire);
-    if (g && g->valid) g->reset_runtime_state();
+    if (g && g->valid) { g->reset_runtime_state(); g->reposition(sample); }
     return DKPAS_OK;
 }
 
@@ -545,16 +561,21 @@ static int render_block(Engine* en, const float* in, float* out, uint32_t frames
         if (out) std::memset(out, 0, (size_t)ch * frames * sizeof(float));
         return DKPAS_ERR_STATE;
     }
-    {   // D4: live parameters for the active graph (bounded per block; no allocation, no lock)
+    {   // D4/R1: live parameters for the active graph (bounded per block; no allocation, no lock). Validated on
+        // the control thread against a prototype of the node's processor; a node missing from this graph (stale
+        // revision) or a structural parameter is counted as dropped, never applied to the wrong node.
         Engine::ParamMsg m;
         for (uint32_t k = 0; k < 256 && en->params.pop(m); ++k) {
             int32_t i = g->find_key(m.key);
-            if (i < 0 || g->nodes[i].kind != NodeKind::Gain) {
+            dkpas::Processor* p = i >= 0 ? g->nodes[i].proc.get() : nullptr;
+            if (m.param < 0) {                                       // touch/latch: -1-param = release, -100-param = hold
+                if (p) for (auto& l : g->nodes[i].lanes)
+                    if ((int32_t)l.param == (m.param <= -100 ? -100 - m.param : -1 - m.param))
+                        l.overridden.store(m.param <= -100, std::memory_order_relaxed);
+            } else if (!p || p->structural((uint32_t)m.param) || !p->param_ok((uint32_t)m.param, m.value)) {
                 en->param_dropped.fetch_add(1, std::memory_order_relaxed);
-            } else if (m.param == DKPAS_PARAM_GAIN_LINEAR) {
-                g->nodes[i].gain_target = m.value;
             } else {
-                g->nodes[i].pan_target = m.value;
+                p->set_param((uint32_t)m.param, m.value);
             }
             en->param_applied_seq.store(m.seq, std::memory_order_release);
         }
@@ -581,10 +602,30 @@ static int render_block(Engine* en, const float* in, float* out, uint32_t frames
             }
         }
     }
-    g->input_ptr = in ? en->input_buf : nullptr;   // AS6R-05/6D: route input to Input nodes
-    apply_live_midi(en, g, n_events, events);          // AS4R-07
-    g->process_block((uint64_t)en->position.load(std::memory_order_acquire), frames, en->master_buf);
-    en->position.fetch_add(frames, std::memory_order_release);
+    g->input_channels = ch;
+    g->playing = en->playing_flag.load(std::memory_order_relaxed);
+    apply_live_midi(en, g, frames, n_events, events);  // AS4R-07
+    {   // R1-ENG: transport loop — split the block at the loop end, soft reposition (tails continue, held notes
+        // released by the instruments), so playback and offline render wrap at the same sample.
+        uint32_t done = 0;
+        while (done < frames) {
+            int64_t pos = en->position.load(std::memory_order_acquire);
+            uint32_t n = frames - done;
+            const bool lp = en->loop_on.load(std::memory_order_acquire);
+            const int64_t ls = en->loop_start.load(std::memory_order_relaxed), le = en->loop_end.load(std::memory_order_relaxed);
+            if (lp && le > ls && pos < le && pos + n > le) n = (uint32_t)(le - pos);
+            g->input_ptr = in ? en->input_buf + (size_t)done * ch : nullptr;   // AS6R-05/6D: input to Input nodes
+            g->process_block(pos, n, en->master_buf + (size_t)done * ch);
+            done += n;
+            if (lp && le > ls && pos + n == le) {
+                en->position.store(ls, std::memory_order_release);
+                g->reposition(ls);
+                en->loop_wraps.fetch_add(1, std::memory_order_relaxed);
+            } else {
+                en->position.fetch_add(n, std::memory_order_release);
+            }
+        }
+    }
     en->frames_out.fetch_add(frames, std::memory_order_relaxed);
     if (out) std::memcpy(out, en->master_buf, (size_t)ch * frames * sizeof(float));
 
@@ -654,11 +695,21 @@ DKPAS_API int dkpas_engine_set_graph(dkpas_engine_t* e, dkpas_graph_t* g) {
     if (gr->sample_rate != en->sample_rate) return DKPAS_ERR_INVALID;  // AS6R-01 rate mismatch
     if (gr->channels != en->channels) return DKPAS_ERR_INVALID;        // AS6R-01 channel mismatch
     if (gr->block_size == 0 || gr->block_size > dkpas::MAX_BLOCK) return DKPAS_ERR_INVALID;
+    // R1: parameter validators for this graph (built before ownership moves; the graph is not yet shared)
+    std::unordered_map<uint64_t, std::unique_ptr<dkpas::Processor>> vals;
+    for (const auto& nd : gr->nodes) {
+        auto proto = dkpas::make_processor(nd.type.c_str(), gr->sample_rate, gr->channels);
+        if (proto) vals.emplace(nd.key, std::move(proto));
+    }
     bool expected = false;
     if (!gr->engine_owned.compare_exchange_strong(expected, true)) return DKPAS_ERR_INVALID;
     if (!en->pending.push(gr)) {
         gr->engine_owned.store(false, std::memory_order_release);
         return DKPAS_ERR_BUSY;
+    }
+    {
+        std::lock_guard<std::mutex> lk(en->param_mu);
+        en->validators.swap(vals);
     }
     return DKPAS_OK;
 }
@@ -715,7 +766,7 @@ DKPAS_API void dkpas_engine_shutdown(dkpas_engine_t* e) {
 }
 
 DKPAS_API dkpas_graph_t* dkpas_graph_create(uint32_t sr, uint16_t ch) {
-    if (sr == 0 || ch == 0 || ch > 8) return nullptr;
+    if (sr == 0 || sr > 768000 || ch == 0 || ch > 8) return nullptr;
     auto* g = new (std::nothrow) CompiledGraphV2();
     if (!g) return nullptr;
     g->sample_rate = sr; g->channels = ch;
@@ -724,42 +775,200 @@ DKPAS_API dkpas_graph_t* dkpas_graph_create(uint32_t sr, uint16_t ch) {
     return (dkpas_graph_t*)g;
 }
 
+// Control-thread access to a graph the caller still owns (not transferred, registered).
+// Any change through it un-prepares the graph (prepare again before set_graph/render).
+static CompiledGraphV2* owned_graph(dkpas_graph_t* g) {
+    if (!g || !dkpas::graph_live(g)) return nullptr;
+    auto* gr = (CompiledGraphV2*)g;
+    if (gr->engine_owned.load()) return nullptr;
+    gr->valid = false;
+    return gr;
+}
+
+static int add_proc(CompiledGraphV2* gr, const char* id, const char* type, const char* in_bus, const char* out_bus,
+                    std::unique_ptr<dkpas::Processor> p) {
+    if (!gr || !id || !id[0]) return DKPAS_ERR_INVALID;
+    gr->valid = false;                                           // structure changed: prepare again before use
+    return gr->add_node(id, type, in_bus, out_bus, std::move(p)) >= 0 ? DKPAS_OK : DKPAS_ERR_INVALID;
+}
+
+static bool bus_name_ok(const char* b) { return !b || std::strlen(b) <= 200; }
+
+// ---- generic graph construction (R1-ENG) ----
+DKPAS_API int dkpas_graph_add_node(dkpas_graph_t* g, const char* id, const char* type, const char* in_bus,
+                                   const char* out_bus) {
+    auto* gr = owned_graph(g);
+    if (!gr || !type || !bus_name_ok(in_bus) || !bus_name_ok(out_bus)) return gr ? DKPAS_ERR_INVALID : DKPAS_ERR_STATE;
+    auto p = dkpas::make_processor(type, gr->sample_rate, gr->channels);
+    if (!p) return DKPAS_ERR_UNSUPPORTED;
+    return add_proc(gr, id, type, in_bus, out_bus, std::move(p));
+}
+
+DKPAS_API int dkpas_graph_set_sidechain(dkpas_graph_t* g, const char* node_id, const char* sc_bus) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    int32_t i = gr->find(node_id);
+    if (i < 0 || !bus_name_ok(sc_bus)) return DKPAS_ERR_INVALID;
+    gr->nodes[i].sc_name = sc_bus ? sc_bus : "";
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_add_aux_out(dkpas_graph_t* g, const char* node_id, const char* bus) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    int32_t i = gr->find(node_id);
+    if (i < 0 || !bus || !bus[0] || !bus_name_ok(bus)) return DKPAS_ERR_INVALID;
+    if (gr->nodes[i].aux_names.size() >= dkpas::MAX_AUX_OUT) return DKPAS_ERR_OVERFLOW;
+    gr->nodes[i].aux_names.emplace_back(bus);
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_node_param(dkpas_graph_t* g, const char* node_id, uint32_t param, float value) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    int32_t i = gr->find(node_id);
+    if (i < 0) return DKPAS_ERR_INVALID;
+    if (!gr->nodes[i].proc->param_ok(param, value)) return DKPAS_ERR_INVALID;
+    gr->nodes[i].proc->set_param(param, value);
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_add_clip(dkpas_graph_t* g, const char* node_id, uint64_t asset, int64_t position,
+                                   uint64_t src_offset, uint64_t length, float gain, float pan, uint64_t fade_in,
+                                   uint64_t fade_out, int reverse) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    int32_t i = gr->find(node_id);
+    if (i < 0) return DKPAS_ERR_INVALID;
+    auto* host = dynamic_cast<dkpas::ClipHost*>(gr->nodes[i].proc.get());
+    if (!host) return DKPAS_ERR_INVALID;
+    dkpas::AssetRef a = dkpas::asset_lookup(asset);
+    if (!a) return DKPAS_ERR_INVALID;
+    if (a->sample_rate != gr->sample_rate) return DKPAS_ERR_UNSUPPORTED;   // resample on import, never silently
+    return host->add_clip(std::move(a), position, src_offset, length, gain, pan, fade_in, fade_out, reverse != 0)
+               ? DKPAS_OK : DKPAS_ERR_INVALID;
+}
+
+DKPAS_API int dkpas_graph_set_sample(dkpas_graph_t* g, const char* node_id, uint32_t slot, uint64_t asset,
+                                     uint8_t root, uint8_t lo_key, uint8_t hi_key, uint8_t lo_vel, uint8_t hi_vel) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    int32_t i = gr->find(node_id);
+    if (i < 0) return DKPAS_ERR_INVALID;
+    auto* host = dynamic_cast<dkpas::SampleHost*>(gr->nodes[i].proc.get());
+    if (!host) return DKPAS_ERR_INVALID;
+    dkpas::AssetRef a = dkpas::asset_lookup(asset);
+    if (!a) return DKPAS_ERR_INVALID;
+    return host->set_sample(slot, std::move(a), root, lo_key, hi_key, lo_vel, hi_vel) ? DKPAS_OK : DKPAS_ERR_INVALID;
+}
+
+DKPAS_API int dkpas_graph_add_automation(dkpas_graph_t* g, const char* node_id, uint32_t param, uint32_t n,
+                                         const int64_t* pos, const float* values, const uint8_t* shapes) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    int32_t i = gr->find(node_id);
+    if (i < 0 || n == 0 || !pos || !values || param >= dkpas::MAX_PARAMS) return DKPAS_ERR_INVALID;
+    if (n > dkpas::MAX_MIDI_EVENTS) return DKPAS_ERR_OVERFLOW;
+    dkpas::Node& nd = gr->nodes[i];
+    for (auto& l : nd.lanes) if (l.param == param) return DKPAS_ERR_INVALID;   // one lane per parameter
+    dkpas::AutoLane lane;
+    lane.param = param;
+    lane.pts.reserve(n);
+    for (uint32_t k = 0; k < n; ++k) {
+        const uint8_t sh = shapes ? shapes[k] : dkpas::AUTO_LINEAR;
+        if (pos[k] < 0 || (k > 0 && pos[k] < pos[k - 1]) || sh > dkpas::AUTO_LINEAR_DB) return DKPAS_ERR_INVALID;
+        if (!nd.proc->param_ok(param, values[k])) return DKPAS_ERR_INVALID;
+        lane.pts.push_back({pos[k], values[k], sh});
+    }
+    nd.lanes.push_back(std::move(lane));
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_set_tempo(dkpas_graph_t* g, uint32_t n, const int64_t* samples, const double* bpm,
+                                    const uint8_t* num, const uint8_t* den) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    if (n == 0 || n > 100000 || !samples || !bpm || !num || !den || samples[0] != 0) return DKPAS_ERR_INVALID;
+    std::vector<dkpas::TempoSeg> segs;
+    double beat = 0.0, bar_beat = 0.0;
+    for (uint32_t k = 0; k < n; ++k) {
+        if (!(bpm[k] >= 1.0 && bpm[k] <= 999.0) || num[k] == 0 || num[k] > 32 ||
+            !(den[k] == 1 || den[k] == 2 || den[k] == 4 || den[k] == 8 || den[k] == 16 || den[k] == 32))
+            return DKPAS_ERR_INVALID;
+        if (k > 0) {
+            if (samples[k] <= samples[k - 1]) return DKPAS_ERR_INVALID;
+            const auto& p = segs.back();
+            beat = p.beat + (double)(samples[k] - p.sample) * p.bpm / (60.0 * gr->sample_rate);
+            // a signature change starts a new bar at the next bar line of the previous signature (or here if on one)
+            const double bpb = p.num * 4.0 / p.den;
+            const double bars = std::ceil((beat - p.bar_beat) / bpb - 1e-9);
+            bar_beat = (num[k] != p.num || den[k] != p.den) ? p.bar_beat + bars * bpb : p.bar_beat;
+            if (bar_beat > beat + 1e-9 && (num[k] != p.num || den[k] != p.den)) bar_beat = beat;
+        }
+        segs.push_back({samples[k], beat, bpm[k], num[k], den[k], bar_beat});
+    }
+    gr->tempo.segs = std::move(segs);
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_get_latency(dkpas_graph_t* g, uint32_t* total) {
+    if (!g || !total || !dkpas::graph_live(g)) return DKPAS_ERR_INVALID;
+    auto* gr = (CompiledGraphV2*)g;
+    if (gr->engine_owned.load() || !gr->valid) return DKPAS_ERR_STATE;
+    *total = gr->total_latency;
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_node_info(dkpas_graph_t* g, const char* node_id, uint32_t* latency, uint32_t* pdc,
+                                    uint32_t* in_lat, uint32_t* tail) {
+    if (!g || !dkpas::graph_live(g)) return DKPAS_ERR_INVALID;
+    auto* gr = (CompiledGraphV2*)g;
+    if (gr->engine_owned.load() || !gr->valid) return DKPAS_ERR_STATE;
+    int32_t i = gr->find(node_id);
+    if (i < 0) return DKPAS_ERR_INVALID;
+    const auto& nd = gr->nodes[i];
+    if (latency) *latency = nd.proc->latency();
+    if (pdc) *pdc = nd.pdc;
+    if (in_lat) *in_lat = nd.in_lat;
+    if (tail) *tail = nd.proc->tail();
+    return DKPAS_OK;
+}
+
+DKPAS_API const char* dkpas_graph_error(dkpas_graph_t* g) {
+    if (!g || !dkpas::graph_live(g)) return "invalid graph handle";
+    return ((CompiledGraphV2*)g)->error;
+}
+
+// ---- legacy constructors (v0.6 ABI), implemented with v3 processors ----
 DKPAS_API int dkpas_graph_add_oscillator(dkpas_graph_t* g, const char* id, double freq, int wt, const char* out_bus) {
     if (!g || !id) return DKPAS_ERR_INVALID;
     if (freq < 0 || freq > 20000.0) return DKPAS_ERR_INVALID;
     if (wt < 0 || wt > 3) return DKPAS_ERR_INVALID;
-    auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;
-    GraphNode n; n.kind = NodeKind::Oscillator; std::strncpy(n.id, id, 63);
-    n.osc.set(freq, gr->sample_rate, (dkpas::WaveType)wt);
-    std::strncpy(n.out_bus, out_bus ? out_bus : "master", 63);
-    n.in_bus[0] = 0;
-    return gr->add_node(n) >= 0 ? DKPAS_OK : DKPAS_ERR_INVALID;
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    return add_proc(gr, id, "osc", "", out_bus, dkpas::make_osc(freq, wt, gr->sample_rate));
 }
 
-// AS6R-05/6D: an Input node routes the engine's interleaved input buffer to its
-// out_bus (passthrough/capture). Used by fake-device tests and the capture path.
 DKPAS_API int dkpas_graph_add_input(dkpas_graph_t* g, const char* id, const char* out_bus) {
     if (!g || !id) return DKPAS_ERR_INVALID;
-    auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;
-    GraphNode n; n.kind = NodeKind::Input; std::strncpy(n.id, id, 63);
-    n.in_bus[0] = 0;
-    std::strncpy(n.out_bus, out_bus ? out_bus : "master", 63);
-    return gr->add_node(n) >= 0 ? DKPAS_OK : DKPAS_ERR_INVALID;
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    return add_proc(gr, id, "input", "", out_bus, dkpas::make_processor("input", gr->sample_rate, gr->channels));
 }
 
 DKPAS_API int dkpas_graph_add_gain(dkpas_graph_t* g, const char* id, float gain_db, float pan, const char* out_bus) {
     if (!g || !id) return DKPAS_ERR_INVALID;
-    if (!std::isfinite(gain_db) || pan < -1.0f || pan > 1.0f) return DKPAS_ERR_INVALID;
-    auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;
-    GraphNode n; n.kind = NodeKind::Gain; std::strncpy(n.id, id, 63);
-    n.gain.gain_linear = std::pow(10.0f, gain_db / 20.0f); n.gain.pan = pan;
-    std::strncpy(n.out_bus, out_bus ? out_bus : "master", 63);
-    return gr->add_node(n) >= 0 ? DKPAS_OK : DKPAS_ERR_INVALID;
+    if (!std::isfinite(gain_db) || gain_db > 24.0f || pan < -1.0f || pan > 1.0f) return DKPAS_ERR_INVALID;
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    auto p = dkpas::make_processor("gain", gr->sample_rate, gr->channels);
+    p->set_param(DKPAS_P_GAIN, std::pow(10.0f, gain_db / 20.0f));
+    p->set_param(DKPAS_P_PAN, pan);
+    p->reset();
+    return add_proc(gr, id, "gain", "", out_bus, std::move(p));
 }
 
+// legacy live parameter validation (gain nodes): the v0.6 ids are the strip ids 0..2
 static bool param_value_ok(int param, float value) {
     if (!std::isfinite(value)) return false;
     if (param == DKPAS_PARAM_GAIN_LINEAR) return value >= 0.0f && value <= 16.0f;
@@ -770,14 +979,143 @@ static bool param_value_ok(int param, float value) {
 
 DKPAS_API int dkpas_graph_set_param(dkpas_graph_t* g, const char* node_id, int param, float value) {
     if (!g || !node_id || !param_value_ok(param, value)) return DKPAS_ERR_INVALID;
-    auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;
-    int32_t i = gr->find_key(dkpas::node_key(node_id));
-    if (i < 0 || gr->nodes[i].kind != NodeKind::Gain) return DKPAS_ERR_INVALID;
-    if (param == DKPAS_PARAM_GAIN_LINEAR) { gr->nodes[i].gain.gain_linear = value; gr->nodes[i].gain_target = value; }
-    else if (param == DKPAS_PARAM_PAN) { gr->nodes[i].gain.pan = value; gr->nodes[i].pan_target = value; }
-    else { gr->nodes[i].pan_law_always = value != 0.0f; }
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    int32_t i = gr->find(node_id);
+    if (i < 0 || (gr->nodes[i].type != "gain" && gr->nodes[i].type != "strip" && gr->nodes[i].type != "send"))
+        return DKPAS_ERR_INVALID;
+    gr->nodes[i].proc->set_param((uint32_t)param, value);
+    gr->nodes[i].proc->reset();          // initial value: no ramp from the default
     return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_add_delay(dkpas_graph_t* g, const char* id, uint32_t delay_samples, const char* out_bus) {
+    if (!g || !id) return DKPAS_ERR_INVALID;
+    if (delay_samples > dkpas::MAX_BLOCK) return DKPAS_ERR_INVALID;   // bounded
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    return add_proc(gr, id, "delay", "", out_bus, dkpas::make_delay_node(delay_samples, false));
+}
+
+DKPAS_API int dkpas_graph_add_latency_node(dkpas_graph_t* g, const char* id, uint32_t latency, const char* out_bus) {
+    if (!g || !id) return DKPAS_ERR_INVALID;
+    if (latency > dkpas::MAX_LATENCY) return DKPAS_ERR_INVALID;
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    return add_proc(gr, id, "latency", "", out_bus, dkpas::make_delay_node(latency, true));
+}
+
+DKPAS_API int dkpas_graph_set_in_bus(dkpas_graph_t* g, const char* node_id, const char* in_bus) {
+    if (!g || !node_id) return DKPAS_ERR_INVALID;
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    int32_t i = gr->find(node_id);
+    if (i < 0 || !bus_name_ok(in_bus)) return DKPAS_ERR_INVALID;
+    gr->nodes[i].in_name = in_bus ? in_bus : "";
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_add_midi_instrument(dkpas_graph_t* g, const char* id, const char* out_bus) {
+    if (!g || !id) return DKPAS_ERR_INVALID;
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    return add_proc(gr, id, "sine_inst", "", out_bus, dkpas::make_processor("sine_inst", gr->sample_rate, gr->channels));
+}
+
+DKPAS_API int dkpas_graph_add_audio_clip(dkpas_graph_t* g, const char* id, const float* data, uint32_t channels,
+                                         uint32_t frames, uint32_t start, uint32_t length, const char* out_bus) {
+    if (!g || !id || !data) return DKPAS_ERR_INVALID;
+    if (channels == 0 || channels > 8 || frames == 0) return DKPAS_ERR_INVALID;
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    uint64_t h = 0;
+    int rc = dkpas_asset_create(data, channels, frames, gr->sample_rate, &h);
+    if (rc != DKPAS_OK) return rc;
+    rc = add_proc(gr, id, "clips", "", out_bus, dkpas::make_processor("clips", gr->sample_rate, gr->channels));
+    if (rc == DKPAS_OK) {
+        uint64_t len = std::min<uint64_t>(length, frames);
+        if (len > 0) rc = dkpas_graph_add_clip(g, id, h, start, 0, len, 1.0f, 0.0f, 0, 0, 0);
+    }
+    dkpas_asset_release(h);   // the clip (if any) keeps its own reference
+    return rc;
+}
+
+// AS4R-06: full validation of all pointer/length/kind/channel/value inputs; typed rejection (OVERFLOW) instead of
+// silent truncation. Kinds: 0 NoteOff, 1 NoteOn, 2 CC, 3 PitchBend (d1 LSB, d2 MSB), 4 Program, 5 ChannelPressure,
+// 6 PolyPressure. Replaces the node's schedule; order is stable by sample with note-offs first at equal samples.
+static int set_schedule(dkpas_graph_t* g, const char* node_id, const int64_t* samples, const uint8_t* kinds,
+                        const uint8_t* ch_, const uint8_t* d1, const uint8_t* d2, uint32_t n) {
+    if (!g || !node_id) return DKPAS_ERR_INVALID;
+    if (n == 0) return DKPAS_OK;
+    if (!samples || !kinds || !ch_ || !d1 || !d2) return DKPAS_ERR_INVALID;
+    if (n > dkpas::MAX_MIDI_EVENTS) return DKPAS_ERR_OVERFLOW;
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    for (uint32_t k = 0; k < n; ++k) {
+        if (samples[k] < 0 || kinds[k] > dkpas::MIDI_KIND_MAX || ch_[k] > 15 || d1[k] > 127 || d2[k] > 127)
+            return DKPAS_ERR_INVALID;
+    }
+    int32_t i = gr->find(node_id);
+    if (i < 0 || !gr->nodes[i].proc->wants_midi()) return DKPAS_ERR_INVALID;
+    auto& sched = gr->nodes[i].schedule;
+    sched.clear();
+    sched.reserve(n);
+    for (uint32_t k = 0; k < n; ++k) {
+        dkpas::MidiEvent ev; ev.sample = samples[k]; ev.kind = (dkpas::MidiKind)kinds[k];
+        ev.channel = ch_[k]; ev.data1 = d1[k]; ev.data2 = d2[k];
+        sched.push_back({samples[k], ev});
+    }
+    std::stable_sort(sched.begin(), sched.end(), [](const dkpas::ScheduledMidi& a, const dkpas::ScheduledMidi& b) {
+        if (a.sample != b.sample) return a.sample < b.sample;
+        return (a.ev.kind == dkpas::MidiKind::NoteOff ? 0 : 1) < (b.ev.kind == dkpas::MidiKind::NoteOff ? 0 : 1);
+    });
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_add_midi(dkpas_graph_t* g, const char* node_id, const uint32_t* samples,
+                                   const uint8_t* kinds, const uint8_t* ch_, const uint8_t* d1,
+                                   const uint8_t* d2, uint32_t n) {
+    if (n > 0 && !samples) return DKPAS_ERR_INVALID;
+    if (n > dkpas::MAX_MIDI_EVENTS) return DKPAS_ERR_OVERFLOW;
+    std::vector<int64_t> s64(samples ? samples : (const uint32_t*)nullptr, samples ? samples + n : (const uint32_t*)nullptr);
+    return set_schedule(g, node_id, n ? s64.data() : nullptr, kinds, ch_, d1, d2, n);
+}
+
+// 64-bit positions for long sessions (beyond 2^32 samples).
+DKPAS_API int dkpas_graph_add_midi64(dkpas_graph_t* g, const char* node_id, const int64_t* samples,
+                                     const uint8_t* kinds, const uint8_t* ch_, const uint8_t* d1,
+                                     const uint8_t* d2, uint32_t n) {
+    return set_schedule(g, node_id, samples, kinds, ch_, d1, d2, n);
+}
+
+DKPAS_API int dkpas_graph_prepare(dkpas_graph_t* g) {
+    if (!g) return DKPAS_ERR_INVALID;
+    if (!dkpas::graph_live(g)) return DKPAS_ERR_STATE;
+    auto* gr = (CompiledGraphV2*)g;
+    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;   // cannot re-prepare a transferred graph
+    if (gr->valid) return DKPAS_OK;
+    return gr->prepare() ? DKPAS_OK : DKPAS_ERR_INVALID;
+}
+
+DKPAS_API void dkpas_graph_destroy(dkpas_graph_t* g) {
+    // AS4R-02: if the graph was transferred to an engine (set_graph succeeded),
+    // the caller's handle is invalidated — refuse to avoid double-free.
+    if (!g) return;
+    auto* gr = (CompiledGraphV2*)g;
+    {
+        // AS8R-01 (DKP OS): check and unregister under one lock — a freed or foreign handle is never
+        // dereferenced, a transferred graph stays with the engine.
+        std::lock_guard<std::mutex> lk(dkpas::g_graph_mu);
+        if (!dkpas::graph_registry().count(g)) return;
+        if (gr->engine_owned.load()) return;
+        dkpas::graph_registry().erase(g);
+    }
+    dkpas::free_graph(gr);
+}
+
+// AS8R-01 test hook: is the handle a live (not yet freed) graph?
+DKPAS_API int dkpas_graph_test_is_live(const dkpas_graph_t* g) {
+    return dkpas::graph_live(g) ? 1 : 0;
 }
 
 DKPAS_API int dkpas_engine_set_param(dkpas_engine_t* e, const char* node_id, int param, float value,
@@ -802,126 +1140,127 @@ DKPAS_API int dkpas_engine_get_param_ack(dkpas_engine_t* e, uint64_t* applied_se
     return DKPAS_OK;
 }
 
-DKPAS_API int dkpas_graph_add_delay(dkpas_graph_t* g, const char* id, uint32_t delay_samples, const char* out_bus) {
-    if (!g || !id) return DKPAS_ERR_INVALID;
-    if (delay_samples > dkpas::MAX_BLOCK) return DKPAS_ERR_INVALID;   // bounded
-    auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;
-    GraphNode n; n.kind = NodeKind::Delay; std::strncpy(n.id, id, 63);
-    n.creative_latency = delay_samples; n.algo_latency = 0;
-    std::strncpy(n.out_bus, out_bus ? out_bus : "master", 63);
-    return gr->add_node(n) >= 0 ? DKPAS_OK : DKPAS_ERR_INVALID;
+// R1-ENG: live parameter of any node (validated against a prototype of its processor; applied at the next block
+// boundary with the processor's own smoothing). The returned seq is acknowledged through get_param_ack.
+DKPAS_API int dkpas_engine_set_node_param(dkpas_engine_t* e, const char* node_id, uint32_t param, float value,
+                                          uint64_t* seq_out) {
+    if (!e || !node_id || param >= dkpas::MAX_PARAMS || !std::isfinite(value)) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    if (en->state.load() == State::CLOSED) return DKPAS_ERR_STATE;
+    const uint64_t key = dkpas::node_key(node_id);
+    std::lock_guard<std::mutex> lk(en->param_mu);
+    auto it = en->validators.find(key);
+    if (it == en->validators.end()) return DKPAS_ERR_INVALID;               // no such node in the current graph
+    if (it->second->structural(param)) return DKPAS_ERR_UNSUPPORTED;        // needs a graph rebuild
+    if (!it->second->param_ok(param, value)) return DKPAS_ERR_INVALID;
+    Engine::ParamMsg m{key, en->param_next_seq + 1, (int32_t)param, value};
+    if (!en->params.push(m)) return DKPAS_ERR_BUSY;
+    en->param_next_seq = m.seq;
+    if (seq_out) *seq_out = m.seq;
+    return DKPAS_OK;
 }
 
-DKPAS_API int dkpas_graph_add_latency_node(dkpas_graph_t* g, const char* id, uint32_t latency, const char* out_bus) {
-    if (!g || !id) return DKPAS_ERR_INVALID;
-    if (latency > dkpas::MAX_BLOCK) return DKPAS_ERR_INVALID;
-    auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;
-    GraphNode n; n.kind = NodeKind::Delay; std::strncpy(n.id, id, 63);
-    n.creative_latency = latency; n.algo_latency = latency;
-    std::strncpy(n.out_bus, out_bus ? out_bus : "master", 63);
-    return gr->add_node(n) >= 0 ? DKPAS_OK : DKPAS_ERR_INVALID;
+// R1-ENG: automation touch/latch — hold=1 makes the manual value override the lane, hold=0 returns to the lane.
+DKPAS_API int dkpas_engine_touch(dkpas_engine_t* e, const char* node_id, uint32_t param, int hold, uint64_t* seq_out) {
+    if (!e || !node_id || param >= dkpas::MAX_PARAMS) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    if (en->state.load() == State::CLOSED) return DKPAS_ERR_STATE;
+    std::lock_guard<std::mutex> lk(en->param_mu);
+    Engine::ParamMsg m{dkpas::node_key(node_id), en->param_next_seq + 1,
+                       hold ? -100 - (int32_t)param : -1 - (int32_t)param, 0.0f};
+    if (!en->params.push(m)) return DKPAS_ERR_BUSY;
+    en->param_next_seq = m.seq;
+    if (seq_out) *seq_out = m.seq;
+    return DKPAS_OK;
 }
 
-DKPAS_API int dkpas_graph_set_in_bus(dkpas_graph_t* g, const char* node_id, const char* in_bus) {
-    if (!g || !node_id) return DKPAS_ERR_INVALID;
-    auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;
-    for (uint32_t i = 0; i < gr->node_count; ++i)
-        if (std::strcmp(gr->nodes[i].id, node_id) == 0) {
-            std::strncpy(gr->nodes[i].in_bus, in_bus ? in_bus : "", 63);
-            gr->nodes[i].in_bus[63] = 0;
-            return DKPAS_OK;
-        }
-    return DKPAS_ERR_INVALID;
+DKPAS_API int dkpas_engine_set_loop(dkpas_engine_t* e, int64_t start, int64_t end, int enabled) {
+    if (!e) return DKPAS_ERR_INVALID;
+    if (enabled && (start < 0 || end <= start)) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    en->loop_on.store(false, std::memory_order_release);
+    en->loop_start.store(start, std::memory_order_relaxed);
+    en->loop_end.store(end, std::memory_order_relaxed);
+    en->loop_on.store(enabled != 0, std::memory_order_release);
+    return DKPAS_OK;
 }
 
-DKPAS_API int dkpas_graph_add_midi_instrument(dkpas_graph_t* g, const char* id, const char* out_bus) {
-    if (!g || !id) return DKPAS_ERR_INVALID;
-    auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;
-    GraphNode n; n.kind = NodeKind::Instrument; std::strncpy(n.id, id, 63);
-    std::strncpy(n.out_bus, out_bus ? out_bus : "master", 63);
-    int32_t idx = gr->add_node(n);
-    return idx >= 0 ? DKPAS_OK : DKPAS_ERR_INVALID;
+DKPAS_API int dkpas_engine_get_loop_wraps(dkpas_engine_t* e, uint64_t* wraps) {
+    if (!e || !wraps) return DKPAS_ERR_INVALID;
+    *wraps = ((Engine*)e)->loop_wraps.load();
+    return DKPAS_OK;
 }
 
-DKPAS_API int dkpas_graph_add_audio_clip(dkpas_graph_t* g, const char* id, const float* data, uint32_t channels,
-                               uint32_t frames, uint32_t start, uint32_t length, const char* out_bus) {
-    if (!g || !id || !data) return DKPAS_ERR_INVALID;
-    if (channels == 0 || channels > 8 || frames == 0) return DKPAS_ERR_INVALID;
-    auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;
-    GraphNode n; n.kind = NodeKind::AudioClip; std::strncpy(n.id, id, 63);
-    n.clip_start = start; n.clip_length = length; n.clip_ch = channels; n.clip_frames = frames;
-    std::strncpy(n.out_bus, out_bus ? out_bus : "master", 63);
-    size_t need = (size_t)channels * frames;
-    if (gr->clip_pool_used + need > CompiledGraphV2::CLIP_POOL_FLOATS) return DKPAS_ERR_NOMEM;
-    n.clip_data = gr->clip_pool.data() + gr->clip_pool_used;
-    std::memcpy(n.clip_data, data, need * sizeof(float));
-    gr->clip_pool_used += (uint32_t)need;
-    return gr->add_node(n) >= 0 ? DKPAS_OK : DKPAS_ERR_INVALID;
+DKPAS_API int dkpas_engine_set_playing(dkpas_engine_t* e, int playing) {
+    if (!e) return DKPAS_ERR_INVALID;
+    ((Engine*)e)->playing_flag.store(playing != 0);
+    return DKPAS_OK;
 }
 
-// AS4R-06: full validation of all pointer/length/kind/channel/value/timestamp
-// inputs; typed rejection (DKPAS_ERR_OVERFLOW) instead of silent truncation.
-DKPAS_API int dkpas_graph_add_midi(dkpas_graph_t* g, const char* node_id, const uint32_t* samples,
-                         const uint8_t* kinds, const uint8_t* ch_, const uint8_t* d1,
-                         const uint8_t* d2, uint32_t n) {
-    if (!g || !node_id) return DKPAS_ERR_INVALID;
-    if (n == 0) return DKPAS_OK;
-    if (!samples || !kinds || !ch_ || !d1 || !d2) return DKPAS_ERR_INVALID;  // all required when n>0
-    if (n > dkpas::MAX_MIDI_EVENTS) return DKPAS_ERR_OVERFLOW;               // no silent truncation
-    auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;
-    for (uint32_t k = 0; k < n; ++k) {
-        if (kinds[k] > 2) return DKPAS_ERR_INVALID;            // 0=NoteOff,1=NoteOn,2=CC
-        if (ch_[k] > 15) return DKPAS_ERR_INVALID;
-        if (d1[k] > 127 || d2[k] > 127) return DKPAS_ERR_INVALID;
-    }
-    for (uint32_t i = 0; i < gr->node_count; ++i)
-        if (gr->nodes[i].kind == NodeKind::Instrument && std::strcmp(gr->nodes[i].id, node_id) == 0) {
-            auto& sched = gr->midi_schedules[gr->nodes[i].voice_pool_idx];
-            sched.count = 0;
-            for (uint32_t k = 0; k < n; ++k) {
-                MidiEvent ev; ev.sample = samples[k]; ev.kind = (MidiKind)kinds[k];
-                ev.channel = ch_[k]; ev.data1 = d1[k]; ev.data2 = d2[k];
-                sched.add(samples[k], ev);
-            }
-            sched.sort();
-            return DKPAS_OK;
-        }
-    return DKPAS_ERR_INVALID;
+DKPAS_API int dkpas_engine_set_midi_target(dkpas_engine_t* e, const char* node_id) {
+    if (!e) return DKPAS_ERR_INVALID;
+    ((Engine*)e)->midi_target.store(node_id && node_id[0] ? dkpas::node_key(node_id) : 0);
+    return DKPAS_OK;
 }
 
-DKPAS_API int dkpas_graph_prepare(dkpas_graph_t* g) {
-    if (!g) return DKPAS_ERR_INVALID;
-    auto* gr = (CompiledGraphV2*)g;
-    if (gr->engine_owned.load()) return DKPAS_ERR_STATE;   // cannot re-prepare a transferred graph
-    return gr->prepare() ? DKPAS_OK : DKPAS_ERR_INVALID;
+// Live MIDI from the control thread (virtual keyboard, MIDI input devices): applied at the next block start.
+DKPAS_API int dkpas_engine_send_midi(dkpas_engine_t* e, const char* node_id, const dkpas_midi_event_t* evs, uint32_t n) {
+    if (!e || (n && !evs) || n > 1024) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    if (en->state.load() == State::CLOSED) return DKPAS_ERR_STATE;
+    for (uint32_t k = 0; k < n; ++k)
+        if (evs[k].kind > dkpas::MIDI_KIND_MAX || evs[k].channel > 15 || evs[k].data1 > 127 || evs[k].data2 > 127)
+            return DKPAS_ERR_INVALID;
+    const uint64_t key = node_id && node_id[0] ? dkpas::node_key(node_id) : 0;
+    std::lock_guard<std::mutex> lk(en->live_mu);
+    for (uint32_t k = 0; k < n; ++k)
+        if (!en->live_midi.push(Engine::LiveMidi{key, evs[k]})) return DKPAS_ERR_BUSY;
+    return DKPAS_OK;
 }
 
-DKPAS_API void dkpas_graph_destroy(dkpas_graph_t* g) {
-    // AS4R-02: if the graph was transferred to an engine (set_graph succeeded),
-    // the caller's handle is invalidated — refuse to avoid double-free.
-    if (!g) return;
-    auto* gr = (CompiledGraphV2*)g;
-    {
-        // AS8R-01 (DKP OS): check and unregister under one lock — a freed or foreign handle is never
-        // dereferenced, a transferred graph stays with the engine.
-        std::lock_guard<std::mutex> lk(dkpas::g_graph_mu);
-        if (!dkpas::graph_registry().count(g)) return;
-        if (gr->engine_owned.load()) return;
-        dkpas::graph_registry().erase(g);
-    }
-    dkpas::free_graph(gr);
+DKPAS_API int dkpas_engine_get_midi_dropped(dkpas_engine_t* e, uint64_t* dropped) {
+    if (!e || !dropped) return DKPAS_ERR_INVALID;
+    *dropped = ((Engine*)e)->midi_dropped.load();
+    return DKPAS_OK;
 }
 
-// AS8R-01 test hook: is the handle a live (not yet freed) graph?
-DKPAS_API int dkpas_graph_test_is_live(const dkpas_graph_t* g) {
-    return dkpas::graph_live(g) ? 1 : 0;
+// Meter of a node of the active graph: peak L/R, rms L/R of the last block (strip, instruments, effects).
+DKPAS_API int dkpas_engine_get_node_meter(dkpas_engine_t* e, const char* node_id, float* out4) {
+    if (!e || !node_id || !out4) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    std::lock_guard<std::mutex> lk(en->meter_mu);
+    CompiledGraphV2* g = en->active.load(std::memory_order_acquire);
+    if (!g || !g->valid) return DKPAS_ERR_STATE;
+    int32_t i = g->find_key(dkpas::node_key(node_id));
+    if (i < 0) return DKPAS_ERR_INVALID;
+    return g->nodes[i].proc->meter(out4) ? DKPAS_OK : DKPAS_ERR_UNSUPPORTED;
 }
+
+DKPAS_API int dkpas_engine_get_latency(dkpas_engine_t* e, uint32_t* total) {
+    if (!e || !total) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    std::lock_guard<std::mutex> lk(en->meter_mu);
+    CompiledGraphV2* g = en->active.load(std::memory_order_acquire);
+    if (!g || !g->valid) return DKPAS_ERR_STATE;
+    *total = g->total_latency;
+    return DKPAS_OK;
+}
+
+// FX-11 analyzer: newest mono samples of a meter node (oldest first) for the spectrum view.
+DKPAS_API int dkpas_engine_read_scope(dkpas_engine_t* e, const char* node_id, float* out, uint32_t n, uint32_t* got) {
+    if (!e || !node_id || !out || !got) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    std::lock_guard<std::mutex> lk(en->meter_mu);
+    CompiledGraphV2* g = en->active.load(std::memory_order_acquire);
+    if (!g || !g->valid) return DKPAS_ERR_STATE;
+    int32_t i = g->find_key(dkpas::node_key(node_id));
+    if (i < 0) return DKPAS_ERR_INVALID;
+    dkpas::ScopeRing* r = g->nodes[i].proc->scope_ring();
+    if (!r) return DKPAS_ERR_UNSUPPORTED;
+    *got = r->read(out, n);
+    return DKPAS_OK;
+}
+
 
 DKPAS_API int dkpas_render_wav(dkpas_graph_t* g, const char* path, uint32_t total_frames, uint32_t block_size) {
     // AS4R-05: validate block_size before the loop (0 stalled; >MAX_BLOCK overflowed blk).

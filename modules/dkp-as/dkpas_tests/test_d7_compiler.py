@@ -49,21 +49,27 @@ def test_missing_take_and_asset_are_typed_errors(tmp_path):
     assert e.value.code == "missing_asset"
 
 
-def test_unlowered_features_are_refused_until_bypassed(tmp_path):
+def test_invalid_routing_and_unknown_effects_are_refused_master_inserts_compile(tmp_path):
+    """R1 (stage C): sends, returns, groups and master inserts are lowered now; what remains refused is what cannot
+    be rendered faithfully — a send to a non-return track, an unknown effect, a route kind without an
+    implementation — with a typed code, and a bypassed device is honoured."""
     s = _session(tmp_path)
     r = copy.deepcopy(s)
     r.routes = [Route(id="send1", src_track_id="t1", dst_track_id="master", kind="post_fader")]
-    assert _code(r) == "unsupported"
-    r.routes[0].muted = True                                      # explicitly muted: allowed
-    validate_for_compile(r)
+    assert _code(r) == "routing"                                  # sends go to return/group tracks only
+    r.routes = [Route(id="ins1", src_track_id="t1", dst_track_id="master", kind="insert")]
+    assert _code(r) == "unsupported"                              # external insert routing: not implemented
     m = copy.deepcopy(s)
     m.master().devices.append(DeviceState(id="lim", device_type="native:FX-04", name="Limiter", enabled=True))
-    assert _code(m) == "unsupported"
-    m.master().devices[0].enabled = False                         # bypassed: allowed and visible in the model
-    validate_for_compile(m)
+    validate_for_compile(m)                                       # the master limiter is a native node now
     f = copy.deepcopy(s)
     f.track("t1").devices.append(DeviceState(id="x", device_type="native:NOPE", name="?", enabled=True))
     assert _code(f) == "unsupported"
+    f.track("t1").devices[0].enabled = False                      # bypassed: allowed and visible in the model
+    validate_for_compile(f)
+    v = copy.deepcopy(s)
+    v.track("t1").devices.append(DeviceState(id="p", device_type="vst3", name="Plugin", enabled=True))
+    assert _code(v) == "unsupported"                              # plugins need the plugin host
 
 
 def test_sample_timebase_clip_is_placed_at_its_frame(tmp_path):

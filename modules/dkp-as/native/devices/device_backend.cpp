@@ -33,6 +33,12 @@
 #include <thread>
 #include <vector>
 
+#define DKP_AUDIO_SHM_IMPLEMENTATION
+#include "dkpas/audio_shm.h"
+#ifdef _WIN32
+#include <timeapi.h>
+#endif
+
 #if __has_include("miniaudio.h")
   #define DKPAS_HAVE_MINIAUDIO 1
   // miniaudio.h is a single-header lib; MINIAUDIO_IMPLEMENTATION must be defined
@@ -44,7 +50,7 @@
   #include "miniaudio.h"
 #endif
 
-enum class DevKind { Null, Miniaudio };
+enum class DevKind { Null, Miniaudio, Shm };
 
 struct dkpas_device_s {
     DevKind kind;
@@ -69,6 +75,10 @@ struct dkpas_device_s {
     // AS6R-05/6B test hook: last output block (for verifying fake-device streams).
     float last_out[DKPAS_MAX_BLOCK * 8];
     std::atomic<uint64_t> last_out_frames{0};
+    // R1-B: broker stream (DevKind::Shm): the mapped ring file of the DKP OS audio broker
+    dkp_audio::Mapping* shm = nullptr;
+    dkp_audio::Header* hdr = nullptr;
+    std::atomic<uint64_t> in_short{0};        // blocks processed without enough captured input (never in duplex)
 #ifdef DKPAS_HAVE_MINIAUDIO
     // miniaudio state
     ma_context ma_ctx;
@@ -111,6 +121,76 @@ static void null_driver_thread(dkpas_device_s* d) {
         next += std::chrono::microseconds((int64_t)(per_block * 1e6));
         std::this_thread::sleep_until(next);
     }
+}
+
+// ---------------- R1-B: broker pump ----------------
+// Keeps the broker's playback ring filled to two device periods and consumes captured frames in engine blocks.
+// With capture the pump is driven by the input (every engine block gets exactly `bs` real frames: no inserted
+// zeros in a recording); playback-only is driven by free space. The broker is lost when it reports LOST/FAILED
+// or its device heartbeat stops for one second (crash, hang, revoked by DKP OS).
+static void shm_pump(dkpas_device_s* d) {
+#ifdef _WIN32
+    timeBeginPeriod(1);
+#endif
+    dkp_audio::Header* h = d->hdr;
+    const uint32_t ch = h->channels, cap = h->capacity, bs = d->bs;
+    const bool play = (h->flags & dkp_audio::FLAG_PLAYBACK) && d->mode != DKPAS_DEV_CAPTURE;
+    const bool rec = (h->flags & dkp_audio::FLAG_CAPTURE) && d->mode != DKPAS_DEV_PLAYBACK;
+    const uint64_t target = std::max<uint64_t>(2ull * h->period, 2ull * bs);
+    float* pb = dkp_audio::playback_ring(h);
+    float* cr = dkp_audio::capture_ring(h);
+    std::vector<float> in((size_t)ch * bs, 0.0f), out((size_t)ch * bs, 0.0f);
+    uint64_t last_cb = h->callbacks.load(std::memory_order_acquire);
+    auto last_change = std::chrono::steady_clock::now();
+    while (d->running.load(std::memory_order_acquire)) {
+        dkpas_engine_t* eng = d->engine.load(std::memory_order_acquire);
+        if (!eng) break;
+        const uint32_t st = h->state.load(std::memory_order_acquire);
+        const uint64_t cb = h->callbacks.load(std::memory_order_acquire);
+        const auto now = std::chrono::steady_clock::now();
+        if (cb != last_cb) { last_cb = cb; last_change = now; }
+        if (st == dkp_audio::LOST || st == dkp_audio::FAILED || st == dkp_audio::STOPPED ||
+            (st == dkp_audio::RUNNING && now - last_change > std::chrono::seconds(1))) {
+            d->lost.store(true, std::memory_order_release);
+            break;
+        }
+        bool progressed = false;
+        for (int k = 0; k < 64 && st == dkp_audio::RUNNING; ++k) {
+            const uint64_t pw = h->pb_write.load(std::memory_order_relaxed);
+            const uint64_t pr = h->pb_read.load(std::memory_order_acquire);
+            const uint64_t queued = pw - pr;
+            const uint64_t cw = h->cap_write.load(std::memory_order_acquire);
+            const uint64_t crd = h->cap_read.load(std::memory_order_relaxed);
+            const uint64_t avail = cw - crd;
+            if (queued > cap || avail > cap) { d->lost.store(true); break; }        // corrupt counters
+            if (rec) {
+                if (avail < bs) break;                                          // input-driven
+            } else if (!play || queued >= target) {
+                break;
+            }
+            if (rec) {
+                dkp_audio::ring_get(cr, cap, ch, crd, in.data(), bs);
+                h->cap_read.store(crd + bs, std::memory_order_release);
+            }
+            int rc = dkpas_engine_process(eng, rec ? in.data() : nullptr, out.data(), bs, 0, nullptr);
+            if (rc != DKPAS_OK) std::memset(out.data(), 0, out.size() * sizeof(float));
+            if (play) {
+                if (cap - queued >= bs) {
+                    dkp_audio::ring_put(pb, cap, ch, pw, out.data(), bs);
+                    h->pb_write.store(pw + bs, std::memory_order_release);
+                } else {
+                    d->overruns.fetch_add(1, std::memory_order_relaxed);         // device consumes slower
+                }
+            }
+            d->blocks.fetch_add(1, std::memory_order_relaxed);
+            progressed = true;
+        }
+        h->engine_beat.fetch_add(1, std::memory_order_release);
+        if (!progressed) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+#ifdef _WIN32
+    timeEndPeriod(1);
+#endif
 }
 
 #ifdef DKPAS_HAVE_MINIAUDIO
@@ -192,7 +272,7 @@ static bool resolve_device_id(ma_context* ctx, const std::string& want, bool pla
 // AS8R-01 (DKP OS): stop the device's callbacks (thread join / ma_device_stop waits for the callback)
 static void stop_callbacks(dkpas_device_s* d) {
     d->stop_requested.store(true, std::memory_order_release);
-    if (d->kind == DevKind::Null) {
+    if (d->kind == DevKind::Null || d->kind == DevKind::Shm) {
         d->running.store(false);
         if (d->thread) { d->thread->join(); delete d->thread; d->thread = nullptr; }
     }
@@ -287,6 +367,27 @@ DKPAS_API dkpas_device_t* dkpas_device_open(dkpas_engine_t* e, const char* devic
         std::strncpy(d->backend, "fakeB", 15);
         return bind_device(d, e);
     }
+    // R1-B: "shm:<ring file>" — a stream of the DKP OS audio broker. Every header field is validated before the
+    // rings are used; the format must be the engine's (no conversion, no silent mismatch).
+    if (device_id && std::strncmp(device_id, "shm:", 4) == 0) {
+        if (mode == DKPAS_DEV_NULL) { delete d; return nullptr; }
+        auto* m = new (std::nothrow) dkp_audio::Mapping();
+        if (!m || !m->open(device_id + 4) || m->size() < sizeof(dkp_audio::Header)) { delete m; delete d; return nullptr; }
+        auto* h = (dkp_audio::Header*)m->data();
+        const bool ok = std::memcmp(h->magic, dkp_audio::MAGIC, 8) == 0 && h->version == dkp_audio::VERSION &&
+                        h->header_size == sizeof(dkp_audio::Header) && h->sample_rate == d->sr && h->channels == d->ch &&
+                        h->capacity >= 4u * d->bs && h->capacity <= dkp_audio::MAX_CAPACITY && h->period > 0 &&
+                        m->size() == dkp_audio::file_size(h->capacity, h->channels) &&
+                        (mode != DKPAS_DEV_PLAYBACK || (h->flags & dkp_audio::FLAG_PLAYBACK)) &&
+                        (mode != DKPAS_DEV_CAPTURE || (h->flags & dkp_audio::FLAG_CAPTURE)) &&
+                        (mode != DKPAS_DEV_DUPLEX || h->flags == (dkp_audio::FLAG_PLAYBACK | dkp_audio::FLAG_CAPTURE));
+        if (!ok) { delete m; delete d; return nullptr; }
+        d->kind = DevKind::Shm;
+        d->shm = m;
+        d->hdr = h;
+        std::strncpy(d->backend, "broker", 15);
+        return bind_device(d, e);
+    }
     if (mode == DKPAS_DEV_NULL || (device_id == nullptr && mode == DKPAS_DEV_NULL)) {
         d->kind = DevKind::Null;
         std::strncpy(d->backend, "null", 15);
@@ -350,6 +451,14 @@ DKPAS_API int dkpas_device_start(dkpas_device_t* dev) {
     if (!d->engine.load()) return DKPAS_ERR_STATE;      // AS8R-01: engine already shut down
     d->stop_requested.store(false, std::memory_order_release);
     d->lost.store(false, std::memory_order_release);
+    if (d->kind == DevKind::Shm) {
+        if (d->running.load()) return DKPAS_OK;
+        if (d->hdr->state.load(std::memory_order_acquire) != dkp_audio::RUNNING) return DKPAS_ERR_DEVICE;
+        d->running.store(true);
+        d->thread = new (std::nothrow) std::thread(shm_pump, d);
+        if (!d->thread) { d->running.store(false); return DKPAS_ERR_NOMEM; }
+        return DKPAS_OK;
+    }
     if (d->kind == DevKind::Null) {
         if (d->running.load()) return DKPAS_OK;
         d->running.store(true);
@@ -369,7 +478,7 @@ DKPAS_API int dkpas_device_stop(dkpas_device_t* dev) {
     if (!dev) return DKPAS_ERR_INVALID;
     auto* d = (dkpas_device_s*)dev;
     d->stop_requested.store(true, std::memory_order_release);
-    if (d->kind == DevKind::Null) {
+    if (d->kind == DevKind::Null || d->kind == DevKind::Shm) {
         d->running.store(false);
         if (d->thread) { d->thread->join(); delete d->thread; d->thread = nullptr; }
         return DKPAS_OK;
@@ -388,6 +497,7 @@ DKPAS_API void dkpas_device_close(dkpas_device_t* dev) {
     stop_callbacks(d);
     dkpas_engine_t* e = d->engine.exchange(nullptr);
     if (e) dkpas_engine_internal_detach_device(e, d);   // AS8R-01: unbind before freeing
+    if (d->shm) { delete d->shm; d->shm = nullptr; d->hdr = nullptr; }
 #ifdef DKPAS_HAVE_MINIAUDIO
     if (d->ma_dev_inited) { ma_device_uninit(&d->ma_dev); d->ma_dev_inited = false; }
     if (d->ma_ctx_inited) { ma_context_uninit(&d->ma_ctx); d->ma_ctx_inited = false; }
@@ -399,8 +509,15 @@ DKPAS_API int dkpas_device_get_info(dkpas_device_t* dev, dkpas_device_info_t* ou
     if (!dev || !out) return DKPAS_ERR_INVALID;
     auto* d = (dkpas_device_s*)dev;
     std::memset(out, 0, sizeof(*out));
-    std::strncpy(out->id, d->kind == DevKind::Null ? "null" : "miniaudio", 127);
-    std::strncpy(out->name, d->kind == DevKind::Null ? "null driver" : "miniaudio device", 255);
+    std::strncpy(out->id, d->kind == DevKind::Null ? "null" : d->kind == DevKind::Shm ? "broker" : "miniaudio", 127);
+    if (d->kind == DevKind::Shm && d->hdr) {
+        char nm[257];
+        std::memcpy(nm, d->hdr->device_name, 256);
+        nm[256] = 0;                                    // never trust the broker's string to be terminated
+        std::snprintf(out->name, sizeof(out->name), "%s", nm);
+    } else {
+        std::strncpy(out->name, d->kind == DevKind::Null ? "null driver" : "miniaudio device", 255);
+    }
     out->is_output = (d->mode != DKPAS_DEV_CAPTURE);
     out->is_input = (d->mode == DKPAS_DEV_CAPTURE || d->mode == DKPAS_DEV_DUPLEX);
     out->max_channels = d->ch; out->max_sr = d->sr;
@@ -413,7 +530,7 @@ DKPAS_API int dkpas_device_get_state(dkpas_device_t* dev, int* running, int* los
     if (!dev) return DKPAS_ERR_INVALID;
     auto* d = (dkpas_device_s*)dev;
     bool run = false;
-    if (d->kind == DevKind::Null) run = d->running.load(std::memory_order_acquire);
+    if (d->kind == DevKind::Null || d->kind == DevKind::Shm) run = d->running.load(std::memory_order_acquire);
 #ifdef DKPAS_HAVE_MINIAUDIO
     else if (d->ma_dev_inited) run = ma_device_is_started(&d->ma_dev) != 0;
 #endif
@@ -432,8 +549,10 @@ DKPAS_API int dkpas_device_get_backend(dkpas_device_t* dev, char* out, uint32_t 
 DKPAS_API int dkpas_device_get_xruns(dkpas_device_t* dev, uint64_t* underruns, uint64_t* overruns) {
     if (!dev) return DKPAS_ERR_INVALID;
     auto* d = (dkpas_device_s*)dev;
-    if (underruns) *underruns = d->underruns.load();
-    if (overruns) *overruns = d->overruns.load();
+    uint64_t u = d->underruns.load(), o = d->overruns.load();
+    if (d->kind == DevKind::Shm && d->hdr) { u += d->hdr->underruns.load(); o += d->hdr->overruns.load(); }
+    if (underruns) *underruns = u;
+    if (overruns) *overruns = o;
     return DKPAS_OK;
 }
 

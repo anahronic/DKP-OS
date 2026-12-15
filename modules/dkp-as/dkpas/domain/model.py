@@ -442,11 +442,28 @@ class DeviceState:
     enabled: bool = True
     # opaque saved binary state for plugins (base64), bounded
     opaque_state_b64: Optional[str] = None
+    # R1: samples of an instrument device — sampler zones / drum pads:
+    # {"slot", "asset_id", "root", "lo_key", "hi_key", "lo_vel", "hi_vel"} (asset ids refer to session assets)
+    samples: List[Dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         safe_id(self.id)
         if not isinstance(self.device_type, str) or not self.device_type:
             raise ValueError("bad device_type")
+        if len(self.samples) > 128:
+            raise ValueError("too many device samples")
+        norm = []
+        for z in self.samples:
+            if not isinstance(z, dict):
+                raise ValueError("bad device sample")
+            zz = {"slot": int(z.get("slot", 0)), "asset_id": safe_id(str(z.get("asset_id", ""))),
+                  "root": int(z.get("root", 60)), "lo_key": int(z.get("lo_key", 0)), "hi_key": int(z.get("hi_key", 127)),
+                  "lo_vel": int(z.get("lo_vel", 0)), "hi_vel": int(z.get("hi_vel", 127))}
+            if not (0 <= zz["slot"] < 32 and 0 <= zz["root"] <= 127 and 0 <= zz["lo_key"] <= zz["hi_key"] <= 127
+                    and 0 <= zz["lo_vel"] <= zz["hi_vel"] <= 127):
+                raise ValueError("bad device sample range")
+            norm.append(zz)
+        self.samples = norm
         if self.latency_samples < 0 or self.latency_samples > (1 << 24):
             raise ValueError("bad latency")
         if self.tail_samples < 0 or self.tail_samples > (1 << 28):
@@ -461,6 +478,7 @@ class DeviceState:
             "bypass": self.bypass, "latency_samples": self.latency_samples,
             "tail_samples": self.tail_samples, "enabled": self.enabled,
             "opaque_state_b64": self.opaque_state_b64,
+            "samples": [dict(z) for z in self.samples],
         }
 
     @classmethod
@@ -471,6 +489,7 @@ class DeviceState:
             d.get("plugin_id"), bool(d.get("bypass", False)),
             int(d.get("latency_samples", 0)), int(d.get("tail_samples", 0)),
             bool(d.get("enabled", True)), d.get("opaque_state_b64"),
+            [dict(z) for z in d.get("samples", [])],
         )
 
 

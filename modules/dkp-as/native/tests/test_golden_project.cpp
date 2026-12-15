@@ -38,7 +38,7 @@ int main() {
         REQUIRE(clip_data);
         for (uint32_t i = 0; i < clip_frames; ++i) {
             float v = 0.5f * (float)std::sin(2.0 * std::numbers::pi * 880.0 * i / sr);  // 880 Hz
-            clip_data[i * 2] = v; clip_data[i * 2 + 1] = v;
+            clip_data[i] = v; clip_data[clip_frames + i] = v;   // planar (channels, frames), as the ABI says
         }
         REQUIRE(dkpas_graph_add_audio_clip(g, "clip", clip_data, 2, clip_frames, 480000, clip_frames, "clip_bus") == DKPAS_OK);
         std::free(clip_data);
@@ -87,15 +87,24 @@ int main() {
     std::printf("golden 20s render: peak=%.4f frames=%u\n", peak, pos);
     REQUIRE(peak > 0.05);
 
-    // the clip region (after 10s, around 10.25s) differs from pre-clip (around 5s)
-    // pre-clip: osc only (440 Hz); post-clip (10s+): osc + 880 Hz clip -> higher energy
-    double pre_e = 0, post_e = 0;
-    for (uint32_t i = 0; i < 256; ++i) {
-        pre_e += std::fabs(out[((size_t)(5 * sr) + i) * 2]);
-        post_e += std::fabs(out[((size_t)(uint32_t)(10.25 * sr) + i) * 2]);
-    }
-    std::printf("pre-clip energy=%.2f  post-clip energy=%.2f\n", pre_e, post_e);
-    REQUIRE(post_e > pre_e * 1.2);  // clip adds energy after 10s
+    // R1: independent checks instead of a mean-|x| ratio. Goertzel magnitude of 880 Hz (the clip) and 440 Hz
+    // (oscillator + send) over 4800 frames: the clip appears only after 10 s; the send's 256-sample latency is
+    // compensated at the pre_master merge, so oscillator and send add in phase: 440 Hz amplitude = (1 + 0.5) at
+    // the -3 dB master (an uncompensated send would partially cancel: 2.35 cycles late at 440 Hz).
+    auto tone = [&](size_t start, double f) {
+        const int N = 4800;
+        double s1 = 0, s2 = 0, cw = 2 * std::cos(2 * std::numbers::pi * f / sr);
+        for (int i = 0; i < N; ++i) { double s0 = out[(start + i) * 2] + cw * s1 - s2; s2 = s1; s1 = s0; }
+        return std::sqrt(s1 * s1 + s2 * s2 - cw * s1 * s2) * 2.0 / N;   // amplitude
+    };
+    const double a880_pre = tone(5 * sr, 880.0), a880_post = tone((size_t)(10.25 * sr), 880.0);
+    const double a440 = tone(5 * sr, 440.0);
+    const double master = std::pow(10.0, -3.0 / 20.0);
+    std::printf("880 Hz amplitude before %.4f after %.4f; 440 Hz amplitude %.4f (expected %.4f)\n",
+                a880_pre, a880_post, a440, 1.5 * master);
+    REQUIRE(a880_pre < 0.005);
+    REQUIRE(std::fabs(a880_post - 0.5 * master) < 0.01);       // the clip at -3 dB master
+    REQUIRE(std::fabs(a440 - 1.5 * master) < 0.01);            // osc + PDC-aligned send
 
     dkpas_engine_shutdown(e);
     std::puts("PASS: AS6-04/6C — golden project >=20s native render (osc+clip@10s+MIDI+send+PDC+master) end-to-end");

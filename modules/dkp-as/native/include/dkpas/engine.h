@@ -11,7 +11,7 @@ extern "C" {
 typedef struct dkpas_engine_s dkpas_engine_t;
 typedef struct dkpas_graph_s dkpas_graph_t;
 
-#define DKPAS_API_VERSION 0x00060000ULL  // 0.6.0 — format validation, stop semantics, retire saturation, seq-stamped metrics (AS6R-01..04)
+#define DKPAS_API_VERSION 0x00080000ULL  // 0.8.0 — graph v3: routing, PDC at merges, automation, FX, instruments, assets (R1)
 #define DKPAS_MAX_BLOCK 4096            // max frames per process_block (caller capacity)
 #define DKPAS_OK 0
 #define DKPAS_ERR_INVALID -1
@@ -138,6 +138,54 @@ DKPAS_API uint64_t dkpas_api_version(void);
 DKPAS_API void dkpas_engine_test_pause_reclaimer(dkpas_engine_t* e, int paused);
 DKPAS_API uint64_t dkpas_test_graphs_live(void);
 DKPAS_API void dkpas_engine_test_push_metric(dkpas_engine_t* e, double us);
+
+/* ---------------- R1-ENG (DKP-DEV-011-R1): graph v3 ----------------
+ * Assets: immutable planar audio shared between graphs (no copy on rebuild). */
+DKPAS_API int dkpas_asset_create(const float* planar, uint32_t channels, uint64_t frames, uint32_t sample_rate,
+                                 uint64_t* handle);
+DKPAS_API int dkpas_asset_release(uint64_t handle);
+DKPAS_API int dkpas_asset_info(uint64_t handle, uint32_t* channels, uint64_t* frames, uint32_t* sample_rate);
+DKPAS_API uint64_t dkpas_test_assets_alive(void);
+
+/* Generic nodes. type: "strip", "gain", "send", "input", "clips", "metronome", "osc", "sine_inst", "synth",
+ * "sampler", "drumrack", "fx.utility", "fx.eq", "fx.comp", "fx.limiter", "fx.gate", "fx.delay", "fx.reverb",
+ * "fx.saturator", "fx.chorus", "fx.filter", "fx.meter". Parameter ids: dkpas/params.h. */
+DKPAS_API int dkpas_graph_add_node(dkpas_graph_t* g, const char* id, const char* type, const char* in_bus,
+                                   const char* out_bus);
+DKPAS_API int dkpas_graph_set_sidechain(dkpas_graph_t* g, const char* node_id, const char* sc_bus);
+DKPAS_API int dkpas_graph_add_aux_out(dkpas_graph_t* g, const char* node_id, const char* bus);
+DKPAS_API int dkpas_graph_node_param(dkpas_graph_t* g, const char* node_id, uint32_t param, float value);
+DKPAS_API int dkpas_graph_add_clip(dkpas_graph_t* g, const char* node_id, uint64_t asset, int64_t position,
+                                   uint64_t src_offset, uint64_t length, float gain, float pan, uint64_t fade_in,
+                                   uint64_t fade_out, int reverse);
+DKPAS_API int dkpas_graph_set_sample(dkpas_graph_t* g, const char* node_id, uint32_t slot, uint64_t asset,
+                                     uint8_t root, uint8_t lo_key, uint8_t hi_key, uint8_t lo_vel, uint8_t hi_vel);
+/* shapes: 0 linear, 1 step, 2 linear in log domain (gain in dB); positions in samples, non-decreasing */
+DKPAS_API int dkpas_graph_add_automation(dkpas_graph_t* g, const char* node_id, uint32_t param, uint32_t n,
+                                         const int64_t* pos, const float* values, const uint8_t* shapes);
+DKPAS_API int dkpas_graph_set_tempo(dkpas_graph_t* g, uint32_t n, const int64_t* samples, const double* bpm,
+                                    const uint8_t* num, const uint8_t* den);
+DKPAS_API int dkpas_graph_add_midi64(dkpas_graph_t* g, const char* node_id, const int64_t* samples,
+                                     const uint8_t* kinds, const uint8_t* ch_, const uint8_t* d1,
+                                     const uint8_t* d2, uint32_t n);
+DKPAS_API int dkpas_graph_get_latency(dkpas_graph_t* g, uint32_t* total);
+DKPAS_API int dkpas_graph_node_info(dkpas_graph_t* g, const char* node_id, uint32_t* latency, uint32_t* pdc,
+                                    uint32_t* in_lat, uint32_t* tail);
+DKPAS_API const char* dkpas_graph_error(dkpas_graph_t* g);
+
+/* Live control of the active graph */
+DKPAS_API int dkpas_engine_set_node_param(dkpas_engine_t* e, const char* node_id, uint32_t param, float value,
+                                          uint64_t* seq_out);
+DKPAS_API int dkpas_engine_touch(dkpas_engine_t* e, const char* node_id, uint32_t param, int hold, uint64_t* seq_out);
+DKPAS_API int dkpas_engine_set_loop(dkpas_engine_t* e, int64_t start, int64_t end, int enabled);
+DKPAS_API int dkpas_engine_get_loop_wraps(dkpas_engine_t* e, uint64_t* wraps);
+DKPAS_API int dkpas_engine_set_playing(dkpas_engine_t* e, int playing);
+DKPAS_API int dkpas_engine_set_midi_target(dkpas_engine_t* e, const char* node_id);
+DKPAS_API int dkpas_engine_send_midi(dkpas_engine_t* e, const char* node_id, const dkpas_midi_event_t* evs, uint32_t n);
+DKPAS_API int dkpas_engine_get_midi_dropped(dkpas_engine_t* e, uint64_t* dropped);
+DKPAS_API int dkpas_engine_get_node_meter(dkpas_engine_t* e, const char* node_id, float* out4);
+DKPAS_API int dkpas_engine_get_latency(dkpas_engine_t* e, uint32_t* total);
+DKPAS_API int dkpas_engine_read_scope(dkpas_engine_t* e, const char* node_id, float* out, uint32_t n, uint32_t* got);
 
 #ifdef __cplusplus
 }

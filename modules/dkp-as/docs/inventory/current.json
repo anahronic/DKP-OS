@@ -28,45 +28,53 @@
    "work_package": "QA"
   },
   "AT-02": {
-   "status": "PARTIAL",
-   "implementation": "нативный рендер двух дорожек с усилением/панорамой; сравнение с Python-эталоном",
+   "status": "PASS",
+   "implementation": "нативный рендер; маршрутизация и панорама с аналитическими ожидаемыми значениями",
    "location": [
     "native/core/graph.cpp",
-    "dkpas/application/render_service.py"
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
    ],
-   "verification": "dkpas_tests/test_d5_render.py::test_native_matches_python_reference",
-   "defects": "панорама ≠ 0 не сравнивалась с эталоном",
-   "fixes": "добавить сравнение с аналитическим эталоном при pan ≠ 0",
+   "verification": "сравнение с Python-эталоном ≤ 1e-5; аналитические значения панорамы и посылов ≤ 1e-6",
+   "defects": "R1: мастер с законом дорожки давал −3 дБ лишних (исправлено: баланс мастера)",
+   "fixes": "—",
    "evidence": [
-    "dkpas_tests/test_d5_render.py"
+    "dkpas_tests/test_d5_render.py::test_native_matches_python_reference",
+    "dkpas_tests/test_r1_routing.py::test_pan_mute_send_and_device_automation",
+    "dkpas_tests/test_r1_routing.py::test_post_fader_send_to_a_return_adds_the_wet_path_once"
    ],
-   "work_package": "R1-ENG"
+   "work_package": "—"
   },
   "AT-03": {
-   "status": "PARTIAL",
-   "implementation": "частоты и размеры блока проверены на Python-движке (NullAudioBackend)",
+   "status": "PASS",
+   "implementation": "нативный движок на 44,1/48/88,2/96 кГц, блоки 32…2048, неполный последний блок",
    "location": [
-    "dkpas/engine/render.py"
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
    ],
-   "verification": "dkpas_tests/test_fix_v02.py::test_at03_all_rates_and_buffers",
-   "defects": "нативный движок по частотам/блокам 44.1–96 кГц × 64–1024 не проверен",
-   "fixes": "нативный тест частот/блоков и неполного последнего блока",
+   "verification": "импульс на точном отсчёте при каждом сочетании; рендер побитно одинаков при любом блоке",
+   "defects": "—",
+   "fixes": "—",
    "evidence": [
-    "dkpas_tests/test_fix_v02.py"
+    "dkpas_tests/test_r1_engine.py::test_every_rate_and_block_size_places_the_impulse_exactly"
    ],
-   "work_package": "R1-ENG"
+   "work_package": "—"
   },
   "AT-04": {
-   "status": "FAIL",
-   "implementation": "seek в нативном движке; петля, punch и смена темпа в нативном транспорте отсутствуют",
+   "status": "PARTIAL",
+   "implementation": "петля транспорта в нативном движке (деление блока на границе петли), темп-карта в графе",
    "location": [
-    "native/core/engine.cpp"
+    "native/core/engine.cpp",
+    "native/core/graph.cpp"
    ],
-   "verification": "чтение кода",
-   "defects": "нет петли/punch в нативном транспорте; темп учитывается только компилятором",
-   "fixes": "петля, punch, темп-карта в R1-ENG",
-   "evidence": [],
-   "work_package": "R1-ENG"
+   "verification": "петля возвращается точно на отсчёте, хвосты эффектов сохраняются",
+   "defects": "punch in/out и смена темпа во время воспроизведения в нативном транспорте не проверены",
+   "fixes": "punch в записи (этап B), тест смены темпа",
+   "evidence": [
+    "dkpas_tests/test_r1_engine.py::test_transport_loop_wraps_at_the_exact_sample_and_keeps_tails"
+   ],
+   "work_package": "B"
   },
   "AT-05": {
    "status": "PARTIAL",
@@ -120,31 +128,37 @@
    "work_package": "B"
   },
   "AT-09": {
-   "status": "FAIL",
-   "implementation": "PDC по путям есть для простых латентных узлов; посылы/возвраты не понижаются",
+   "status": "PARTIAL",
+   "implementation": "PDC в каждой точке слияния графа, выравнивание сайдчейна",
    "location": [
-    "native/core/graph.cpp"
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
    ],
-   "verification": "native/tests/test_pdc.cpp",
-   "defects": "send/return, плагин с фиксированной задержкой, смещение записи не проверены",
-   "fixes": "R1-ENG/C, D",
+   "verification": "параллельные ветви с задержками 0/100/300/777 сходятся на одном отсчёте",
+   "defects": "смещение записи (recording offset) и плагин с задержкой в рабочем процессе не проверены",
+   "fixes": "этапы B, D",
    "evidence": [
-    "native/tests/test_pdc.cpp"
+    "dkpas_tests/test_r1_routing.py::test_pdc_aligns_parallel_paths_with_different_latencies"
    ],
-   "work_package": "C"
+   "work_package": "B"
   },
   "AT-10": {
-   "status": "FAIL",
-   "implementation": "сохранение/открытие проекта есть; автоматизация, маршрутизация, состояние плагинов в нативный рендер не попадают",
+   "status": "PARTIAL",
+   "implementation": "сохранение и открытие проекта с маршрутизацией, автоматизацией, устройствами, инструментами",
    "location": [
-    "dkpas/application/project_store.py",
-    "dkpas/native_bridge.py"
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py",
+    "dkpas/formats/project_io.py"
    ],
-   "verification": "чтение кода + test_d2",
-   "defects": "детерминированный рендер со всеми видами данных невозможен",
-   "fixes": "после C/D/R1-ENG",
-   "evidence": [],
-   "work_package": "C"
+   "verification": "каноническое содержимое равно; рендер после открытия побитно совпадает",
+   "defects": "состояние плагинов (этап D) не входит",
+   "fixes": "этап D",
+   "evidence": [
+    "dkpas_tests/test_r1_engine.py::test_save_reopen_renders_identically_with_routing_automation_devices_and_instruments"
+   ],
+   "work_package": "D"
   },
   "AT-11": {
    "status": "PARTIAL",
@@ -175,58 +189,77 @@
    "work_package": "G"
   },
   "AT-13": {
-   "status": "PARTIAL",
-   "implementation": "SMF 0/1 импорт/экспорт (Python); нативный инструмент — синусоидальный голос",
+   "status": "PASS",
+   "implementation": "SMF 0/1 (Python), нативный синтезатор: A4 = 440 Гц, строй",
    "location": [
     "dkpas/midi/smf.py",
-    "native/core/graph.cpp"
+    "native/dsp/instruments.cpp"
    ],
-   "verification": "test_midi.py",
-   "defects": "высота A4 нативного синтезатора не проверена; синтезатор не тот, что в ТЗ",
-   "fixes": "нативный синтезатор (R1-INST) + тест 440 Гц",
+   "verification": "круговой SMF с CC/sustain/pitch bend; частота основного тона по спектру ±0,5 Гц",
+   "defects": "—",
+   "fixes": "—",
    "evidence": [
-    "dkpas_tests/test_midi.py"
+    "dkpas_tests/test_midi.py::TestSMFRoundtrip::test_cc_sustain_pitchbend_roundtrip",
+    "dkpas_tests/test_r1_instruments.py::test_synth_a4_is_440_hz_and_tuning_follows"
    ],
-   "work_package": "R1-INST"
+   "work_package": "—"
   },
   "AT-14": {
-   "status": "FAIL",
-   "implementation": "синтезатор, сэмплер, драм-машина — эталонная Python-реализация (offline), в продукте не используется",
+   "status": "PASS",
+   "implementation": "нативные синтезатор, сэмплер, драм-машина в графе; параметры в модели проекта",
    "location": [
-    "dkpas/instruments/native.py"
+    "native/dsp/instruments.cpp",
+    "dkpas/application/session_compiler.py",
+    "dkpas/domain/model.py"
    ],
-   "verification": "чтение кода; компилятор понижает только синусоидальный инструмент",
-   "defects": "в продукте инструментов нет",
-   "fixes": "нативные инструменты R1-INST",
-   "evidence": [],
-   "work_package": "R1-INST"
+   "verification": "звучание под MIDI, детерминизм при любом блоке, сохранение и открытие параметров и сэмплов",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_instruments.py::test_synth_subtractive_filter_and_noise_are_audible_and_deterministic",
+    "dkpas_tests/test_r1_instruments.py::test_sampler_root_transpose_reverse_loop_and_zones",
+    "dkpas_tests/test_r1_instruments.py::test_drum_rack_pads_choke_level_pan_and_outputs",
+    "dkpas_tests/test_r1_engine.py::test_save_reopen_renders_identically_with_routing_automation_devices_and_instruments"
+   ],
+   "work_package": "—"
   },
   "AT-15": {
-   "status": "FAIL",
-   "implementation": "mute/solo есть; посылы/возвраты/группы/сайдчейн компилятор отклоняет",
+   "status": "PASS",
+   "implementation": "mute/solo/посылы/возвраты/группы/сайдчейн в нативном графе, петля маршрутизации — отказ",
    "location": [
-    "dkpas/native_bridge.py::validate_for_compile"
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
    ],
-   "verification": "test_d7_compiler.py (отказ)",
-   "defects": "маршрутизация не реализована в нативном графе",
-   "fixes": "этап C",
-   "evidence": [],
-   "work_package": "C"
+   "verification": "каждая функция отдельно с аналитическим ожидаемым значением",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_solo_in_place_keeps_destinations_sources_and_returns",
+    "dkpas_tests/test_r1_routing.py::test_group_bus_sums_its_children_once_and_its_fader_and_mute_apply",
+    "dkpas_tests/test_r1_routing.py::test_sidechain_compressor_ducks_a_track_on_another_track",
+    "dkpas_tests/test_r1_routing.py::test_routing_cycle_is_a_typed_error"
+   ],
+   "work_package": "—"
   },
   "AT-16": {
-   "status": "FAIL",
-   "implementation": "FX-01…11 — эталонная Python-реализация (offline), в продукте не используется; нативно только усиление и задержка",
+   "status": "PASS",
+   "implementation": "нативные FX-01…11 и лимитер True Peak",
    "location": [
-    "dkpas/dsp/effects.py",
-    "native/dsp/"
+    "native/dsp/fx.cpp",
+    "native/include/dkpas/truepeak.h"
    ],
-   "verification": "test_dsp.py (Python)",
-   "defects": "эффекты недоступны при воспроизведении и экспорте",
-   "fixes": "нативные FX-01…11 (R1-FX) + независимые тесты",
+   "verification": "независимые ожидаемые значения: цели фильтров, статическая кривая, потолок, задержки, RT60, алиасинг",
+   "defects": "R1: начальное усиление strip нарастало за блок; демпфирование задержки на максимуме не отключалось (исправлено)",
+   "fixes": "—",
    "evidence": [
-    "dkpas_tests/test_dsp.py"
+    "dkpas_tests/test_r1_fx.py::test_fx02_bell_and_shelves_hit_their_design_targets",
+    "dkpas_tests/test_r1_fx.py::test_fx03_static_curve_and_attack",
+    "dkpas_tests/test_r1_fx.py::test_fx04_sample_peak_ceiling_is_exact_and_latency_is_reported",
+    "dkpas_tests/test_r1_fx.py::test_fx07_reverb_tail_is_finite_and_decays_with_rt60",
+    "dkpas_tests/test_r1_fx.py::test_all_effects_are_finite_and_block_size_independent"
    ],
-   "work_package": "R1-FX"
+   "work_package": "—"
   },
   "AT-17": {
    "status": "FAIL",
@@ -261,7 +294,7 @@
     "dkpas/plugins/worker.py"
    ],
    "verification": "test_stage_e.py::TestPluginWorker",
-   "defects": "тесты падают: тайм-аут 200 мс включает запуск Python; поток чтения утекает",
+   "defects": "прототип: тайм-аут включал запуск Python (исправлено рукопожатием); нативного брокера нет",
    "fixes": "нативный хост плагинов (этап D)",
    "evidence": [
     "dkpas_tests/test_stage_e.py"
@@ -269,18 +302,21 @@
    "work_package": "D"
   },
   "AT-20": {
-   "status": "FAIL",
-   "implementation": "кривые автоматизации — эталонная Python-реализация (offline), в продукте не используется",
+   "status": "PASS",
+   "implementation": "автоматизация громкости/панорамы/mute/посылов/параметров устройств с точностью до отсчёта",
    "location": [
-    "dkpas/automation/curves.py"
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
    ],
-   "verification": "test_automation.py (Python)",
-   "defects": "автоматизация не понижается в нативный граф",
-   "fixes": "R1-ENG",
+   "verification": "ступень точно на отсчёте точки; линейный в дБ наклон (−6 дБ в середине); совпадает после сохранения",
+   "defects": "—",
+   "fixes": "—",
    "evidence": [
-    "dkpas_tests/test_automation.py"
+    "dkpas_tests/test_r1_routing.py::test_volume_automation_is_sample_accurate_and_ramps_in_db",
+    "dkpas_tests/test_r1_routing.py::test_pan_mute_send_and_device_automation"
    ],
-   "work_package": "R1-ENG"
+   "work_package": "—"
   },
   "AT-21": {
    "status": "FAIL",
@@ -404,7 +440,7 @@
    "implementation": "CLAP/LV2, SF2/SFZ, comping, warp, DAWproject, видео — нет",
    "location": [],
    "verification": "чтение кода",
-   "defects": "не реализовано",
+   "defects": "CLAP/LV2, SF2/SFZ, comping, warp, DAWproject, видео — нет",
    "fixes": "D/G",
    "evidence": [],
    "work_package": "G"
@@ -494,18 +530,19 @@
    "work_package": "—"
   },
   "AS-QA-003-05": {
-   "status": "PARTIAL",
-   "implementation": "PDC по путям DAG",
+   "status": "PASS",
+   "implementation": "PDC в каждой точке слияния и на сайдчейне",
    "location": [
     "native/core/graph.cpp"
    ],
-   "verification": "native/tests/test_pdc.cpp",
-   "defects": "нет посылов/сайдчейна",
-   "fixes": "этап C",
+   "verification": "параллельные ветви и возвраты сходятся на отсчёте",
+   "defects": "старый граф компенсировал только на входе мастера (исправлено)",
+   "fixes": "—",
    "evidence": [
-    "native/tests/test_pdc.cpp"
+    "dkpas_tests/test_r1_routing.py::test_pdc_aligns_parallel_paths_with_different_latencies",
+    "native/tests/test_golden_project.cpp"
    ],
-   "work_package": "C"
+   "work_package": "—"
   },
   "AS-QA-003-06": {
    "status": "PARTIAL",
@@ -564,16 +601,16 @@
    "work_package": "—"
   },
   "AS-QA-003-10": {
-   "status": "FAIL",
-   "implementation": "Python-прототип рабочего процесса плагинов",
+   "status": "PARTIAL",
+   "implementation": "Python-прототип: рукопожатие запуска, срок блока — только для блоков",
    "location": [
     "dkpas/plugins/worker.py"
    ],
-   "verification": "test_stage_e.py::TestPluginWorker",
-   "defects": "блокирующие каналы, утечка потока чтения, тесты падают",
-   "fixes": "нативный хост плагинов (этап D)",
+   "verification": "TestPluginWorker стабилен",
+   "defects": "блокирующие каналы и поток чтения остаются; настоящий хост — этап D",
+   "fixes": "этап D",
    "evidence": [
-    "dkpas_tests/test_stage_e.py"
+    "dkpas_tests/test_stage_e.py::TestPluginWorker::test_normal_processing"
    ],
    "work_package": "D"
   },
@@ -678,18 +715,22 @@
    "work_package": "—"
   },
   "AS3-02": {
-   "status": "PARTIAL",
-   "implementation": "-60 дБ RMS живым параметром",
+   "status": "PASS",
+   "implementation": "−60 дБ живым параметром; задержка, фильтр, сайдчейн, вложенные группы без двойного суммирования",
    "location": [
-    "native/core/graph.cpp"
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
    ],
-   "verification": "test_d4_mixer.py",
-   "defects": "delay/filter/sidechain/вложенные группы не понижаются",
-   "fixes": "этап C",
+   "verification": "аналитические значения",
+   "defects": "—",
+   "fixes": "—",
    "evidence": [
-    "dkpas_tests/test_d4_mixer.py"
+    "dkpas_tests/test_d4_mixer.py::test_gain_minus_60_db_is_a_live_parameter_with_ack",
+    "dkpas_tests/test_r1_routing.py::test_group_bus_sums_its_children_once_and_its_fader_and_mute_apply",
+    "dkpas_tests/test_r1_routing.py::test_sidechain_compressor_ducks_a_track_on_another_track"
    ],
-   "work_package": "C"
+   "work_package": "—"
   },
   "AS3-03": {
    "status": "PASS",
@@ -706,32 +747,39 @@
    "work_package": "R1-ENG"
   },
   "AS3-04": {
-   "status": "PARTIAL",
-   "implementation": "PDC по путям, латентные узлы и творческая задержка раздельно",
+   "status": "PASS",
+   "implementation": "PDC по путям; узел задержки (компенсируется) и творческая задержка (нет) раздельно",
    "location": [
-    "native/core/graph.cpp"
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
    ],
-   "verification": "test_pdc.cpp",
-   "defects": "нет посылов",
-   "fixes": "этап C",
+   "verification": "выравнивание ±0 отсчётов",
+   "defects": "—",
+   "fixes": "—",
    "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_pdc_aligns_parallel_paths_with_different_latencies",
     "native/tests/test_pdc.cpp"
    ],
-   "work_package": "C"
+   "work_package": "—"
   },
   "AS3-05": {
-   "status": "PARTIAL",
-   "implementation": "нота через блоки, полифония",
+   "status": "PASS",
+   "implementation": "нота через блоки, полифония, NoteOff/release, sustain, panic (CC123), seek освобождает голоса",
    "location": [
+    "native/dsp/instruments.cpp",
     "native/core/graph.cpp"
    ],
-   "verification": "test_midi_polyphony.cpp",
-   "defects": "panic при seek не проверен; инструмент — синус",
-   "fixes": "R1-INST",
+   "verification": "проверки по спектру и огибающей",
+   "defects": "—",
+   "fixes": "—",
    "evidence": [
+    "dkpas_tests/test_r1_instruments.py::test_synth_polyphony_voice_limit_and_sample_accurate_start",
+    "dkpas_tests/test_r1_instruments.py::test_synth_envelope_release_and_sustain_pedal",
+    "dkpas_tests/test_r1_engine.py::test_midi_panic_and_seek_release_held_notes",
     "native/tests/test_midi_polyphony.cpp"
    ],
-   "work_package": "R1-INST"
+   "work_package": "—"
   },
   "AS3-06": {
    "status": "PARTIAL",
@@ -967,16 +1015,21 @@
    "work_package": "R1-ENG"
   },
   "AS4-06": {
-   "status": "FAIL",
-   "implementation": "клипы, MIDI, мастер; группы/посылы/автоматизация нет",
+   "status": "PASS",
+   "implementation": "паритет нативного графа: клипы, MIDI, группы, мастер, посылы, PDC, автоматизация",
    "location": [
-    "dkpas/native_bridge.py"
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
    ],
-   "verification": "test_d7_compiler.py",
-   "defects": "не реализовано",
-   "fixes": "этап C/R1-ENG",
-   "evidence": [],
-   "work_package": "C"
+   "verification": "аналитические значения и детерминизм",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_playback_equals_export_for_any_block_size",
+    "dkpas_tests/test_r1_engine.py::test_save_reopen_renders_identically_with_routing_automation_devices_and_instruments"
+   ],
+   "work_package": "—"
   },
   "AS4-07": {
    "status": "PARTIAL",
@@ -1522,16 +1575,19 @@
    "work_package": "B"
   },
   "AS6-04": {
-   "status": "FAIL",
-   "implementation": "золотой проект без посылов/сайдчейна",
+   "status": "PASS",
+   "implementation": "золотой проект ≥ 20 с: генератор, клип, MIDI, посыл, PDC, мастер",
    "location": [
     "native/tests/test_golden_project.cpp"
    ],
-   "verification": "CTest",
-   "defects": "посылы/сайдчейн/вложенный PDC нет",
-   "fixes": "этап C",
-   "evidence": [],
-   "work_package": "C"
+   "verification": "Goertzel: клип 880 Гц только после 10 с; 440 Гц = (1 + 0,5) при выровненном посыле",
+   "defects": "тест поставщика полагался на неверный PDC и на перепутанные коды MIDI (исправлено)",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_golden_project.cpp",
+    "dkpas_tests/test_r1_routing.py::test_pdc_aligns_parallel_paths_with_different_latencies"
+   ],
+   "work_package": "—"
   },
   "AS6-05": {
    "status": "PASS",
@@ -1785,17 +1841,21 @@
    "work_package": "R1"
   },
   "AS8R-07": {
-   "status": "PARTIAL",
-   "implementation": "проверено в DKP-DEV-011 (S-30)",
-   "location": [],
-   "verification": "см. доказательства",
-   "defects": "проверки и отказы выполнены; маршрутизация, группы, посылы, сайдчейн, вставки мастера, PDC на слияниях, автоматизация — не понижены (отказ)",
-   "fixes": "R1",
-   "evidence": [
-    "dkpas_tests/test_d7_compiler.py::test_unlowered_features_are_refused_until_bypassed",
-    "dkpas_tests/test_d7_compiler.py::test_sample_timebase_clip_is_placed_at_its_frame"
+   "status": "PASS",
+   "implementation": "SessionCompiler v3 и настоящий граф проекта (без отказов на маршрутизацию)",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
    ],
-   "work_package": "R1"
+   "verification": "см. AS7-07",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_playback_equals_export_for_any_block_size",
+    "dkpas_tests/test_d7_compiler.py::test_invalid_routing_and_unknown_effects_are_refused_master_inserts_compile"
+   ],
+   "work_package": "—"
   },
   "AS8R-08": {
    "status": "PARTIAL",
@@ -1835,14 +1895,20 @@
    "work_package": "R1"
   },
   "D11": {
-   "status": "FAIL",
-   "implementation": "проверено в DKP-DEV-011 (S-30)",
-   "location": [],
-   "verification": "см. доказательства",
-   "defects": "Session/Live, редактирование, встроенные инструменты и эффекты не доработаны в этой итерации",
-   "fixes": "R1",
-   "evidence": [],
-   "work_package": "R1"
+   "status": "PARTIAL",
+   "implementation": "нативные инструменты и эффекты готовы; Live и расширенное редактирование — нет",
+   "location": [
+    "native/dsp/fx.cpp",
+    "native/dsp/instruments.cpp"
+   ],
+   "verification": "test_r1_fx, test_r1_instruments",
+   "defects": "Live (этап E), редактирование (этап G)",
+   "fixes": "этапы E, G",
+   "evidence": [
+    "dkpas_tests/test_r1_fx.py::test_all_effects_are_finite_and_block_size_independent",
+    "dkpas_tests/test_r1_instruments.py::test_synth_a4_is_440_hz_and_tuning_follows"
+   ],
+   "work_package": "E"
   },
   "D12": {
    "status": "FAIL",
@@ -1930,16 +1996,22 @@
    "work_package": "—"
   },
   "AS7-07": {
-   "status": "PARTIAL",
-   "implementation": "проверено в DKP-DEV-011 (S-30)",
-   "location": [],
-   "verification": "см. доказательства",
-   "defects": "маршрутизация, группы, сайдчейн и PDC на слияниях не понижены",
-   "fixes": "R1",
-   "evidence": [
-    "dkpas_tests/test_d7_compiler.py::test_unlowered_features_are_refused_until_bypassed"
+   "status": "PASS",
+   "implementation": "компилятор сессии: мастер, маршруты, группы/возвраты/сайдчейн, операции с клипами, PDC в каждом слиянии",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
    ],
-   "work_package": "R1"
+   "verification": "аналитические значения; операции клипов",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_post_fader_send_to_a_return_adds_the_wet_path_once",
+    "dkpas_tests/test_r1_engine.py::test_clip_operations_offset_fades_reverse_gain_pan",
+    "dkpas_tests/test_d7_compiler.py::test_invalid_routing_and_unknown_effects_are_refused_master_inserts_compile"
+   ],
+   "work_package": "—"
   },
   "AS7-08": {
    "status": "PASS",
@@ -2022,5 +2094,5 @@
    "work_package": "—"
   }
  },
- "updated_commit": "4a65cc0"
+ "updated_commit": "R1-ENG"
 }

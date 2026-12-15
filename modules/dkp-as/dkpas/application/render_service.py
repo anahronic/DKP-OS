@@ -152,6 +152,7 @@ def _native_blocks(session: Session, loader, spec: RenderSpec, plan: RenderPlan,
     snap.render_spec = copy.deepcopy(spec)
     ch = int(spec.channels)
     ng = compile_session_to_native_graph(snap, loader, block_size=block_size)
+    latency = int(getattr(ng, "latency_frames", 0))      # R1: total PDC of the graph (output is delayed by it)
     eng = NativeEngine(snap.sample_rate, ch, block_size)
     try:
         eng.open()
@@ -160,7 +161,7 @@ def _native_blocks(session: Session, loader, spec: RenderSpec, plan: RenderPlan,
         eng.start()
         preroll = min(plan.start_frame, int(PREROLL_SECONDS * snap.sample_rate))
         eng.seek(plan.start_frame - preroll)
-        skip = preroll
+        skip = preroll + latency                        # the export starts exactly at plan.start_frame
         remaining = plan.total_frames
         while remaining > 0:
             out = eng.process_block(block_size).reshape(-1, ch)

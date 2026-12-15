@@ -12,7 +12,7 @@ int main(){
     dkpas_graph_t* g=dkpas_graph_create(sr,2);
     dkpas_graph_add_midi_instrument(g,"synth","master");
     uint32_t ms[]={(uint32_t)0,(uint32_t)(0.9*sr)};
-    uint8_t k[]={0,1}; uint8_t c[]={0,0}; uint8_t d1[]={69,69}; uint8_t d2[]={100,0};
+    uint8_t k[]={1,0}; uint8_t c[]={0,0}; uint8_t d1[]={69,69}; uint8_t d2[]={100,0};   // NoteOn, NoteOff (ABI)
     CHECK(dkpas_graph_add_midi(g,"synth",ms,k,c,d1,d2,2)==DKPAS_OK);
     CHECK(dkpas_graph_prepare(g)==DKPAS_OK);
     dkpas_engine_t* e=dkpas_engine_create(sr,2,128);

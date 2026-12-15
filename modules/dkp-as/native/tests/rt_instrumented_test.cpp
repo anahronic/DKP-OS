@@ -12,6 +12,7 @@
 #include "dkpas/engine.h"
 #include "check.h"
 #include "dkpas/rt_guard.h"
+#include "r1_full_graph.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -38,7 +39,7 @@ int main() {
     dkpas_graph_set_in_bus(g, "delay", "bus2");
     dkpas_graph_add_midi_instrument(g, "synth", "master");
     uint32_t ms[] = {0};
-    uint8_t k[] = {0}, c[] = {0}, d1[] = {69}, d2[] = {100};
+    uint8_t k[] = {1}, c[] = {0}, d1[] = {69}, d2[] = {100};   // NoteOn (ABI: 0 NoteOff, 1 NoteOn)
     dkpas_graph_add_midi(g, "synth", ms, k, c, d1, d2, 1);
     dkpas_graph_prepare(g);
 
@@ -64,6 +65,24 @@ int main() {
     }
     if (m.blocks < 100000) { printf("NEGATIVE FAIL: blocks=%llu\n", (unsigned long long)m.blocks); return 1; }
     printf("NEGATIVE control: PASS (0 own alloc/free/lock across 100k blocks)\n");
+    // ---- R1: the same proof for a graph with EVERY processor type, routing, sidechain, automation, tempo ----
+    {
+        dkpas_graph_t* full = r1_full_graph(48000);
+        if (!full) { printf("R1 full graph did not prepare\n"); return 1; }
+        if (dkpas_engine_set_graph(e, full) != DKPAS_OK) { printf("R1 set_graph failed\n"); return 1; }
+        for (int i = 0; i < 4; ++i) process_clean(e, out, 128);           // the swap happens at a block boundary
+        dkpas_rt_reset();
+        for (int i = 0; i < 100000; ++i) process_clean(e, out, 128);
+        dkpas_rt_metrics_t m2;
+        dkpas_engine_get_rt_metrics(e, &m2);
+        printf("R1 NEGATIVE: 100000 blocks (all processors); own alloc=%llu free=%llu lock=%llu violation=%d\n",
+               (unsigned long long)m2.alloc_count, (unsigned long long)m2.free_count,
+               (unsigned long long)m2.lock_count, m2.violation_detected);
+        if (m2.alloc_count != 0 || m2.free_count != 0 || m2.lock_count != 0) {
+            printf("R1 NEGATIVE control FAIL\n");
+            return 1;
+        }
+    }
 
     // ---- POSITIVE control: inject vector growth + malloc + lock in callback ----
     // We simulate an allocation inside the RT path by calling the instrumented

@@ -52,6 +52,8 @@ def main():
             k, v = kv.split('=', 1)
             if k == 'gain': gain = float(v)
             elif k == 'delay': delay = int(v)
+    out.write(b'READY' + bytes([10]))   # startup handshake: the block deadline starts only after this
+    out.flush()
     buf = bytearray()
     while True:
         # read 14-byte header
@@ -115,6 +117,23 @@ class PluginWorker:
             params_str = ";".join(f"{k}={v}" for k, v in self.params.items())
             self._proc.stdin.write(f"{self.kind}|{params_str}\n".encode())
             self._proc.stdin.flush()
+            # DKP OS (R1, AS-QA-003-10): wait for the worker's READY within the restart deadline. The supplier
+            # counted the interpreter start-up against the first block's 200 ms deadline, so a cold start (numpy
+            # import, antivirus scan) was reported as a hang and the first blocks were bypassed.
+            ready = {"line": None}
+            proc = self._proc
+
+            def wait_ready():
+                try:
+                    ready["line"] = proc.stdout.readline()
+                except Exception:
+                    ready["line"] = None
+            t = threading.Thread(target=wait_ready, daemon=True)
+            t.start()
+            t.join(self.restart_deadline_s)
+            if t.is_alive() or ready["line"] != b"READY\n":
+                self._kill()
+                self._proc = None
         except Exception:
             self._proc = None
 
