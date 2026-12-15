@@ -7,7 +7,7 @@
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** DKP-DEV-011: finish stage F (unified product checks), stage G (full verify on the candidate commit, CI Windows/Linux, self red-team: targeted attacks on archives/paths/permissions/data lifecycle/RT), stage H (final status CHANGES_REQUIRED expected: D10-D13 not done; no rc tag without all mandatory gates; final report docs/acceptance/DKP-DEV-011_FINAL_REPORT.txt). Stable 1.5.0, main and tags unchanged; local code agent frozen.
+**Следующее действие:** Owner decision on DKP-DEV-011 (CHANGES_REQUIRED, D-101): Gate 2R READY_FOR_FINAL_ACCEPTANCE; remaining Audio Studio work D10-D12, AS8R-07 routing, AS8R-06 long runs, device broker. Stable 1.5.0, main and tags unchanged; Phase 3 not started; local code agent frozen.
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
@@ -51,7 +51,7 @@
 | `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** |
 | `DKP-BUG-015` | A module could claim a DKP OS data namespace (modules, signing, sandbox, deps) | Claude Code | HIGH | **IMPLEMENTED** |
 | `DKP-BUG-016` | Agent approval request could hang: the bridge missed the incoming-connection notification | Claude Code | HIGH | **IMPLEMENTED** |
-| `DKP-DEV-011` | Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30) | Claude Code | HIGH | **IN_PROGRESS** |
+| `DKP-DEV-011` | Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30) | Claude Code | HIGH | **UNDER_REVIEW** |
 
 ### Подзадачи `DKP-DEV-002`
 

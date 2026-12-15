@@ -51,7 +51,7 @@
 | [`DKP-ARCH-003`](#dkp-arch-003) | DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues | Claude Code | HIGH | **ACCEPTED** | `DKP-ARCH-002` |
 | [`DKP-BUG-015`](#dkp-bug-015) | A module could claim a DKP OS data namespace (modules, signing, sandbox, deps) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-002` |
 | [`DKP-BUG-016`](#dkp-bug-016) | Agent approval request could hang: the bridge missed the incoming-connection notification | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-002` |
-| [`DKP-DEV-011`](#dkp-dev-011) | Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30) | Claude Code | HIGH | **IN_PROGRESS** | `DKP-DEV-002` |
+| [`DKP-DEV-011`](#dkp-dev-011) | Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30) | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-DEV-002` |
 
 ## DKP-DEV-000
 
@@ -766,7 +766,7 @@
 
 **Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30)**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
 * **Описание:** S-30/S-31: one working DKP-OS application with Code Studio, DKP-ACE services, DKP-CE, DKP Court, Graphics Studio and Audio Studio; stages A..H; unified gates U01..U26; Gate 2R (GS-01..10) closes inside stage C; release candidate 1.6.0-rc.1 only if all mandatory software gates pass; final report docs/acceptance/DKP-DEV-011_FINAL_REPORT.txt. Local code agent stays frozen.
 * **Зависимости:** `DKP-DEV-002`
 * **Критерии приёмки:** S-30 §9.1 U01..U26; S-28 Gate 2R (WS, AI, GS); Audio DEV-001..007 AT/AS criteria
@@ -783,6 +783,6 @@
 | `DKP-DEV-011.03` | Stage C: Graphics Studio GS-01..10, Gate 2R checkpoint | IMPLEMENTED |
 | `DKP-DEV-011.04` | Stage D: Audio Studio AS8R-01..09 (P0), D10..D13 | IMPLEMENTED |
 | `DKP-DEV-011.05` | Stage E: Targeted stabilization of ACE, CE, Court and earlier modules | IMPLEMENTED |
-| `DKP-DEV-011.06` | Stage F: Unified product shell | IN_PROGRESS |
-| `DKP-DEV-011.07` | Stage G: Final verification and self red-team | APPROVED |
-| `DKP-DEV-011.08` | Stage H: Release candidate 1.6.0-rc.1, PR, final TXT report | APPROVED |
+| `DKP-DEV-011.06` | Stage F: Unified product shell | IMPLEMENTED |
+| `DKP-DEV-011.07` | Stage G: Final verification and self red-team | IMPLEMENTED |
+| `DKP-DEV-011.08` | Stage H: Release candidate 1.6.0-rc.1, PR, final TXT report | UNDER_REVIEW |
