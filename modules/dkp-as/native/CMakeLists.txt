@@ -41,6 +41,8 @@ set(ENGINE_SOURCES
     core/engine.cpp
     core/graph.cpp
     core/proc_basic.cpp
+    core/proc_plugin.cpp
+    core/shm_map.cpp
     core/assets.cpp
     core/rt_guard.cpp
     dsp/fx.cpp
@@ -121,6 +123,51 @@ set(DKPAS_BROKER_DIR "${CMAKE_SOURCE_DIR}/../../../dkpreadeditor/native/audio_br
 if(EXISTS "${DKPAS_BROKER_DIR}/CMakeLists.txt")
     set(DKP_AUDIO_MINIAUDIO_DIR "${DKPAS_TP}")
     add_subdirectory(${DKPAS_BROKER_DIR} audio_broker)
+endif()
+
+# ---- plugin host (R1 stage D): CLAP and VST 3 plugins in their own process ----
+set(DKPAS_CLAP_DIR "${DKPAS_TP}/clap/include")
+set(DKPAS_VST3_DIR "${DKPAS_TP}/vst3sdk")
+if(EXISTS "${DKPAS_CLAP_DIR}/clap/clap.h" AND EXISTS "${DKPAS_VST3_DIR}/pluginterfaces/base/funknown.h")
+    set(V ${DKPAS_VST3_DIR})
+    set(DKPAS_VST3_HOSTING
+        ${V}/pluginterfaces/base/conststringtable.cpp ${V}/pluginterfaces/base/coreiids.cpp
+        ${V}/pluginterfaces/base/funknown.cpp ${V}/pluginterfaces/base/ustring.cpp
+        ${V}/base/source/baseiids.cpp ${V}/base/source/fbuffer.cpp ${V}/base/source/fdebug.cpp
+        ${V}/base/source/fobject.cpp ${V}/base/source/fstreamer.cpp ${V}/base/source/fstring.cpp
+        ${V}/base/source/updatehandler.cpp ${V}/base/thread/source/flock.cpp ${V}/base/thread/source/fcondition.cpp
+        ${V}/public.sdk/source/common/commoniids.cpp ${V}/public.sdk/source/common/commonstringconvert.cpp
+        ${V}/public.sdk/source/common/memorystream.cpp ${V}/public.sdk/source/vst/vstinitiids.cpp
+        ${V}/public.sdk/source/vst/hosting/connectionproxy.cpp ${V}/public.sdk/source/vst/hosting/eventlist.cpp
+        ${V}/public.sdk/source/vst/hosting/hostclasses.cpp ${V}/public.sdk/source/vst/hosting/module.cpp
+        ${V}/public.sdk/source/vst/hosting/parameterchanges.cpp ${V}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp
+        ${V}/public.sdk/source/vst/hosting/plugprovider.cpp ${V}/public.sdk/source/vst/hosting/processdata.cpp
+        ${V}/public.sdk/source/vst/utility/stringconvert.cpp)
+    if(WIN32)
+        list(APPEND DKPAS_VST3_HOSTING ${V}/public.sdk/source/vst/hosting/module_win32.cpp
+                    ${V}/public.sdk/source/common/threadchecker_win32.cpp)
+    elseif(UNIX AND NOT APPLE)
+        list(APPEND DKPAS_VST3_HOSTING ${V}/public.sdk/source/vst/hosting/module_linux.cpp
+                    ${V}/public.sdk/source/common/threadchecker_linux.cpp)
+    endif()
+    add_executable(dkpas_plugin_host plugins/host/plugin_host.cpp plugins/host/clap_adapter.cpp
+                   plugins/host/vst3_adapter.cpp ${DKPAS_VST3_HOSTING})
+    target_include_directories(dkpas_plugin_host PRIVATE include plugins/host ${DKPAS_CLAP_DIR} ${DKPAS_VST3_DIR})
+    target_compile_definitions(dkpas_plugin_host PRIVATE RELEASE=1)
+    find_package(Threads REQUIRED)
+    target_link_libraries(dkpas_plugin_host PRIVATE Threads::Threads)
+    if(WIN32)
+        target_link_libraries(dkpas_plugin_host PRIVATE ole32 winmm user32 shell32 uuid)
+    elseif(UNIX AND NOT APPLE)
+        target_link_libraries(dkpas_plugin_host PRIVATE dl)
+    endif()
+    if(NOT MSVC)
+        target_compile_options(dkpas_plugin_host PRIVATE -Wno-unused-parameter -Wno-deprecated-declarations)
+    endif()
+    # deterministic CLAP test plugins (gain / delay with 100-frame latency / sine instrument), built locally
+    add_library(dkpas_testplug MODULE plugins/testplug/dkpas_testplug.cpp)
+    target_include_directories(dkpas_testplug PRIVATE ${DKPAS_CLAP_DIR})
+    set_target_properties(dkpas_testplug PROPERTIES PREFIX "" SUFFIX ".clap" CXX_VISIBILITY_PRESET hidden)
 endif()
 
 # ---- standalone render executable ----

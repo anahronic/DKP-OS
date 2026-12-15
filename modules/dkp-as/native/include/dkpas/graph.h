@@ -102,6 +102,7 @@ struct ProcessContext {
     std::uint32_t engine_in_ch = 0;
     const Graph* graph = nullptr;
     bool playing = true;                // transport running (false: offline idle blocks still render tails)
+    bool offline = false;               // offline render (export): out-of-process plugins are waited for
 };
 
 // Processor: one DSP unit. prepare() may allocate; everything else is RT-safe.
@@ -185,6 +186,7 @@ struct Graph {
     const float* input_ptr = nullptr;  // set by the engine before each block
     std::uint32_t input_channels = 0;
     bool playing = true;
+    bool offline = false;
     // scratch (prepare)
     std::vector<float> scratch;        // out, in-comp, sc-comp, aux, autom
     std::array<float*, MAX_CHANNELS> s_out{}, s_in{}, s_sc{};

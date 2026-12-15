@@ -3,7 +3,7 @@
   "name": "DKP Audio Studio",
   "version": "0.7.0+dkp1",
   "license": "AGPL-3.0-or-later",
-  "description": "Звуковая студия: проекты .dkpas, микшер, экспорт WAV/AIFF/FLAC, запись. Исходная реализация Z.ai (AGPL), доработка и интеграция — DKP OS. В DKP OS работает только в отдельном процессе песочницы isolated, без сети и без доступа к звуковым устройствам компьютера (воспроизведение и запись в подсистеме — через помеченный тестовый драйвер; работа со звуковой картой — в самостоятельном окне Audio Studio). Нативный движок собирается modules/dkp-as/tools/build_native.py.",
+  "description": "Звуковая студия: проекты .dkpas, микшер с посылами, группами и сайдчейном, эффекты и инструменты, экспорт WAV/AIFF/FLAC, запись. Исходная реализация Z.ai (AGPL), доработка и интеграция — DKP OS. В DKP OS работает в отдельном процессе песочницы isolated без сети; звуковая карта — только через доверенный брокер устройств DKP OS и только с правами audio.playback (вывод) и audio.record (запись: микрофон и входы). Нативный движок собирается modules/dkp-as/tools/build_native.py.",
   "requires": {
     "python": ">=3.12",
     "dkp_api": {
@@ -21,7 +21,10 @@
     "events": "as",
     "data": "as"
   },
-  "permissions": [],
+  "permissions": [
+    "audio.playback",
+    "audio.record"
+  ],
   "isolation": "out-of-process",
   "default_enabled": false,
   "dependencies": {

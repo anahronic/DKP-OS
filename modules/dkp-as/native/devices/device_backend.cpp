@@ -33,9 +33,12 @@
 #include <thread>
 #include <vector>
 
-#define DKP_AUDIO_SHM_IMPLEMENTATION
 #include "dkpas/audio_shm.h"
 #ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #include <timeapi.h>
 #endif
 

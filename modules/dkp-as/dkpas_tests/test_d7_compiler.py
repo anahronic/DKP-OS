@@ -69,7 +69,7 @@ def test_invalid_routing_and_unknown_effects_are_refused_master_inserts_compile(
     validate_for_compile(f)
     v = copy.deepcopy(s)
     v.track("t1").devices.append(DeviceState(id="p", device_type="vst3", name="Plugin", enabled=True))
-    assert _code(v) == "unsupported"                              # plugins need the plugin host
+    assert _code(v) == "invalid"                                  # a plugin device must name its plugin
 
 
 def test_sample_timebase_clip_is_placed_at_its_frame(tmp_path):

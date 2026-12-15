@@ -17,6 +17,10 @@
   правах ``net.connect:<хост>`` (``NetFetch``), — с аудитом и пределом объёма;
 * секреты модуля (``secret.get``/``secret.set``) — в хранилище DKP OS (порт ``identity``, только ключи модуля)
   при одобренных правах ``secret.read``/``secret.write``; в каталоге модуля секреты не хранятся;
+* звуковые устройства (``audio.devices``/``audio.open``/``audio.close``/``audio.status``, DKP-DEV-011-R1) — только
+  через доверенный брокер DKP OS вне песочницы и только при одобренных правах ``audio.playback`` (вывод) и
+  ``audio.record`` (микрофон, входы); звук идёт через кольцевой файл в каталоге данных модуля, открытие и
+  закрытие — в аудите; при отключении или падении модуля брокер останавливается (``audio_broker``);
 * ИИ (``ai.generate``, S-25 §8.4) — только через DKP OS: запрос идёт к локальному инференсу DKP-ACE (команда
   ``ace.generate``) при одобренном праве ``ai.generate``; материалы по умолчанию конфиденциальны и внешнему
   поставщику без отдельного права ``ai.external`` не передаются; ответ — с происхождением (поставщик, модель,
@@ -43,6 +47,7 @@ from pathlib import Path
 
 from . import redaction
 from .api import ContractError
+from .audio_broker import AudioService
 from .commands import Command, CommandError, Work
 from .sandbox import ISOLATED, Limits, Profile, python_executable, python_runtime
 from .sandbox_service import PROTOCOL
@@ -244,6 +249,9 @@ class ProcessModule:
         self.log = collections.deque(maxlen=LOG_LINES)
         self.net = NetFetch(self.id, plugin.principal, info.granted, audit=getattr(sandbox, "audit", None),
                             log=self.log)
+        # R1 (этап B): звуковые устройства — через брокер DKP OS, по правам audio.playback / audio.record
+        self.audio = AudioService(self.id, plugin.principal, info.granted, self.state_dir,
+                                  audit=getattr(sandbox, "audit", None), log=self.log)
         self._stopping = False
         self._lock = threading.Lock()
 
@@ -360,6 +368,8 @@ class ProcessModule:
             return self._secret(method, params)
         if method == "ai.generate":
             return self._ai(params)
+        if method.startswith("audio."):
+            return self.audio.handle(method, params if isinstance(params, dict) else {})
         raise ContractError("unavailable", f"служба хоста {method} модулю не предоставляется")
 
     def _granted(self, need: str) -> bool:
@@ -431,6 +441,7 @@ class ProcessModule:
 
     def _exited(self, status: str, reason: str):
         self.net.close_all()
+        self.audio.close_all()                  # падение модуля освобождает его звуковые устройства
         if self._stopping:
             return
         tail = self.service.stderr_tail(3000).strip() if self.service is not None else ""
@@ -450,6 +461,7 @@ class ProcessModule:
                 pass
             self.service.stop(grace=5.0, reason="модуль отключён")
         self.net.close_all()
+        self.audio.close_all()
 
     def diagnostics(self) -> dict:
         svc = self.service

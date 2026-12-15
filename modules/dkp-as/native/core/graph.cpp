@@ -326,6 +326,7 @@ void Graph::process_block(std::int64_t pos, std::uint32_t n, float* master_out) 
         Node& nd = nodes[oi];
         ProcessContext ctx;
         ctx.pos = pos; ctx.n = n; ctx.channels = ch; ctx.sr = sample_rate; ctx.graph = this; ctx.playing = playing;
+        ctx.offline = offline;
         ctx.engine_in = input_ptr; ctx.engine_in_ch = input_channels;
         for (std::uint32_t c = 0; c < ch; ++c) std::memset(s_out[c], 0, n * sizeof(float));
         if (nd.in_bus >= 0) {

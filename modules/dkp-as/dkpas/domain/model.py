@@ -442,6 +442,9 @@ class DeviceState:
     enabled: bool = True
     # opaque saved binary state for plugins (base64), bounded
     opaque_state_b64: Optional[str] = None
+    # R1 (stage D): where the plugin binary is on this computer (plugin_id = "<clap|vst3>:<plugin id>" is the
+    # portable identity; a missing path makes the device a placeholder that keeps its state)
+    plugin_path: Optional[str] = None
     # R1: samples of an instrument device — sampler zones / drum pads:
     # {"slot", "asset_id", "root", "lo_key", "hi_key", "lo_vel", "hi_vel"} (asset ids refer to session assets)
     samples: List[Dict[str, Any]] = field(default_factory=list)
@@ -479,6 +482,7 @@ class DeviceState:
             "tail_samples": self.tail_samples, "enabled": self.enabled,
             "opaque_state_b64": self.opaque_state_b64,
             "samples": [dict(z) for z in self.samples],
+            "plugin_path": self.plugin_path,
         }
 
     @classmethod
@@ -489,7 +493,8 @@ class DeviceState:
             d.get("plugin_id"), bool(d.get("bypass", False)),
             int(d.get("latency_samples", 0)), int(d.get("tail_samples", 0)),
             bool(d.get("enabled", True)), d.get("opaque_state_b64"),
-            [dict(z) for z in d.get("samples", [])],
+            samples=[dict(z) for z in d.get("samples", [])],
+            plugin_path=d.get("plugin_path"),
         )
 
 

@@ -29,7 +29,53 @@ PINS = {
     "miniaudio.h": ("https://raw.githubusercontent.com/mackron/miniaudio/0.11.26/miniaudio.h",
                     "6b376c7fbb1352ba1e0e432ab66069b335ea9405e45cb6c30b97ef0f3c9c3e0e",
                     "MIT-0 OR Unlicense (miniaudio 0.11.26)"),
+    # DKP-DEV-011-R1 (этап D): хост плагинов — заголовки CLAP и хостинговые части VST 3 SDK (MIT с 3.8)
+    "clap-1.2.11.tar.gz": ("https://codeload.github.com/free-audio/clap/tar.gz/refs/tags/1.2.11",
+                           "a107b95a7a3e2f5aed661f2774cd0d49e4e7f8e340c33819606a1101aa700a14",
+                           "MIT (CLAP 1.2.11)"),
+    "vst3_pluginterfaces-v3.8.1_build_84.tar.gz": (
+        "https://codeload.github.com/steinbergmedia/vst3_pluginterfaces/tar.gz/refs/tags/v3.8.1_build_84",
+        "19e88e225b6ecb4a3c429d3ff2fd511be9c6c8b8b1c7e86b05949b45c0553e2d", "MIT (VST 3 SDK 3.8.1)"),
+    "vst3_base-v3.8.1_build_84.tar.gz": (
+        "https://codeload.github.com/steinbergmedia/vst3_base/tar.gz/refs/tags/v3.8.1_build_84",
+        "3ac62b2e271b87863ce50399b40549c204fc21065134247f87d8b84381692ced", "MIT (VST 3 SDK 3.8.1)"),
+    "vst3_public_sdk-v3.8.1_build_84.tar.gz": (
+        "https://codeload.github.com/steinbergmedia/vst3_public_sdk/tar.gz/refs/tags/v3.8.1_build_84",
+        "f683db0c831dd6603a1bb8c7747a6e1dd223ac3423e288b08c5706cf30b76ae8", "MIT (VST 3 SDK 3.8.1)"),
 }
+# archives are unpacked (safe tar filter: no links, no absolute paths, no traversal) into these directories
+EXTRACT = {
+    "clap-1.2.11.tar.gz": "clap",
+    "vst3_pluginterfaces-v3.8.1_build_84.tar.gz": "vst3sdk/pluginterfaces",
+    "vst3_base-v3.8.1_build_84.tar.gz": "vst3sdk/base",
+    "vst3_public_sdk-v3.8.1_build_84.tar.gz": "vst3sdk/public.sdk",
+}
+
+
+def extract(dest: Path) -> None:
+    import tarfile
+    for name, sub in EXTRACT.items():
+        target = dest / sub
+        marker = target / ".dkp-extracted"
+        want = PINS[name][1]
+        if marker.is_file() and marker.read_text(encoding="utf-8").strip() == want:
+            continue
+        if target.exists():
+            shutil.rmtree(target)
+        tmp = dest / (sub.replace("/", "_") + ".tmp")
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        tmp.mkdir(parents=True)
+        with tarfile.open(dest / name, "r:gz") as tar:
+            tar.extractall(tmp, filter="data")
+        tops = [p for p in tmp.iterdir()]
+        root = tops[0] if len(tops) == 1 and tops[0].is_dir() else tmp
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(root), str(target))
+        if tmp.exists():
+            shutil.rmtree(tmp, ignore_errors=True)
+        marker.write_text(want + "\n", encoding="utf-8")
+        print(f"[third-party] {name}: распакован в {target}")
 
 
 def cache_dir() -> Path:
@@ -65,6 +111,7 @@ def fetch(dest: Path) -> Path:
             raise SystemExit(f"[third-party] ОТКАЗ: {name} SHA-256 {got} != {want}")
         tmp.replace(target)
         print(f"[third-party] {name}: скачан, SHA-256 совпадает ({lic})")
+    extract(dest)
     return dest
 
 

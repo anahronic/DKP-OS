@@ -197,6 +197,10 @@ if _LIB is not None:
     _sig("dkpas_engine_get_node_meter", [_P, _S, _PF])
     _sig("dkpas_engine_get_latency", [_P, _PU32])
     _sig("dkpas_engine_read_scope", [_P, _S, _PF, _U32, _PU32])
+    # R1-D: out-of-process plugins
+    _sig("dkpas_graph_plugin_attach", [_P, _S, _S])
+    _sig("dkpas_graph_plugin_map_param", [_P, _S, _U32, _U32, ctypes.c_double, ctypes.c_double])
+    _sig("dkpas_engine_get_plugin_stats", [_P, _S, _PU64, _PU64])
 
 # MIDI kinds of the C ABI (dkpas/engine.h, dkpas/midi.h)
 MIDI_NOTE_OFF, MIDI_NOTE_ON, MIDI_CC, MIDI_PITCH_BEND, MIDI_PROGRAM, MIDI_CHANNEL_PRESSURE, MIDI_POLY_PRESSURE = range(7)
@@ -428,6 +432,12 @@ class NativeGraph:
         self._err(f"add_midi({node_id})", int(_LIB.dkpas_graph_add_midi64(
             self._h(), node_id.encode(), arr(ctypes.c_int64, samples), arr(ctypes.c_uint8, kinds),
             arr(ctypes.c_uint8, chans), arr(ctypes.c_uint8, d1), arr(ctypes.c_uint8, d2), n)))
+    def plugin_attach(self, node_id: str, shm_path: str):
+        self._err(f"plugin_attach({node_id})", int(_LIB.dkpas_graph_plugin_attach(self._h(), node_id.encode(),
+                                                                                  shm_path.encode())))
+    def plugin_map_param(self, node_id: str, slot: int, plugin_param: int, lo: float, hi: float):
+        self._err(f"plugin_map_param({node_id}, {slot})", int(_LIB.dkpas_graph_plugin_map_param(
+            self._h(), node_id.encode(), int(slot), int(plugin_param), float(lo), float(hi))))
     def latency(self) -> int:
         """Total latency at the master bus (after prepare)."""
         v = ctypes.c_uint32(0)
@@ -602,6 +612,12 @@ class NativeEngine:
         v = ctypes.c_uint32(0)
         rc = int(_LIB.dkpas_engine_get_latency(self._live(), ctypes.byref(v)))
         return int(v.value) if rc == DKPAS_OK else 0
+    def plugin_stats(self, node_id: str) -> Optional[Tuple[int, int]]:
+        """(chunks missed or dropped, chunks submitted) of a plugin node of the active graph."""
+        miss, chunks = ctypes.c_uint64(0), ctypes.c_uint64(0)
+        rc = int(_LIB.dkpas_engine_get_plugin_stats(self._live(), node_id.encode(), ctypes.byref(miss),
+                                                    ctypes.byref(chunks)))
+        return (int(miss.value), int(chunks.value)) if rc == DKPAS_OK else None
     def read_scope(self, node_id: str, n: int = 4096) -> np.ndarray:
         buf = np.zeros(int(n), dtype=np.float32)
         got = ctypes.c_uint32(0)
@@ -752,12 +768,13 @@ def validate_for_compile(session) -> None:
 
 
 def compile_session_to_native_graph(session, loader, block_size=256, assets=None, include_metronome=False,
-                                    monitor_inputs=None) -> NativeGraph:
+                                    monitor_inputs=None, plugins=None, missing_plugins="error") -> NativeGraph:
     """Session -> prepared native graph (R1-ENG, graph v3): tracks, clips, instruments, inserts, sends, returns,
     groups, sidechain, master chain, PDC, automation. See dkpas.application.session_compiler."""
     from .application.session_compiler import compile_session
     return compile_session(session, loader, assets=assets, block_size=block_size,
-                           include_metronome=include_metronome, monitor_inputs=monitor_inputs)
+                           include_metronome=include_metronome, monitor_inputs=monitor_inputs, plugins=plugins,
+                           missing_plugins=missing_plugins)
 
 
 PARAM_GAIN_LINEAR, PARAM_PAN, PARAM_PAN_LAW_ALWAYS = 0, 1, 2

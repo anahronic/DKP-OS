@@ -401,6 +401,7 @@ std::unique_ptr<Processor> make_processor(const char* type, double sr, std::uint
     if (auto p = make_basic_processor(type, sr, channels)) return p;
     if (auto p = make_fx_processor(type, sr, channels)) return p;
     if (auto p = make_instrument_processor(type, sr, channels)) return p;
+    if (std::string(type) == "plugin") return make_plugin_processor();
     return nullptr;
 }
 

@@ -171,9 +171,40 @@ def _inst_params(inst: str, prm: Dict[str, float]) -> Tuple[str, Dict[int, float
     return ntype, out
 
 
-def device_native(dev) -> Tuple[str, Dict[int, float], Tuple[int, ...]]:
+PLUGIN_TYPES = ("clap", "vst3")
+
+
+def is_plugin(dev) -> bool:
+    return dev.device_type in PLUGIN_TYPES
+
+
+def plugin_slots(dev, session: Optional[Session] = None, track: Optional[Track] = None) -> Dict[int, int]:
+    """{plugin parameter id: node slot} — the parameters of a plugin device that the project sets ("p<id>" in
+    params) or automates ("dev.<device>.p<id>"), in a stable order; at most 96 per plugin."""
+    ids = set()
+    for k in dev.params:
+        if k.startswith("p") and k[1:].isdigit():
+            ids.add(int(k[1:]))
+    if track is not None:
+        for lane in track.automation:
+            pre = f"dev.{dev.id}.p"
+            if lane.param_id.startswith(pre) and lane.param_id[len(pre):].isdigit():
+                ids.add(int(lane.param_id[len(pre):]))
+    out = {pid: i for i, pid in enumerate(sorted(ids))}
+    if len(out) > 96:
+        raise CompileError("unsupported", f"plugin device {dev.id}: more than 96 parameters set or automated")
+    return out
+
+
+def device_native(dev, track: Optional[Track] = None) -> Tuple[str, Dict[int, float], Tuple[int, ...]]:
     """Native type, parameters and structural parameter ids of an enabled device; CompileError if unsupported."""
     dt = dev.device_type
+    if dt in PLUGIN_TYPES:
+        if not dev.plugin_id:
+            raise CompileError("invalid", f"plugin device {dev.id} has no plugin id")
+        slots = plugin_slots(dev, track=track)
+        return "plugin", {slots[int(k[1:])]: float(v) for k, v in dev.params.items()
+                          if k.startswith("p") and k[1:].isdigit()}, ()
     if dt.startswith("native:"):
         return _fx_params(dt.split(":", 1)[1], dict(dev.params))
     if dt.startswith("instrument:"):
@@ -194,7 +225,7 @@ def _instrument_device(t: Track):
     for d in t.devices:
         if d.device_type.startswith("instrument:"):
             return d
-    return None
+    return None                                  # plugin instruments are chosen explicitly (instrument_device_id)
 
 
 def output_of(session: Session, t: Track) -> str:
@@ -264,7 +295,7 @@ def validate(session: Session) -> None:
         for d in t.devices:
             if d.enabled and not d.bypass:
                 try:
-                    device_native(d)
+                    device_native(d, t)
                 except CompileError as e:        # context: which track and device; how to proceed
                     raise CompileError(e.code, f"{e} (track {t.id}, device {d.id}); bypass it (enabled=False) or "
                                                f"remove it before render") from None
@@ -331,7 +362,7 @@ def mix_params(session: Session) -> Dict[str, Dict[int, float]]:
             pre = f"t:{t.id}"
         for d in t.devices:
             if d.enabled and not d.bypass:
-                _ty, prm, structural = device_native(d)
+                _ty, prm, structural = device_native(d, t)
                 node = f"{pre}:inst" if d.device_type.startswith("instrument:") else f"{pre}:fx:{d.id}"
                 out[node] = {k: v for k, v in prm.items() if k not in structural}
     if session.master() is None:
@@ -350,10 +381,14 @@ def topology_key(session: Session) -> str:
     d = session.to_dict()
     d.pop("revision", None)
     for t in d.get("tracks", []):
-        for k in ("gain_db", "pan", "muted", "solo", "solo_safe", "record_armed", "polarity_invert"):
-            t.pop(k, None)
+        for k in ("gain_db", "pan", "muted", "solo", "solo_safe", "polarity_invert"):
+            t.pop(k, None)                       # arming stays: with monitor "auto" it adds the input node
         for dev in t.get("devices", []):
             kind = str(dev.get("device_type", ""))
+            dev.pop("opaque_state_b64", None)
+            if kind in PLUGIN_TYPES:
+                dev["params"] = sorted(dev.get("params", {}))   # which parameters are mapped, not their values
+                continue
             if kind.startswith(("native:", "instrument:")):
                 keep = STRUCTURAL_MODEL_PARAMS.get(kind.split(":", 1)[1], ())
                 dev["params"] = {k: v for k, v in dev.get("params", {}).items() if k in keep}
@@ -459,17 +494,24 @@ def _asset_key(asset) -> str:
 
 
 def compile_session(session: Session, loader: Callable, assets=None, block_size: int = 256,
-                    include_metronome: bool = False, monitor_inputs: Optional[Dict[str, Tuple[int, int]]] = None):
+                    include_metronome: bool = False, monitor_inputs: Optional[Dict[str, Tuple[int, int]]] = None,
+                    plugins=None, missing_plugins: str = "error"):
     """Build and prepare the native graph of a session. ``assets`` is a native_bridge.AssetCache shared between
     compilations (no audio copy on rebuild); ``monitor_inputs`` maps track id -> (first input channel, count) for
-    input monitoring. Returns the NativeGraph with ``latency``, ``live`` (mix_params), ``mix_nodes`` and
-    ``track_nodes`` attributes."""
+    input monitoring; ``plugins`` provides running plugin hosts (``attach(device, sample_rate, block)`` ->
+    (stream file, {plugin param id: (min, max)})). A plugin that cannot run is a typed error
+    (``missing_plugins="error"``, export) or a silent placeholder with a warning (``"placeholder"``, playback).
+    Returns the NativeGraph with ``latency``, ``live`` (mix_params), ``mix_nodes``, ``track_nodes`` and
+    ``warnings`` attributes."""
     from ..native_bridge import AssetCache, NativeGraph
     validate(session)
     cache = assets if assets is not None else AssetCache()
     sr = int(session.sample_rate)
     ch = int(getattr(session.render_spec, "channels", 2))
     g = NativeGraph(sr, ch)
+    g.warnings = []
+    g.plugin_nodes = {}
+    g.compile_options = {"plugins": plugins, "missing_plugins": missing_plugins, "block": int(block_size)}
     try:
         _build(g, session, loader, cache, include_metronome, monitor_inputs or {})
         try:
@@ -523,9 +565,14 @@ def _build(g, session: Session, loader, cache, include_metronome: bool, monitor_
         for d in devices:
             if d is inst or not d.enabled or d.bypass:
                 continue
-            ntype, prm, _structural = device_native(d)
+            ntype, prm, _structural = device_native(d, t)
             node = f"{prefix}:fx:{d.id}"
-            g.add_node(node, ntype, cur, f"{node}:out")
+            if ntype == "plugin":
+                if not _plugin_node(g, node, d, t, session, cur, f"{node}:out"):
+                    cur = f"{node}:out"
+                    continue
+            else:
+                g.add_node(node, ntype, cur, f"{node}:out")
             apply(node, prm)
             if has_sc and prm.get(P.DYN_SIDECHAIN, 0.0) == 1.0 and ntype in ("fx.comp", "fx.gate"):
                 g.set_sidechain(node, sc_bus)
@@ -576,7 +623,13 @@ def _build(g, session: Session, loader, cache, include_metronome: bool, monitor_
                 if inst is not None:              # a bypassed instrument plays nothing (not a test tone)
                     ntype = None
             else:
-                ntype, prm, _s = device_native(inst)
+                ntype, prm, _s = device_native(inst, t)
+            if ntype == "plugin":
+                if _plugin_node(g, node, inst, t, session, "", src):
+                    apply(node, prm)
+                    g.add_midi64(node, *_midi_events(session, session.clips_of(t.id), loader))
+                    nodes["inst"] = node
+                ntype = None
             if ntype is not None:
                 g.add_node(node, ntype, "", src)
                 apply(node, prm)
@@ -630,6 +683,41 @@ def _build(g, session: Session, loader, cache, include_metronome: bool, monitor_
     _automation(g, session)
 
 
+def _plugin_node(g, node: str, dev, track: Track, session: Session, in_bus: str, out_bus: str) -> bool:
+    """A plugin device: attach a running plugin host, map the project's parameters to node slots. False when it was
+    replaced by a silent placeholder (playback only; export raises)."""
+    from ..native_bridge import NativeError
+    opts = getattr(g, "compile_options", {})
+    provider = opts.get("plugins")
+    why = None
+    attached = None
+    if provider is None:
+        why = "plugins are not available here"
+    else:
+        try:
+            attached = provider.attach(dev, session.sample_rate, opts.get("block", 256))
+        except Exception as e:                       # PluginError / OSError: unavailable, crashed, missing file
+            why = str(e)
+    if attached is not None:
+        shm, ranges = attached
+        try:
+            g.add_node(node, "plugin", in_bus, out_bus)
+            g.plugin_attach(node, shm)
+            for pid, slot in plugin_slots(dev, track=track).items():
+                lo, hi = ranges.get(pid, (0.0, 1.0))
+                g.plugin_map_param(node, slot, pid, lo, hi)
+            g.plugin_nodes[node] = dev.id
+            return True
+        except NativeError as e:
+            why = str(e)
+    if opts.get("missing_plugins", "error") == "error":
+        raise CompileError("plugin_missing", f"plugin {dev.plugin_id} ({dev.name}) cannot run: {why}")
+    g.add_node(node, "send", in_bus, out_bus)          # silent placeholder: the device and its state stay in the project
+    g.node_param(node, P.MUTE, 1.0)
+    g.warnings.append({"device": dev.id, "plugin": dev.plugin_id, "reason": why})
+    return False
+
+
 def _automation(g, session: Session) -> None:
     """Lower automation lanes (read/touch/latch/write all play back their points; recording happens in the
     controller). Values: volume in dB, pan -1..1, mute 0/1, send.<route> linear gain, dev.<device>.<param> in the
@@ -665,7 +753,16 @@ def _automation(g, session: Session) -> None:
                 dev = next((d for d in t.devices if d.id == dev_id), None)
                 if dev is None or not dev.enabled or dev.bypass:
                     raise CompileError("invalid", f"track {t.id}: automation of unknown or bypassed device {dev_id}")
-                node = f"{prefix}:inst" if dev.device_type.startswith("instrument:") else f"{prefix}:fx:{dev.id}"
+                node = f"{prefix}:inst" if dev.device_type.startswith("instrument:") or (
+                    is_plugin(dev) and dev.id == t.instrument_device_id) else f"{prefix}:fx:{dev.id}"
+                if is_plugin(dev):
+                    if node not in getattr(g, "plugin_nodes", {}):
+                        continue                         # placeholder: nothing to automate
+                    slot = plugin_slots(dev, track=t).get(int(mparam[1:]) if mparam[1:].isdigit() else -1)
+                    if slot is None or not mparam.startswith("p"):
+                        raise CompileError("invalid", f"{pid}: plugin parameters are written p<id>")
+                    g.add_automation(node, slot, pos, [float(p.value) for p in lane.points], shapes)
+                    continue
                 kind = dev.device_type.split(":", 1)[1]
                 if mparam in STRUCTURAL_MODEL_PARAMS.get(kind, ()):
                     raise CompileError("unsupported", f"{pid}: a structural parameter (latency, oversampling) cannot "

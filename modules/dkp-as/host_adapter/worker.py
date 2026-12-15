@@ -89,8 +89,12 @@ class ASHandler:
         self._DeviceConfig = DeviceConfig
         self._native_available = is_available()
         self._ctrl = StudioController(project_root=str(ctx.state_dir))
-        # Host play uses the explicit fakeA test device (no sound card in a
-        # sandbox). It is clearly labelled, not a hidden physical substitution.
+        # DKP OS (R1-B): with the user's audio.playback / audio.record permissions the sound card is reached
+        # through the DKP OS audio broker (the sandbox itself has no device access). Without them only the
+        # explicit, labelled fakeA test device is available.
+        self._ctrl.host_only_devices = True          # inside DKP OS: devices only through the DKP OS broker
+        self._audio_granted = set()
+        self._sync_grants()
         self._play_device = DeviceConfig(backend="fakeA", device_id="fakeA",
                                          mode=DEV_DUPLEX, is_test_device=True,
                                          label="fakeA (host test, 440 Hz)")
@@ -108,6 +112,23 @@ class ASHandler:
              "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
             {"id": "as.project.open", "title": "Audio Studio: открыть проект", "permissions": ["read"], "shared": False,
              "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
+            # R1-B: sound devices through DKP OS (the user's audio.playback / audio.record permissions)
+            {"id": "as.audio.devices", "title": "Audio Studio: звуковые устройства", "permissions": ["read"],
+             "shared": False},
+            {"id": "as.audio.select", "title": "Audio Studio: выбрать звуковое устройство", "permissions": ["write"],
+             "shared": False, "params": {"type": "object", "properties": {
+                 "device_id": {"type": "string"}, "mode": {"type": "integer"}, "name": {"type": "string"}}}},
+            {"id": "as.track.arm", "title": "Audio Studio: готовность дорожки к записи", "permissions": ["write"],
+             "shared": False, "params": {"type": "object", "properties": {
+                 "track_id": {"type": "string"}, "armed": {"type": "boolean"},
+                 "monitor": {"type": "string", "enum": ["off", "auto", "in"]}}, "required": ["track_id"]}},
+            {"id": "as.record.start", "title": "Audio Studio: начать запись", "permissions": ["write"], "shared": False},
+            {"id": "as.transport.loop", "title": "Audio Studio: петля транспорта", "permissions": ["write"],
+             "shared": False, "params": {"type": "object", "properties": {
+                 "start": {"type": "integer"}, "end": {"type": "integer"}, "enabled": {"type": "boolean"}},
+                 "required": ["start", "end"]}},
+            {"id": "as.record.stop", "title": "Audio Studio: остановить запись", "permissions": ["write"],
+             "shared": False},
             # DKP OS (D8): command permissions come only from the host dictionary (read/write/net) — the
             # supplier's "ai.generate" here made the real ProcessModuleHost refuse the whole module. AI preview/
             # apply are not implemented yet: they are not offered; a direct call is a typed refusal.
@@ -125,8 +146,17 @@ class ASHandler:
             raise PermissionError(f"path '{path}' out of scope (root={root})")
         return rp
 
+    def _sync_grants(self):
+        """Grants arrive with dkp.hello (after entry): attach the broker as soon as they are known."""
+        granted = tuple(getattr(self.ctx, "granted", None) or ())
+        self._audio_granted = {g for g in ("audio.playback", "audio.record") if g in granted}
+        if self._audio_granted and self._ctrl.device_broker is None and hasattr(self.ctx, "request"):
+            from dkpas.application.device_broker import HostDeviceBroker  # type: ignore
+            self._ctrl.device_broker = HostDeviceBroker(self.ctx.request, str(self.ctx.state_dir))
+
     def call(self, method, params):
         params = params or {}
+        self._sync_grants()
         if method == "as.status":
             st = self._ctrl.status()
             st["engine"] = "dkpas 0.7.0"
@@ -137,6 +167,24 @@ class ASHandler:
                 raise PermissionError("native engine not built (SDK-free); play unavailable")
             res = self._ctrl.play(self._play_device)
             return res
+        if method == "as.audio.devices":
+            return self._ctrl.list_devices()
+        if method == "as.audio.select":
+            return self._select_device(params)
+        if method == "as.track.arm":
+            tid = params.get("track_id")
+            if not isinstance(tid, str):
+                raise ValueError("track_id")
+            if "monitor" in params:
+                self._ctrl.set_monitor(tid, str(params["monitor"]))
+            rev = self._ctrl.set_record_armed(tid, bool(params.get("armed", True)))
+            return {"revision": rev}
+        if method == "as.record.start":
+            return self._ctrl.start_recording()
+        if method == "as.transport.loop":
+            return self._ctrl.set_loop(int(params["start"]), int(params["end"]), bool(params.get("enabled", True)))
+        if method == "as.record.stop":
+            return self._ctrl.stop_recording()
         if method == "as.transport.stop":
             return self._ctrl.stop()
         if method == "as.render":
@@ -150,6 +198,27 @@ class ASHandler:
                 raise PermissionError("ai.generate grant not present")
             raise FeatureUnavailable("AI preview/apply is not available in this version of DKP Audio Studio")
         raise KeyError(method)
+
+    def _select_device(self, params):
+        """Choose the device of play/record: a physical device through DKP OS (needs the permission of its
+        direction), or a test driver by name."""
+        dev_id = params.get("device_id")
+        mode = int(params.get("mode", 1))
+        if mode not in (1, 2, 3):
+            raise ValueError("mode: 1 playback, 2 capture, 3 duplex")
+        if dev_id in ("fakeA", "fakeB", "null"):
+            self._play_device = self._DeviceConfig.test(dev_id, mode=mode)
+        else:
+            need = {"audio.playback"} if mode == 1 else {"audio.record"} if mode == 2 else {"audio.playback", "audio.record"}
+            if not need <= self._audio_granted:
+                raise PermissionError(f"DKP OS permission needed: {', '.join(sorted(need - self._audio_granted))}")
+            if not isinstance(dev_id, str) or not dev_id:
+                cfg = self._DeviceConfig.system_default(mode)
+            else:
+                cfg = self._DeviceConfig.physical(dev_id, str(params.get("name") or dev_id), mode=mode)
+            self._play_device = cfg
+        self._ctrl.select_device(self._play_device)
+        return {"device": self._play_device.label, "mode": mode, "test": self._play_device.is_test_device}
 
     def _open_project(self, params):
         path = params.get("path")

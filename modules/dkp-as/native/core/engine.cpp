@@ -543,7 +543,7 @@ DKPAS_API int dkpas_engine_reset(dkpas_engine_t* e) {
 // barrier, drains pending swap/seek at the block boundary, renders, meters, and
 // publishes metrics. Called only after state + format validation.
 static int render_block(Engine* en, const float* in, float* out, uint32_t frames,
-                        uint32_t n_events, const void* events) {
+                        uint32_t n_events, const void* events, bool offline = false) {
     uint16_t ch = en->channels;
     CbActiveGuard active_guard(en->cb_active);        // AS6R-02 quiescence barrier
     RTInstrument::Guard guard(RTInstrument::instance(), false);
@@ -604,6 +604,7 @@ static int render_block(Engine* en, const float* in, float* out, uint32_t frames
     }
     g->input_channels = ch;
     g->playing = en->playing_flag.load(std::memory_order_relaxed);
+    g->offline = offline;
     apply_live_midi(en, g, frames, n_events, events);  // AS4R-07
     {   // R1-ENG: transport loop — split the block at the loop end, soft reposition (tails continue, held notes
         // released by the instruments), so playback and offline render wrap at the same sample.
@@ -676,7 +677,7 @@ DKPAS_API int dkpas_engine_process_offline(dkpas_engine_t* e, const float* in, f
     if (frames == 0) return DKPAS_OK;
     if (frames > dkpas::MAX_BLOCK) return DKPAS_ERR_INVALID;
     if (en->state.load() == State::CLOSED) return DKPAS_ERR_STATE;
-    return render_block(en, in, out, frames, n_events, events);
+    return render_block(en, in, out, frames, n_events, events, true);
 }
 
 DKPAS_API int dkpas_engine_set_graph(dkpas_engine_t* e, dkpas_graph_t* g) {
@@ -699,6 +700,9 @@ DKPAS_API int dkpas_engine_set_graph(dkpas_engine_t* e, dkpas_graph_t* g) {
     std::unordered_map<uint64_t, std::unique_ptr<dkpas::Processor>> vals;
     for (const auto& nd : gr->nodes) {
         auto proto = dkpas::make_processor(nd.type.c_str(), gr->sample_rate, gr->channels);
+        auto* src = dynamic_cast<dkpas::PluginHostLink*>(nd.proc.get());
+        auto* dst = dynamic_cast<dkpas::PluginHostLink*>(proto.get());
+        if (src && dst) src->clone_mapping(dst);          // plugin parameter slots validate like the node
         if (proto) vals.emplace(nd.key, std::move(proto));
     }
     bool expected = false;
@@ -932,6 +936,41 @@ DKPAS_API int dkpas_graph_node_info(dkpas_graph_t* g, const char* node_id, uint3
     if (in_lat) *in_lat = nd.in_lat;
     if (tail) *tail = nd.proc->tail();
     return DKPAS_OK;
+}
+
+// R1-D: connect a "plugin" node to a running plugin host (its stream file) and map parameter slots.
+DKPAS_API int dkpas_graph_plugin_attach(dkpas_graph_t* g, const char* node_id, const char* path) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    int32_t i = gr->find(node_id);
+    if (i < 0 || !path) return DKPAS_ERR_INVALID;
+    auto* link = dynamic_cast<dkpas::PluginHostLink*>(gr->nodes[i].proc.get());
+    if (!link) return DKPAS_ERR_INVALID;
+    std::string err;
+    if (!link->attach(path, err)) { std::snprintf(gr->error, sizeof(gr->error), "%s", err.c_str()); return DKPAS_ERR_DEVICE; }
+    return DKPAS_OK;
+}
+
+DKPAS_API int dkpas_graph_plugin_map_param(dkpas_graph_t* g, const char* node_id, uint32_t slot, uint32_t plugin_param,
+                                           double lo, double hi) {
+    auto* gr = owned_graph(g);
+    if (!gr) return DKPAS_ERR_STATE;
+    int32_t i = gr->find(node_id);
+    if (i < 0) return DKPAS_ERR_INVALID;
+    auto* link = dynamic_cast<dkpas::PluginHostLink*>(gr->nodes[i].proc.get());
+    return link && link->map_param(slot, plugin_param, lo, hi) ? DKPAS_OK : DKPAS_ERR_INVALID;
+}
+
+DKPAS_API int dkpas_engine_get_plugin_stats(dkpas_engine_t* e, const char* node_id, uint64_t* misses, uint64_t* chunks) {
+    if (!e || !node_id) return DKPAS_ERR_INVALID;
+    Engine* en = (Engine*)e;
+    std::lock_guard<std::mutex> lk(en->meter_mu);
+    CompiledGraphV2* g = en->active.load(std::memory_order_acquire);
+    if (!g || !g->valid) return DKPAS_ERR_STATE;
+    int32_t i = g->find_key(dkpas::node_key(node_id));
+    if (i < 0) return DKPAS_ERR_INVALID;
+    auto* link = dynamic_cast<dkpas::PluginHostLink*>(g->nodes[i].proc.get());
+    return link && link->stats(misses, chunks) ? DKPAS_OK : DKPAS_ERR_INVALID;
 }
 
 DKPAS_API const char* dkpas_graph_error(dkpas_graph_t* g) {

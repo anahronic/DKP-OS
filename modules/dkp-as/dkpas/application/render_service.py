@@ -85,7 +85,7 @@ def check_spec(session: Session, spec: RenderSpec) -> tuple:
 
 def render(session: Session, loader: Callable, destination: str, spec: Optional[RenderSpec] = None, *,
            engine: str = "native", block_size: int = 256, cancel: Optional[threading.Event] = None,
-           progress: Optional[Callable[[float], None]] = None) -> RenderResult:
+           progress: Optional[Callable[[float], None]] = None, plugins=None) -> RenderResult:
     """Render ``session`` (an immutable snapshot) to ``destination``. See the module docstring."""
     import soundfile as sf
     if engine not in ENGINES:
@@ -99,6 +99,9 @@ def render(session: Session, loader: Callable, destination: str, spec: Optional[
     tmp = os.path.join(parent, f".{os.path.basename(dest)}.{uuid.uuid4().hex[:8]}.part")
     channels = int(spec.channels)
     produce = _native_blocks if engine == "native" else _oracle_blocks
+    if engine == "native":
+        from functools import partial
+        produce = partial(_native_blocks, plugins=plugins)
     written = 0
     try:
         with sf.SoundFile(tmp, "w", samplerate=plan.sample_rate, channels=channels, subtype=subtype,
@@ -141,7 +144,7 @@ def _remove(path: str) -> None:
         pass
 
 
-def _native_blocks(session: Session, loader, spec: RenderSpec, plan: RenderPlan, block_size: int):
+def _native_blocks(session: Session, loader, spec: RenderSpec, plan: RenderPlan, block_size: int, plugins=None):
     """Interleaved float32 blocks (frames, channels) of exactly plan.total_frames frames."""
     import copy
     from ..native_bridge import NativeEngine, compile_session_to_native_graph, is_available
@@ -151,7 +154,17 @@ def _native_blocks(session: Session, loader, spec: RenderSpec, plan: RenderPlan,
     snap = copy.deepcopy(session)
     snap.render_spec = copy.deepcopy(spec)
     ch = int(spec.channels)
-    ng = compile_session_to_native_graph(snap, loader, block_size=block_size)
+    clones = None
+    if any(d.device_type in ("clap", "vst3") and d.enabled and not d.bypass for t in snap.tracks for d in t.devices):
+        from .plugin_service import ClonePlugins
+        clones = plugins if plugins is not None else ClonePlugins(None)
+    try:
+        ng = compile_session_to_native_graph(snap, loader, block_size=block_size, plugins=clones,
+                                             missing_plugins="error")
+    except Exception:
+        if clones is not None and hasattr(clones, "close"):
+            clones.close()
+        raise
     latency = int(getattr(ng, "latency_frames", 0))      # R1: total PDC of the graph (output is delayed by it)
     eng = NativeEngine(snap.sample_rate, ch, block_size)
     try:
@@ -179,6 +192,8 @@ def _native_blocks(session: Session, loader, spec: RenderSpec, plan: RenderPlan,
         if not ng.transferred:
             ng.destroy()
         eng.shutdown()
+        if clones is not None and hasattr(clones, "close"):
+            clones.close()                               # export instances never outlive the export
 
 
 def _oracle_blocks(session: Session, loader, spec: RenderSpec, plan: RenderPlan, block_size: int):

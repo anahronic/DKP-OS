@@ -172,6 +172,11 @@ DKPAS_API int dkpas_graph_get_latency(dkpas_graph_t* g, uint32_t* total);
 DKPAS_API int dkpas_graph_node_info(dkpas_graph_t* g, const char* node_id, uint32_t* latency, uint32_t* pdc,
                                     uint32_t* in_lat, uint32_t* tail);
 DKPAS_API const char* dkpas_graph_error(dkpas_graph_t* g);
+/* R1-D: out-of-process plugins (type "plugin"): attach the node to a plugin host stream file, map parameter slots */
+DKPAS_API int dkpas_graph_plugin_attach(dkpas_graph_t* g, const char* node_id, const char* path);
+DKPAS_API int dkpas_graph_plugin_map_param(dkpas_graph_t* g, const char* node_id, uint32_t slot, uint32_t plugin_param,
+                                           double lo, double hi);
+DKPAS_API int dkpas_engine_get_plugin_stats(dkpas_engine_t* e, const char* node_id, uint64_t* misses, uint64_t* chunks);
 
 /* Live control of the active graph */
 DKPAS_API int dkpas_engine_set_node_param(dkpas_engine_t* e, const char* node_id, uint32_t param, float value,

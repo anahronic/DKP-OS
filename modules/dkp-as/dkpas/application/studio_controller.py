@@ -153,7 +153,15 @@ class StudioController:
         # D4: the graph the engine holds — its topology key, its mix nodes and the mix values sent to them
         self._graph_topology: Optional[str] = None
         self._mix_nodes: Dict[str, str] = {}
-        self._mix_sent: Dict[str, Tuple[float, float]] = {}
+        self._mix_sent: Dict[str, Dict[int, float]] = {}
+        # R1-B: set by the DKP OS module adapter — physical devices through the DKP OS audio broker. Inside DKP OS
+        # (module sandbox) a physical device is never opened directly, even where the OS would allow it.
+        self.device_broker = None
+        self.host_only_devices = bool(os.environ.get("DKP_MODULE_ID"))
+        # R1-D: plugin hosts of this session (created on first use)
+        self._plugins = None
+        self.plugin_registry = None
+        self.trusted_plugins: set = set()
         self._param_target_seq: Optional[int] = None
         self._param_rev: Optional[int] = None
         self.pending_revision: Optional[int] = None
@@ -233,6 +241,7 @@ class StudioController:
         except StoreError as e:
             raise ControllerError(e.code, str(e)) from None
         self.stop()  # release old transport + device before swapping model
+        self._close_plugins()                    # R1-D: hosts of the previous project end with it
         self.session = sess
         self.stack = UndoStack(self.session)
         self.project_root = root
@@ -256,8 +265,107 @@ class StudioController:
         DEV-007 §9, D2 (AS8R-02)."""
         return self._store_save(dest_bundle, bool(overwrite))
 
+    # ---- plugins (R1-D) -------------------------------------------------
+    def _plugin_workdir(self) -> str:
+        import tempfile
+        base = os.environ.get("DKP_MODULE_STATE") or tempfile.gettempdir()
+        d = os.path.join(base, "plugin-streams")
+        os.makedirs(d, exist_ok=True)
+        return d
+
+    def plugins(self):
+        """The live plugin provider (one host per plugin device, kept across graph rebuilds)."""
+        if self._plugins is None:
+            from ..plugins.host import PluginManager
+            from .plugin_service import LivePlugins
+
+            def crashed(device_id: str, why: str) -> None:
+                self._plugins.crashed[device_id] = why
+                self.last_apply_error = f"plugin {device_id} crashed: {why} — it is silent until restarted"
+            self._plugins = LivePlugins(PluginManager(self._plugin_workdir(), self.trusted_plugins, on_crash=crashed),
+                                        self.plugin_registry)
+        return self._plugins
+
+    def plugin_device(self, device_id: str):
+        for t in self.session.tracks:
+            for d in t.devices:
+                if d.id == device_id and d.device_type in ("clap", "vst3"):
+                    return t, d
+        raise ControllerError("not_found", f"no plugin device {device_id}")
+
+    def plugin_params(self, device_id: str) -> List[Dict[str, Any]]:
+        self.plugin_device(device_id)
+        m = self.plugins().manager.instances.get(device_id)
+        if m is None or m.host is None or not m.host.alive:
+            raise ControllerError("state", "the plugin is not running (play the project or restart the plugin)")
+        return m.host.params()
+
+    def set_plugin_param(self, device_id: str, param_id: int, value: float) -> int:
+        """Undoable plugin parameter: stored as "p<id>" in the device, applied live (no graph swap when the
+        parameter is already part of the project; a new one is mapped by a rebuild)."""
+        track, dev = self.plugin_device(device_id)
+        key = f"p{int(param_id)}"
+        old = dev.params.get(key)
+
+        def apply(s: Session, v=float(value)) -> None:
+            s.track(track.id).devices[[x.id for x in s.track(track.id).devices].index(device_id)].params[key] = v
+
+        def undo(s: Session, v=old) -> None:
+            prm = s.track(track.id).devices[[x.id for x in s.track(track.id).devices].index(device_id)].params
+            if v is None:
+                prm.pop(key, None)
+            else:
+                prm[key] = v
+        return self.execute_edit(Command(f"plugin {device_id} {key}", apply, undo))
+
+    def show_plugin_editor(self, device_id: str) -> Dict[str, Any]:
+        self.plugin_device(device_id)
+        m = self.plugins().manager.instances.get(device_id)
+        if m is None or m.host is None or not m.host.alive:
+            raise ControllerError("state", "the plugin is not running")
+        return m.host.gui_show()
+
+    def restart_plugin(self, device_id: str) -> None:
+        self.plugin_device(device_id)
+        self.plugins().restart(device_id)
+        self._graph_topology = None                     # rebuild: the device gets a new host
+        if self._engine is not None:
+            self._push_revision()
+
+    def plugin_status(self) -> Dict[str, Any]:
+        mgr = self._plugins.manager if self._plugins else None
+        out = {}
+        for t in self.session.tracks:
+            for d in t.devices:
+                if d.device_type in ("clap", "vst3"):
+                    m = mgr.instances.get(d.id) if mgr else None
+                    out[d.id] = {"plugin": d.plugin_id, "running": bool(m and m.host and m.host.alive),
+                                 "crashed": (self._plugins.crashed.get(d.id) if self._plugins else None)}
+        return {"devices": out, "warnings": list(getattr(self, "plugin_warnings", []))}
+
+    def _close_plugins(self) -> None:
+        if self._plugins is not None:
+            self._plugins.manager.close()
+            self._plugins = None
+            self._graph_topology = None
+
+    def _sync_plugin_states(self) -> None:
+        """Before saving: the current state of every running plugin goes into its device (opaque, base64)."""
+        if self._plugins is None:
+            return
+        for t in self.session.tracks:
+            for d in t.devices:
+                if d.device_type in ("clap", "vst3"):
+                    try:
+                        st = self._plugins.manager.state(d.id)
+                    except Exception:
+                        st = None
+                    if st:
+                        d.opaque_state_b64 = st
+
     def _store_save(self, dest: Optional[str], replace: bool) -> str:
         from .project_store import ProjectStore, StoreError
+        self._sync_plugin_states()
         self._require_assets_ok("save")
         try:
             res = ProjectStore.save(self.session, self.project_root, dest, replace=replace)
@@ -409,6 +517,20 @@ class StudioController:
         from ..native_bridge import is_available
         return is_available()
 
+    def set_monitor(self, track_id: str, mode: str) -> int:
+        """Input monitoring of a track: "off", "auto" (while armed) or "in" (R1-B). Undoable."""
+        if mode not in ("off", "auto", "in"):
+            raise ControllerError("invalid_params", f"monitor mode {mode!r}")
+        track = self.session.track(track_id)
+        old = track.monitor_mode
+
+        def apply(s: Session, v=mode) -> None:
+            s.track(track_id).monitor_mode = v
+
+        def undo(s: Session, v=old) -> None:
+            s.track(track_id).monitor_mode = v
+        return self.execute_edit(Command(f"monitor {track_id}", apply, undo))
+
     def select_device(self, config: DeviceConfig) -> None:
         """Confirm a device choice. Persisted as the controller's device; play()
         opens THIS device. DEV-007 §4."""
@@ -420,10 +542,18 @@ class StudioController:
         could not enumerate (never silently an empty list)."""
         from ..native_bridge import NativeError, list_devices
         tests = [{"id": n, "label": DeviceConfig.test(n).label, "test": True} for n in ("fakeA", "fakeB", "null")]
+        broker = getattr(self, "device_broker", None)
+        if broker is None and self.host_only_devices:
+            return {"physical": [], "test": tests,
+                    "error": "DKP OS has not granted Audio Studio access to sound devices "
+                             "(permissions audio.playback / audio.record)"}
         try:
-            physical = list_devices()
+            if broker is not None:                 # R1-B: inside DKP OS — the devices DKP OS lets us use
+                physical = broker.devices()
+            else:
+                physical = list_devices()
             err = None
-        except NativeError as e:
+        except Exception as e:                     # NativeError, BrokerError: an honest error, not an empty list
             physical, err = [], str(e)
         return {"physical": physical, "test": tests, "error": err}
 
@@ -450,6 +580,9 @@ class StudioController:
             ch = int(getattr(self.session.render_spec, "channels", 2))
             self._engine = NativeEngine(self.session.sample_rate, ch, self._block_size)
             self._engine.open()
+            loop = getattr(self, "_loop", None)
+            if loop is not None:
+                self._engine.set_loop(*loop)
             self._graph_topology = None          # a new engine has no graph yet
         return self._engine
 
@@ -457,8 +590,11 @@ class StudioController:
         from ..native_bridge import AssetCache, compile_session_to_native_graph
         if getattr(self, "_asset_cache", None) is None:
             self._asset_cache = AssetCache()       # shared by every rebuild: audio is never copied again
-        return compile_session_to_native_graph(session, loader, block_size=self._block_size,
-                                               assets=self._asset_cache)
+        g = compile_session_to_native_graph(session, loader, block_size=self._block_size,
+                                            assets=self._asset_cache, monitor_inputs=monitor_inputs(session),
+                                            plugins=self.plugins(), missing_plugins="placeholder")
+        self.plugin_warnings = list(getattr(g, "warnings", []))
+        return g
 
     def play(self, device: Optional[DeviceConfig] = None) -> Dict[str, Any]:
         """Compile the graph from the current revision, open the confirmed
@@ -498,7 +634,8 @@ class StudioController:
 
     def _open_device_for(self, eng, cfg: DeviceConfig) -> None:
         """Open the device from cfg via the native device ABI (mode from cfg). Exactly one producer per engine
-        (D3): the same open device is reused; a different one is released first. Every ABI rc is checked."""
+        (D3): the same open device is reused; a different one is released first. Every ABI rc is checked.
+        R1-B: inside DKP OS (``device_broker`` set) a physical device is a stream of the DKP OS audio broker."""
         dev_lib = getattr(eng, "_dev_lib", None)
         if dev_lib is None:
             raise ControllerError("unavailable",
@@ -508,9 +645,25 @@ class StudioController:
                 return
             self._release_device(eng)
         dev_id = cfg.device_id
+        token = None
+        broker = getattr(self, "device_broker", None)
+        if broker is None and self.host_only_devices and not cfg.is_test_device:
+            raise ControllerError("permission_denied", "DKP OS has not granted access to sound devices "
+                                                       "(permissions audio.playback / audio.record)")
+        if broker is not None and not cfg.is_test_device:
+            from .device_broker import BrokerError
+            try:
+                dev_id, token = broker.open(cfg.device_id, int(cfg.mode), self.session.sample_rate,
+                                            int(getattr(self.session.render_spec, "channels", 2)),
+                                            int(cfg.block_size))
+            except BrokerError as e:
+                raise ControllerError("permission_denied" if e.code == "permission_denied" else "device",
+                                      f"DKP OS did not open the sound device: {e}") from None
         dev = dev_lib.dkpas_device_open(eng._e,
                                         dev_id.encode() if dev_id else None,
                                         int(cfg.mode))
+        if not dev and token is not None:
+            broker.close(token)
         if not dev:
             if cfg.is_test_device:
                 why = f"test device {cfg.device_id!r} could not be opened"
@@ -524,20 +677,27 @@ class StudioController:
         rc = int(dev_lib.dkpas_device_start(dev))
         if rc != 0:
             dev_lib.dkpas_device_close(dev)
+            if token is not None:
+                broker.close(token)
             raise ControllerError("device",
                                   f"device_start({cfg.device_id or 'default'}) rc={rc}")
         eng._device = dev
         eng._device_config = cfg
+        eng._broker_token = token
 
     def _release_device(self, eng) -> None:
         """Stop and close exactly once (the handle is dropped before anything else can use it)."""
         dev_lib = getattr(eng, "_dev_lib", None)
         dev = getattr(eng, "_device", None)
+        token = getattr(eng, "_broker_token", None)
         eng._device = None
         eng._device_config = None
+        eng._broker_token = None
         if dev is not None and dev_lib is not None:
             dev_lib.dkpas_device_stop(dev)
             dev_lib.dkpas_device_close(dev)
+        if token is not None and getattr(self, "device_broker", None) is not None:
+            self.device_broker.close(token)        # R1-B: DKP OS releases the sound device
 
     def device_state(self) -> Dict[str, Any]:
         """{"open", "running", "lost", "label"} of the current device (D3: a lost device is reported, not
@@ -565,6 +725,17 @@ class StudioController:
             self._release_device(self._engine)
             self._engine.stop()
             return {"state": "stopped", "position": self._engine.position}
+
+    def set_loop(self, start: int, end: int, enabled: bool = True) -> Dict[str, Any]:
+        """Transport loop [start, end) in frames (R1-ENG, AT-04): the engine wraps exactly at the end sample in
+        playback and recording; effect tails continue across the wrap."""
+        start, end = int(start), int(end)
+        if enabled and (start < 0 or end <= start):
+            raise ControllerError("invalid_params", "loop: 0 <= start < end")
+        self._loop = (start, end, bool(enabled))
+        if self._engine is not None:
+            self._engine.set_loop(start, end, bool(enabled))
+        return {"loop": {"start": start, "end": end, "enabled": bool(enabled)}}
 
     def seek(self, sample: int) -> None:
         if self._engine is not None:
@@ -608,9 +779,12 @@ class StudioController:
             engine = "oracle" if use_native is False else "native"
         s = spec or self.session.render_spec
         snap, loader = self.snapshot()
+        from .plugin_service import ClonePlugins
+        clones = ClonePlugins(self._plugins.manager if self._plugins else None, self.plugin_registry,
+                              workdir=self._plugin_workdir(), trusted=self.trusted_plugins)
         try:
             res = render(snap, loader, destination, s, engine=engine, block_size=self._block_size,
-                         cancel=cancel, progress=progress)
+                         cancel=cancel, progress=progress, plugins=clones)
         except RenderError as e:
             raise ControllerError(e.code, str(e)) from None
         except (EmptyProjectError, RenderRangeError):
@@ -774,6 +948,7 @@ class StudioController:
             self.pending_revision = None
             self._graph_topology, self._mix_nodes, self._mix_sent = None, {}, {}
             self._param_target_seq = None
+            self._close_plugins()
             cache, self._asset_cache = getattr(self, "_asset_cache", None), None
             if cache is not None:
                 cache.clear()                    # graphs are gone: the native audio buffers are freed
@@ -782,6 +957,18 @@ class StudioController:
 # --------------------------------------------------------------------------
 # small helpers
 # --------------------------------------------------------------------------
+
+def monitor_inputs(session: Session) -> Dict[str, Tuple[int, int]]:
+    """Tracks that hear their input (R1-B): monitor "in", or "auto" while armed. Input channels from the first
+    device input (mono or stereo by the track's input_channels)."""
+    out = {}
+    for t in session.tracks:
+        if t.kind not in (TRACK_AUDIO, TRACK_INSTRUMENT):
+            continue
+        if t.monitor_mode == "in" or (t.monitor_mode == "auto" and t.record_armed):
+            out[t.id] = (0, 1 if t.input_channels == 1 else 2)
+    return out
+
 
 def _wav_header_facts(path: str) -> Tuple[int, int, int]:
     """(frames, channels, rate) from a PCM WAV header (independent of the writer's counters)."""

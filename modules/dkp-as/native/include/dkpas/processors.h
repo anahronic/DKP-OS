@@ -3,6 +3,7 @@
 #include "graph.h"
 #include <atomic>
 #include <memory>
+#include <string>
 
 namespace dkpas {
 
@@ -29,6 +30,16 @@ struct SampleHost {
     virtual bool set_sample(std::uint32_t slot, AssetRef a, std::uint8_t root, std::uint8_t lo_key, std::uint8_t hi_key,
                             std::uint8_t lo_vel, std::uint8_t hi_vel) = 0;
 };
+
+// Plugin nodes (R1 stage D): attach to an out-of-process plugin host, map node parameter slots to plugin ids.
+struct PluginHostLink {
+    virtual ~PluginHostLink() = default;
+    virtual bool attach(const char* path, std::string& err) = 0;
+    virtual bool map_param(std::uint32_t slot, std::uint32_t plugin_id, double lo, double hi) = 0;
+    virtual bool stats(std::uint64_t* misses, std::uint64_t* chunks) const = 0;
+    virtual void clone_mapping(PluginHostLink* dst) const = 0;
+};
+std::unique_ptr<Processor> make_plugin_processor();
 
 std::unique_ptr<Processor> make_basic_processor(const char* type, double sr, std::uint32_t channels);
 std::unique_ptr<Processor> make_fx_processor(const char* type, double sr, std::uint32_t channels);
