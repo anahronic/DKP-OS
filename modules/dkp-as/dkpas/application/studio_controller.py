@@ -926,6 +926,16 @@ class StudioController:
                             channels=res.channels, revision=res.revision, plan=res.plan, bytes=res.bytes,
                             sha256=res.sha256, engine=res.engine, report=res.report, report_path=res.report_path)
 
+    def export_midi(self, destination: str, track_ids=None) -> Dict[str, Any]:
+        """The arrangement's MIDI as a Standard MIDI File (format 1, project PPQ, tempo map): the events the engine
+        plays (application/midi_export.py), from an immutable snapshot."""
+        from .midi_export import MidiExportError, export_midi
+        snap, loader = self.snapshot()
+        try:
+            return export_midi(snap, loader, destination, track_ids)
+        except MidiExportError as e:
+            raise ControllerError("not_found" if e.code == "not_found" else "invalid", str(e)) from None
+
     def export_stems(self, directory: str, spec: Optional[RenderSpec] = None, *, cancel=None,
                      progress=None) -> Dict[str, Any]:
         """R1-F: one file per top-level stream (tracks, groups, returns into the master) and stems.json with the

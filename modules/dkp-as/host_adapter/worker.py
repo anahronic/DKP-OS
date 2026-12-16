@@ -235,6 +235,9 @@ class ASHandler:
              "shared": False, "params": {"type": "object", "properties": {
                  "clip_id": {"type": "string"}, "chain": {"type": "array"}, "selection": {"type": "array"}},
                  "required": ["clip_id", "chain"]}},
+            {"id": "as.render.midi", "title": "Audio Studio: экспорт MIDI", "permissions": ["write"],
+             "shared": False, "params": {"type": "object", "properties": {
+                 "path": {"type": "string"}, "track_ids": {"type": "array"}}, "required": ["path"]}},
             {"id": "as.render.stems", "title": "Audio Studio: экспорт стемов", "permissions": ["write"],
              "shared": False, "params": {"type": "object", "properties": {"path": {"type": "string"}},
                                           "required": ["path"]}},
@@ -338,6 +341,15 @@ class ASHandler:
             raise KeyError(method)
         if method == "as.render.stems":
             return self._ctrl.export_stems(self._scope_check(str(params["path"])))
+        if method == "as.render.midi":
+            from dkpas.application.studio_controller import ControllerError  # type: ignore
+            try:
+                ids = params.get("track_ids")
+                return self._ctrl.export_midi(self._scope_check(str(params["path"])),
+                                              [str(x) for x in ids] if ids else None)
+            except ControllerError as e:
+                e.code = {"not_found": "invalid_params", "invalid": "context_unavailable"}.get(e.code, "failed")
+                raise
         if method.startswith("as.live."):
             from dkpas.application.live_service import LiveError  # type: ignore
             try:

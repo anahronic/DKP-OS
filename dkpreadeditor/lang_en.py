@@ -1755,6 +1755,11 @@ STRINGS.update({k: v for k, v in {
     'Audio Studio: экспорт в файл': 'Audio Studio: export to file',
     'Audio Studio: открыть проект': 'Audio Studio: open project',
     # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
+    'Audio Studio: экспорт MIDI': 'Audio Studio: export MIDI',
+    'Экспорт MIDI': 'Export MIDI',
+    'MIDI-клипы аранжировки — стандартный MIDI-файл (то, что звучит; с картой темпа)': "The arrangement's MIDI clips as a Standard MIDI File (what plays; with the tempo map)",
+    'экспорт MIDI': 'exporting MIDI',
+    # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
     'Audio Studio: звуковые устройства': 'Audio Studio: sound devices',
     'Audio Studio: выбрать звуковое устройство': 'Audio Studio: choose sound device',
     'Audio Studio: готовность дорожки к записи': 'Audio Studio: arm track for recording',

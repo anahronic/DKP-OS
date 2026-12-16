@@ -100,6 +100,9 @@ def test_audio_studio_panel_end_to_end(panel, qtbot, monkeypatch, tmp_path):
     rep = json.loads(p.ex_report.toPlainText())
     assert rep["path"].endswith("mix.flac") and os.path.isfile(rep["path"])
     assert abs(rep["loudness"]["integrated_lufs"] + 20.0) < 0.2
+    # MIDI export of a project without MIDI clips: a typed refusal shown in the status line (not a failure)
+    p.export_midi()
+    _wait(qtbot, p, lambda: p.status.text().startswith("Ошибка") and "MIDI" in p.status.text(), timeout=20000)
     # restoration: analysis of the imported clip
     p.tabs.setCurrentIndex(4)
     p.rs_clip.setCurrentIndex(p.rs_clip.findData(clip["id"]))

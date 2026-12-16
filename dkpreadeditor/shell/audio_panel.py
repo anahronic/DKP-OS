@@ -502,8 +502,12 @@ class AudioPanel(QWidget):
         b.clicked.connect(self.export)
         b2 = QPushButton(_t("Сохранить копию…"))
         b2.clicked.connect(self.copy_export)
+        b3 = QPushButton(_t("Экспорт MIDI"))
+        b3.setToolTip(_t("MIDI-клипы аранжировки — стандартный MIDI-файл (то, что звучит; с картой темпа)"))
+        b3.clicked.connect(self.export_midi)
         row.addWidget(b)
         row.addWidget(b2)
+        row.addWidget(b3)
         lay.addLayout(row)
         self.ex_report = QPlainTextEdit()
         self.ex_report.setReadOnly(True)
@@ -529,6 +533,14 @@ class AudioPanel(QWidget):
             self.last_export = r.get("path")
             self.ex_report.setPlainText(pretty(r))
         self.call("as.render", p, done, _t("экспорт"))
+
+    def export_midi(self):
+        name = os.path.splitext(self.ex_name.text().strip() or "export")[0] + ".mid"
+
+        def done(r):
+            self.last_export = r.get("path")
+            self.ex_report.setPlainText(pretty(r))
+        self.call("as.render.midi", {"path": name}, done, _t("экспорт MIDI"))
 
     def copy_export(self):
         if not self.last_export or not os.path.isfile(self.last_export):
