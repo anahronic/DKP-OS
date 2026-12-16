@@ -303,19 +303,15 @@ class LiveSession:
         s = self._session()
         # the engine put the change on the tick grid with its own arithmetic: the same arithmetic gives the tick
         tick = int(round(EngineTempo(s).beat_at(int(sample)) * s.ppq))
-        old = copy.deepcopy(s.tempo_map.events)
+        sig = next((e for e in reversed(s.tempo_map.events) if e.tick <= tick), s.tempo_map.events[0]).signature
+        ev = TempoEvent(tick, float(bpm), copy.deepcopy(sig))      # one immutable event shared by every snapshot
 
-        def apply(sess, tick=tick, bpm=float(bpm)):
+        def apply(sess, tick=tick, ev=ev):
             evs = [e for e in sess.tempo_map.events if e.tick < tick]
-            sig = (evs[-1] if evs else sess.tempo_map.events[0]).signature
-            if not evs and tick > 0:
-                evs = [sess.tempo_map.events[0]]
-            sess.tempo_map.events = evs + [TempoEvent(tick, bpm, sig)] if tick > 0 else [TempoEvent(0, bpm, sig)]
+            sess.tempo_map.events = (evs or sess.tempo_map.events[:1]) + [ev] if tick > 0 else [ev]
 
-        def undo(sess, old=old):
-            sess.tempo_map.events = copy.deepcopy(old)
-
-        self.ctrl.execute_edit(Command("live_tempo", apply, undo))
+        # performance, not an edit: kept in the project and through undo/redo, not an undo step
+        self.ctrl.apply_live_change("live_tempo", apply)
         eng = self.ctrl._engine
         if eng is not None:
             eng.live_command("tempo_commit")

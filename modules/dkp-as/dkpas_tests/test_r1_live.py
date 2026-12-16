@@ -368,3 +368,28 @@ def test_unknown_slot_and_bad_quantization_are_refused():
     with pytest.raises(LiveError):
         ctrl.live.launch_scene(0, "3 bars")
     ctrl.shutdown()
+
+
+def test_live_tempo_is_performance_not_an_undo_step_and_survives_undo():
+    """Soak finding: live tempo changes as undo steps made every kept snapshot grow (memory rising for the whole
+    performance). Now they are kept in the project and in every snapshot, and are not undo steps."""
+    p = LiveProj()
+    p.track("a")
+    p.slot("a", 0, take_id=p.audio("dc", np.full(48000, 0.25)))
+    ctrl = p.controller()
+    eng = start(ctrl)
+    y = []
+    run(ctrl, eng, 1024, y)
+    ctrl.set_gain("a", -3.0)                                   # an ordinary edit before the performance
+    depth = ctrl.stack.depth()
+    for k, bpm in enumerate((100.0, 110.0, 130.0)):
+        ctrl.live.set_tempo(bpm, "1 bar")
+        run(ctrl, eng, (k + 1) * 2 * BAR + 4096, y)
+    assert ctrl.stack.depth() == depth                          # no undo steps from the performance
+    events = [(e.tick, e.bpm) for e in p.s.tempo_map.events]
+    assert [b for _t, b in events] == [120.0, 100.0, 110.0, 130.0]
+    snap = ctrl.stack._undo[-1]
+    assert snap.tempo_map.events[-1] is p.s.tempo_map.events[-1]  # shared, not copied per snapshot
+    ctrl.undo()                                                  # undo the gain edit: the tempo history stays
+    assert [(e.tick, e.bpm) for e in p.s.tempo_map.events] == events and p.s.track("a").gain_db == 0.0
+    ctrl.shutdown()

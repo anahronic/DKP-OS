@@ -91,6 +91,8 @@ def test_live_soak_real_time():
     next_sample = t0
     actions = 0
     captures = 0
+    n_events = 0
+    tempo_changes = 0
     try:
         ctrl.play(DeviceConfig.test("fakeA", DEV_DUPLEX))          # null clock in real time (test driver)
         eng = ctrl._engine
@@ -140,8 +142,12 @@ def test_live_soak_real_time():
                 time.sleep(0.1)
                 st = ctrl.live.poll()
                 for ev in st["events"]:
-                    if ev["kind"] in ("started", "stopped", "tempo", "queued", "ended", "back", "cancelled"):
-                        transitions.append({k: ev[k] for k in ("kind", "slot", "sample", "seq", "track_id", "beat")})
+                    n_events += 1
+                    if ev["kind"] == "tempo":
+                        tempo_changes += 1
+                    elif ev["kind"] == "started" and ev["seq"] in commands:
+                        # only what is checked is kept (the test must not be what grows)
+                        transitions.append((ev["sample"], ev["seq"]))
             if time.monotonic() >= next_sample:
                 next_sample += 10.0
                 m = eng.get_metrics()
@@ -154,26 +160,23 @@ def test_live_soak_real_time():
             ctrl.live.capture_stop()
         ctrl.live.poll()
         tempo = EngineTempo(ctrl.session)
-        for tr in transitions:
-            if tr["kind"] != "started" or tr["seq"] not in commands:
-                continue
-            kind, qv, sent_at = commands[tr["seq"]]
+        for sample, seq in transitions:
+            kind, qv, sent_at = commands[seq]
             # on the grid of its quantisation, within the specified +-1 sample (tempo segments rebuilt from ticks
             # can move a later boundary by one sample of rounding)
-            if qv != 0.0 and abs(tempo.next_boundary(tr["sample"] - 1, qv) - tr["sample"]) > 1:
-                grid_errors.append(dict(tr, grid=tempo.next_boundary(tr["sample"] - 1, qv)))
-            if tr["sample"] < sent_at:
-                grid_errors.append(dict(tr, why="before the command"))
+            if qv != 0.0 and abs(tempo.next_boundary(sample - 1, qv) - sample) > 1:
+                grid_errors.append({"sample": sample, "seq": seq, "grid": tempo.next_boundary(sample - 1, qv)})
+            if sample < sent_at:
+                grid_errors.append({"sample": sample, "seq": seq, "why": "before the command"})
         last = samples[-1] if samples else {}
         k = max(1, len(samples) // 10)
         st_rss = [s["studio"] for s in samples]
         ch_rss = [s["children"] for s in samples]
         report.update({
             "elapsed_s": round(time.monotonic() - t0, 1), "actions": actions, "captures": captures,
-            "transitions": len(transitions), "started_checked": sum(1 for t in transitions if t["kind"] == "started"
-                                                                    and t["seq"] in commands),
+            "events": n_events, "started_checked": len(transitions), "tempo_changes": tempo_changes,
+            "tempo_map_events": len(ctrl.session.tempo_map.events), "undo_depth": ctrl.stack.depth(),
             "grid_errors": grid_errors[:20], "errors": errors[:20], "n_errors": len(errors),
-            "tempo_changes": [(t["sample"], t["beat"]) for t in transitions if t["kind"] == "tempo"][:200],
             "callbacks": last.get("callbacks"), "deadline_misses": last.get("deadline_misses"),
             "events_dropped": last.get("events_dropped"), "midi_dropped": last.get("midi_dropped"),
             "studio_rss_growth_pct": round(100 * (np.mean(st_rss[-k:]) - np.mean(st_rss[:k])) / np.mean(st_rss[:k]), 2)
@@ -197,3 +200,4 @@ def test_live_soak_real_time():
     assert report["events_dropped"] == 0 and report["midi_dropped"] == 0
     assert report["started_checked"] > 10 and report["orphans_after_shutdown"] == []
     assert report["deadline_misses"] <= max(1, report["callbacks"] // 10000)     # <= 0.01 % of the blocks
+    assert report["studio_rss_growth_pct"] is not None and report["studio_rss_growth_pct"] < 10.0

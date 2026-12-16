@@ -396,6 +396,19 @@ class StudioController:
             self._apply_edit_to_live(command)
             return rev
 
+    def apply_live_change(self, name: str, fn) -> int:
+        """R1-E: a change that comes from the performance (a live tempo change): applied to the project and to every
+        undo/redo snapshot, so undoing or redoing other edits keeps it, and never an undo step itself. The 60-minute
+        Live soak showed why: as undo steps, live tempo changes made the 200 kept snapshots grow with every change
+        (memory growing for the whole performance)."""
+        with self._lock:
+            fn(self.session)
+            for snap in list(self.stack._undo) + list(self.stack._redo):
+                fn(snap)
+            rev = self._publish_revision()
+            self._apply_edit_to_live(Command(name, fn, lambda s: None))
+            return rev
+
     def _apply_edit_to_live(self, command: Command) -> None:
         """Publish the current revision to a running engine: compile a NEW graph and hand it over through the
         pending queue (no device restart). OK -> applied_revision; BUSY -> the new graph is destroyed (still
