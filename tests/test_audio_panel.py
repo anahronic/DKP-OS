@@ -112,3 +112,25 @@ def test_audio_studio_panel_end_to_end(panel, qtbot, monkeypatch, tmp_path):
     assert len(p.project["slots"]) == 1
     p.call("as.edit.undo", {}, lambda r: p.refresh_state())
     _wait(qtbot, p, lambda: len(p.project.get("slots", [])) == 0, timeout=20000)
+
+
+def test_every_studio_command_title_and_panel_string_is_translated():
+    """Заголовки всех команд ``as.*`` (их видно в палитре команд, журнале, правах) и все строки панели студии
+    переведены на английский и иврит (исходные строки — русские)."""
+    import ast
+    import re
+    from dkpreadeditor import lang_en, lang_he
+    from tests.test_audio_studio import ROOT
+    src = open(os.path.join(ROOT, "modules", "dkp-as", "host_adapter", "worker.py"), encoding="utf-8").read()
+    titles = re.findall(r'"title": "([^"]+)"', src)
+    for cid, t in re.findall(r'cmd\("(as\.[a-z_.]+)", "([^"]+)"', src):
+        titles.append(("Audio Studio Live: " if cid.startswith("as.live.") else "Audio Studio: ") + t)
+    assert len(titles) >= 50
+    panel_src = open(os.path.join(ROOT, "dkpreadeditor", "shell", "audio_panel.py"), encoding="utf-8").read()
+    panel = {n.args[0].value for n in ast.walk(ast.parse(panel_src))
+             if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "_t" and n.args
+             and isinstance(n.args[0], ast.Constant)}
+    assert len(panel) >= 100
+    for lang in (lang_en, lang_he):
+        missing = [s for s in titles + sorted(panel) if s not in lang.STRINGS]
+        assert missing == [], (lang.__name__, missing)
