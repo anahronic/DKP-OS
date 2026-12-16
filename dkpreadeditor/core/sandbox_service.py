@@ -80,12 +80,20 @@ class Channel:
         self.buf = bytearray()
 
 
+# коды ошибок команд, которые служба (модуль) может сообщить DKP OS сверх кодов контракта
+COMMAND_LEVEL_CODES = frozenset({"context_unavailable", "budget_exceeded", "invalid_params", "permission_denied",
+                                 "cancelled"})
+
+
 def _remote_error(err) -> ContractError:
     if not isinstance(err, dict):
         return ContractError("failed", "служба вернула ошибку без описания")
     code = str(err.get("code") or "failed")
     message = redaction.scrub(str(err.get("message") or ""))[:4000]
-    return ContractError(code if code in ERROR_CODES else "failed", message)
+    # код уровня команд DKP OS (модуль сообщает «контекст недоступен», «бюджет исчерпан») — в подробностях; код
+    # контракта остаётся из словаря контракта (неизвестный — failed)
+    details = {"command_code": code} if code in COMMAND_LEVEL_CODES else None
+    return ContractError(code if code in ERROR_CODES else "failed", message, details)
 
 
 class ServiceSession:

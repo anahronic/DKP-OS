@@ -101,6 +101,12 @@ def test_granted_plugin_folder_scan_insert_and_export_inside_the_sandbox(main_wi
         assert st["devices"][dev]["running"] is False                         # stopped; started again on demand
         assert REGISTRY.execute("as.plugin.params", {"device_id": dev})["params"]
         assert REGISTRY.execute("as.plugin.status")["devices"][dev]["running"] is True
+        # a plugin without an editor for this platform (the test gain has none; on Linux no editor is shown yet):
+        # a typed refusal, not a failure
+        from dkpreadeditor.core.commands import CommandError
+        with pytest.raises(CommandError) as e:
+            REGISTRY.execute("as.plugin.gui", {"device_id": dev})
+        assert e.value.code == "context_unavailable" and "editor" in e.value.message, (e.value.details, e.value.message)
     finally:
         try:
             REGISTRY.execute("as.transport.stop")

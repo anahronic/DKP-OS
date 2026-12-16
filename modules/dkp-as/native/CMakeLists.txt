@@ -172,6 +172,47 @@ if(EXISTS "${DKPAS_CLAP_DIR}/clap/clap.h" AND EXISTS "${DKPAS_VST3_DIR}/pluginte
     add_library(dkpas_testplug MODULE plugins/testplug/dkpas_testplug.cpp)
     target_include_directories(dkpas_testplug PRIVATE ${DKPAS_CLAP_DIR})
     set_target_properties(dkpas_testplug PROPERTIES PREFIX "" SUFFIX ".clap" CXX_VISIBILITY_PRESET hidden)
+    # the same three test plugins as a VST 3 bundle (VST 3 SDK, MIT): VST 3 hosting tested without third-party code
+    set(DKPAS_VST3_PLUGIN_SDK
+        ${V}/pluginterfaces/base/conststringtable.cpp ${V}/pluginterfaces/base/coreiids.cpp
+        ${V}/pluginterfaces/base/funknown.cpp ${V}/pluginterfaces/base/ustring.cpp
+        ${V}/base/source/baseiids.cpp ${V}/base/source/fbuffer.cpp ${V}/base/source/fdebug.cpp
+        ${V}/base/source/fobject.cpp ${V}/base/source/fstreamer.cpp ${V}/base/source/fstring.cpp
+        ${V}/base/source/updatehandler.cpp ${V}/base/thread/source/flock.cpp ${V}/base/thread/source/fcondition.cpp
+        ${V}/public.sdk/source/common/commoniids.cpp ${V}/public.sdk/source/vst/vstinitiids.cpp
+        ${V}/public.sdk/source/main/pluginfactory.cpp ${V}/public.sdk/source/main/moduleinit.cpp
+        ${V}/public.sdk/source/common/pluginview.cpp
+        ${V}/public.sdk/source/vst/vstsinglecomponenteffect.cpp ${V}/public.sdk/source/vst/vstcomponentbase.cpp
+        ${V}/public.sdk/source/vst/vstbus.cpp ${V}/public.sdk/source/vst/vstparameters.cpp)
+    if(WIN32)
+        list(APPEND DKPAS_VST3_PLUGIN_SDK ${V}/public.sdk/source/main/dllmain.cpp)
+        if(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64")
+            set(DKPAS_VST3_ARCH arm64-win)
+        else()
+            set(DKPAS_VST3_ARCH x86_64-win)
+        endif()
+        set(DKPAS_VST3_SUFFIX ".vst3")
+    else()
+        list(APPEND DKPAS_VST3_PLUGIN_SDK ${V}/public.sdk/source/main/linuxmain.cpp)
+        set(DKPAS_VST3_ARCH ${CMAKE_SYSTEM_PROCESSOR}-linux)
+        set(DKPAS_VST3_SUFFIX ".so")
+    endif()
+    add_library(dkpas_testplug_vst3 MODULE plugins/testplug/dkpas_testplug_vst3.cpp ${DKPAS_VST3_PLUGIN_SDK})
+    target_include_directories(dkpas_testplug_vst3 PRIVATE ${DKPAS_VST3_DIR})
+    target_compile_definitions(dkpas_testplug_vst3 PRIVATE RELEASE=1)
+    target_link_libraries(dkpas_testplug_vst3 PRIVATE Threads::Threads)
+    if(WIN32)
+        target_link_libraries(dkpas_testplug_vst3 PRIVATE ole32)
+    endif()
+    if(NOT MSVC)
+        target_compile_options(dkpas_testplug_vst3 PRIVATE -Wno-unused-parameter -Wno-deprecated-declarations)
+    else()
+        target_compile_options(dkpas_testplug_vst3 PRIVATE /Zc:char8_t- /utf-8)
+    endif()
+    # bundle layout: dkpas_testplug.vst3/Contents/<arch>/dkpas_testplug.vst3|.so ($<1:> — no per-config subfolder)
+    set_target_properties(dkpas_testplug_vst3 PROPERTIES PREFIX "" OUTPUT_NAME dkpas_testplug
+                          SUFFIX ${DKPAS_VST3_SUFFIX} CXX_VISIBILITY_PRESET hidden
+                          LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}/dkpas_testplug.vst3/Contents/${DKPAS_VST3_ARCH}>")
 endif()
 
 # ---- standalone render executable ----

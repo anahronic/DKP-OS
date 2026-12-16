@@ -355,8 +355,10 @@ class ProcessModule:
             try:
                 return self.service.call(cid, params, timeout=timeout, token=getattr(tctx, "token", None))
             except ContractError as e:
-                code = e.code if e.code in CommandError.CODES else "failed"
-                raise CommandError(code, e.message or e.code, cid, details={"module_code": e.code}) from None
+                # модуль сообщил код уровня команд (контекст недоступен, бюджет) — он и передаётся; иначе код контракта
+                remote = e.details.get("command_code") if isinstance(e.details, dict) else None
+                code = remote if remote in CommandError.CODES else (e.code if e.code in CommandError.CODES else "failed")
+                raise CommandError(code, e.message or e.code, cid, details={"module_code": remote or e.code}) from None
 
         def run(ctx, params):
             caller = getattr(ctx, "caller", None)

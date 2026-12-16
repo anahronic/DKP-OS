@@ -303,12 +303,17 @@ class ASHandler:
         if method in _OPS_COMMANDS:
             from dkpas.application.project_ops import OpsError  # type: ignore
             from dkpas.application.studio_controller import ControllerError  # type: ignore
+            from dkpas.plugins.host import PluginError  # type: ignore
             try:
                 return self._ops(method, params)
-            except (OpsError, ControllerError) as e:
-                # typed refusals of the studio -> DKP OS codes (a crashed or stopped plugin: context_unavailable)
+            except (OpsError, ControllerError, PluginError) as e:
+                # typed refusals of the studio -> DKP OS codes: a crashed, hung or stopped plugin, or a plugin editor
+                # this platform cannot show (Linux: no X11 run loop in the plugin host) -> context_unavailable
                 e.code = {"not_found": "invalid_params", "invalid": "invalid_params", "exists": "invalid_params",
-                          "state": "context_unavailable", "permission_denied": "permission_denied"}.get(e.code, "failed")
+                          "state": "context_unavailable", "refused": "context_unavailable",
+                          "crashed": "context_unavailable", "timeout": "context_unavailable",
+                          "unavailable": "context_unavailable",
+                          "permission_denied": "permission_denied"}.get(e.code, "failed")
                 raise
         if method == "as.meter.loudness":
             return {"loudness": self._ctrl.loudness()}
