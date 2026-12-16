@@ -42,7 +42,8 @@ from ..domain.model import ASSET_KIND_AUDIO, ASSET_KIND_MIDI, Asset, Session
 from ..formats.project_io import (BACKUPS_DIR, BUNDLE_SUFFIX, JOURNAL_NAME, LOCK_NAME, MANIFEST_NAME,
                                   load_session, save_session)
 
-RESERVED_TOP = frozenset({MANIFEST_NAME, MANIFEST_NAME + ".tmp", JOURNAL_NAME, BACKUPS_DIR, LOCK_NAME})
+RESERVED_TOP = frozenset({MANIFEST_NAME, MANIFEST_NAME + ".tmp", JOURNAL_NAME, BACKUPS_DIR, LOCK_NAME,
+                          "autosave"})       # R1-G: autosave folder (application/autosave.py)
 _WIN_DEVICE = re.compile(r"^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$", re.I)
 _DRIVE = re.compile(r"^[A-Za-z]:")
 TXN_SUFFIX = ".dkpas-txn.json"

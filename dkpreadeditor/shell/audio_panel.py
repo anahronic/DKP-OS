@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import time
 import uuid
 
 from PySide6.QtCore import Qt, QTimer
@@ -200,7 +201,32 @@ class AudioPanel(QWidget):
         it = self.projects.currentItem()
         if it is None:
             return
-        self.call("as.project.open", {"path": it.text()}, lambda r: self.refresh_state(), _t("открытие проекта"))
+        self.call("as.project.open", {"path": it.text()}, self._opened, _t("открытие проекта"))
+
+    def _opened(self, r):
+        """After open: an autosave newer than the project or a recording cut off by a crash — the user decides."""
+        self.refresh_state()
+        rec = (r or {}).get("recovery") or {}
+        a = rec.get("autosave")
+        if a and a.get("damaged"):
+            self.status.setText(_t("Автосохранение повреждено и не загружено"))
+        elif a:
+            when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(a["saved_at"]))
+            ans = QMessageBox.question(self, _t("Восстановление"),
+                                       _t("Найдено автосохранение, более новое, чем сохранённый проект. "
+                                          "Восстановить его?") + "\n" + when)
+            act = "autosave" if ans == QMessageBox.Yes else "discard"
+            self.call("as.project.recover", {"action": act}, lambda _r: self.refresh_state(), _t("восстановление"))
+        for t in rec.get("takes", []):
+            if t.get("error") or not t.get("frames"):
+                continue
+            secs = t["frames"] / float(t.get("sample_rate") or 48000)
+            ans = QMessageBox.question(self, _t("Восстановление"),
+                                       _t("Найдена прерванная запись. Добавить её на дорожку?") +
+                                       f"\n{t['rel_path']} — {t['frames']} ({secs:.1f} s)")
+            if ans == QMessageBox.Yes:
+                self.call("as.project.recover", {"action": "take", "rel_path": t["rel_path"]},
+                          lambda _r: self.refresh_state(), _t("восстановление"))
 
     def new_project(self):
         name, ok = QInputDialog.getText(self, _t("Новый проект"), _t("Название"))

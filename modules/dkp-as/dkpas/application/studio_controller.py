@@ -41,6 +41,7 @@ import copy
 import hashlib
 import os
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -180,6 +181,16 @@ class StudioController:
         self._lock = threading.RLock()
         self.asset_issues: list = []          # D2: missing/changed project files (block play/render/save)
         self.last_save = None
+        # R1-G: autosave (a background thread, application/autosave.py) and what an open found to recover
+        from .autosave import AUTOSAVE_SECONDS
+        self.autosave_interval = AUTOSAVE_SECONDS
+        self.last_autosave: Optional[Dict[str, Any]] = None
+        self.autosave_error: Optional[str] = None
+        self._autosave_stop = threading.Event()
+        self._autosave_thread: Optional[threading.Thread] = None
+        self._autosaved_revision: Optional[int] = None
+        self._autosave_due = 0.0
+        self._recovery: Optional[Dict[str, Any]] = None
         self._publish_revision()
         self.saved_revision = int(self.session.revision)
 
@@ -254,10 +265,24 @@ class StudioController:
         self.project_root = root
         self.live.reset_state()                      # R1-E: the grid state belongs to the old project
         self.asset_issues = list(issues)
+        stored_revision = int(getattr(sess, "revision", 0))
         self._publish_revision()
         self.saved_revision = self.session.revision
-        return {"session_id": sess.id, "revision": sess.revision, "project_root": root,
-                "missing_assets": [i.asset_id for i in issues], "asset_issues": [i.to_dict() for i in issues]}
+        # R1-G (AT-12): an autosave newer than the project, recordings interrupted by a crash
+        from .autosave import discard_autosave, find_interrupted_takes, read_autosave
+        auto = read_autosave(root)
+        if auto is not None and not auto.get("damaged") and auto["revision"] <= stored_revision:
+            discard_autosave(root)                   # older than the saved project (a crash right after Save)
+            auto = None
+        takes = find_interrupted_takes(root, sess)
+        self._recovery = {"autosave": auto, "takes": takes} if (auto is not None or takes) else None
+        self._autosaved_revision = None
+        out = {"session_id": sess.id, "revision": sess.revision, "project_root": root,
+               "missing_assets": [i.asset_id for i in issues], "asset_issues": [i.to_dict() for i in issues]}
+        rec = self.recovery()
+        if rec:
+            out["recovery"] = rec
+        return out
 
     def save_project(self, path: Optional[str] = None, overwrite: bool = False) -> str:
         """Save. Into the current bundle (``path`` omitted or the same folder): in place, nothing deleted.
@@ -394,7 +419,166 @@ class StudioController:
         self.project_root = res.path
         self.saved_revision = int(getattr(self.session, "revision", 0))
         self.last_save = res
+        from .autosave import discard_autosave
+        discard_autosave(res.path)                  # the project itself is now newer than its autosave
+        self._recovery = None
         return res.path
+
+    # ---- autosave and crash recovery (R1-G, AT-12) ----------------------
+    def autosave_now(self) -> Optional[Dict[str, Any]]:
+        """Write the autosave of a changed project now (snapshot under the lock, file written outside it).
+        Nothing for an unsaved project (no folder yet), an unchanged one, or one already autosaved at this revision.
+        A failure is kept in ``autosave_error`` (shown in status), never raised into the caller's thread."""
+        from .autosave import write_autosave
+        with self._lock:
+            root = self.project_root
+            rev = int(getattr(self.session, "revision", 0))
+            if not root or not self.dirty or rev == self._autosaved_revision or self._recovery:
+                return None
+            snap = copy.deepcopy(self.session)
+            saved = int(self.saved_revision)
+        try:
+            info = write_autosave(root, snap, saved)
+        except Exception as e:                       # noqa: BLE001 — disk full, permissions: reported
+            self.autosave_error = f"{type(e).__name__}: {e}"[:300]
+            return None
+        self._autosaved_revision = rev
+        self.last_autosave = info
+        self.autosave_error = None
+        return info
+
+    def start_autosave(self, interval: Optional[float] = None) -> None:
+        """A changed project is autosaved at least every ``interval`` seconds (default 60) by a background
+        thread; the audio callback is never involved."""
+        if interval is not None:
+            self.autosave_interval = max(0.5, float(interval))
+        if self._autosave_thread is not None and self._autosave_thread.is_alive():
+            return
+        self._autosave_stop.clear()
+
+        def loop():
+            while not self._autosave_stop.wait(min(1.0, self.autosave_interval / 4)):
+                try:
+                    self._note_capture_start()
+                    if self.dirty and time.monotonic() >= self._autosave_due:
+                        if self.autosave_now() is not None or not self.dirty:
+                            self._autosave_due = time.monotonic() + self.autosave_interval
+                    elif not self.dirty:
+                        self._autosave_due = time.monotonic() + self.autosave_interval
+                except Exception as e:               # noqa: BLE001 — the thread never dies on an error
+                    self.autosave_error = f"{type(e).__name__}: {e}"[:300]
+        self._autosave_due = time.monotonic() + self.autosave_interval
+        self._autosave_thread = threading.Thread(target=loop, name="dkpas-autosave", daemon=True)
+        self._autosave_thread.start()
+
+    def stop_autosave(self) -> None:
+        self._autosave_stop.set()
+        t = self._autosave_thread
+        if t is not None and t is not threading.current_thread():
+            t.join(timeout=5.0)
+        self._autosave_thread = None
+
+    def _note_capture_start(self) -> None:
+        """While recording: once the engine knows the exact start frame, the take's note records it."""
+        if not self._capturing or self._capture_meta.get("start_noted"):
+            return
+        eng = self._engine
+        try:
+            start_frame, _frames, _dropped, _ch = eng.capture_info()
+        except Exception:                            # noqa: BLE001
+            return
+        if start_frame is not None and int(start_frame) >= 0 and self._capture_path:
+            from .autosave import write_rec_note
+            meta = self._capture_meta
+            write_rec_note(self._capture_path, {"track_id": meta["track_id"], "sample_rate": meta["sample_rate"],
+                                                "channels": meta["channels"], "start_frame": int(start_frame),
+                                                "position": meta.get("position", 0)})
+            meta["start_noted"] = True
+
+    def recovery(self) -> Optional[Dict[str, Any]]:
+        """What the last open found: an autosave newer than the project, interrupted recordings."""
+        r = self._recovery
+        if not r:
+            return None
+        out: Dict[str, Any] = {"takes": [t for t in r.get("takes", [])]}
+        a = r.get("autosave")
+        if a is not None:
+            out["autosave"] = {"damaged": True, "error": a.get("error")} if a.get("damaged") else \
+                {"revision": a["revision"], "saved_at": a["saved_at"], "tracks": len(a["session"].tracks),
+                 "clips": len(a["session"].clips)}
+        return out
+
+    def restore_autosave(self) -> Dict[str, Any]:
+        """The project becomes its autosave (the session before the crash), unsaved; the project files are not
+        changed until the user saves. Its assets are verified like on open."""
+        from .autosave import discard_autosave
+        from .project_store import verify_assets
+        r = self._recovery or {}
+        a = r.get("autosave")
+        if not a or a.get("damaged"):
+            raise ControllerError("not_found", "no usable autosave for this project")
+        sess = a["session"]
+        for asset in sess.assets:
+            data = a["in_memory"].get(asset.id)
+            if data is not None:
+                setattr(asset, "_smf_bytes", data)
+        issues = verify_assets(self.project_root, sess)
+        self.stop()
+        self._close_plugins()
+        with self._lock:
+            self.session = sess
+            self.stack = UndoStack(self.session)
+            self.live.reset_state()
+            self.asset_issues = list(issues)
+            self._publish_revision()
+            # unsaved: the project's manifest is older than this session
+            self.saved_revision = -1
+        r.pop("autosave", None)
+        discard_autosave(self.project_root)
+        self.autosave_now()
+        return {"revision": self.session.revision, "asset_issues": [i.to_dict() for i in issues]}
+
+    def discard_autosave(self) -> None:
+        from .autosave import discard_autosave
+        if self._recovery:
+            self._recovery.pop("autosave", None)
+        discard_autosave(self.project_root)
+
+    def restore_take(self, rel_path: str) -> Dict[str, Any]:
+        """An interrupted recording becomes a take on its track: the file keeps exactly its complete frames (the
+        header is repaired), placed where the capture started; one undoable edit."""
+        from .autosave import remove_rec_note, repair_wav_header
+        from .project_store import resolve
+        r = self._recovery or {}
+        t = next((x for x in r.get("takes", []) if x.get("rel_path") == rel_path and "error" not in x), None)
+        if t is None:
+            raise ControllerError("not_found", f"no interrupted recording {rel_path}")
+        try:
+            self.session.track(t["track_id"])
+        except KeyError:
+            raise ControllerError("not_found", f"the track {t['track_id']} of the recording no longer exists") from None
+        if t["frames"] <= 0:
+            raise ControllerError("invalid", "the interrupted recording holds no complete frame")
+        path = resolve(self.project_root, rel_path)
+        data = resolve(self.project_root, t["file"])
+        repair_wav_header(data, t["frames"], t["channels"], t["sample_rate"])
+        if data != path:
+            os.replace(data, path)                  # the interrupted capture file becomes the take
+        size = os.path.getsize(path)
+        key = os.path.splitext(os.path.basename(rel_path))[0]
+        start = t["start_frame"] if t["start_frame"] >= 0 else t["position"]
+        asset = Asset(id=f"as-{key}", kind=ASSET_KIND_AUDIO, name=os.path.basename(path), rel_path=rel_path,
+                      sha256=_sha256_file(path), size_bytes=size, sample_rate=t["sample_rate"],
+                      channels=t["channels"], frames=int(t["frames"]), bit_depth=24)
+        take = Take(id=f"tk-{key}", asset_id=asset.id, start_frame=0, length_frames=int(t["frames"]))
+        clip = Clip(id=f"cl-{key}", track_id=t["track_id"], start_tick=int(max(0, start)),
+                    length_ticks=int(t["frames"]), timebase="sample", kind="audio", take_id=take.id)
+        rev = self.execute_edit(cmd_composite("recovered_take", [cmd_add_asset(asset), _cmd_add_take(take),
+                                                                  cmd_add_clip(clip)]))
+        remove_rec_note(path)
+        r["takes"] = [x for x in r.get("takes", []) if x.get("rel_path") != rel_path]
+        return {"clip_id": clip.id, "frames": int(t["frames"]), "start_frame": int(clip.start_tick),
+                "exact_start": t["start_frame"] >= 0, "revision": rev}
 
     # ---- editing (the one mutation path) -------------------------------
     def execute_edit(self, command: Command) -> int:
@@ -1036,6 +1220,13 @@ class StudioController:
                 raise ControllerError("failed", f"start_capture rc={rc}")
             self._capturing = True
             self._capture_path = dest
+            # R1-G (AT-12): a note next to the take — after a crash the take is found and restored
+            from .autosave import write_rec_note
+            try:
+                write_rec_note(dest, {"track_id": armed[0].id, "sample_rate": int(eng.sr), "channels": int(eng.ch),
+                                      "start_frame": -1, "position": int(getattr(eng, "position", 0) or 0)})
+            except OSError:
+                pass
             self._capture_meta = {"track_id": armed[0].id, "rel_path": rel, "path": dest, "key": take_key,
                                   "sample_rate": int(eng.sr), "channels": int(eng.ch), "device": cfg.label,
                                   "revision": int(self.session.revision)}
@@ -1097,6 +1288,8 @@ class StudioController:
                 "record_take", [cmd_add_asset(asset),
                                 _cmd_add_take(take),
                                 cmd_add_clip(clip)]))
+            from .autosave import remove_rec_note
+            remove_rec_note(dest)
             return {"state": "stopped", "asset_id": asset_id, "take_id": take_id,
                     "clip_id": clip_id, "frames": int(frames), "start_frame": int(start_frame),
                     "dropped": int(dropped_frames), "path": dest, "revision": rev}
@@ -1105,6 +1298,7 @@ class StudioController:
         """Idempotent: finalize an active recording (asset committed only on success), release the device,
         shut the engine down (it frees every graph it owns exactly once). A later play() creates a new
         engine. AS8R-01."""
+        self.stop_autosave()
         with self._lock:
             if self._capturing:
                 try:

@@ -110,6 +110,7 @@ class ASHandler:
                                          mode=DEV_DUPLEX, is_test_device=True,
                                          label="fakeA (host test, 440 Hz)")
         self._ctrl.select_device(self._play_device)  # R1-E: a Live launch starts the transport on this device
+        self._ctrl.start_autosave()                  # R1-G: a changed project is autosaved at least every 60 s
 
     def commands(self):
         # Permissions are the HONEST set the handler actually needs. as.render is
@@ -199,6 +200,8 @@ class ASHandler:
                 ("name",)),
             cmd("as.project.save", "сохранить проект", "write"),
             cmd("as.project.state", "состояние проекта", "read"),
+            cmd("as.project.recover", "восстановление после сбоя", "write",
+                {"action": {"type": "string", "enum": ["autosave", "discard", "take"]}, "rel_path": S}, ("action",)),
             cmd("as.track.add", "добавить дорожку", "write", {"kind": S, "name": S}, ("kind",)),
             cmd("as.track.set", "параметры дорожки", "write",
                 {"track_id": S, "gain_db": {"type": "number"}, "pan": {"type": "number"}, "muted": {"type": "boolean"},
@@ -388,7 +391,18 @@ class ASHandler:
         if method == "as.project.save":
             return {"path": c.save_project()}
         if method == "as.project.state":
-            return O.state(c)
+            st = O.state(c)
+            st["recovery"] = c.recovery()
+            st["autosave"] = {"last": c.last_autosave, "error": c.autosave_error, "interval_s": c.autosave_interval}
+            return st
+        if method == "as.project.recover":
+            act = str(p["action"])
+            if act == "autosave":
+                return c.restore_autosave()
+            if act == "discard":
+                c.discard_autosave()
+                return {"recovery": c.recovery()}
+            return c.restore_take(str(p.get("rel_path") or ""))
         if method == "as.track.add":
             return O.add_track(c, str(p["kind"]), p.get("name"))
         if method == "as.track.set":
@@ -500,7 +514,7 @@ class ASHandler:
         res = self._ctrl.open_project(scoped)
         return {"session_id": res["session_id"], "revision": res["revision"],
                 "project_root": res["project_root"],
-                "missing_assets": res.get("missing_assets", [])}
+                "missing_assets": res.get("missing_assets", []), "recovery": res.get("recovery")}
 
     def _render(self, params):
         path = params.get("path")
@@ -549,7 +563,8 @@ def entry(ctx):
 _OPS_COMMANDS = frozenset({
     "as.project.list", "as.project.new", "as.project.save", "as.project.state", "as.track.add", "as.track.set",
     "as.edit.undo", "as.edit.redo", "as.clip.import", "as.plugin.scan", "as.plugin.list", "as.plugin.add",
-    "as.plugin.params", "as.plugin.set", "as.plugin.gui", "as.plugin.status", "as.plugin.restart"})
+    "as.plugin.params", "as.plugin.set", "as.plugin.gui", "as.plugin.status", "as.plugin.restart",
+    "as.project.recover"})
 
 
 def _error(exc):

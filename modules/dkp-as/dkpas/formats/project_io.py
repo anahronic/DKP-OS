@@ -107,6 +107,65 @@ def _fsync(path: str) -> None:
         pass
 
 
+def _pid_alive(pid: int) -> bool:
+    """True unless the process certainly does not exist (an unknown answer counts as alive)."""
+    if pid <= 0:
+        return True
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        h = k32.OpenProcess(0x1000, False, pid)          # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ctypes.get_last_error() != 87          # ERROR_INVALID_PARAMETER: no such process
+        try:
+            code = wintypes.DWORD()
+            if not k32.GetExitCodeProcess(h, ctypes.byref(code)):
+                return True
+            return code.value == 259                      # STILL_ACTIVE
+        finally:
+            k32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def _lock_owner_gone(lp: str) -> bool:
+    """The lock names its writer's PID: a writer killed during a save leaves it behind."""
+    try:
+        with open(lp, "rb") as f:
+            pid = int(f.read(32).split()[0])
+    except (OSError, ValueError, IndexError):
+        return False
+    return pid != os.getpid() and not _pid_alive(pid)
+
+
+def _sharing_retry(fn, *args, seconds: float = 3.0):
+    """Windows: a file just written or a process just killed can be held for a moment (an antivirus scan, handles
+    being closed) — a sharing violation is retried briefly instead of reporting a valid project as unreadable."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return fn(*args)
+        except PermissionError:
+            if os.name != "nt" or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.05)
+
+
+def _read_bytes(path: str) -> bytes:
+    def rd():
+        with open(path, "rb") as f:
+            return f.read()
+    return _sharing_retry(rd)
+
+
 def _lock_path(bundle: str) -> str:
     return os.path.join(bundle, LOCK_NAME)
 
@@ -117,12 +176,12 @@ def acquire_lock(bundle: str, stale_seconds: int = LOCK_STALE_SECONDS) -> bool:
     try:
         fd = os.open(lp, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o644)
     except FileExistsError:
-        # check staleness
+        # check staleness: the writer that holds it has ended (killed during a save), or it is very old
         try:
             mtime = os.path.getmtime(lp)
         except OSError:
             return False
-        if time.time() - mtime > stale_seconds:
+        if _lock_owner_gone(lp) or time.time() - mtime > stale_seconds:
             # stale; reclaim
             try:
                 os.remove(lp)
@@ -170,7 +229,7 @@ def save_session(bundle: str, session: Session, overwrite: bool = True) -> str:
             os.fsync(f.fileno())
         # journal append BEFORE replace (so a torn replace can be detected)
         append_journal(bundle, session.revision + 1, sha)
-        os.replace(tmp, manifest_path)
+        _sharing_retry(os.replace, tmp, manifest_path)
         _fsync(os.path.dirname(manifest_path))
         return sha
     finally:
@@ -193,12 +252,16 @@ def read_journal(bundle: str) -> List[Dict[str, object]]:
     if not os.path.exists(jp):
         return []
     out = []
-    with open(jp, "r", encoding="utf-8") as f:
-        for ln in f:
-            ln = ln.strip()
-            if not ln:
-                continue
-            out.append(json.loads(ln))
+    for ln in _read_bytes(jp).decode("utf-8", errors="replace").splitlines():
+        ln = ln.strip()
+        if not ln:
+            continue
+        try:
+            rec = json.loads(ln)
+        except ValueError:
+            continue                        # an append cut off by a crash: not a committed revision
+        if isinstance(rec, dict) and isinstance(rec.get("sha256"), str):
+            out.append(rec)
     return out
 
 
@@ -228,8 +291,7 @@ def load_session(bundle: str, allow_migrate: bool = True) -> Tuple[Session, Proj
     mp = os.path.join(bundle, MANIFEST_NAME)
     if not os.path.exists(mp):
         raise ProjectIOError("manifest missing")
-    with open(mp, "rb") as f:
-        payload = f.read()
+    payload = _read_bytes(mp)
     actual_sha = sha256_bytes(payload)
     data = json.loads(payload.decode("utf-8"))
     session_dict = data["session"]
@@ -243,20 +305,55 @@ def load_session(bundle: str, allow_migrate: bool = True) -> Tuple[Session, Proj
     journal = read_journal(bundle)
     expected_sha = journal[-1]["sha256"] if journal else actual_sha
     if expected_sha != actual_sha:
-        # attempt recovery from backup
-        recovered = _recover_from_backup(bundle, expected_sha)
+        # A save interrupted between its journal line and the manifest replace (R1-G, AT-12 kill test):
+        # roll forward when the fsynced temporary manifest is the journalled one; otherwise the manifest on disk
+        # is an earlier committed revision (in the journal) — the previous valid project, kept.
+        recovered = _roll_forward(bundle, expected_sha)
+        if recovered is None and actual_sha in {str(j.get("sha256")) for j in journal}:
+            _journal_rollback(bundle, journal, actual_sha)
+            recovered = payload
+        if recovered is None:
+            recovered = _recover_from_backup(bundle, expected_sha)
         if recovered is None:
             raise TornWrite(f"manifest sha mismatch: expected={expected_sha} actual={actual_sha}")
         payload = recovered
         actual_sha = sha256_bytes(payload)
         data = json.loads(payload.decode("utf-8"))
         session_dict = data["session"]
+        schema = int(session_dict.get("schema_version", SCHEMA_VERSION))
+        if schema != SCHEMA_VERSION:
+            if allow_migrate and schema < SCHEMA_VERSION:
+                session_dict = migrate_session_dict(session_dict, schema, SCHEMA_VERSION)
+            else:
+                raise UnknownSchemaVersion(f"schema {schema} != supported {SCHEMA_VERSION}")
     session = Session.from_dict(session_dict)
     # manifest reports the (possibly migrated) schema version actually loaded
     manifest = ProjectManifest(session.schema_version, session.revision, actual_sha,
                                time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     manifest.migrated_from = schema if schema != session.schema_version else None
     return session, manifest
+
+
+def _roll_forward(bundle: str, expected_sha: str) -> Optional[bytes]:
+    """The temporary manifest of an interrupted save, when it is exactly the journalled revision: replace."""
+    tmp = os.path.join(bundle, MANIFEST_NAME + ".tmp")
+    if not os.path.isfile(tmp):
+        return None
+    payload = _read_bytes(tmp)
+    if sha256_bytes(payload) != expected_sha:
+        return None
+    _sharing_retry(os.replace, tmp, os.path.join(bundle, MANIFEST_NAME))
+    _fsync(bundle)
+    return payload
+
+
+def _journal_rollback(bundle: str, journal: List[Dict[str, object]], sha: str) -> None:
+    """The journal says which revision the manifest is again (the interrupted one never became current)."""
+    rev = next((int(j.get("rev", 0)) for j in reversed(journal) if j.get("sha256") == sha), 0)
+    try:
+        append_journal(bundle, rev, sha)
+    except OSError:
+        pass                                 # a read-only project still opens; the check repeats next time
 
 
 def _recover_from_backup(bundle: str, expected_sha: str) -> Optional[bytes]:
