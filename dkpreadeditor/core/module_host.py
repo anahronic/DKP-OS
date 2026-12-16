@@ -227,6 +227,23 @@ class NetFetch:
             shutil.rmtree(d, ignore_errors=True)
 
 
+def standard_plugin_dirs() -> tuple:
+    """Существующие стандартные папки CLAP и VST3 этой системы."""
+    import sys
+    if sys.platform == "win32":
+        common = os.environ.get("COMMONPROGRAMFILES", r"C:\Program Files\Common Files")
+        local = os.environ.get("LOCALAPPDATA", "")
+        cands = [os.path.join(common, "CLAP"), os.path.join(common, "VST3")]
+        if local:
+            cands += [os.path.join(local, "Programs", "Common", "CLAP"),
+                      os.path.join(local, "Programs", "Common", "VST3")]
+    else:
+        home = os.path.expanduser("~")
+        cands = [os.path.join(home, ".clap"), "/usr/lib/clap", "/usr/local/lib/clap", os.path.join(home, ".vst3"),
+                 "/usr/lib/vst3", "/usr/local/lib/vst3"]
+    return tuple(p for p in cands if os.path.isdir(p))
+
+
 def _unlink(path: str):
     try:
         os.remove(path)
@@ -256,11 +273,21 @@ class ProcessModule:
         self._lock = threading.Lock()
 
     # ------------------------------------------------------------------ запуск
+    def plugin_dirs(self) -> tuple:
+        """R1 (этап D): с правом ``plugins.read`` модулю открыты на чтение стандартные папки звуковых плагинов
+        CLAP и VST3 (системные и пользовательские); плагины исполняются в его же песочнице."""
+        if not any(p.split(":", 1)[0] == "plugins.read" for p in self.info.granted):
+            return ()
+        return standard_plugin_dirs()
+
     def profile(self) -> Profile:
         env = (("DKP_MODULE_ID", self.id), ("DKP_MODULE_STATE", str(self.state_dir)),
                ("DKP_MODULE_PROTOCOL", PROTOCOL))
+        dirs = self.plugin_dirs()
+        if dirs:
+            env += (("DKPAS_PLUGIN_DIRS", os.pathsep.join(dirs)),)
         return Profile(f"module:{self.id}", ISOLATED, Limits(**self.limits), runtime=python_runtime(),
-                       read_only=(str(Path(self.info.path)),), writable=(str(self.state_dir),),
+                       read_only=(str(Path(self.info.path)),) + dirs, writable=(str(self.state_dir),),
                        inputs=((str(BOOT), BOOT.name),), env=env)
 
     def start(self) -> "ProcessModule":

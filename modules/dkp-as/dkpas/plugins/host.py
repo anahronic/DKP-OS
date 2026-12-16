@@ -9,7 +9,10 @@
   process pipes with request ids and timeouts.
 * ``PluginManager`` keeps one host per plugin device of the session across graph rebuilds, restores the saved
   state, reports crashes (the device becomes a silent "crashed" placeholder until restarted) and clones instances
-  for offline export.
+  for offline export. A hung plugin (its audio thread stops: the host heartbeat in the mapped file stands still for
+  ``HANG_SECONDS``) is stopped and reported the same way; the engine never waits for it (silence, counted misses).
+* Control IPC is bounded: at most ``MAX_EVENTS`` plugin events are kept, a reply that arrives after its call timed
+  out is dropped.
 
 Security: a plugin is third-party native code. Inside DKP OS the host process inherits the module's isolated
 sandbox (AppContainer / bubblewrap: no network, no access outside granted folders). Outside DKP OS (the standalone
@@ -17,10 +20,14 @@ window) a plugin runs only when the user explicitly trusts its file (``trusted``
 crash isolation, not security (DEV-001 §12)."""
 from __future__ import annotations
 
+import atexit
 import base64
+import collections
 import hashlib
 import json
+import mmap
 import os
+import struct
 import subprocess
 import sys
 import tempfile
@@ -36,6 +43,9 @@ SCAN_TIMEOUT = 60.0
 READY_TIMEOUT = 60.0
 CALL_TIMEOUT = 20.0
 MAX_LINE = 96 << 20
+HANG_SECONDS = 2.0          # host heartbeat standing still this long = the plugin hung
+MAX_EVENTS = 256            # plugin events kept per instance (latency changes, parameter gestures)
+BEAT_OFFSET = 56            # plugin_shm.h Header: magic[8], 7 x u32, (pad), req_seq, done_seq, host_beat
 
 
 class PluginError(RuntimeError):
@@ -186,8 +196,11 @@ class PluginHostProcess:
         self.sample_rate, self.block = int(sample_rate), int(block)
         self._next = 1
         self._replies: Dict[int, Dict[str, Any]] = {}
+        self._waiting: set = set()          # request ids still waited for; a late reply is dropped
         self._cv = threading.Condition()
-        self.events: List[Dict[str, Any]] = []
+        self.events: collections.deque = collections.deque(maxlen=MAX_EVENTS)
+        self._beat_map: Optional[mmap.mmap] = None
+        self._beat_lock = threading.Lock()
         self.on_event: Optional[Callable[[Dict[str, Any]], None]] = None
         self.proc = subprocess.Popen([exe, "--run", "--format", fmt, "--path", path, "--id", plugin_id, "--shm", self.shm,
                                       "--sr", str(self.sample_rate), "--block", str(self.block)],
@@ -236,8 +249,9 @@ class PluginHostProcess:
             rid = msg.get("id")
             if isinstance(rid, int):
                 with self._cv:
-                    self._replies[rid] = msg
-                    self._cv.notify_all()
+                    if rid in self._waiting:
+                        self._replies[rid] = msg
+                        self._cv.notify_all()
         with self._cv:
             self._cv.notify_all()
 
@@ -251,21 +265,27 @@ class PluginHostProcess:
         with self._cv:
             rid = self._next
             self._next += 1
+            self._waiting.add(rid)
         line = json.dumps({"id": rid, "cmd": cmd, **params}, separators=(",", ":")) + "\n"
         try:
-            self.proc.stdin.write(line.encode())
-            self.proc.stdin.flush()
-        except OSError:
-            raise PluginError("crashed", "the plugin process closed its input") from None
-        deadline = time.monotonic() + timeout
-        with self._cv:
-            while rid not in self._replies:
-                left = deadline - time.monotonic()
-                if left <= 0 or not self.alive:
-                    raise PluginError("crashed" if not self.alive else "timeout",
-                                      f"no answer from the plugin to {cmd!r}")
-                self._cv.wait(min(left, 0.2))
-            msg = self._replies.pop(rid)
+            try:
+                self.proc.stdin.write(line.encode())
+                self.proc.stdin.flush()
+            except OSError:
+                raise PluginError("crashed", "the plugin process closed its input") from None
+            deadline = time.monotonic() + timeout
+            with self._cv:
+                while rid not in self._replies:
+                    left = deadline - time.monotonic()
+                    if left <= 0 or not self.alive:
+                        raise PluginError("crashed" if not self.alive else "timeout",
+                                          f"no answer from the plugin to {cmd!r}")
+                    self._cv.wait(min(left, 0.2))
+                msg = self._replies.pop(rid)
+        finally:
+            with self._cv:
+                self._waiting.discard(rid)
+                self._replies.pop(rid, None)
         if not msg.get("ok"):
             raise PluginError("refused", str(msg.get("error", "refused")))
         return msg
@@ -316,11 +336,67 @@ class PluginHostProcess:
             pass
         self._unlink()
 
+    def beat(self) -> Optional[int]:
+        """The host heartbeat (its audio thread counts every loop), read from the mapped file; None when the
+        file cannot be read."""
+        with self._beat_lock:
+            if self._beat_map is None:
+                try:
+                    with open(self.shm, "rb") as f:
+                        self._beat_map = mmap.mmap(f.fileno(), BEAT_OFFSET + 8, access=mmap.ACCESS_READ)
+                except (OSError, ValueError):
+                    return None
+            return struct.unpack_from("<Q", self._beat_map, BEAT_OFFSET)[0]
+
     def _unlink(self) -> None:
+        with self._beat_lock:
+            if self._beat_map is not None:
+                self._beat_map.close()
+                self._beat_map = None
+        _remove_shm(self.shm)
+
+
+# Windows: the mapped file of a stopped instance cannot be deleted while a graph of the engine still maps it (the
+# graph is released after the next swap); such files are removed by the next watchdog pass or ``close``.
+_PENDING: set = set()
+_PENDING_LOCK = threading.Lock()
+
+
+def _remove_shm(path: str) -> None:
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        return
+    except OSError:
+        with _PENDING_LOCK:
+            _PENDING.add(path)
+        return
+    with _PENDING_LOCK:
+        _PENDING.discard(path)
+
+
+def _at_exit() -> None:
+    remove_pending_files()
+
+
+atexit.register(_at_exit)
+
+
+def remove_pending_files() -> int:
+    """Retry deleting mapped files of stopped instances; returns how many are still in use."""
+    with _PENDING_LOCK:
+        paths = list(_PENDING)
+    for p in paths:
         try:
-            os.remove(self.shm)
-        except OSError:
+            os.remove(p)
+        except FileNotFoundError:
             pass
+        except OSError:
+            continue
+        with _PENDING_LOCK:
+            _PENDING.discard(p)
+    with _PENDING_LOCK:
+        return len(_PENDING)
 
 
 @dataclass
@@ -338,11 +414,13 @@ class PluginManager:
     """Plugin hosts of one session (one per plugin device), kept across graph rebuilds."""
 
     def __init__(self, workdir: Optional[str] = None, trusted: Optional[set] = None,
-                 on_crash: Optional[Callable[[str, str], None]] = None):
+                 on_crash: Optional[Callable[[str, str], None]] = None, hang_seconds: float = HANG_SECONDS):
         self.workdir = workdir or tempfile.mkdtemp(prefix="dkpas-plugins-")
         self.trusted = set(trusted or ())
         self.on_crash = on_crash
+        self.hang_seconds = float(hang_seconds)
         self.instances: Dict[str, ManagedPlugin] = {}
+        self._beats: Dict[int, tuple] = {}          # id(host) -> (last beat, when it last moved)
         self._lock = threading.Lock()
         self._watch = threading.Thread(target=self._watchdog, daemon=True)
         self._stop = threading.Event()
@@ -407,20 +485,48 @@ class PluginManager:
     def close(self) -> None:
         self._stop.set()
         self.release_unused(set())
+        remove_pending_files()
 
     def _watchdog(self) -> None:
-        while not self._stop.wait(0.25):
-            with self._lock:
-                items = list(self.instances.values())
-            for m in items:
-                if m.host is not None and not m.host.alive and m.crashed is None:
-                    m.crashed = f"the plugin process ended (exit code {m.host.proc.poll()})"
-                    if self.on_crash:
-                        try:
-                            self.on_crash(m.device_id, m.crashed)
-                        except Exception:
-                            pass
+        while not self._stop.wait(0.1):
+            self.check()
+            if _PENDING:
+                remove_pending_files()
+
+    def check(self) -> None:
+        """One watchdog pass: an ended host process is a crash; a running one whose heartbeat stands still for
+        ``hang_seconds`` is hung — it is stopped and reported as a crash (silent until restarted)."""
+        with self._lock:
+            items = list(self.instances.values())
+        now = time.monotonic()
+        live = set()
+        for m in items:
+            h = m.host
+            if h is None or m.crashed is not None:
+                continue
+            live.add(id(h))
+            if not h.alive:
+                why = f"the plugin process ended (exit code {h.proc.poll()})"
+            else:
+                b = h.beat()
+                last = self._beats.get(id(h))
+                if b is None or last is None or b != last[0]:
+                    self._beats[id(h)] = (b, now)
+                    continue
+                if now - last[1] < self.hang_seconds:
+                    continue
+                why = f"the plugin stopped responding for {now - last[1]:.1f} s and was stopped"
+                h.kill()
+            m.crashed = why
+            self._beats.pop(id(h), None)
+            if self.on_crash:
+                try:
+                    self.on_crash(m.device_id, why)
+                except Exception:
+                    pass
+        for k in [k for k in self._beats if k not in live]:
+            self._beats.pop(k, None)
 
 
 __all__ = ["ManagedPlugin", "PluginError", "PluginHostProcess", "PluginManager", "PluginRegistry", "file_sha256",
-           "host_exe", "plugin_format", "sandboxed", "scan"]
+           "host_exe", "plugin_format", "remove_pending_files", "sandboxed", "scan"]

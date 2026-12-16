@@ -121,7 +121,12 @@ class ASHandler:
             {"id": "as.transport.play", "title": "Audio Studio: воспроизвести", "permissions": ["write"], "shared": False},
             {"id": "as.transport.stop", "title": "Audio Studio: остановить", "permissions": ["write"], "shared": False},
             {"id": "as.render", "title": "Audio Studio: экспорт в файл", "permissions": ["write"], "shared": False,
-             "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
+             "params": {"type": "object", "properties": {
+                 "path": {"type": "string"}, "format": {"type": "string"}, "sample_rate": {"type": "integer"},
+                 "bit_depth": {"type": "integer"}, "dither": {"type": "string"},
+                 "normalize_lufs": {"type": ["number", "null"]}, "ceiling_db": {"type": "number"},
+                 "quality": {"type": "number"}, "channels": {"type": "integer"}, "tail_seconds": {"type": "number"}},
+                 "required": ["path"]}},
             {"id": "as.project.open", "title": "Audio Studio: открыть проект", "permissions": ["read"], "shared": False,
              "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
             # R1-B: sound devices through DKP OS (the user's audio.playback / audio.record permissions)
@@ -152,7 +157,8 @@ class ASHandler:
         Q = {"type": ["string", "number"]}
 
         def cmd(cid, title, perm, props=None, required=()):
-            c = {"id": cid, "title": f"Audio Studio Live: {title}", "permissions": [perm], "shared": False}
+            prefix = "Audio Studio Live" if cid.startswith("as.live.") else "Audio Studio"
+            c = {"id": cid, "title": f"{prefix}: {title}", "permissions": [perm], "shared": False}
             if props is not None:
                 c["params"] = {"type": "object", "properties": props, "required": list(required)}
             return c
@@ -187,6 +193,31 @@ class ASHandler:
             cmd("as.live.scene.set", "сцена (имя, темп)", "write",
                 {"scene": I, "name": S, "tempo": {"type": ["number", "null"]}}, ("scene",)),
             cmd("as.live.quantization", "квантование запуска", "write", {"value": S}, ("value",)),
+            # R1-G: project, tracks, edits, import and plugins for the DKP OS Audio Studio panel
+            cmd("as.project.list", "проекты", "read"),
+            cmd("as.project.new", "новый проект", "write", {"name": S, "sample_rate": I, "bpm": {"type": "number"}},
+                ("name",)),
+            cmd("as.project.save", "сохранить проект", "write"),
+            cmd("as.project.state", "состояние проекта", "read"),
+            cmd("as.track.add", "добавить дорожку", "write", {"kind": S, "name": S}, ("kind",)),
+            cmd("as.track.set", "параметры дорожки", "write",
+                {"track_id": S, "gain_db": {"type": "number"}, "pan": {"type": "number"}, "muted": {"type": "boolean"},
+                 "solo": {"type": "boolean"}, "name": S}, ("track_id",)),
+            cmd("as.edit.undo", "отменить", "write"),
+            cmd("as.edit.redo", "повторить", "write"),
+            cmd("as.clip.import", "импорт аудиофайла", "write", {"path": S, "track_id": S, "start_s": {"type": "number"}},
+                ("path", "track_id")),
+            cmd("as.plugin.scan", "найти плагины (CLAP, VST3)", "write", {"force": {"type": "boolean"}}),
+            cmd("as.plugin.list", "найденные плагины", "read"),
+            cmd("as.plugin.add", "вставить плагин на дорожку", "write", {"track_id": S, "key": S},
+                ("track_id", "key")),
+            cmd("as.plugin.params", "параметры плагина", "read", {"device_id": S}, ("device_id",)),
+            cmd("as.plugin.set", "параметр плагина", "write", {"device_id": S, "param_id": I,
+                                                               "value": {"type": "number"}},
+                ("device_id", "param_id", "value")),
+            cmd("as.plugin.gui", "окно плагина", "write", {"device_id": S}, ("device_id",)),
+            cmd("as.plugin.status", "состояние плагинов", "read"),
+            cmd("as.plugin.restart", "перезапустить плагин", "write", {"device_id": S}, ("device_id",)),
             # R1-F: master loudness meter (EBU Mode) and stems
             {"id": "as.meter.loudness", "title": "Audio Studio: громкость мастера (EBU R 128)", "permissions": ["read"],
              "shared": False},
@@ -269,6 +300,16 @@ class ASHandler:
             return self._render(params)
         if method in ("as.project.open", "as.project.import"):
             return self._open_project(params)
+        if method in _OPS_COMMANDS:
+            from dkpas.application.project_ops import OpsError  # type: ignore
+            from dkpas.application.studio_controller import ControllerError  # type: ignore
+            try:
+                return self._ops(method, params)
+            except (OpsError, ControllerError) as e:
+                # typed refusals of the studio -> DKP OS codes (a crashed or stopped plugin: context_unavailable)
+                e.code = {"not_found": "invalid_params", "invalid": "invalid_params", "exists": "invalid_params",
+                          "state": "context_unavailable", "permission_denied": "permission_denied"}.get(e.code, "failed")
+                raise
         if method == "as.meter.loudness":
             return {"loudness": self._ctrl.loudness()}
         if method == "as.meter.control":
@@ -308,6 +349,61 @@ class ASHandler:
             if "ai.generate" not in (getattr(self.ctx, "granted", None) or ()):
                 raise PermissionError("ai.generate grant not present")
             raise FeatureUnavailable("AI preview/apply is not available in this version of DKP Audio Studio")
+        raise KeyError(method)
+
+    def _ops(self, method, p):
+        from dkpas.application import project_ops as O  # type: ignore
+        from dkpas.formats.project_io import MANIFEST_NAME  # type: ignore
+        c = self._ctrl
+        root = Path(str(self.ctx.state_dir))
+        if method == "as.project.list":
+            found = []
+            for d in sorted(root.iterdir()) if root.is_dir() else []:
+                if d.is_dir() and (d.suffix == ".dkpas" or (d / MANIFEST_NAME).exists()):
+                    found.append(d.name)
+            return {"projects": found, "current": c.project_root}
+        if method == "as.project.new":
+            name = str(p["name"]).strip()
+            safe = "".join(ch for ch in name if ch.isalnum() or ch in " -_")[:80].strip() or "project"
+            dest = self._scope_check(safe + ".dkpas")
+            r = O.new_project(c, dest, name, int(p.get("sample_rate", 48000)), float(p.get("bpm", 120.0)))
+            return {"session_id": r["session_id"], "project_root": r["project_root"]}
+        if method == "as.project.save":
+            return {"path": c.save_project()}
+        if method == "as.project.state":
+            return O.state(c)
+        if method == "as.track.add":
+            return O.add_track(c, str(p["kind"]), p.get("name"))
+        if method == "as.track.set":
+            return O.set_track(c, str(p["track_id"]), **{k: p.get(k) for k in ("gain_db", "pan", "muted", "solo", "name")})
+        if method == "as.edit.undo":
+            return {"undone": bool(c.undo()), "revision": c.session.revision}
+        if method == "as.edit.redo":
+            return {"redone": bool(c.redo()), "revision": c.session.revision}
+        if method == "as.clip.import":
+            return O.import_audio(c, self._scope_check(str(p["path"])), str(p["track_id"]), float(p.get("start_s", 0.0)))
+        if method == "as.plugin.scan":
+            # only the folders DKP OS opened to this module (permission plugins.read): never a guess at system paths
+            dirs = [d for d in os.environ.get("DKPAS_PLUGIN_DIRS", "").split(os.pathsep) if d]
+            if not dirs:
+                raise O.OpsError("permission_denied", "plugin folders are not granted (permission plugins.read) "
+                                                      "or there are no CLAP/VST3 folders on this system")
+            return O.scan_plugins(c, dirs, force=bool(p.get("force", False)))
+        if method == "as.plugin.list":
+            return O.list_plugins(c)
+        if method == "as.plugin.add":
+            return O.add_plugin(c, str(p["track_id"]), str(p["key"]))
+        if method == "as.plugin.params":
+            return {"params": c.plugin_params(str(p["device_id"]))}
+        if method == "as.plugin.set":
+            return {"revision": c.set_plugin_param(str(p["device_id"]), int(p["param_id"]), float(p["value"]))}
+        if method == "as.plugin.gui":
+            return c.show_plugin_editor(str(p["device_id"]))
+        if method == "as.plugin.status":
+            return c.plugin_status()
+        if method == "as.plugin.restart":
+            c.restart_plugin(str(p["device_id"]))
+            return c.plugin_status()
         raise KeyError(method)
 
     def _live(self, op, p):
@@ -399,11 +495,28 @@ class ASHandler:
             raise RuntimeError("no project loaded: open a project before render")
         # DKP OS (D5/D8): the production render service with the native engine — no silent switch to the
         # Python reference when the engine is missing (a typed "unavailable" error instead)
-        res = self._ctrl.export(scoped, engine="native")
+        spec = self._spec(params)
+        res = self._ctrl.export(scoped, spec, engine="native")
         return {"path": res.path, "frames": res.frames,
                 "sample_rate": res.sample_rate, "channels": res.channels,
                 "revision": res.revision, "bytes": res.bytes, "sha256": res.sha256, "engine": res.engine,
                 "loudness": (res.report or {}).get("loudness"), "qc": (res.report or {}).get("qc")}
+
+    def _spec(self, params):
+        """RenderSpec from the request (R1-F export options); unspecified values come from the project."""
+        import copy as _copy
+        from dkpas.domain.model import RenderSpec  # type: ignore
+        base = _copy.deepcopy(self._ctrl.session.render_spec)
+        keys = {"format": "format", "sample_rate": "sample_rate", "bit_depth": "bit_depth", "dither": "dither",
+                "normalize_lufs": "normalize_to_lufs", "ceiling_db": "ceiling_db", "quality": "quality",
+                "channels": "channels", "tail_seconds": "tail_seconds"}
+        d = base.to_dict()
+        for k, attr in keys.items():
+            if k in params:
+                d[attr] = params[k]
+        if "sample_rate" not in params:
+            d["sample_rate"] = int(self._ctrl.session.sample_rate)
+        return RenderSpec.from_dict(d)
 
     def shutdown(self):
         self._ctrl.shutdown()
@@ -416,6 +529,12 @@ def entry(ctx):
 
 
 # ---- Standalone mini-module_boot (probe / standalone use) ----
+_OPS_COMMANDS = frozenset({
+    "as.project.list", "as.project.new", "as.project.save", "as.project.state", "as.track.add", "as.track.set",
+    "as.edit.undo", "as.edit.redo", "as.clip.import", "as.plugin.scan", "as.plugin.list", "as.plugin.add",
+    "as.plugin.params", "as.plugin.set", "as.plugin.gui", "as.plugin.status", "as.plugin.restart"})
+
+
 def _error(exc):
     code = "failed"
     for cls, c in ((PermissionError, "permission_denied"), (FileNotFoundError, "not_found"),

@@ -164,6 +164,9 @@ if(EXISTS "${DKPAS_CLAP_DIR}/clap/clap.h" AND EXISTS "${DKPAS_VST3_DIR}/pluginte
     endif()
     if(NOT MSVC)
         target_compile_options(dkpas_plugin_host PRIVATE -Wno-unused-parameter -Wno-deprecated-declarations)
+    else()
+        # the VST3 SDK hosting code is C++17: under C++20 path::u8string() returns std::u8string (MSVC C2664)
+        target_compile_options(dkpas_plugin_host PRIVATE /Zc:char8_t- /utf-8)
     endif()
     # deterministic CLAP test plugins (gain / delay with 100-frame latency / sine instrument), built locally
     add_library(dkpas_testplug MODULE plugins/testplug/dkpas_testplug.cpp)

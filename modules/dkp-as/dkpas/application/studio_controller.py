@@ -301,12 +301,28 @@ class StudioController:
                     return t, d
         raise ControllerError("not_found", f"no plugin device {device_id}")
 
-    def plugin_params(self, device_id: str) -> List[Dict[str, Any]]:
-        self.plugin_device(device_id)
-        m = self.plugins().manager.instances.get(device_id)
+    def _running_plugin(self, device_id: str):
+        """The live instance of a plugin device; started (with the project's rate and block, the instance the
+        playback graph then reuses) when it is not running yet. A crashed plugin stays stopped until restarted."""
+        from ..plugins.host import PluginError
+        _t, dev = self.plugin_device(device_id)
+        prov = self.plugins()
+        m = prov.manager.instances.get(device_id)
+        if m is not None and m.host is not None and m.host.alive:
+            return m
+        if device_id in prov.crashed:
+            raise ControllerError("state", f"the plugin crashed ({prov.crashed[device_id]}); restart it")
+        try:
+            prov.attach(dev, self.session.sample_rate, self._block_size)
+        except PluginError as e:
+            raise ControllerError("state", f"the plugin does not start: {e}") from None
+        m = prov.manager.instances.get(device_id)
         if m is None or m.host is None or not m.host.alive:
-            raise ControllerError("state", "the plugin is not running (play the project or restart the plugin)")
-        return m.host.params()
+            raise ControllerError("state", "the plugin does not start")
+        return m
+
+    def plugin_params(self, device_id: str) -> List[Dict[str, Any]]:
+        return self._running_plugin(device_id).host.params()
 
     def set_plugin_param(self, device_id: str, param_id: int, value: float) -> int:
         """Undoable plugin parameter: stored as "p<id>" in the device, applied live (no graph swap when the
@@ -327,11 +343,7 @@ class StudioController:
         return self.execute_edit(Command(f"plugin {device_id} {key}", apply, undo))
 
     def show_plugin_editor(self, device_id: str) -> Dict[str, Any]:
-        self.plugin_device(device_id)
-        m = self.plugins().manager.instances.get(device_id)
-        if m is None or m.host is None or not m.host.alive:
-            raise ControllerError("state", "the plugin is not running")
-        return m.host.gui_show()
+        return self._running_plugin(device_id).host.gui_show()
 
     def restart_plugin(self, device_id: str) -> None:
         self.plugin_device(device_id)

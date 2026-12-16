@@ -459,6 +459,10 @@ class AppContainerBackend(Backend):
         dirs["_granted"] = []
         for path in profile.read_only:
             if not W.acl_grant(str(path), ac.sid_string, "RX"):
+                # системный каталог (Common Files\VST3 и т. п.): права меняет только администратор, но он уже
+                # открыт на чтение каждому AppContainer — выдавать нечего; иначе — отказ
+                if W.readable_by_all_app_packages(str(path)):
+                    continue
                 raise ContractError("failed", f"не удалось открыть на чтение {path}")
             dirs["_granted"].append(str(path))
         for path in profile.writable:

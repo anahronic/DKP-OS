@@ -196,6 +196,63 @@ def acl_has(path: str, sid: str) -> bool:
     return r.returncode == 0 and sid in r.stdout
 
 
+ALL_APP_PACKAGES = "S-1-15-2-1"
+_READ_MASK = 0x0001 | 0x80000000 | 0x10000000          # FILE_LIST_DIRECTORY/READ_DATA, GENERIC_READ, GENERIC_ALL
+_EXEC_MASK = 0x0020 | 0x20000000 | 0x10000000          # FILE_TRAVERSE/EXECUTE, GENERIC_EXECUTE, GENERIC_ALL
+
+
+def readable_by_all_app_packages(path: str) -> bool:
+    """Каталог уже открыт на чтение каждому AppContainer (ALL APPLICATION PACKAGES, так устроены
+    ``Program Files`` и ``Common Files``): разрешающая запись для каталога и наследуемая — для его содержимого,
+    без запрещающих. Права меняет только владелец/администратор, поэтому для таких каталогов выдача права
+    контейнеру не нужна и невозможна. Проверка по SID (DACL через Win32 API), без зависимости от языка системы."""
+    a = _api()
+    ctypes, wt, adv, k32 = a["ctypes"], a["wt"], a["adv"], a["k32"]
+    PSID = ctypes.c_void_p
+    adv.GetNamedSecurityInfoW.argtypes = (wt.LPCWSTR, ctypes.c_int, wt.DWORD, ctypes.POINTER(PSID),
+                                          ctypes.POINTER(PSID), ctypes.POINTER(ctypes.c_void_p),
+                                          ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p))
+    adv.GetNamedSecurityInfoW.restype = wt.DWORD
+    adv.GetAce.argtypes = (ctypes.c_void_p, wt.DWORD, ctypes.POINTER(ctypes.c_void_p))
+    adv.EqualSid.argtypes = (PSID, PSID)
+    aap = PSID()
+    if not adv.ConvertStringSidToSidW(ALL_APP_PACKAGES, ctypes.byref(aap)):
+        return False
+    sd, dacl = ctypes.c_void_p(), ctypes.c_void_p()
+    try:
+        # SE_FILE_OBJECT = 1, DACL_SECURITY_INFORMATION = 4
+        if adv.GetNamedSecurityInfoW(path, 1, 4, None, None, ctypes.byref(dacl), None, ctypes.byref(sd)) != 0:
+            return False
+        if not dacl.value:
+            return False                    # пустой DACL (доступ всем) не принимаем: необычно, решает владелец
+        count = ctypes.cast(dacl.value + 4, ctypes.POINTER(ctypes.c_uint16))[0]     # ACL.AceCount
+        self_ok = kids_ok = False
+        for i in range(count):
+            ace = ctypes.c_void_p()
+            if not adv.GetAce(dacl, i, ctypes.byref(ace)):
+                return False
+            hdr = ctypes.cast(ace.value, ctypes.POINTER(ctypes.c_uint8))
+            ace_type, flags = hdr[0], hdr[1]
+            if ace_type not in (0, 1):      # ACCESS_ALLOWED_ACE_TYPE, ACCESS_DENIED_ACE_TYPE
+                continue
+            if not adv.EqualSid(ctypes.c_void_p(ace.value + 8), aap):
+                continue
+            if ace_type == 1:
+                return False                # запрещающая запись — не обходим
+            mask = ctypes.cast(ace.value + 4, ctypes.POINTER(ctypes.c_uint32))[0]
+            if not (mask & _READ_MASK and mask & _EXEC_MASK):
+                continue
+            if not flags & 0x08:            # INHERIT_ONLY_ACE: к самому каталогу не относится
+                self_ok = True
+            if flags & 0x01 and flags & 0x02:   # OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE
+                kids_ok = True
+        return self_ok and kids_ok
+    finally:
+        if sd.value:
+            k32.LocalFree(sd)
+        k32.LocalFree(aap)
+
+
 def acl_grant(path: str, sid: str, rights: str = "RX") -> bool:
     """Наследуемое разрешение (каталог и всё внутри) для SID. ``rights``: ``RX`` или ``F``."""
     r = subprocess.run([_icacls(), path, "/grant", f"*{sid}:(OI)(CI)({rights})", "/Q"], capture_output=True,

@@ -1717,12 +1717,13 @@ class MainWindow(QMainWindow):
     def _init_modules(self):
         from .core.module_host import ProcessModuleHost
         from .core.modules import ModuleManager
-        from .shell import court_panel
+        from .shell import audio_panel, court_panel
         bundled = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modules")
         self.modules = ModuleManager(self.core.storage.data_dir("modules"), bundled_root=bundled,
                                      services_factory=self._module_services, audit=self.core.audit,
                                      process_host=ProcessModuleHost(self.core.sandbox),
-                                     host_panels={"dkp-court": court_panel.create})
+                                     host_panels={"dkp-court": court_panel.create,
+                                                  "dkp-as": audio_panel.create})
         self._module_ui = {}
         QTimer.singleShot(0, self._activate_modules)
 
