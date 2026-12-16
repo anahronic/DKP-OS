@@ -4,7 +4,9 @@
 and scene launches with random quantisation, stops, back to arrangement, tempo changes, live fader moves over an
 automated track, mapped controller notes, plugin parameter changes, panics, performance captures. Every transition
 sample is checked against its quantisation grid; xruns, dropped events, memory (RSS of the studio and of the plugin
-host) and orphan processes are recorded. On request only (``DKPAS_LIVE_SOAK_MINUTES``); the report goes to
+host) and orphan processes are recorded. Memory (AT-28): growth is measured after the warm-up — the undo history is a
+documented bounded cache (``UndoStack.limit`` snapshots), so the warm-up ends when it is full (and not before a third
+of the run or 10 minutes); the growth from the start is reported as well. On request only (``DKPAS_LIVE_SOAK_MINUTES``); the report goes to
 ``docs/acceptance/evidence/live_soak_<minutes>min.json`` (no audio, metrics only). This is the synthetic run of the
 specification; the physical hardware runs are separate (tests/test_audio_physical.py)."""
 import json
@@ -151,7 +153,7 @@ def test_live_soak_real_time():
             if time.monotonic() >= next_sample:
                 next_sample += 10.0
                 m = eng.get_metrics()
-                row = {"t": round(time.monotonic() - t0, 1), **_proc_tree_rss(),
+                row = {"t": round(time.monotonic() - t0, 1), **_proc_tree_rss(), "undo": ctrl.stack.depth(),
                        "callbacks": int(m["callbacks"]), "deadline_misses": int(m["deadline_misses"]),
                        "p99_us": round(float(m["p99_us"]), 1), "position": int(eng.poll_meter()[2]),
                        "events_dropped": eng.live_stats()[0], "midi_dropped": eng.live_stats()[1]}
@@ -171,6 +173,17 @@ def test_live_soak_real_time():
         last = samples[-1] if samples else {}
         k = max(1, len(samples) // 10)
         st_rss = [s["studio"] for s in samples]
+        floor = min(600.0, MINUTES * 60 / 3)
+        full = next((r["t"] for r in samples if r["undo"] >= ctrl.stack.limit), None)
+        warm = max(full if full is not None else floor, floor)
+        post = [r["studio"] for r in samples if r["t"] >= warm]
+        kp = max(1, len(post) // 10)
+        report["warmup_end_s"] = warm
+        report["undo_full_at_s"] = full
+        report["studio_rss_after_warmup_mb"] = round(float(np.mean(post[:kp])), 1) if post else None
+        report["studio_rss_end_mb"] = round(float(np.mean(post[-kp:])), 1) if post else None
+        report["studio_rss_growth_after_warmup_pct"] = round(
+            100 * (np.mean(post[-kp:]) - np.mean(post[:kp])) / np.mean(post[:kp]), 2) if len(post) >= 3 else None
         ch_rss = [s["children"] for s in samples]
         report.update({
             "elapsed_s": round(time.monotonic() - t0, 1), "actions": actions, "captures": captures,
@@ -179,8 +192,8 @@ def test_live_soak_real_time():
             "grid_errors": grid_errors[:20], "errors": errors[:20], "n_errors": len(errors),
             "callbacks": last.get("callbacks"), "deadline_misses": last.get("deadline_misses"),
             "events_dropped": last.get("events_dropped"), "midi_dropped": last.get("midi_dropped"),
-            "studio_rss_growth_pct": round(100 * (np.mean(st_rss[-k:]) - np.mean(st_rss[:k])) / np.mean(st_rss[:k]), 2)
-            if st_rss else None,
+            "studio_rss_growth_from_start_pct": round(100 * (np.mean(st_rss[-k:]) - np.mean(st_rss[:k])) /
+                                                      np.mean(st_rss[:k]), 2) if st_rss else None,
             "children_rss_growth_pct": round(100 * (np.mean(ch_rss[-k:]) - np.mean(ch_rss[:k])) /
                                              max(1e-9, np.mean(ch_rss[:k])), 2) if ch_rss and np.mean(ch_rss[:k]) else None,
             "samples": samples[:: max(1, len(samples) // 60)]})
@@ -200,4 +213,5 @@ def test_live_soak_real_time():
     assert report["events_dropped"] == 0 and report["midi_dropped"] == 0
     assert report["started_checked"] > 10 and report["orphans_after_shutdown"] == []
     assert report["deadline_misses"] <= max(1, report["callbacks"] // 10000)     # <= 0.01 % of the blocks
-    assert report["studio_rss_growth_pct"] is not None and report["studio_rss_growth_pct"] < 10.0
+    g = report["studio_rss_growth_after_warmup_pct"]
+    assert g is not None and g < 10.0, (g, report["warmup_end_s"])

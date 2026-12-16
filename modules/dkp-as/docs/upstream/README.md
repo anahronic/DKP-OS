@@ -1,3 +1,5 @@
+> **DKP OS: исторический документ поставщика (DKP-AS v0.7.0, Z.ai).** Папка `docs/upstream/` хранит поставку как она была принята — это не текущее состояние и не доказательство. Его прогонщик приёмки (`tools/run_acceptance.py`, `tools/verify`, `tools/verify.ps1`, `tools/validate_evidence.py`) с подменами критериев удалён (DKP-DEV-011-R1). Текущее состояние: `docs/ACCEPTANCE_CATALOG.md` (строится `tools/build_catalog.py`), доказательства — `docs/acceptance/evidence/` в корне DKP OS; проверка — `tools/verify.py` DKP OS.
+
 # DKP Audio Studio (DKP-AS)
 
 A professional digital audio workstation (DAW) with a native offline render

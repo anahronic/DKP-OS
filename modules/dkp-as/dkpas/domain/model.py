@@ -48,13 +48,28 @@ class TimeSignature:
     def from_dict(cls, d: Dict[str, Any]) -> "TimeSignature":
         return cls(int(d["numerator"]), int(d["denominator"]))
 
+    def __copy__(self) -> "TimeSignature":
+        return self
 
-@dataclass
+    def __deepcopy__(self, memo) -> "TimeSignature":
+        return self
+
+
+@dataclass(frozen=True)
 class TempoEvent:
+    """Immutable (R1-E, 60-minute Live soak): copies of the session (undo snapshots, autosave, render snapshots)
+    share the events instead of copying them — a live performance adds tempo changes for as long as it lasts, and
+    200 undo snapshots each holding their own copy of that history made memory grow with the performance."""
     # absolute tick position where this tempo takes effect
     tick: int
     bpm: float            # beats per minute
     signature: TimeSignature = field(default_factory=lambda: TimeSignature(4, 4))
+
+    def __copy__(self) -> "TempoEvent":
+        return self
+
+    def __deepcopy__(self, memo) -> "TempoEvent":
+        return self
 
     def __post_init__(self) -> None:
         if self.tick < 0:

@@ -1,4 +1,5 @@
 {
+  "dkp_os_status": "OUTDATED (AS-QA-003-16): a snapshot of 2026-12-09 kept as the supplier's record. The host contract in use is the one of the DKP OS branch the module is built with; the module runs in the DKP OS Sandbox Manager (tests/test_audio_studio.py, tests/test_audio_panel.py).",
   "schema": "HOST_BASELINE/2.0",
   "generated": "2026-12-09",
   "host_repo": "https://github.com/anahronic/DKP-OS.git",
@@ -17,12 +18,18 @@
     "1e0640c": "PRESENT — ACE lab stand in the DKP OS (isolated sandbox)"
   },
   "host_contract_files_present": [
-    "dkpreadeditor/core/api.py", "dkpreadeditor/core/host.py",
-    "dkpreadeditor/core/module_host.py", "dkpreadeditor/core/module_boot.py",
-    "dkpreadeditor/core/sandbox.py", "dkpreadeditor/core/sandbox_service.py",
-    "dkpreadeditor/core/modules.py", "dkpreadeditor/core/commands.py",
-    "dkpreadeditor/core/grants.py", "tests/contracts/api_snapshot.json",
-    "tests/contracts/test_ct_module_host.py", "tests/contracts/test_ct_sandbox_service.py"
+    "dkpreadeditor/core/api.py",
+    "dkpreadeditor/core/host.py",
+    "dkpreadeditor/core/module_host.py",
+    "dkpreadeditor/core/module_boot.py",
+    "dkpreadeditor/core/sandbox.py",
+    "dkpreadeditor/core/sandbox_service.py",
+    "dkpreadeditor/core/modules.py",
+    "dkpreadeditor/core/commands.py",
+    "dkpreadeditor/core/grants.py",
+    "tests/contracts/api_snapshot.json",
+    "tests/contracts/test_ct_module_host.py",
+    "tests/contracts/test_ct_sandbox_service.py"
   ],
   "verified_host_architecture": {
     "isolation": "out-of-process (manifest field \"isolation\": \"out-of-process\")",

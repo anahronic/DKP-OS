@@ -23,6 +23,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <cmath>
 #include <vector>
 
 namespace dkpas {
@@ -67,6 +68,13 @@ struct TempoMap {
     std::int64_t next_boundary(std::int64_t from, double quant) const;
     // R1-E: tempo change from sample `at` on (later segments are replaced); RT-safe within the reserved capacity
     bool change_at(std::int64_t at, double bpm);
+    // R1-E: the map already holds this change (a graph compiled from the project after the change was committed;
+    // the project's tick arithmetic may put it within a sample or two of the live sample)
+    bool has_change(std::int64_t at, double bpm, std::int64_t tol = 2) const {
+        for (const auto& s : segs)
+            if (s.sample >= at - tol && s.sample <= at + tol && std::abs(s.bpm - bpm) < 1e-9) return true;
+        return false;
+    }
     double sr = 48000.0;
     double ppq = 0.0;            // R1-E: the project's ticks per beat; live tempo changes land on this grid (0: any)
 };

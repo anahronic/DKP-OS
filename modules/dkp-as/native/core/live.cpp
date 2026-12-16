@@ -288,7 +288,9 @@ static void apply_cmd(Graph& g, LiveRuntime& rt, const LiveCmd& c, std::int64_t 
         break;
     }
     case LIVE_OP_TEMPO_COMMIT:
-        rt.n_tempo = 0;
+        // kept for the ABI: a live change is released when a graph that already holds it is adopted (live_sync), not
+        // when the project says it committed it — the graph carrying it may come later than this command (60-minute
+        // soak: clearing the list here lost a second change whenever the next graph arrived after this command)
         break;
     case LIVE_OP_CANCEL: {
         LiveTrackRT* r = rt.get(c.key, false);
@@ -311,7 +313,16 @@ static void apply_cmd(Graph& g, LiveRuntime& rt, const LiveCmd& c, std::int64_t 
 void live_sync(Graph& g, LiveRuntime& rt, std::uint64_t generation, std::int64_t pos) {
     if (rt.generation != generation) {                    // a new graph: re-apply live tempo changes, map tracks
         rt.generation = generation;
-        for (std::uint32_t i = 0; i < rt.n_tempo; ++i) g.tempo.change_at(rt.tempo[i].at, rt.tempo[i].bpm);
+        // live tempo changes the new graph does not hold yet are re-applied; the ones it holds (compiled from the
+        // project after they were committed) are released
+        std::uint32_t k = 0;
+        for (std::uint32_t i = 0; i < rt.n_tempo; ++i) {
+            const auto t = rt.tempo[i];
+            if (g.tempo.has_change(t.at, t.bpm) && k == 0) continue;
+            g.tempo.change_at(t.at, t.bpm);
+            rt.tempo[k++] = t;
+        }
+        rt.n_tempo = k;
         resolve(g, rt);
     }
     if (rt.last_end >= 0 && pos != rt.last_end) {          // loop wrap or seek: clips keep their phase

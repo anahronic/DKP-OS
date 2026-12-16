@@ -185,7 +185,8 @@ def test_volume_automation_is_sample_accurate_and_ramps_in_db():
     p.clip("a", np.full(SR, 0.5, np.float32))
     t.automation.append(AutomationLane("volume", [AutomationPoint(0, -20.0, "step"), AutomationPoint(SR // 4, 0.0),
                                                   AutomationPoint(SR // 2, -12.0)]))
-    p.s.tempo_map.events[0].bpm = 120.0
+    import dataclasses
+    p.s.tempo_map.events[0] = dataclasses.replace(p.s.tempo_map.events[0], bpm=120.0)   # events are immutable
     tpq = p.s.tempo_map.ppq
     for pt in t.automation[0].points:                                   # ticks: lane points are musical time
         pt.tick = int(round(pt.tick / SR * 2 * tpq))

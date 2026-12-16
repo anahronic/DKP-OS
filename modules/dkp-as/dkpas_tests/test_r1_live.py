@@ -393,3 +393,48 @@ def test_live_tempo_is_performance_not_an_undo_step_and_survives_undo():
     ctrl.undo()                                                  # undo the gain edit: the tempo history stays
     assert [(e.tick, e.bpm) for e in p.s.tempo_map.events] == events and p.s.track("a").gain_db == 0.0
     ctrl.shutdown()
+
+
+def test_a_live_tempo_change_survives_a_graph_compiled_before_it_was_committed():
+    """60-minute soak finding: two live tempo changes T1, T2; the project receives T1 and the engine gets a graph
+    compiled with T1 only, adopted AFTER the commit command reached the engine. Clearing the engine's list of live
+    changes on commit lost T2 in that graph (launches then landed off the grid that was heard). A live change is
+    now released only when an adopted graph holds it: T2 is re-applied and the launch lands on the grid of both."""
+    from dkpas.domain.model import TempoEvent
+    p = LiveProj()
+    p.track("a")
+    p.slot("a", 0, take_id=p.audio("dc", np.full(48000, 0.25)))
+    ctrl = p.controller()
+    eng = start(ctrl)
+
+    def blocks(n):
+        for _ in range(n):
+            eng.process_block(256)
+    blocks(4)
+    eng.live_command("tempo", quant=0.0, bpm=90.0)
+    blocks(4)
+    eng.live_command("tempo", quant=0.0, bpm=150.0)
+    blocks(4)
+    tempo = [e for e in eng.live_events() if e["kind"] == "tempo"]
+    assert [e["beat"] for e in tempo] == [90.0, 150.0]
+    s1, s2 = tempo[0]["sample"], tempo[1]["sample"]
+    eng.live_command("tempo_commit")                       # the commit reaches the engine first ...
+    blocks(1)
+    sig = p.s.tempo_map.events[0].signature
+    t1 = int(round(EngineTempo(p.s).beat_at(s1) * p.s.ppq))
+    p.s.tempo_map.events = [p.s.tempo_map.events[0], TempoEvent(t1, 90.0, sig)]
+    assert ctrl._push_revision()                            # ... then a graph compiled with T1 only
+    blocks(2)
+    both = Session.from_dict(p.s.to_dict())
+    t2 = int(round(EngineTempo(both).beat_at(s2) * both.ppq))
+    both.tempo_map.events.append(TempoEvent(t2, 150.0, sig))
+    pos = eng.position
+    eng.live_command("launch", "a", 0, quant=1.0)
+    blocks(200)
+    started = [e for e in eng.live_events() if e["kind"] == "started"]
+    assert started
+    want = EngineTempo(both).next_boundary(pos, 1.0)
+    assert abs(started[0]["sample"] - want) <= 1, (started[0]["sample"], want)
+    without_t2 = EngineTempo(p.s).next_boundary(pos, 1.0)
+    assert abs(without_t2 - want) > 100                     # the check can tell the two grids apart
+    ctrl.shutdown()
