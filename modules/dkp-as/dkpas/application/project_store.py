@@ -39,7 +39,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..util import ensure_dir
 from ..domain.model import ASSET_KIND_AUDIO, ASSET_KIND_MIDI, Asset, Session
-from ..formats.project_io import (BACKUPS_DIR, BUNDLE_SUFFIX, JOURNAL_NAME, LOCK_NAME, MANIFEST_NAME,
+from ..formats.project_io import (BACKUPS_DIR, BUNDLE_SUFFIX, JOURNAL_NAME, LOCK_NAME, MANIFEST_NAME, ProjectIOError,
                                   load_session, save_session)
 
 RESERVED_TOP = frozenset({MANIFEST_NAME, MANIFEST_NAME + ".tmp", JOURNAL_NAME, BACKUPS_DIR, LOCK_NAME,
@@ -223,10 +223,13 @@ def load_asset(root: Optional[str], asset: Asset, verify: bool = True):
             raise StoreError("io", f"asset {asset.id} cannot be read: {e}") from None
         if verify and (len(data) != asset.size_bytes or hashlib.sha256(data).hexdigest() != asset.sha256):
             raise StoreError("hash_mismatch", f"asset {asset.id} changed on disk: {asset.rel_path}")
-    if asset.kind == ASSET_KIND_AUDIO:
-        return read_audio_bytes(data)
-    if asset.kind == ASSET_KIND_MIDI:
-        return parse_smf_bytes(data)
+    try:
+        if asset.kind == ASSET_KIND_AUDIO:
+            return read_audio_bytes(data)
+        if asset.kind == ASSET_KIND_MIDI:
+            return parse_smf_bytes(data)
+    except (ValueError, RuntimeError, EOFError) as e:      # MidiParseError, libsndfile: a damaged file, typed
+        raise StoreError("invalid_asset", f"asset {asset.id} cannot be decoded: {e}") from None
     return None
 
 
@@ -359,7 +362,11 @@ class ProjectStore:
         recover(root)
         try:
             session, _manifest = load_session(root)
-        except Exception as e:     # noqa: BLE001 — parse/schema/checksum failure of an untrusted file
+        except RecursionError:
+            raise StoreError("invalid_project", "project cannot be read: nested too deeply") from None
+        except (ProjectIOError, KeyError, TypeError, ValueError, OSError) as e:
+            # the documented refusals of the parser and the session schema (audit R1-11: anything else is a defect —
+            # it is not dressed up as an invalid project, so the fuzzer and the user see it)
             raise StoreError("invalid_project", f"project cannot be read: {type(e).__name__}: {e}") from None
         bad = []
         for a in session.assets:

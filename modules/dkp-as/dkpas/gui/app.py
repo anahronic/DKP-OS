@@ -8,6 +8,7 @@ through the command layer (UndoStack); the view reads session snapshots.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 import math
@@ -539,7 +540,8 @@ class MainWindow(QtWidgets.QMainWindow):
             new_clip = Clip(id=f"midi-{len(self.session.clips)}", track_id=tr.id,
                             start_tick=0, length_ticks=960*4, kind="instrument", name="midi")
             new_asset = Asset(id=asset_id, kind=ASSET_KIND_MIDI, name=f"{tr.id}.mid",
-                              rel_path=f"midi/{tr.id}.mid", sha256="0"*64, size_bytes=len(smf_bytes))
+                              rel_path=f"midi/{tr.id}.mid", sha256=hashlib.sha256(smf_bytes).hexdigest(),
+                              size_bytes=len(smf_bytes))   # the record matches the bytes (an autosave checks it)
             new_clip.midi_asset_id = asset_id
             new_asset._smf_bytes = smf_bytes
             self._ctrl.execute_edit(cmd_composite(
@@ -561,6 +563,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     a._smf_bytes = _b
                     if _b is not None:
                         a.size_bytes = len(_b)
+                        a.sha256 = hashlib.sha256(_b).hexdigest()
                     next(x for x in s.clips if x.id == _cid).midi_asset_id = _aid
                 return fn
             self._edit(lambda: self._ctrl.execute_edit(

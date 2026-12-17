@@ -230,7 +230,8 @@ def test_a_project_cannot_make_the_studio_run_a_plugin_it_ships(main_window, tmp
         REGISTRY.execute("as.project.new", {"name": "Shipped"})
         tid = REGISTRY.execute("as.track.add", {"kind": "audio"})["track_id"]
         REGISTRY.execute("as.project.save")
-        REGISTRY.execute("as.project.new", {"name": "Other"})
+        shutil.rmtree(os.path.join(str(handle.state_dir), "ShippedOther.dkpas"), ignore_errors=True)
+        REGISTRY.execute("as.project.new", {"name": "ShippedOther"})
         # the crafted project: a library in assets/ and a device pointing at it (no journal: as a downloaded project)
         shipped = os.path.join(bundle, "assets", "x.clap")
         os.makedirs(os.path.dirname(shipped), exist_ok=True)

@@ -16,6 +16,7 @@ take and its note remain: on open they are reported with the exact number of com
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import struct
@@ -67,25 +68,70 @@ def write_autosave(root: str, session, saved_revision: int) -> Dict[str, Any]:
     return {"revision": payload["revision"], "saved_at": payload["saved_at"], "bytes": len(data)}
 
 
+class AutosaveError(ValueError):
+    """The bytes are not a valid autosave (a typed refusal of ``parse_autosave``)."""
+
+
+def _num(payload: Dict[str, Any], key: str, kind, default=None):
+    v = payload.get(key, default)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or (kind is int and not isinstance(v, int)):
+        raise AutosaveError(f"{key}: not a number")
+    if v != v or v in (float("inf"), float("-inf")):
+        raise AutosaveError(f"{key}: not a finite number")
+    return kind(v)
+
+
+def parse_autosave(data: bytes) -> Dict[str, Any]:
+    """Parse the bytes of an autosave file. Every invalid input is refused with ``AutosaveError`` (explicit checks;
+    the session schema refuses with KeyError / TypeError / ValueError, which become ``AutosaveError`` here); any
+    other exception is a defect — the fuzzer reports it (audit R1-11: the former single catch-all hid them)."""
+    from ..domain.model import Session
+    if len(data) > MAX_AUTOSAVE_BYTES:
+        raise AutosaveError("too large")
+    try:
+        payload = json.loads(data.decode("utf-8"))
+    except RecursionError:
+        raise AutosaveError("nested too deeply") from None
+    except ValueError as e:                      # not UTF-8 / not JSON
+        raise AutosaveError(f"not JSON: {e}") from None
+    if not isinstance(payload, dict) or payload.get("format") != "dkpas-autosave" or payload.get("version") != 1:
+        raise AutosaveError("not an autosave")
+    if not isinstance(payload.get("session"), dict):
+        raise AutosaveError("no session")
+    try:
+        session = Session.from_dict(payload["session"])
+    except (KeyError, TypeError, ValueError) as e:
+        raise AutosaveError(f"invalid session: {type(e).__name__}: {e}") from None
+    mem_in = payload.get("in_memory") or {}
+    if not isinstance(mem_in, dict) or not all(isinstance(v, str) for v in mem_in.values()):
+        raise AutosaveError("in_memory: not a map of base64 strings")
+    try:
+        mem = {str(k): base64.b64decode(v, validate=True) for k, v in mem_in.items()}
+    except ValueError as e:                      # binascii.Error
+        raise AutosaveError(f"in_memory: {e}") from None
+    records = {a.id: a for a in session.assets}
+    for k, b in mem.items():                     # unsaved data must be exactly what its asset record says
+        a = records.get(k)
+        if a is None or len(b) != a.size_bytes or hashlib.sha256(b).hexdigest() != a.sha256:
+            raise AutosaveError(f"in_memory: {k[:64]} does not match an asset of the session")
+    return {"revision": _num(payload, "revision", int), "saved_at": _num(payload, "saved_at", float),
+            "base_revision": _num(payload, "base_revision", int, -1), "session": session, "in_memory": mem,
+            "damaged": False}
+
+
 def read_autosave(root: str) -> Optional[Dict[str, Any]]:
     """The autosave of a project, or None. A damaged autosave is reported as such, never loaded."""
-    from ..domain.model import Session
     path = autosave_path(root)
     if not os.path.isfile(path):
         return None
     try:
         if os.path.getsize(path) > MAX_AUTOSAVE_BYTES:
-            raise ValueError("too large")
+            raise AutosaveError("too large")
         with open(path, "rb") as f:
-            payload = json.loads(f.read().decode("utf-8"))
-        if payload.get("format") != "dkpas-autosave" or payload.get("version") != 1:
-            raise ValueError("not an autosave")
-        session = Session.from_dict(payload["session"])
-        mem = {str(k): base64.b64decode(str(v), validate=True) for k, v in (payload.get("in_memory") or {}).items()}
-        return {"revision": int(payload["revision"]), "saved_at": float(payload["saved_at"]),
-                "base_revision": int(payload.get("base_revision", -1)), "session": session, "in_memory": mem,
-                "damaged": False}
-    except Exception as e:                       # noqa: BLE001 — an untrusted file: reported, not loaded
+            return parse_autosave(f.read())
+    except (AutosaveError, OSError) as e:
+        return {"damaged": True, "error": f"{type(e).__name__}: {e}"[:300]}
+    except Exception as e:                       # noqa: BLE001 — a defect (fuzzer finding), the file is still never loaded
         return {"damaged": True, "error": f"{type(e).__name__}: {e}"[:300]}
 
 

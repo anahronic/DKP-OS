@@ -1,49 +1,129 @@
 # SPDX-FileCopyrightText: 2026 DKP OS contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""AT-27: the mutation fuzzer of the untrusted-input parsers (tools/fuzz_parsers.py) runs every target briefly in
-every test run (the 30-minute runs per parser are the evidence, docs/acceptance/evidence/fuzz_*.json): it builds
-its seed corpus, mutates, separates typed refusals from findings and finds nothing in a few seconds."""
+"""AT-27: the mutation fuzzer of the untrusted-input parsers (tools/fuzz_parsers.py, methodology 2 — audit R1-11)
+runs every target briefly in every test run (the 30-minute runs per parser are the evidence,
+docs/acceptance/evidence/fuzz_*.json): it builds its seed corpus, mutates, runs the parser and then the studio's use
+of every accepted input, separates typed refusals from findings and finds nothing in a few seconds. The negative
+controls prove that it can find something in either phase and in native code (a dying worker); the inputs it found
+while the methodology was being corrected replay without a finding."""
+import glob
 import os
 import sys
+import tempfile
+from pathlib import Path
 
 import pytest
 
 MODULE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REGRESSIONS = os.path.join(MODULE, "fixtures", "fuzz_regressions")
 
 
-@pytest.mark.parametrize("target", ["smf", "project", "autosave", "audio"])
-def test_fuzzer_target_runs_and_finds_nothing_quickly(target, tmp_path, monkeypatch):
-    monkeypatch.setenv("DKP_MODULE_STATE", str(tmp_path / "state"))
+@pytest.fixture(scope="module")
+def fp():
     sys.path.insert(0, os.path.join(MODULE, "tools"))
     try:
         import fuzz_parsers
     finally:
         sys.path.pop(0)
-    s = fuzz_parsers.fuzz(target, 4.0 / 60, tmp_path, seed=7)
-    assert s["iterations"] > 10, s
+    return fuzz_parsers
+
+
+@pytest.mark.parametrize("target", ["smf", "project", "autosave", "audio"])
+def test_fuzzer_target_runs_and_finds_nothing_quickly(fp, target, tmp_path, monkeypatch):
+    monkeypatch.setenv("DKP_MODULE_STATE", str(tmp_path / "state"))
+    s = fp.fuzz(target, 6.0 / 60, tmp_path, seed=7)
+    assert s["methodology"] == 2 and s["iterations"] > 10, s
+    assert s["accepted"] > 0 and s["used"] > 0, s           # inputs reach the studio's use, not only the parser
     assert s["n_findings"] == 0, s["findings"]
     assert (tmp_path / target / "summary.json").is_file()
 
 
-def test_the_fuzzer_reports_a_finding():
-    """Negative control: an exception that is not a typed refusal is a finding, not a pass."""
-    sys.path.insert(0, os.path.join(MODULE, "tools"))
-    try:
-        import fuzz_parsers
-    finally:
-        sys.path.pop(0)
+class _Broken:
+    """A target whose parser or use raises what is not its typed refusal."""
+    refusals = (LookupError,)
+    use_refusals = (ArithmeticError,)
 
-    class Broken(fuzz_parsers.Target):
-        def corpus(self, work):
-            return [b"abc"]
+    def __init__(self, phase):
+        self.phase = phase
 
-        def run(self, data, work):
-            raise KeyError("not a typed refusal")
-    fuzz_parsers.TARGETS["broken"] = Broken
+    def corpus(self, work):
+        return [b"abc"]
+
+    def parse(self, data, work):
+        if self.phase == "parse":
+            raise AttributeError("not a typed refusal")
+        if self.phase == "refuse":
+            raise KeyError("a typed refusal")
+        return data
+
+    def use(self, parsed, data, work):
+        if self.phase == "use":
+            raise TypeError("not a typed refusal of the use")
+        if self.phase == "use-refuse":
+            raise ZeroDivisionError("a typed refusal of the use")
+
+    def close(self):
+        pass
+
+
+@pytest.mark.parametrize("phase,finds", [("parse", True), ("use", True), ("refuse", False), ("use-refuse", False),
+                                         ("ok", False)])
+def test_the_fuzzer_separates_findings_from_refusals_in_both_phases(fp, phase, finds):
+    fp.TARGETS["broken"] = lambda: _Broken(phase)
     try:
-        import tempfile
-        from pathlib import Path
-        s = fuzz_parsers.fuzz("broken", 0.5 / 60, Path(tempfile.mkdtemp()))
-        assert s["n_findings"] > 0 and "KeyError" in s["findings"][0]["error"]
+        s = fp.fuzz("broken", 0.3 / 60, Path(tempfile.mkdtemp()))
+        assert (s["n_findings"] > 0) == finds, s
+        if finds:
+            assert s["findings"][0]["phase"] == phase
+        if phase == "ok":
+            assert s["used"] == s["iterations"] > 0
     finally:
-        del fuzz_parsers.TARGETS["broken"]
+        del fp.TARGETS["broken"]
+
+
+def test_a_worker_that_dies_in_native_code_is_a_finding(fp, tmp_path, monkeypatch):
+    """The supervisor: a worker process that dies (as on a crash in native code) is reported with its last input."""
+    real_run = fp.subprocess.run
+    calls = []
+
+    def dying_worker(argv, **kw):
+        calls.append(argv)
+        out = Path(argv[argv.index("--out") + 1]) / "smf"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "current.bin").write_bytes(b"the input that killed it")
+        return real_run([sys.executable, "-c", "import os; os._exit(3221225477 & 0xFF)"], **kw)
+    monkeypatch.setattr(fp.subprocess, "run", dying_worker)
+    s = fp.supervise("smf", 0.12 / 60, tmp_path, seed=1)
+    assert calls and s["n_findings"] >= 1, s
+    f = s["findings"][0]
+    assert f["phase"] == "native" and (tmp_path / "smf" / f["input"]).read_bytes() == b"the input that killed it"
+
+
+@pytest.mark.parametrize("path", sorted(glob.glob(os.path.join(REGRESSIONS, "*", "*.bin"))),
+                         ids=lambda p: os.path.relpath(p, REGRESSIONS))
+def test_inputs_found_while_correcting_the_methodology_replay_cleanly(fp, path, tmp_path, monkeypatch):
+    """Each was a finding of methodology 2 before its fix (deserializer type errors, values that broke the panel
+    state, the compiler and the engine, a float file with NaN samples imported): now a typed refusal or a clean use."""
+    monkeypatch.setenv("DKP_MODULE_STATE", str(tmp_path / "state"))
+    name = os.path.basename(os.path.dirname(path))
+    target = fp.TARGETS[name]()
+    work = tmp_path / "work"
+    work.mkdir()
+    data = open(path, "rb").read()
+    try:
+        target.corpus(work)
+        phase = "parse"
+        try:
+            parsed = target.parse(data, work)
+            phase = "use"
+            target.use(parsed, data, work)
+        except Exception as e:                       # noqa: BLE001 — classified as the fuzzer does
+            allowed = target.refusals if phase == "parse" else target.use_refusals
+            assert isinstance(e, allowed), f"{phase}: {type(e).__name__}: {e}"
+    finally:
+        target.close()
+
+
+def test_the_regression_inputs_are_there():
+    found = glob.glob(os.path.join(REGRESSIONS, "*", "*.bin"))
+    assert {os.path.basename(os.path.dirname(p)) for p in found} >= {"project", "autosave", "audio"}, found

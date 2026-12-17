@@ -28,6 +28,16 @@ from ..util import (
 PPQ_DEFAULT = 960  # pulses per quarter note
 
 
+class SchemaError(ValueError):
+    """An ill-formed or ill-typed session document (the typed refusal of ``Session.from_dict``)."""
+
+
+def _ident(v: Any, what: str) -> str:
+    if not isinstance(v, str) or not v:
+        raise TypeError(f"{what}: not a non-empty string")
+    return v
+
+
 @dataclass(frozen=True)
 class TimeSignature:
     numerator: int
@@ -928,11 +938,28 @@ class Session:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Session":
+        """A session from its document (a project manifest, an autosave: untrusted). An ill-formed or ill-typed
+        document — a missing field, an object where a number belongs, an infinite number where an integer belongs —
+        is refused with ``SchemaError`` (a ValueError); the deserializer does nothing else that could raise those
+        (audit R1-11: the callers no longer catch every exception, so a real defect stays visible)."""
+        if not isinstance(d, dict):
+            raise SchemaError("session: not an object")
+        try:
+            s = cls._from_dict(d)
+        except SchemaError:
+            raise
+        except (AttributeError, TypeError, KeyError, ValueError, OverflowError, IndexError) as e:
+            raise SchemaError(f"session: {type(e).__name__}: {e}"[:500]) from None
+        check_document(s)
+        return s
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "Session":
         # construct with minimal required fields, then attach collections
         # to keep __post_init__ happy (it validates references)
         s = cls.__new__(cls)
-        s.id = d["id"]
-        s.name = d["name"]
+        s.id = _ident(d["id"], "session id")
+        s.name = str(d["name"])
         s.schema_version = int(d.get("schema_version", SCHEMA_VERSION))
         s.revision = int(d.get("revision", 0))
         s.sample_rate = int(d.get("sample_rate", 48000))
@@ -959,6 +986,105 @@ class Session:
 
     def clone(self) -> "Session":
         return copy.deepcopy(self)
+
+
+# --------------------------------------------------------------------------
+# Checks of a deserialized document (audit R1-11: found by fuzzing the studio's use of a parsed project or
+# autosave — lists as ids, NaN gains, a zero tempo or sample rate passed the parser and broke the panel state,
+# the graph compiler and the engine with untyped errors). Every field must have its declared type; the values the
+# studio computes with must be in range.
+# --------------------------------------------------------------------------
+_MAX_INT = 1 << 53
+_MAX_TICK = 1 << 40                  # ~18 years at 960 PPQ and 120 BPM
+_RANGES = {                          # (class, field): (min, max) — None: unbounded on that side
+    ("Session", "sample_rate"): (8000, 768000), ("Session", "revision"): (0, None), ("Session", "ppq"): (1, 96000),
+    ("TempoMap", "ppq"): (1, 96000), ("TempoEvent", "tick"): (0, _MAX_TICK), ("TempoEvent", "bpm"): (1.0, 999.0),
+    ("Track", "gain_db"): (-200.0, 48.0), ("Track", "pan"): (-1.0, 1.0), ("Track", "input_channels"): (0, 64),
+    ("Track", "height_px"): (0, 100000), ("Track", "preroll_frames"): (0, _MAX_TICK),
+    ("DeviceState", "latency_samples"): (0, 1 << 31), ("DeviceState", "tail_samples"): (0, 1 << 40),
+    ("Clip", "start_tick"): (0, _MAX_TICK), ("Clip", "length_ticks"): (1, _MAX_TICK),
+    ("Clip", "gain"): (0.0, 1000.0), ("Clip", "pan"): (-1.0, 1.0), ("Clip", "fade_in_ticks"): (0, _MAX_TICK),
+    ("Clip", "fade_out_ticks"): (0, _MAX_TICK), ("Clip", "stretch_ratio"): (1e-3, 1e3),
+    ("Clip", "pitch_semitones"): (-96.0, 96.0),
+    ("Take", "start_frame"): (0, _MAX_TICK), ("Take", "length_frames"): (0, _MAX_TICK), ("Take", "gain"): (0.0, 1000.0),
+    ("Asset", "size_bytes"): (0, None), ("Asset", "sample_rate"): (1, 768000), ("Asset", "channels"): (1, 64),
+    ("Asset", "frames"): (0, None), ("Asset", "bit_depth"): (0, 64),
+    ("Route", "gain"): (0.0, 1000.0), ("Route", "channels"): (1, 64), ("Marker", "tick"): (0, _MAX_TICK),
+    ("Scene", "tempo"): (1.0, 999.0),
+    ("SessionSlot", "scene"): (0, 100000), ("SessionSlot", "length"): (0, _MAX_TICK), ("SessionSlot", "start"): (0, _MAX_TICK),
+    ("SessionSlot", "loop_start"): (0, _MAX_TICK), ("SessionSlot", "loop_end"): (0, _MAX_TICK),
+    ("SessionSlot", "gain"): (0.0, 1000.0), ("SessionSlot", "pan"): (-1.0, 1.0), ("SessionSlot", "fade_in"): (0, _MAX_TICK),
+    ("SessionSlot", "fade_out"): (0, _MAX_TICK), ("SessionSlot", "follow_after"): (0.0, 1e6),
+    ("LiveMapping", "scene"): (-1, 100000),
+    ("RenderSpec", "sample_rate"): (8000, 768000), ("RenderSpec", "channels"): (1, 8), ("RenderSpec", "bit_depth"): (0, 64),
+    ("RenderSpec", "start_tick"): (0, _MAX_TICK), ("RenderSpec", "end_tick"): (0, _MAX_TICK),
+    ("RenderSpec", "tail_seconds"): (0.0, 3600.0), ("RenderSpec", "normalize_to_lufs"): (-100.0, 0.0),
+    ("RenderSpec", "ceiling_db"): (-100.0, 0.0), ("RenderSpec", "quality"): (0.0, 1.0),
+    ("AutomationPoint", "tick"): (0, _MAX_TICK),
+}
+
+
+def _check_value(v: Any, t: str, where: str) -> None:
+    import dataclasses
+    import math
+    if t.startswith("Optional["):
+        if v is None:
+            return
+        t = t[9:-1]
+    if t == "int":
+        if isinstance(v, bool) or not isinstance(v, int) or abs(v) > _MAX_INT:
+            raise SchemaError(f"{where}: not an integer in range")
+    elif t == "float":
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            raise SchemaError(f"{where}: not a finite number")
+    elif t == "str":
+        if not isinstance(v, str):
+            raise SchemaError(f"{where}: not a string")
+    elif t == "bool":
+        if not isinstance(v, bool):
+            raise SchemaError(f"{where}: not true/false")
+    elif t.startswith("List["):
+        if not isinstance(v, list):
+            raise SchemaError(f"{where}: not a list")
+        for i, x in enumerate(v):
+            _check_value(x, t[5:-1], f"{where}[{i}]")
+    elif t.startswith("Dict["):
+        if not isinstance(v, dict) or not all(isinstance(k, str) for k in v):
+            raise SchemaError(f"{where}: not an object")
+        if t == "Dict[str, float]":
+            for k, x in v.items():
+                _check_value(x, "float", f"{where}.{k}")
+    elif dataclasses.is_dataclass(v):
+        _check_object(v, where)
+    elif t != "Any":
+        raise SchemaError(f"{where}: unexpected value")
+
+
+def _check_object(obj: Any, where: str) -> None:
+    import dataclasses
+    name = type(obj).__name__
+    for f in dataclasses.fields(obj):
+        v = getattr(obj, f.name, None)
+        w = f"{where}.{f.name}"
+        _check_value(v, str(f.type), w)
+        rng = _RANGES.get((name, f.name))
+        if rng is not None and v is not None:
+            lo, hi = rng
+            if (lo is not None and v < lo) or (hi is not None and v > hi):
+                raise SchemaError(f"{w}: {v!r} out of range")
+    if name == "Session":
+        for coll in ("tracks", "clips", "takes", "assets", "routes", "markers", "scenes", "slots"):
+            for x in getattr(obj, coll, []) or []:
+                _ident(getattr(x, "id", None), f"{coll} id")
+
+
+def check_document(s: "Session") -> None:
+    """``SchemaError`` unless every field of the session has its declared type and the values the studio computes
+    with are in range (called by ``Session.from_dict``)."""
+    try:
+        _check_object(s, "session")
+    except TypeError as e:                          # _ident
+        raise SchemaError(f"session: {e}") from None
 
 
 __all__ = [

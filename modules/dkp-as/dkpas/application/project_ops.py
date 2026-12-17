@@ -154,14 +154,17 @@ def import_audio(ctrl, src: str, track_id: str, start_s: float = 0.0) -> Dict[st
                 blk = fin.read(65536, dtype="float64", always_2d=True)
                 if not len(blk):
                     break
+                if not np.isfinite(blk).all():
+                    # a damaged float file: NaN / infinite samples would break playback and export (fuzzing, R1-11)
+                    raise ValueError("the file contains NaN or infinite samples")
                 y = rs.process(blk) if rs is not None else blk
                 if len(y):
-                    fout.write(y.astype(np.float32))
+                    fout.write(_finite32(y))
                     frames += len(y)
             if rs is not None:
                 y = rs.flush()
                 if len(y):
-                    fout.write(y.astype(np.float32))
+                    fout.write(_finite32(y))
                     frames += len(y)
         h, size = hashlib.sha256(), 0
         with open(tmp, "rb") as f:
@@ -197,6 +200,14 @@ def import_audio(ctrl, src: str, track_id: str, start_s: float = 0.0) -> Dict[st
     rev = ctrl.execute_edit(Command(f"import {name}", ap, un))
     return {"clip_id": clip.id, "asset_id": asset.id, "frames": frames, "converted_from": int(info.samplerate),
             "revision": rev}
+
+
+def _finite32(y):
+    """float32 samples; a value beyond the float32 range (infinite after the conversion) is refused."""
+    y32 = y.astype(np.float32)
+    if not np.isfinite(y32).all():
+        raise ValueError("the file contains samples beyond the float range")
+    return y32
 
 
 def standard_plugin_dirs() -> List[str]:

@@ -281,6 +281,29 @@ def backup_manifest(bundle: str) -> None:
             pass
 
 
+def _session_doc(payload: bytes, allow_migrate: bool) -> Tuple[Dict[str, object], int]:
+    """The session object of a manifest and its schema version; ``ProjectIOError`` for anything else (audit R1-11:
+    explicit checks instead of a caller catching every exception)."""
+    try:
+        data = json.loads(payload.decode("utf-8"))
+    except RecursionError:
+        raise ProjectIOError("manifest: nested too deeply") from None
+    except ValueError as e:                     # not UTF-8 / not JSON
+        raise ProjectIOError(f"manifest: not JSON: {e}") from None
+    if not isinstance(data, dict) or not isinstance(data.get("session"), dict):
+        raise ProjectIOError("manifest: no session object")
+    session_dict = data["session"]
+    schema = session_dict.get("schema_version", SCHEMA_VERSION)
+    if isinstance(schema, bool) or not isinstance(schema, int):
+        raise ProjectIOError("manifest: schema_version is not an integer")
+    if schema != SCHEMA_VERSION:
+        if allow_migrate and schema < SCHEMA_VERSION:
+            session_dict = migrate_session_dict(session_dict, schema, SCHEMA_VERSION)
+        else:
+            raise UnknownSchemaVersion(f"schema {schema} != supported {SCHEMA_VERSION}")
+    return session_dict, schema
+
+
 def load_session(bundle: str, allow_migrate: bool = True) -> Tuple[Session, ProjectManifest]:
     """Load a session, verifying checksum and schema version. Recover from
     torn writes by restoring the latest valid backup if the manifest fails
@@ -292,14 +315,7 @@ def load_session(bundle: str, allow_migrate: bool = True) -> Tuple[Session, Proj
         raise ProjectIOError("manifest missing")
     payload = _read_bytes(mp)
     actual_sha = sha256_bytes(payload)
-    data = json.loads(payload.decode("utf-8"))
-    session_dict = data["session"]
-    schema = int(session_dict.get("schema_version", SCHEMA_VERSION))
-    if schema != SCHEMA_VERSION:
-        if allow_migrate and schema < SCHEMA_VERSION:
-            session_dict = migrate_session_dict(session_dict, schema, SCHEMA_VERSION)
-        else:
-            raise UnknownSchemaVersion(f"schema {schema} != supported {SCHEMA_VERSION}")
+    session_dict, schema = _session_doc(payload, allow_migrate)
     # verify journal last entry matches sha
     journal = read_journal(bundle)
     expected_sha = journal[-1]["sha256"] if journal else actual_sha
@@ -317,14 +333,7 @@ def load_session(bundle: str, allow_migrate: bool = True) -> Tuple[Session, Proj
             raise TornWrite(f"manifest sha mismatch: expected={expected_sha} actual={actual_sha}")
         payload = recovered
         actual_sha = sha256_bytes(payload)
-        data = json.loads(payload.decode("utf-8"))
-        session_dict = data["session"]
-        schema = int(session_dict.get("schema_version", SCHEMA_VERSION))
-        if schema != SCHEMA_VERSION:
-            if allow_migrate and schema < SCHEMA_VERSION:
-                session_dict = migrate_session_dict(session_dict, schema, SCHEMA_VERSION)
-            else:
-                raise UnknownSchemaVersion(f"schema {schema} != supported {SCHEMA_VERSION}")
+        session_dict, schema = _session_doc(payload, allow_migrate)
     session = Session.from_dict(session_dict)
     # manifest reports the (possibly migrated) schema version actually loaded
     manifest = ProjectManifest(session.schema_version, session.revision, actual_sha,
