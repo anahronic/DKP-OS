@@ -137,7 +137,8 @@ class ASHandler:
              "shared": False},
             {"id": "as.audio.select", "title": "Audio Studio: выбрать звуковое устройство", "permissions": ["write"],
              "shared": False, "params": {"type": "object", "properties": {
-                 "device_id": {"type": "string"}, "mode": {"type": "integer"}, "name": {"type": "string"}}}},
+                 "device_id": {"type": "string"}, "mode": {"type": "integer"}, "name": {"type": "string"},
+                 "block": {"type": "integer", "enum": [64, 128, 256, 512, 1024, 2048]}}}},
             {"id": "as.track.arm", "title": "Audio Studio: готовность дорожки к записи", "permissions": ["write"],
              "shared": False, "params": {"type": "object", "properties": {
                  "track_id": {"type": "string"}, "armed": {"type": "boolean"},
@@ -245,6 +246,8 @@ class ASHandler:
              "shared": False},
             {"id": "as.meter.tracks", "title": "Audio Studio: уровни дорожек", "permissions": ["read"],
              "shared": False},
+            {"id": "as.engine.metrics", "title": "Audio Studio: метрики реального времени движка", "permissions": ["read"],
+             "shared": False},
             {"id": "as.meter.control", "title": "Audio Studio: измеритель громкости (сброс, пауза)",
              "permissions": ["write"], "shared": False, "params": {"type": "object", "properties": {
                  "op": {"type": "string", "enum": ["reset", "pause", "run"]}}, "required": ["op"]}},
@@ -343,6 +346,8 @@ class ASHandler:
             return {"loudness": self._ctrl.loudness()}
         if method == "as.meter.tracks":
             return {"tracks": self._ctrl.track_meters()}
+        if method == "as.engine.metrics":
+            return self._ctrl.engine_metrics()
         if method == "as.meter.control":
             return self._ctrl.loudness_control(str(params.get("op")))
         if method.startswith("as.restore."):
@@ -552,8 +557,13 @@ class ASHandler:
             else:
                 cfg = self._DeviceConfig.physical(dev_id, str(params.get("name") or dev_id), mode=mode)
             self._play_device = cfg
+        if params.get("block") is not None:
+            self._ctrl.set_block_size(int(params["block"]))     # AT-06: 128 frames at 48 kHz
+        import dataclasses
+        self._play_device = dataclasses.replace(self._play_device, block_size=self._ctrl.block_size)
         self._ctrl.select_device(self._play_device)
-        return {"device": self._play_device.label, "mode": mode, "test": self._play_device.is_test_device}
+        return {"device": self._play_device.label, "mode": mode, "test": self._play_device.is_test_device,
+                "block": self._ctrl.block_size}
 
     def _open_project(self, params):
         path = params.get("path")

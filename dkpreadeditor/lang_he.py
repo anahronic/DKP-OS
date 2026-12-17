@@ -725,6 +725,8 @@ STRINGS.update({k: v for k, v in {
     'Audio Studio: экспорт в файл': 'Audio Studio: ייצוא לקובץ',
     'Audio Studio: открыть проект': 'Audio Studio: פתיחת פרויקט',
     # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
+    'Audio Studio: метрики реального времени движка': 'Audio Studio: מדדי הזמן האמיתי של המנוע',
+    # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
     'Импорт отклонён: ': 'הייבוא נדחה: ',
     'Копия не сохранена: ': 'העותק לא נשמר: ',
     # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)

@@ -6,6 +6,8 @@
 Запуск только по запросу владельца/исполнителя (иначе тест пропускается как PLATFORM):
     DKP_PHYSICAL_AUDIO_MINUTES=30 DKP_PHYSICAL_AUDIO_PLAY=<id вывода> DKP_PHYSICAL_AUDIO_REC=<id входа или
     loopback:<id вывода>> pytest tests/test_audio_physical.py -s
+``DKP_PHYSICAL_AUDIO_BLOCK`` — блок движка и период устройства (по умолчанию 256; 128 — опорное измерение AT-06:
+процентили времени обратного вызова после прогрева 60 с, блоки дольше срока, недоборы брокера — в ``at06``).
 Режимы входа:
 * ``loopback:<вывод>`` — запись того, что играет выход устройства (WASAPI loopback, такт самого устройства): в
   проекте зациклен сигнал MLS длиной 65 535 кадров (L = s, R = −s), поэтому каждый период проверяется
@@ -29,6 +31,8 @@ from tests.test_audio_studio import MID, _need_isolated
 MINUTES = float(os.environ.get("DKP_PHYSICAL_AUDIO_MINUTES", "0") or 0)
 PLAY = os.environ.get("DKP_PHYSICAL_AUDIO_PLAY", "")
 REC = os.environ.get("DKP_PHYSICAL_AUDIO_REC", "")
+BLOCK = int(os.environ.get("DKP_PHYSICAL_AUDIO_BLOCK", "256") or 256)    # AT-06 reference: 128 frames at 48 kHz
+WARMUP_S = 60.0        # AT-06: metrics after warm-up
 SR, PERIOD = 48000, 65535
 LEVEL = 0.001          # -60 dBFS: barely audible should anything be connected to the output under test
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -125,7 +129,10 @@ def test_long_recording_on_a_real_device(main_window):
         ref = _project(dest)
         REGISTRY.execute("as.project.open", {"path": "phys.dkpas"})
         REGISTRY.execute("as.transport.loop", {"start": 0, "end": PERIOD, "enabled": True})
-        REGISTRY.execute("as.audio.select", {"device_id": f"{PLAY}+{REC}", "mode": 3, "name": "physical test"})
+        sel = REGISTRY.execute("as.audio.select", {"device_id": f"{PLAY}+{REC}", "mode": 3, "name": "physical test",
+                                                   "block": BLOCK})
+        assert sel["block"] == BLOCK, sel
+        report["block"] = BLOCK
         devs = {d["id"]: d["name"] for d in REGISTRY.execute("as.audio.devices")["physical"]}
         report["device_names"] = {"playback": devs.get(PLAY), "record": devs.get(REC.split("loopback:")[-1])}
         me = psutil.Process(os.getpid())
@@ -150,6 +157,9 @@ def test_long_recording_on_a_real_device(main_window):
                     except psutil.Error:
                         row[k + "_rss_mb"] = None
             row.update(_broker_counters(ring))
+            m = REGISTRY.execute("as.engine.metrics")
+            row.update({"eng_" + k: m.get(k) for k in ("p50_us", "p95_us", "p99_us", "max_us", "deadline_misses",
+                                                        "callbacks", "alloc_count", "lock_count")})
             samples.append(row)
             assert broker.poll() is None, "the broker stopped during the recording"
         res = REGISTRY.execute("as.record.stop")
@@ -220,6 +230,24 @@ def test_long_recording_on_a_real_device(main_window):
         else:
             _, x = _read_pcm24(take, 0, min(n, SR * 10))
             report["input_level_dbfs"] = round(20 * np.log10(max(1e-12, float(np.sqrt(np.mean(x ** 2))))), 1)
+        # AT-06: callback time of the engine on this device after the warm-up — p50/p95/p99 of each 10 s window
+        # (the engine keeps the recent callbacks), the overall maximum, blocks over their deadline after the warm-up
+        warm = [r for r in samples if r["t"] >= WARMUP_S and r.get("eng_p99_us") is not None]
+        if warm:
+            deadline = 1e6 * BLOCK / SR
+            base = warm[0]
+            at06 = {"block": BLOCK, "deadline_us": round(deadline, 1), "limit_p99_us": round(0.7 * deadline, 1),
+                    "windows": len(warm), "p50_us_max": max(r["eng_p50_us"] for r in warm),
+                    "p95_us_max": max(r["eng_p95_us"] for r in warm), "p99_us_max": max(r["eng_p99_us"] for r in warm),
+                    "max_us": max(r["eng_max_us"] for r in warm),
+                    "deadline_misses_after_warmup": warm[-1]["eng_deadline_misses"] - base["eng_deadline_misses"],
+                    "callbacks_after_warmup": warm[-1]["eng_callbacks"] - base["eng_callbacks"],
+                    "rt_allocations": warm[-1]["eng_alloc_count"], "rt_locks": warm[-1]["eng_lock_count"],
+                    "broker_underruns_after_warmup": last["underruns"] - next(
+                        r for r in samples if r["t"] >= WARMUP_S)["underruns"]}
+            at06["pass"] = bool(at06["p99_us_max"] <= at06["limit_p99_us"] and at06["deadline_misses_after_warmup"] == 0
+                                and at06["broker_underruns_after_warmup"] == 0)
+            report["at06"] = at06
         report["samples"] = samples[:: max(1, len(samples) // 60)]          # at most ~60 rows in the report
     finally:
         try:
@@ -234,7 +262,8 @@ def test_long_recording_on_a_real_device(main_window):
             for f in os.listdir(rec_dir):
                 os.remove(os.path.join(rec_dir, f))                     # no recorded audio is kept
     out = os.path.join(ROOT, "docs", "acceptance", "evidence",
-                       f"physical_audio_{report['mode']}_{int(MINUTES)}min.json")
+                       f"physical_audio_{report['mode']}_{int(MINUTES)}min"
+                       f"{'' if BLOCK == 256 else f'_block{BLOCK}'}.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(report, f, ensure_ascii=False, indent=1)

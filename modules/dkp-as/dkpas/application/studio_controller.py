@@ -128,6 +128,7 @@ class ExportResult:
     report_path: Optional[str] = None
 
 
+BLOCK_SIZES = (64, 128, 256, 512, 1024, 2048)
 _STREAMS_SWEPT = False      # stale plugin shared-memory files of an earlier module process removed (audit R1-13)
 
 
@@ -899,6 +900,47 @@ class StudioController:
         def undo(s: Session, old=old) -> None:
             s.launch_quantization = old
         return {"revision": self.execute_edit(Command("launch quantization", apply, undo))}
+
+    @property
+    def block_size(self) -> int:
+        return self._block_size
+
+    def set_block_size(self, block: int) -> int:
+        """The engine block in frames — also the device period asked of DKP OS (AT-06 is measured at 128 frames,
+        48 kHz). Changed only while nothing plays or records; the engine is built anew on the next play."""
+        block = int(block)
+        if block not in BLOCK_SIZES:
+            raise ControllerError("invalid", f"block size: one of {', '.join(map(str, BLOCK_SIZES))} frames")
+        with self._lock:
+            if block == self._block_size:
+                return block
+            eng = self._engine
+            if eng is not None and (getattr(eng, "_playing", False) or self._capturing
+                                    or self.live.recording_slot()):
+                raise ControllerError("state", "stop playback and recording before changing the block size")
+            self._engine = None
+            if eng is not None:
+                try:
+                    self._release_device(eng)
+                finally:
+                    eng.shutdown()
+            self.applied_revision = None
+            self.pending_revision = None
+            self._graph_topology, self._mix_nodes, self._mix_sent = None, {}, {}
+            self._param_target_seq = None
+            self._block_size = block
+        return block
+
+    def engine_metrics(self) -> Dict[str, Any]:
+        """Real-time metrics of the running engine: callback time p50/p95/p99/max (µs), callbacks, blocks whose
+        processing took longer than the block lasts, allocations and locks seen in the audio thread."""
+        eng = self._engine
+        sr = int(self.session.sample_rate)
+        out = {"running": eng is not None, "block": self._block_size, "sample_rate": sr,
+               "deadline_us": round(1e6 * self._block_size / sr, 3)}
+        if eng is not None:
+            out.update(eng.get_metrics())
+        return out
 
     def select_device(self, config: DeviceConfig) -> None:
         """Confirm a device choice. Persisted as the controller's device; play()
