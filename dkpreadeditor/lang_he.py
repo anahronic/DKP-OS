@@ -725,6 +725,9 @@ STRINGS.update({k: v for k, v in {
     'Audio Studio: экспорт в файл': 'Audio Studio: ייצוא לקובץ',
     'Audio Studio: открыть проект': 'Audio Studio: פתיחת פרויקט',
     # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
+    'Импорт отклонён: ': 'הייבוא נדחה: ',
+    'Копия не сохранена: ': 'העותק לא נשמר: ',
+    # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
     'Подсистема работает. Чтобы изменить права, она будет перезапущена: идущая запись завершится, несохранённые изменения сохранятся в автосохранение. Продолжить?': 'תת־המערכת פועלת. כדי לשנות את ההרשאות היא תופעל מחדש: הקלטה פעילה תסתיים, שינויים שלא נשמרו יישמרו בשמירה האוטומטית. להמשיך?',
     # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
     'Несохранённые изменения': 'שינויים שלא נשמרו',

@@ -51,7 +51,7 @@ def _wait(qtbot, p, cond, timeout=20000):
         raise AssertionError(f"{e}; panel status: {p.status.text()!r}") from None
 
 
-def test_audio_studio_panel_end_to_end(panel, qtbot, monkeypatch, tmp_path):
+def test_audio_studio_panel_end_to_end(panel, qtbot, monkeypatch, tmp_path, dialogs):
     import soundfile as sf
     from PySide6.QtWidgets import QInputDialog
     w, p = panel
@@ -68,6 +68,7 @@ def test_audio_studio_panel_end_to_end(panel, qtbot, monkeypatch, tmp_path):
     _wait(qtbot, p, lambda: len(p.project.get("clips", [])) == 1, timeout=30000)
     clip = p.project["clips"][0]
     assert abs(clip["length_s"] - 2.0) < 0.01 and p.project["sample_rate"] == 48000     # converted to 48 kHz
+    assert os.listdir(os.path.join(p.state_dir, "inbox")) == []          # audit R1-13: the handed-over copy is gone
     # mixer: the gain spin box of the track sends as.track.set
     spin = p.mixer.cellWidget(0, 2)
     spin.setValue(-6.0)
@@ -115,6 +116,9 @@ def test_audio_studio_panel_end_to_end(panel, qtbot, monkeypatch, tmp_path):
     rep = json.loads(p.ex_report.toPlainText())
     assert rep["path"].endswith("mix.flac") and os.path.isfile(rep["path"])
     assert abs(rep["loudness"]["integrated_lufs"] + 20.0) < 0.2
+    dialogs.save_path = str(tmp_path / "copy.flac")                       # "save a copy" of the export
+    p.copy_export()
+    assert open(dialogs.save_path, "rb").read() == open(rep["path"], "rb").read(), p.status.text()
     # MIDI export of a project without MIDI clips: a typed refusal shown in the status line (not a failure)
     p.export_midi()
     _wait(qtbot, p, lambda: p.status.text().startswith("Ошибка") and "MIDI" in p.status.text(), timeout=20000)
@@ -284,3 +288,58 @@ def test_commands_keep_their_order_and_unsaved_changes_are_never_dropped(panel, 
     _wait(qtbot, p, lambda: p.project.get("name") == "Order C", timeout=30000)
     man = _json.load(open(os.path.join(p.state_dir, "Order B.dkpas", "manifest.json"), encoding="utf-8"))
     assert any(t["name"] == "Unsaved" for t in man["session"]["tracks"])
+
+
+def _link_dir(target, link):
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        os.symlink(str(target), str(link), target_is_directory=True)
+
+
+def _unlink_dir(link):
+    try:
+        os.rmdir(link)
+    except OSError:
+        os.unlink(link)
+
+
+def test_the_panel_copies_and_writes_only_inside_the_studio_folder(panel, qtbot, tmp_path, dialogs):
+    """Audit R1-6: the export path comes from the sandboxed studio and the inbox folder is writable by it. DKP OS
+    never copies a file outside the studio's folder or behind a link there, and never writes the user's file through
+    a link the studio put in place of inbox/."""
+    w, p = panel
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_bytes(b"PRIVATE KEY")
+    dialogs.save_path = str(tmp_path / "leak.txt")
+    p.last_export = str(outside / "secret.txt")                          # what a compromised studio could report
+    p.copy_export()
+    assert p.status.text().startswith("Копия не сохранена"), p.status.text()
+    link = os.path.join(p.state_dir, "exports-link")
+    _link_dir(outside, link)
+    try:
+        p.last_export = os.path.join(link, "secret.txt")
+        p.copy_export()
+        assert p.status.text().startswith("Копия не сохранена"), p.status.text()
+    finally:
+        _unlink_dir(link)
+    assert not os.path.exists(dialogs.save_path)
+    assert not [c for c in dialogs.calls if c[0] == "save_dialog"]
+    # the inbox replaced by a link to another folder: the import is refused, nothing is written there
+    inbox = os.path.join(p.state_dir, "inbox")
+    if os.path.isdir(inbox) and not os.path.islink(inbox):
+        import shutil
+        shutil.rmtree(inbox)
+    target = tmp_path / "autostart"
+    target.mkdir()
+    _link_dir(target, inbox)
+    try:
+        src = tmp_path / "song.wav"
+        src.write_bytes(b"RIFF user audio")
+        p.import_file(str(src), "no-track")
+        assert p.status.text().startswith("Импорт отклонён"), p.status.text()
+        assert os.listdir(target) == []
+    finally:
+        _unlink_dir(inbox)

@@ -440,7 +440,17 @@ class ASHandler:
         if method == "as.edit.redo":
             return {"redone": bool(c.redo()), "revision": c.session.revision}
         if method == "as.clip.import":
-            return O.import_audio(c, self._scope_check(str(p["path"])), str(p["track_id"]), float(p.get("start_s", 0.0)))
+            src = self._scope_check(str(p["path"]))
+            try:
+                return O.import_audio(c, src, str(p["track_id"]), float(p.get("start_s", 0.0)))
+            finally:
+                # audit R1-13: the copy DKP OS handed over in inbox/ is not kept (the project has its own copy)
+                from dkpas.application.project_store import real_path   # type: ignore
+                if os.path.dirname(src) == os.path.join(real_path(str(self.ctx.state_dir)), "inbox"):
+                    try:
+                        os.remove(src)
+                    except OSError:
+                        pass
         if method == "as.plugin.scan":
             # only the folders DKP OS opened to this module (permission plugins.read): never a guess at system paths
             dirs = [d for d in os.environ.get("DKPAS_PLUGIN_DIRS", "").split(os.pathsep) if d]

@@ -1755,6 +1755,9 @@ STRINGS.update({k: v for k, v in {
     'Audio Studio: экспорт в файл': 'Audio Studio: export to file',
     'Audio Studio: открыть проект': 'Audio Studio: open project',
     # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
+    'Импорт отклонён: ': 'Import refused: ',
+    'Копия не сохранена: ': 'Copy not saved: ',
+    # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
     'Подсистема работает. Чтобы изменить права, она будет перезапущена: идущая запись завершится, несохранённые изменения сохранятся в автосохранение. Продолжить?': 'The subsystem is running. To change its permissions it will be restarted: a recording in progress is finished, unsaved changes go to the autosave. Continue?',
     # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
     'Несохранённые изменения': 'Unsaved changes',

@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog
                                QPlainTextEdit, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QTabWidget,
                                QVBoxLayout, QWidget)
 
+from ..core import safefile
 from ..core.commands import USER, CommandError
 from ..i18n import _t
 
@@ -48,6 +49,12 @@ def pretty(v) -> str:
 
 def fmt_db(v, unit) -> str:
     return "—" if v is None else f"{v:.1f} {unit}"
+
+
+def _copy_to(src, path: str) -> None:
+    src.seek(0)
+    with open(path, "xb") as out:
+        shutil.copyfileobj(src, out, 1 << 20)
 
 
 class AudioPanel(QWidget):
@@ -97,8 +104,17 @@ class AudioPanel(QWidget):
         self._queue.append((cid, params or {}, done, what, quiet, poll))
         self._pump()
 
+    def _alive(self) -> bool:
+        """The panel still exists (the dock is closed and the widget deleted when the studio stops; a reply or a
+        queued command that arrives after that is dropped)."""
+        try:
+            from shiboken6 import isValid
+        except ImportError:                    # pragma: no cover
+            return True
+        return isValid(self) and isValid(self.status)
+
     def _pump(self):
-        if self._busy or not self._queue:
+        if self._busy or not self._queue or not self._alive():
             return
         cid, params, done, what, quiet, poll = self._queue.popleft()
         self._busy = True
@@ -110,6 +126,8 @@ class AudioPanel(QWidget):
         def on_done(ok, value):
             self._pending -= 1
             self._busy = False
+            if not self._alive():
+                return
             try:
                 if ok:
                     if not quiet:
@@ -506,10 +524,18 @@ class AudioPanel(QWidget):
             self.import_file(path, tr["id"])
 
     def import_file(self, path: str, track_id: str, start_s: float = 0.0):
-        inbox = os.path.join(self.state_dir, "inbox")
-        os.makedirs(inbox, exist_ok=True)
+        """The copy goes into the studio's own folder without following links (audit R1-6: the sandboxed studio
+        writes there too and could put a link in place of ``inbox``); the studio removes it after the import."""
         name = f"{uuid.uuid4().hex[:8]}-{os.path.basename(path)}"
-        shutil.copyfile(path, os.path.join(inbox, name))
+
+        def copy(dst):
+            with open(path, "rb") as src:
+                shutil.copyfileobj(src, dst, 1 << 20)
+        try:
+            safefile.create_inside(self.state_dir, "inbox", name, copy)
+        except OSError as e:
+            self.status.setText(_t("Импорт отклонён: ") + str(e))
+            return
         self.call("as.clip.import", {"path": f"inbox/{name}", "track_id": track_id, "start_s": start_s},
                   lambda r: self.refresh_state(), _t("импорт"))
 
@@ -717,13 +743,30 @@ class AudioPanel(QWidget):
         self.call("as.render.midi", {"path": name}, done, _t("экспорт MIDI"))
 
     def copy_export(self):
-        if not self.last_export or not os.path.isfile(self.last_export):
+        """The exported file is copied only from inside the studio's folder, opened without following links and
+        checked to be one regular file (audit R1-6: the path comes from the sandboxed studio; DKP OS must not copy
+        a file the sandbox itself cannot read)."""
+        if not self.last_export or not self.state_dir:
             self.status.setText(_t("Сначала экспортируйте"))
             return
-        dest, _f = QFileDialog.getSaveFileName(self, _t("Сохранить копию"), os.path.basename(self.last_export))
-        if dest:
-            shutil.copyfile(self.last_export, dest)
-            self.status.setText(_t("Скопировано: ") + dest)
+        try:
+            src = safefile.open_inside(self.state_dir, self.last_export)
+        except FileNotFoundError:
+            self.status.setText(_t("Сначала экспортируйте"))
+            return
+        except OSError as e:
+            self.status.setText(_t("Копия не сохранена: ") + str(e))
+            return
+        with src:
+            dest, _f = QFileDialog.getSaveFileName(self, _t("Сохранить копию"), os.path.basename(self.last_export))
+            if not dest:
+                return
+            try:
+                safefile.write_atomic(dest, lambda tmp: _copy_to(src, tmp))
+            except OSError as e:
+                self.status.setText(_t("Копия не сохранена: ") + str(e))
+                return
+        self.status.setText(_t("Скопировано: ") + dest)
 
     # ------------------------------------------------------------------ реставрация
     def _restore_tab(self) -> QWidget:
