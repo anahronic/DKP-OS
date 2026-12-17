@@ -52,15 +52,63 @@ EXTRACT = {
 }
 
 
+MARKER = ".dkp-extracted"
+
+
+def tree_hashes(root: Path) -> dict:
+    """Content of an unpacked source tree: relative path -> SHA-256 of a file, ``link:<target>`` of a symbolic link
+    (the informational marker excluded)."""
+    out = {}
+    for p in sorted(root.rglob("*")):
+        if p.name == MARKER:
+            continue
+        if p.is_symlink():
+            out[p.relative_to(root).as_posix()] = "link:" + os.readlink(p)
+        elif p.is_file():
+            out[p.relative_to(root).as_posix()] = sha256(p)
+    return out
+
+
+def archive_hashes(archive: Path) -> dict:
+    """What the tree must contain, taken from the SHA-256-verified archive itself on every build (audit R1-12: a
+    record kept next to the tree in the same writable cache could be rewritten together with the tree)."""
+    import tarfile
+    out = {}
+    with tarfile.open(archive, "r:gz") as tar:
+        members = tar.getmembers()
+        tops = {m.name.split("/", 1)[0] for m in members}
+        strip = len(tops) == 1 and any(m.isdir() and m.name.rstrip("/") == next(iter(tops)) for m in members)
+        for m in members:
+            name = m.name.split("/", 1)[1] if strip and "/" in m.name else m.name
+            if not name or m.isdir():
+                continue
+            if m.issym():
+                out[name] = "link:" + m.linkname
+            elif m.isfile() or m.islnk():
+                f = tar.extractfile(m)
+                out[name] = hashlib.sha256(f.read() if f is not None else b"").hexdigest()
+    return out
+
+
+def tree_ok(target: Path, archive: Path) -> bool:
+    """The unpacked tree is exactly the content of the verified archive (AS4-02, audit R1-12): every file's
+    SHA-256 and every link target compared with the archive's members — nothing missing, changed or added."""
+    if not target.is_dir():
+        return False
+    return tree_hashes(target) == archive_hashes(archive)
+
+
 def extract(dest: Path) -> None:
+    import json
     import tarfile
     for name, sub in EXTRACT.items():
         target = dest / sub
-        marker = target / ".dkp-extracted"
+        marker = target / MARKER
         want = PINS[name][1]
-        if marker.is_file() and marker.read_text(encoding="utf-8").strip() == want:
+        if tree_ok(target, dest / name):
             continue
         if target.exists():
+            print(f"[third-party] {name}: распакованные файлы не совпадают с архивом — распаковываю заново")
             shutil.rmtree(target)
         tmp = dest / (sub.replace("/", "_") + ".tmp")
         if tmp.exists():
@@ -74,7 +122,10 @@ def extract(dest: Path) -> None:
         shutil.move(str(root), str(target))
         if tmp.exists():
             shutil.rmtree(tmp, ignore_errors=True)
-        marker.write_text(want + "\n", encoding="utf-8")
+        # informational only (never trusted): which pinned archive the tree came from
+        marker.write_text(json.dumps({"archive_sha256": want}), encoding="utf-8")
+        if not tree_ok(target, dest / name):
+            raise SystemExit(f"[third-party] ОТКАЗ: {name}: распакованное дерево не совпадает с архивом")
         print(f"[third-party] {name}: распакован в {target}")
 
 
