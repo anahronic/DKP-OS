@@ -718,6 +718,9 @@ FOLLOW_CODES = {"none": 0, "stop": 1, "again": 2, "next": 3, "previous": 4, "fir
                 "other": 8}
 
 
+MAX_SLOT_BEATS = 1e6           # the longest MIDI region of a Live slot the engine takes
+
+
 def slot_midi_events(session: Session, slot, loader):
     """(beats, kinds, channels, d1, d2, length_beats) of a MIDI slot: SMF ticks -> beats of the session PPQ."""
     asset = next(a for a in session.assets if a.id == slot.midi_asset_id)
@@ -797,6 +800,13 @@ def _live(g, session: Session, load_audio, loader) -> None:
                 beats, kinds, chans, d1, d2, len_b = slot_midi_events(session, sl, loader)
                 ppq = float(session.ppq)
                 loop_end_b = (int(sl.loop_end) / ppq) if sl.loop_end else len_b
+                # the engine's limits, checked here like the audio slots above (fuzzing, audit R1-2: a slot of 1.4
+                # million beats reached the engine and was refused untyped)
+                if not (0 < len_b <= MAX_SLOT_BEATS) or not (0 <= int(sl.start) / ppq < len_b):
+                    raise CompileError("invalid", f"slot {sl.id}: the MIDI region is out of range "
+                                                  f"(1 .. {MAX_SLOT_BEATS:.0f} beats)")
+                if sl.loop and not (0 <= int(sl.loop_start) / ppq < loop_end_b <= len_b):
+                    raise CompileError("invalid", f"slot {sl.id}: loop outside the clip")
                 g.live_midi_slot(t.id, sl.scene, beats, kinds, chans, d1, d2, len_b, int(sl.start) / ppq,
                                  int(sl.loop_start) / ppq, loop_end_b, bool(sl.loop))
             if sl.follow_action != "none" and sl.follow_after > 0:

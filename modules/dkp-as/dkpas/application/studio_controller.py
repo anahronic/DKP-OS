@@ -884,6 +884,8 @@ class StudioController:
             kw.update(kind="midi", midi_asset_id=str(spec["midi_asset_id"]))
         else:
             raise ControllerError("invalid_params", "slot.set needs clip_id, take_id or midi_asset_id")
+        if kw["kind"] == "midi" and int(kw.get("length") or 0) / float(self.session.ppq) > 1e6:
+            raise ControllerError("invalid", "a Live MIDI clip is at most 1,000,000 beats long")
         if self.live.recording_cell() == (track_id, int(scene)):
             raise ControllerError("state", "this cell is recording; stop the recording first")
         if kw["kind"] == "audio" and tr.kind != TRACK_AUDIO:

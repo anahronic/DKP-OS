@@ -294,3 +294,29 @@ def test_the_compiler_trusts_the_decoded_audio_not_the_record(tmp_path):
         compile_session(snap, loader).destroy()
     finally:
         c.shutdown()
+
+
+@native
+def test_a_live_midi_slot_beyond_the_engine_limit_is_a_typed_refusal(tmp_path):
+    """Found by the command-sequence fuzzer (methodology 3): a MIDI clip of 1.4 million beats put into a Live cell
+    reached the engine, which refused it untyped. The cell refuses it; a project that carries one compiles to a typed
+    error."""
+    from dkpas.application.session_compiler import CompileError, compile_session
+    bundle, tid, _clip = _project(tmp_path)
+    c = StudioController()
+    try:
+        c.open_project(bundle)
+        inst = ops.add_track(c, "instrument")["track_id"]
+        long_clip = ops.set_midi_clip(c, inst, [[0, 240, 60, 100]], 1_365_511_818)["clip_id"]
+        with pytest.raises(ControllerError) as e:
+            c.live_set_slot(inst, 7, {"clip_id": long_clip})
+        assert e.value.code == "invalid"
+        ok_clip = ops.set_midi_clip(c, inst, [[0, 240, 60, 100]], 3840)["clip_id"]
+        c.live_set_slot(inst, 7, {"clip_id": ok_clip})
+        snap, loader = c.snapshot()
+        snap.slots[0].length = 1_365_511_818                              # as a crafted project would carry it
+        with pytest.raises(CompileError) as e:
+            compile_session(snap, loader).destroy()
+        assert e.value.code == "invalid"
+    finally:
+        c.shutdown()
