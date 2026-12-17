@@ -3,8 +3,8 @@
  "module": "dkp-as",
  "version": "0.7.0+dkp1",
  "counts": {
-  "PASS": 120,
-  "PARTIAL": 27,
+  "PASS": 121,
+  "PARTIAL": 26,
   "FAIL": 1,
   "BLOCKED": 0,
   "NOT_TESTED": 4
@@ -644,14 +644,14 @@
    "priority": "P1",
    "requirement": "B2 offline render throughput target >=2x real time on reference hardware, no missing frames; report per-track complexity and RAM. B3 live 60 min with no native crashes/xruns on reference hardware.",
    "baseline_status": "NOT_TESTED",
-   "status": "PARTIAL",
-   "implementation": "B3: Live 60 мин и физические 60 мин без сбоев и потерь (0 блоков дольше срока). B2: офлайн-рендер проекта 8 аудио + 4 инструментальные дорожки, 36 устройств, 16 посылов, 4 линии автоматизации: 1,80× реального времени в цепочке испытаний под параллельной нагрузкой (игра пользователя, около 50 % CPU); при той же нагрузке код до и после аудитов даёт одинаково около 2× (1,81…2,71) — регрессии нет",
+   "status": "PASS",
+   "implementation": "B2: офлайн-рендер проекта 8 аудио + 4 инструментальные дорожки, 36 устройств, 16 посылов, 4 линии автоматизации, 30 с — 3,16× реального времени (замеры 3,45/3,54/3,48×) на машине без параллельной нагрузки, без потерь кадров (нативный движок); под нагрузкой игры пользователя было 1,80× — код до и после аудитов при той же нагрузке одинаков (около 2×). B3: Live 60 мин и физические 60 мин без сбоев и потерь (0 блоков дольше срока)",
    "location": [
     "dkpas_tests/test_r1_render_throughput.py"
    ],
-   "verification": "08e0cb7",
-   "defects": "B2 (≥ 2× реального времени) на машине без параллельной нагрузки не подтверждено доказательством",
-   "fixes": "повторить DKPAS_WRITE_EVIDENCE=1 pytest dkpas_tests/test_r1_render_throughput.py без нагрузки",
+   "verification": "1ef6b01 (рендер), 08e0cb7 (Live и физические)",
+   "defects": "—",
+   "fixes": "R1",
    "evidence": [
     "docs/acceptance/evidence/render_throughput.json",
     "docs/acceptance/evidence/live_soak_60min.json",
@@ -3195,7 +3195,7 @@
     "docs/acceptance/DKP-DEV-011-R1_AUDIT_2.md"
    ],
    "verification": "08e0cb7",
-   "defects": "открыто: AT-07 (физическая задержка — нужен кабель петли), официальный набор EBU (условия принимает владелец), AT-29 B2 без параллельной нагрузки",
+   "defects": "открыто: AT-07 (физическая задержка — нужен кабель петли), официальный набор EBU (условия принимает владелец)",
    "fixes": "действия владельца",
    "evidence": [
     "dkpas_tests/test_r1_audit_data.py",

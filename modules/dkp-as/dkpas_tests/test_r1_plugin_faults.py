@@ -47,6 +47,10 @@ def _graph(assets, shm):
     return g
 
 
+# 100 real cycles take about two minutes on an idle machine (each recovery is measured, up to 5 s allowed): the run
+# limit of the suite (120 s) is too short for it and killed the whole run under load — its own limit, not a looser
+# criterion
+@pytest.mark.timeout(600)
 def test_100_crash_and_hang_cycles_recover_fast_and_leak_nothing(tmp_path):
     work = tmp_path / "w"
     reports = []
