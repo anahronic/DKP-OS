@@ -2,12 +2,12 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-12-13 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
+**Обновлено:** 2026-12-17 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
 
 **Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
 Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Owner decision on DKP-DEV-011 (CHANGES_REQUIRED, D-101): Gate 2R READY_FOR_FINAL_ACCEPTANCE; remaining Audio Studio work D10-D12, AS8R-07 routing, AS8R-06 long runs, device broker. Stable 1.5.0, main and tags unchanged; Phase 3 not started; local code agent frozen.
+**Следующее действие:** Owner: acceptance of 1.6.0-rc.1 (PR to main open, not merged); EBU official set terms; RTL cable for AT-07; render throughput on an idle machine
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 

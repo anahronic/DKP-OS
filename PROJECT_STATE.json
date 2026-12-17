@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-13",
+  "updated_at": "2026-12-17",
   "project": {
     "name": "DKP OS",
     "application": "DKPReadEditor",
@@ -68,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Owner decision on DKP-DEV-011 (CHANGES_REQUIRED, D-101): Gate 2R READY_FOR_FINAL_ACCEPTANCE; remaining Audio Studio work D10-D12, AS8R-07 routing, AS8R-06 long runs, device broker. Stable 1.5.0, main and tags unchanged; Phase 3 not started; local code agent frozen.",
+  "next_action": "Owner: acceptance of 1.6.0-rc.1 (PR to main open, not merged); EBU official set terms; RTL cable for AT-07; render throughput on an idle machine",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -1752,7 +1752,10 @@
         "modules/dkp-graphics",
         "tools/vendor_import.py",
         "modules/dkp-as",
-        "requirements-audio.txt"
+        "requirements-audio.txt",
+        "dkpreadeditor/shell/audio_panel.py",
+        "dkpreadeditor/core/audio_broker.py",
+        "dkpreadeditor/native/audio_broker"
       ],
       "commits": [],
       "tests": [
@@ -1760,7 +1763,18 @@
         "tests/test_graphics_studio.py",
         "tests/test_vendor_import.py",
         "modules/dkp-as/dkpas_tests",
-        "tests/test_audio_studio.py"
+        "tests/test_audio_studio.py",
+        "tests/test_audio_panel.py",
+        "tests/test_audio_plugins_sandbox.py",
+        "tests/test_audio_live.py",
+        "tests/test_audio_broker.py",
+        "tests/test_audio_panel_dpi.py",
+        "tests/test_audio_broker_tamper.py",
+        "tests/test_safefile_inside.py",
+        "tests/test_module_error_codes.py",
+        "tests/test_audio_service_sweep.py",
+        "tests/test_audit2_dkp.py",
+        "tests/test_audio_physical.py"
       ],
       "verification": "",
       "limitations": [],
@@ -1812,6 +1826,12 @@
           "title": "Stage H: Release candidate 1.6.0-rc.1, PR, final TXT report",
           "status": "UNDER_REVIEW",
           "note": "CHANGES_REQUIRED (D-101): no rc, no PR to main; final report docs/acceptance/DKP-DEV-011_FINAL_REPORT.txt (+ copy in the project folder)"
+        },
+        {
+          "id": "DKP-DEV-011.09",
+          "title": "R1 (coordinator decision DKP-DEV-011-R1): Audio Studio completed — stages A..G, audit, rc",
+          "status": "UNDER_REVIEW",
+          "note": "Coordinator decisions DKP-DEV-011-R1 and \"continuation after the independent audit\" (2026-12-17). Audio Studio completed (stages A-G); independent audit 1 — 13 findings, all confirmed and fixed with regression tests (critical #1: the trusted audio broker took ring geometry from module-writable memory — fixed in b3f5fcb); repeated independent audit 2 — H1 (a crafted Save-As record could delete the studio folder, pre-existing), M1-M4 (regressions of the fixes), L1-L6 — all fixed (08e0cb7). Fuzzing methodology corrected twice (2: parsers without catch-alls + the studio's use; 3: hidden defects behind typed refusals, hang watchdog, targets marker/note/registry/commands); earlier results void; the new methodology found and fixed real defects (import of a crafted rate allocated up to 284 GiB, clip frames taken from the record, damaged plugins.json, MIDI slot beyond the engine limit). Long runs repeated on 08e0cb7 under concurrent user load (~50 % CPU): Live 60 min 0 deadline misses / 0 grid errors; capture 30 min 0 dropped; physical loopback 30 min at 128 frames (AT-06 p99 85.6 us vs 1866.7 us) and 60 min, input 30/60 min without loss; render throughput 1.80x under load (AT-29 B2 open: idle-machine measurement). Final fuzzing: 8 targets x 30 min, 0 findings. Catalog 152: 120 PASS, 27 PARTIAL, 1 FAIL (AT-17 pending Linux CI), 4 NOT_TESTED. Data safety verified for crash, normal close (incl. closing DKP OS), permission revocation, subsystem restart, recovery. Version 1.6.0rc1. Owner actions: acceptance; EBU official test set terms; physical RTL cable (AT-07); render throughput on an idle machine."
         }
       ]
     }

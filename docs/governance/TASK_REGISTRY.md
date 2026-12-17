@@ -770,9 +770,9 @@
 * **Описание:** S-30/S-31: one working DKP-OS application with Code Studio, DKP-ACE services, DKP-CE, DKP Court, Graphics Studio and Audio Studio; stages A..H; unified gates U01..U26; Gate 2R (GS-01..10) closes inside stage C; release candidate 1.6.0-rc.1 only if all mandatory software gates pass; final report docs/acceptance/DKP-DEV-011_FINAL_REPORT.txt. Local code agent stays frozen.
 * **Зависимости:** `DKP-DEV-002`
 * **Критерии приёмки:** S-30 §9.1 U01..U26; S-28 Gate 2R (WS, AI, GS); Audio DEV-001..007 AT/AS criteria
-* **Компоненты:** `modules/dkp-graphics`, `tools/vendor_import.py`, `modules/dkp-as`, `requirements-audio.txt`
+* **Компоненты:** `modules/dkp-graphics`, `tools/vendor_import.py`, `modules/dkp-as`, `requirements-audio.txt`, `dkpreadeditor/shell/audio_panel.py`, `dkpreadeditor/core/audio_broker.py`, `dkpreadeditor/native/audio_broker`
 * **Коммиты:** —
-* **Тесты:** `modules/dkp-graphics/dkpgraphics_tests`, `tests/test_graphics_studio.py`, `tests/test_vendor_import.py`, `modules/dkp-as/dkpas_tests`, `tests/test_audio_studio.py`
+* **Тесты:** `modules/dkp-graphics/dkpgraphics_tests`, `tests/test_graphics_studio.py`, `tests/test_vendor_import.py`, `modules/dkp-as/dkpas_tests`, `tests/test_audio_studio.py`, `tests/test_audio_panel.py`, `tests/test_audio_plugins_sandbox.py`, `tests/test_audio_live.py`, `tests/test_audio_broker.py`, `tests/test_audio_panel_dpi.py`, `tests/test_audio_broker_tamper.py`, `tests/test_safefile_inside.py`, `tests/test_module_error_codes.py`, `tests/test_audio_service_sweep.py`, `tests/test_audit2_dkp.py`, `tests/test_audio_physical.py`
 * **Результаты проверки:** —
 * **Известные ограничения:** —
 
@@ -786,3 +786,4 @@
 | `DKP-DEV-011.06` | Stage F: Unified product shell | IMPLEMENTED |
 | `DKP-DEV-011.07` | Stage G: Final verification and self red-team | IMPLEMENTED |
 | `DKP-DEV-011.08` | Stage H: Release candidate 1.6.0-rc.1, PR, final TXT report | UNDER_REVIEW |
+| `DKP-DEV-011.09` | R1 (coordinator decision DKP-DEV-011-R1): Audio Studio completed — stages A..G, audit, rc | UNDER_REVIEW |
