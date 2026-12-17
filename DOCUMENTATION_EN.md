@@ -883,31 +883,54 @@ tested.
 
 ## 22. Audio (DKP Audio Studio)
 
-Audio Studio is an audio workstation: `.dkpas` projects (a folder with `manifest.json` and audio files), tracks,
-mixer, export, recording. Enable it in "Tools → DKP OS Subsystems" ("DKP Audio Studio" → "Enable…"). In DKP OS it
-runs in a separate isolated process — no network, no access to your files outside its data folder and no access
-to the sound card. Commands (command palette, `as.…`): status, open project, export, play and stop (through the
-marked test driver).
+Audio Studio is an audio workstation: `.dkpas` projects (a folder with `manifest.json` and audio files), tracks and
+a mixer with sends, groups and sidechain, built-in instruments and effects, VST3 and CLAP plugins, Live mode,
+mastering, restoration, export, recording. Enable it in "Tools → DKP OS Subsystems" ("DKP Audio Studio" →
+"Enable…"); the permissions are granted there:
+* "playback" and "record" (`audio.playback`, `audio.record`) — the sound card is reached only through the trusted
+  DKP OS audio broker; without them only the marked test device is available;
+* "read plugin folders" (`plugins.read`) — the standard CLAP and VST3 folders are opened to the studio read-only.
+
+The studio runs in a separate isolated process — no network, no access to your files outside its data folder.
+Changing its permissions (revoking included) takes effect at once: the studio restarts with the new ones.
+
+### Panel in DKP OS
+"Open" in the subsystems window shows the studio panel:
+* **Project** — projects in the studio folder, new project, save, undo and redo; sound device; play, record,
+  loop, punch recording within the loop (the take keeps only that range, exactly in place); master loudness per
+  EBU R 128 (M, S, I, LRA, true peak) with reset.
+* **Mixer** — tracks (volume, pan, mute, solo, record) with post-fader levels; new tracks; audio import — DKP OS
+  copies the file you choose into the studio folder, another sample rate is converted to the project's. Below —
+  the clips on the timeline: move, split, trim, delete (all undoable).
+* **Live** — the grid of scenes and tracks: double-click a cell to launch its clip exactly on the quantization
+  boundary (green — playing, yellow — waiting), scene launch, stop, "to arrangement", panic; recording the
+  performance into the arrangement; recording into an empty slot; scene tempo.
+* **Export** — WAV, AIFF, FLAC, W64, RF64, OGG, Opus, MP3; sample rate, bit depth, dither; loudness normalization
+  with a true-peak ceiling; stems per track; a loudness and QC report; "Export MIDI" — the arrangement's MIDI clips
+  (what plays) with the tempo map; "Save a copy…" — wherever you choose.
+* **Restoration** — clip analysis (clicks, hum, clipping), a processing chain, A/B preview, apply (a new take,
+  the source stays; undoable).
+* **MIDI and automation** — a step grid of notes (sixteenths, two octaves from the chosen lowest note) for a clip
+  of an instrument track: load, edit, save; automation of volume, pan, sends and built-in device parameters as
+  points (bar, value, step).
+* **Plugins** — search in the granted folders, insert on a track, parameters, plugin window, restart. Every plugin
+  runs in its own process; a crashed or hung plugin goes silent (the other tracks keep sounding) and is restarted
+  with a button.
+
+Autosave: a changed project is saved into `autosave/` inside the project at least once a minute (the project itself
+is not overwritten). After a crash of DKP OS or the studio, opening the project offers to restore the autosave and
+to add an interrupted recording to its track.
 
 ### Standalone window
-The standalone Audio Studio window works with the sound card (`python -m dkpas.gui` from `modules/dkp-as`; build
-the native engine with `python modules/dkp-as/tools/build_native.py`):
-* "File → Open…" — choose a `.dkpas` project folder; the project is checked before it opens (file paths inside
-  the folder, checksums). Missing or changed files block playback, export and save with an explanation.
-* "File → Save" saves in place and deletes nothing; "Save As…" writes a complete new folder. If the folder exists
-  you are asked; the previous project is kept next to it as `<name>.replaced-<time>.dkpas`.
-* "Audio → Audio Settings…" — mode (playback, record with monitoring, record only) and device; the system output
-  by default. Test drivers are marked [TEST] and only used when chosen explicitly.
-* Mixer: volume, pan, mute and solo change smoothly without a dropout; "Edit → Undo/Redo".
-* "File → Export WAV…" — WAV, AIFF, FLAC at the project rate; another rate, MP3 and loudness normalisation are
-  refused with a message. The previous file is kept on error and cancel.
-* Recording: arm one track and press record; the take is stored in the project's `assets/rec/`. The project must
-  be saved first.
+`python -m dkpas.gui` from `modules/dkp-as` (build the native engine with
+`python modules/dkp-as/tools/build_native.py`): "File → Open…/Save/Save As…", "Audio → Audio Settings…" (test
+drivers are marked [TEST]), mixer, export, recording. A project is checked before it opens (paths inside the
+folder, checksums); "Save As…" never deletes the previous project — it is kept as `<name>.replaced-<time>.dkpas`.
 
 ### Limitations
-See KL-048: routing (sends, groups, sidechain), master inserts and automation are not rendered yet — such
-projects are refused rather than rendered wrong; VST3/CLAP plugins, Live mode, mastering and restoration are not
-connected in the product window; long recordings were not tested.
+The plugin window is not shown on Linux (a clear refusal); LV2, SF2/SFZ, take comping, warping, DAWproject and
+video are not supported; the official EBU loudness test files are not shipped (their terms are for the owner to
+accept; the synthesized Tech 3341/3342 signals are checked). Details — KNOWN_LIMITATIONS.
 
 ## 23. For developers
 

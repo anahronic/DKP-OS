@@ -58,7 +58,7 @@ def state(ctrl) -> Dict[str, Any]:
         clips.append({"id": c.id, "track_id": c.track_id, "kind": c.kind, "name": c.name, "start_s": round(a / sr, 4),
                       "length_s": round((b - a) / sr, 4), "muted": c.muted})
     return {"id": s.id, "name": s.name, "revision": s.revision, "sample_rate": s.sample_rate,
-            "project_root": ctrl.project_root, "dirty": ctrl.dirty() if callable(getattr(ctrl, "dirty", None)) else None,
+            "project_root": ctrl.project_root, "dirty": bool(ctrl.dirty),
             "tempo": [{"tick": e.tick, "bpm": e.bpm, "signature": [e.signature.numerator, e.signature.denominator]}
                       for e in s.tempo_map.events],
             "tracks": tracks, "clips": clips, "slots": [x.to_dict() for x in s.slots],
@@ -279,3 +279,317 @@ def add_plugin(ctrl, track_id: str, key: str) -> Dict[str, Any]:
         s.tracks = [copy.deepcopy(old) if t.id == old.id else t for t in s.tracks]
     rev = ctrl.execute_edit(Command(f"add plugin {key}", ap, un))
     return {"device_id": dev_id, "revision": rev}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# R1-G (AT-25, AS-QA-003-11): MIDI clips and automation edited from the DKP OS panel
+# ---------------------------------------------------------------------------------------------------------------
+MAX_NOTES = 20000
+
+
+def _note_list(notes) -> List[tuple]:
+    out = []
+    if not isinstance(notes, list) or len(notes) > MAX_NOTES:
+        raise OpsError("invalid", f"notes: a list of at most {MAX_NOTES} [tick, length, key, velocity]")
+    for n in notes:
+        try:
+            tick, length, key, vel = (int(n[0]), int(n[1]), int(n[2]), int(n[3]))
+        except (TypeError, ValueError, IndexError):
+            raise OpsError("invalid", "a note is [tick, length, key, velocity]") from None
+        if tick < 0 or length <= 0 or not (0 <= key <= 127) or not (1 <= vel <= 127):
+            raise OpsError("invalid", "note out of range (tick >= 0, length > 0, key 0..127, velocity 1..127)")
+        out.append((tick, length, key, vel))
+    return sorted(out)
+
+
+def set_midi_clip(ctrl, track_id: str, notes, length_ticks: int, start_tick: int = 0,
+                  clip_id: Optional[str] = None) -> Dict[str, Any]:
+    """Create or replace a MIDI clip of an instrument track from a note list (the project's PPQ). The notes are an
+    in-memory MIDI asset written into the project on Save; one undoable edit."""
+    from ..domain.model import ASSET_KIND_MIDI
+    from ..midi.smf import MidiEvent, MidiTrack, StandardMidiFile, write_smf_bytes
+    try:
+        tr = ctrl.session.track(track_id)
+    except KeyError:
+        raise OpsError("not_found", f"no track {track_id}") from None
+    if tr.kind != TRACK_INSTRUMENT:
+        raise OpsError("invalid", "MIDI clips go to instrument tracks")
+    length_ticks, start_tick = int(length_ticks), int(start_tick)
+    if length_ticks <= 0 or start_tick < 0:
+        raise OpsError("invalid", "length > 0 and start >= 0")
+    ns = _note_list(notes)
+    if any(t >= length_ticks for t, _l, _k, _v in ns):
+        raise OpsError("invalid", "a note starts after the end of the clip")
+    ev = []
+    for t, ln, k, v in ns:
+        ev += [MidiEvent(t, "note_on", 0, k, v), MidiEvent(min(t + ln, length_ticks), "note_off", 0, k, 0)]
+    ev.sort(key=lambda e: (e.tick, 0 if e.kind == "note_off" else 1))
+    ppq = int(ctrl.session.tempo_map.ppq)
+    data = write_smf_bytes(StandardMidiFile(format=1, division=ppq, tracks=[MidiTrack(events=ev)]))
+    key = new_uuid()[:12]
+    asset = Asset(id=f"as-midi-{key}", kind=ASSET_KIND_MIDI, name=f"{tr.name}.mid", rel_path=f"assets/midi/{key}.mid",
+                  sha256=hashlib.sha256(data).hexdigest(), size_bytes=len(data))
+    setattr(asset, "_smf_bytes", data)
+    old = None
+    if clip_id:
+        old = next((c for c in ctrl.session.clips if c.id == clip_id), None)
+        if old is None or old.track_id != track_id or old.midi_asset_id is None:
+            raise OpsError("not_found", f"no MIDI clip {clip_id} on track {track_id}")
+    cid = clip_id or f"cl-midi-{key}"
+    clip = Clip(id=cid, track_id=track_id, start_tick=start_tick, length_ticks=length_ticks, kind="midi",
+                midi_asset_id=asset.id, name=old.name if old else tr.name)
+    before = copy.deepcopy((ctrl.session.assets, ctrl.session.clips))
+
+    def ap(s, a=asset, c=clip):
+        s.assets.append(a)                                 # the bytes travel with the object (not deep-copied twice)
+        s.clips = [x for x in s.clips if x.id != c.id] + [copy.deepcopy(c)]
+
+    def un(s, before=before):
+        s.assets, s.clips = copy.deepcopy(before)
+    rev = ctrl.execute_edit(Command(f"MIDI clip {cid}", ap, un))
+    return {"clip_id": cid, "asset_id": asset.id, "notes": len(ns), "revision": rev}
+
+
+def get_midi_clip(ctrl, clip_id: str) -> Dict[str, Any]:
+    """The notes of a MIDI clip as [tick, length, key, velocity] (note-on/off pairs of every channel)."""
+    clip = next((c for c in ctrl.session.clips if c.id == clip_id), None)
+    if clip is None or clip.midi_asset_id is None:
+        raise OpsError("not_found", f"no MIDI clip {clip_id}")
+    asset = next((a for a in ctrl.session.assets if a.id == clip.midi_asset_id), None)
+    if asset is None:
+        raise OpsError("not_found", f"the MIDI file of clip {clip_id} is missing")
+    smf = ctrl.loader()(asset)
+    if smf is None:
+        raise OpsError("invalid", "the MIDI file of the clip cannot be read")
+    notes, open_ = [], {}
+    for tr in smf.tracks:
+        for e in sorted(tr.events, key=lambda e: e.tick):
+            if e.kind == "note_on" and e.data2 > 0:
+                open_.setdefault((e.channel, e.data1), []).append((e.tick, e.data2))
+            elif e.kind in ("note_off", "note_on"):
+                st = open_.get((e.channel, e.data1))
+                if st:
+                    t0, vel = st.pop(0)
+                    notes.append([t0, max(1, e.tick - t0), e.data1, vel])
+    return {"clip_id": clip_id, "track_id": clip.track_id, "start_tick": clip.start_tick,
+            "length_ticks": clip.length_ticks, "ppq": int(ctrl.session.tempo_map.ppq), "notes": sorted(notes)}
+
+
+def automation_params(ctrl, track_id: str) -> List[str]:
+    """Parameters of a track that can be automated: volume, pan, mute, its sends, native device parameters."""
+    from .session_compiler import _native_ids_for
+    try:
+        tr = ctrl.session.track(track_id)
+    except KeyError:
+        raise OpsError("not_found", f"no track {track_id}") from None
+    out = ["volume", "pan", "mute"] + [f"send.{r}" for r in tr.sends
+                                       if any(x.id == r and x.kind in ("pre_fader", "post_fader")
+                                              for x in ctrl.session.routes)]
+    for d in tr.devices:
+        if d.device_type.startswith("native:") or d.device_type.startswith("instrument:"):
+            for p in sorted(d.params):
+                try:
+                    if _native_ids_for(d, p):
+                        out.append(f"dev.{d.id}.{p}")
+                except Exception:                             # noqa: BLE001 — not automatable
+                    pass
+    return out
+
+
+def set_automation(ctrl, track_id: str, param: str, points) -> Dict[str, Any]:
+    """Replace the automation lane of one parameter ([[tick, value, "linear"|"step"], ...]; empty removes it); the
+    parameter must be one the engine can automate; one undoable edit."""
+    from ..domain.model import AutomationLane, AutomationPoint
+    params = automation_params(ctrl, track_id)
+    if param not in params:
+        raise OpsError("invalid", f"{param} cannot be automated on this track ({', '.join(params[:12])} …)")
+    if not isinstance(points, list) or len(points) > 10000:
+        raise OpsError("invalid", "points: a list of at most 10000 [tick, value, interp]")
+    pts = []
+    try:
+        for p in points:
+            pts.append(AutomationPoint(int(p[0]), float(p[1]), str(p[2]) if len(p) > 2 else "linear"))
+    except (TypeError, ValueError, IndexError) as e:
+        raise OpsError("invalid", f"a point is [tick, value, interp]: {e}") from None
+    pts.sort(key=lambda p: p.tick)
+    if param == "volume" and any(not (-120.0 <= p.value <= 24.0) for p in pts):
+        raise OpsError("invalid", "volume points: -120 ... +24 dB")
+    if param == "pan" and any(not (-1.0 <= p.value <= 1.0) for p in pts):
+        raise OpsError("invalid", "pan points: -1 ... 1")
+    old = copy.deepcopy(ctrl.session.track(track_id).automation)
+
+    def ap(s, pts=pts):
+        t = s.track(track_id)
+        t.automation = [x for x in t.automation if x.param_id != param] + (
+            [AutomationLane(param, copy.deepcopy(pts))] if pts else [])
+
+    def un(s, old=old):
+        s.track(track_id).automation = copy.deepcopy(old)
+    rev = ctrl.execute_edit(Command(f"automation {track_id} {param}", ap, un))
+    return {"track_id": track_id, "param": param, "points": len(pts), "revision": rev}
+
+
+def get_automation(ctrl, track_id: str) -> Dict[str, Any]:
+    try:
+        tr = ctrl.session.track(track_id)
+    except KeyError:
+        raise OpsError("not_found", f"no track {track_id}") from None
+    return {"track_id": track_id, "params": automation_params(ctrl, track_id),
+            "lanes": {l.param_id: [[p.tick, p.value, p.interp] for p in l.points] for l in tr.automation}}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# R1-G (AT-11, AS-QA-003-11): timeline editing — move, trim, split, delete clips (audio and MIDI)
+# ---------------------------------------------------------------------------------------------------------------
+def _clip(ctrl, clip_id: str):
+    c = next((x for x in ctrl.session.clips if x.id == clip_id), None)
+    if c is None:
+        raise OpsError("not_found", f"no clip {clip_id}")
+    return c
+
+
+def _to_units(ctrl, clip, seconds: float) -> int:
+    """Seconds on the timeline -> the clip's units (frames for sample-timebase clips, ticks for beat clips)."""
+    s = ctrl.session
+    if seconds < 0:
+        raise OpsError("invalid", "a position before the start of the project")
+    if clip.timebase == "sample":
+        return int(round(float(seconds) * s.sample_rate))
+    return int(s.tempo_map.seconds_to_tick(float(seconds)))
+
+
+def _units_to_frames(ctrl, clip, units: int) -> int:
+    """Clip-relative units (from the clip start) -> source frames of an audio take."""
+    if clip.timebase == "sample":
+        return int(units)
+    tm, sr = ctrl.session.tempo_map, ctrl.session.sample_rate
+    t0 = tm.tick_to_seconds(clip.start_tick)
+    return int(round((tm.tick_to_seconds(clip.start_tick + units) - t0) * sr))
+
+
+def _snapshot_edit(ctrl, name: str, fn) -> int:
+    """One undoable edit of clips/takes/assets: ``fn(session)`` changes them; undo restores the previous lists."""
+    before = copy.deepcopy((ctrl.session.clips, ctrl.session.takes, ctrl.session.assets))
+
+    def un(s, before=before):
+        s.clips, s.takes, s.assets = copy.deepcopy(before)
+    return ctrl.execute_edit(Command(name, fn, un))
+
+
+def _midi_part(ctrl, clip, a: int, b: int, name: str):
+    """A new in-memory MIDI asset with the notes of ``clip`` in [a, b) ticks (clip-relative), shifted to start at 0;
+    a note crossing a boundary is cut there."""
+    notes = get_midi_clip(ctrl, clip.id)["notes"]
+    part = []
+    for t, ln, k, v in notes:
+        s0, s1 = max(t, a), min(t + ln, b)
+        if s1 > s0:
+            part.append([s0 - a, s1 - s0, k, v])
+    from ..domain.model import ASSET_KIND_MIDI
+    from ..midi.smf import MidiEvent, MidiTrack, StandardMidiFile, write_smf_bytes
+    ev = []
+    for t, ln, k, v in part:
+        ev += [MidiEvent(t, "note_on", 0, k, v), MidiEvent(t + ln, "note_off", 0, k, 0)]
+    ev.sort(key=lambda e: (e.tick, 0 if e.kind == "note_off" else 1))
+    data = write_smf_bytes(StandardMidiFile(format=1, division=int(ctrl.session.tempo_map.ppq),
+                                            tracks=[MidiTrack(events=ev)]))
+    key = new_uuid()[:12]
+    asset = Asset(id=f"as-midi-{key}", kind=ASSET_KIND_MIDI, name=name[:200], rel_path=f"assets/midi/{key}.mid",
+                  sha256=hashlib.sha256(data).hexdigest(), size_bytes=len(data))
+    setattr(asset, "_smf_bytes", data)
+    return asset
+
+
+def move_clip(ctrl, clip_id: str, start_s: float, track_id: Optional[str] = None) -> Dict[str, Any]:
+    """Move a clip to ``start_s`` seconds (and to another track of the same kind)."""
+    c = _clip(ctrl, clip_id)
+    start = _to_units(ctrl, c, start_s)
+    dest = track_id or c.track_id
+    try:
+        tr = ctrl.session.track(dest)
+    except KeyError:
+        raise OpsError("not_found", f"no track {dest}") from None
+    want = TRACK_AUDIO if c.kind == "audio" else TRACK_INSTRUMENT
+    if tr.kind != want:
+        raise OpsError("invalid", f"a {c.kind} clip goes to an {want} track")
+
+    def ap(s):
+        x = next(x for x in s.clips if x.id == clip_id)
+        x.start_tick, x.track_id = start, dest
+    return {"clip_id": clip_id, "revision": _snapshot_edit(ctrl, f"move {clip_id}", ap)}
+
+
+def trim_clip(ctrl, clip_id: str, start_s: Optional[float] = None, end_s: Optional[float] = None) -> Dict[str, Any]:
+    """Trim a clip to [start_s, end_s) on the timeline (inside its current extent): the start of an audio clip moves
+    its source offset (a new take), the start of a MIDI clip drops and shifts its notes (a new MIDI file)."""
+    c = _clip(ctrl, clip_id)
+    a = c.start_tick if start_s is None else _to_units(ctrl, c, start_s)
+    b = c.start_tick + c.length_ticks if end_s is None else _to_units(ctrl, c, end_s)
+    if not (c.start_tick <= a < b <= c.start_tick + c.length_ticks):
+        raise OpsError("invalid", "the trimmed range must lie inside the clip and not be empty")
+    da = a - c.start_tick
+    new_take = new_asset = None
+    if c.kind == "audio" and c.take_id and da:
+        tk = next(t for t in ctrl.session.takes if t.id == c.take_id)
+        new_take = Take(id=f"tk-{new_uuid()[:12]}", asset_id=tk.asset_id,
+                        start_frame=tk.start_frame + _units_to_frames(ctrl, c, da),
+                        length_frames=max(1, tk.length_frames - _units_to_frames(ctrl, c, da)), name=tk.name)
+    if c.midi_asset_id and da:
+        new_asset = _midi_part(ctrl, c, da, b - c.start_tick, c.name or c.id)
+
+    def ap(s, nt=new_take, na=new_asset):
+        x = next(x for x in s.clips if x.id == clip_id)
+        if nt is not None:
+            s.takes.append(copy.deepcopy(nt))
+            x.take_id = nt.id
+        if na is not None:
+            s.assets.append(na)
+            x.midi_asset_id = na.id
+        x.start_tick, x.length_ticks = a, b - a
+    return {"clip_id": clip_id, "revision": _snapshot_edit(ctrl, f"trim {clip_id}", ap)}
+
+
+def split_clip(ctrl, clip_id: str, at_s: float) -> Dict[str, Any]:
+    """Split a clip at ``at_s`` seconds into two clips that play exactly what the one clip played."""
+    c = _clip(ctrl, clip_id)
+    p = _to_units(ctrl, c, at_s)
+    if not (c.start_tick < p < c.start_tick + c.length_ticks):
+        raise OpsError("invalid", "the split point must lie inside the clip")
+    d = p - c.start_tick
+    right = copy.deepcopy(c)
+    right.id = f"cl-{new_uuid()[:12]}"
+    right.start_tick, right.length_ticks = p, c.length_ticks - d
+    right.fade_in_ticks, left_fade_out = 0, 0
+    new_take = None
+    left_asset = right_asset = None
+    if c.kind == "audio" and c.take_id:
+        tk = next(t for t in ctrl.session.takes if t.id == c.take_id)
+        off = _units_to_frames(ctrl, c, d)
+        new_take = Take(id=f"tk-{new_uuid()[:12]}", asset_id=tk.asset_id, start_frame=tk.start_frame + off,
+                        length_frames=max(1, tk.length_frames - off), name=tk.name)
+        right.take_id = new_take.id
+    if c.midi_asset_id:
+        left_asset = _midi_part(ctrl, c, 0, d, (c.name or c.id) + " A")
+        right_asset = _midi_part(ctrl, c, d, c.length_ticks, (c.name or c.id) + " B")
+        right.midi_asset_id = right_asset.id
+
+    def ap(s, nt=new_take, la=left_asset, ra=right_asset, right=right):
+        x = next(x for x in s.clips if x.id == clip_id)
+        x.length_ticks, x.fade_out_ticks = d, left_fade_out
+        if la is not None:
+            s.assets.extend([la, ra])
+            x.midi_asset_id = la.id
+        if nt is not None:
+            s.takes.append(copy.deepcopy(nt))
+        s.clips.append(copy.deepcopy(right))
+    rev = _snapshot_edit(ctrl, f"split {clip_id}", ap)
+    return {"clip_id": clip_id, "right_clip_id": right.id, "revision": rev}
+
+
+def delete_clip(ctrl, clip_id: str) -> Dict[str, Any]:
+    """Remove a clip from the timeline (its files stay in the project; undo brings it back)."""
+    _clip(ctrl, clip_id)
+
+    def ap(s):
+        s.clips = [x for x in s.clips if x.id != clip_id]
+    return {"clip_id": clip_id, "revision": _snapshot_edit(ctrl, f"delete {clip_id}", ap)}

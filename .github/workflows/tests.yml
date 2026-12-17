@@ -19,7 +19,7 @@ jobs:
   test:
     name: ${{ matrix.os }} / Python 3.12
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -71,6 +71,11 @@ jobs:
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: python modules/dkp-as/tools/build_native.py --build-dir modules/dkp-as/native/build/asan --config Debug --sanitize asan
 
+      - name: Native engine, Debug build and CTest (Windows, MSVC)
+        # AS3-14 / AS7-01: тесты движка с активными проверками Debug и на Windows (Linux — Debug под ASan выше)
+        if: runner.os == 'Windows'
+        run: python modules/dkp-as/tools/build_native.py --build-dir modules/dkp-as/native/build/debug --config Debug
+
       - name: Optional learning engine (torch CPU) for DKP-ACE
         # нейротренер DKP-ACE (S-25 §6.4); без torch обучение отключено, тесты требуют его в CI
         run: python -m pip install -r requirements-learning.txt --index-url https://download.pytorch.org/whl/cpu
@@ -96,6 +101,13 @@ jobs:
       - name: Run tests (без сетевых)
         # успех = код pytest 0 + отчёт без failures/errors/xpassed/пропусков (DKP-INFRA-005)
         run: python tools/verify.py tests --scope ci --junit test-results.xml
+
+      - name: Clean source archive builds and passes the Audio Studio tests (Linux)
+        # AT-31 / AS3-17 / AS4-01 / AS6-12: git archive коммита -> распаковка в пустой каталог -> сверка всех файлов
+        # с коммитом -> сборка с проверенными по SHA-256 зависимостями, CTest, тесты dkpas_tests из распакованного
+        # дерева; отчёт — артефакт
+        if: runner.os == 'Linux'
+        run: python modules/dkp-as/tools/clean_archive_check.py --work "${{ runner.temp }}/clean" --report clean-archive.json
 
       - name: Report test summary and failing tests as annotations
         if: always()
@@ -133,4 +145,5 @@ jobs:
           path: |
             test-results.xml
             licenses.md
+            clean-archive.json
           if-no-files-found: ignore

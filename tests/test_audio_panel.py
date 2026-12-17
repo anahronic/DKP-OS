@@ -9,6 +9,7 @@ import json
 import os
 
 import numpy as np
+from PySide6.QtCore import Qt
 import pytest
 
 from tests.test_audio_studio import MID, _need_isolated
@@ -73,6 +74,15 @@ def test_audio_studio_panel_end_to_end(panel, qtbot, monkeypatch, tmp_path):
     spin.editingFinished.emit()
     _wait(qtbot, p, lambda: next(x for x in p.project["tracks"] if x["id"] == tid)["gain_db"] == -6.0, timeout=20000)
     assert not p.status.text().startswith("Ошибка"), p.status.text()
+    # timeline: split the imported clip at 1.0 s in the clip list, then undo
+    monkeypatch.setattr(QInputDialog, "getDouble", staticmethod(lambda *a, **k: (1.0, True)))
+    p.clips.selectRow(0)
+    p.split_clip()
+    _wait(qtbot, p, lambda: len(p.project.get("clips", [])) == 2, timeout=20000)
+    starts = sorted(c["start_s"] for c in p.project["clips"])
+    assert starts == [0.0, 1.0] and abs(sum(c["length_s"] for c in p.project["clips"]) - 2.0) < 1e-3
+    p.call("as.edit.undo", {}, lambda r: p.refresh_state())
+    _wait(qtbot, p, lambda: len(p.project.get("clips", [])) == 1, timeout=20000)
     # Live: the clip into scene 1 of the track, launch it, the cell turns green
     p.tabs.setCurrentIndex(2)
     p.clip_for_slot.setCurrentIndex(p.clip_for_slot.findData(clip["id"]))
@@ -87,6 +97,11 @@ def test_audio_studio_panel_end_to_end(panel, qtbot, monkeypatch, tmp_path):
                     p.grid.item(0, 0).background().color().name() == "#7ccf7c", timeout=20000)
     # the master's EBU Mode meter shows a momentary loudness
     _wait(qtbot, p, lambda: p.loud["momentary"].text().endswith("LUFS"), timeout=20000)
+    # the mixer shows the level of the playing track (post-fader peak / RMS, dBFS)
+    p.tabs.setCurrentIndex(1)
+    _wait(qtbot, p, lambda: p.mixer.item(0, 7) is not None and "/" in p.mixer.item(0, 7).text(), timeout=20000)
+    peak = float(p.mixer.item(0, 7).text().split("/")[0])
+    assert -40.0 < peak < 0.0, p.mixer.item(0, 7).text()
     p.call("as.live.stop_all", {"quantization": "none"})
     p.call("as.transport.stop", {})
     # export with options: FLAC 24, normalised to -20 LUFS
@@ -115,6 +130,25 @@ def test_audio_studio_panel_end_to_end(panel, qtbot, monkeypatch, tmp_path):
     assert len(p.project["slots"]) == 1
     p.call("as.edit.undo", {}, lambda r: p.refresh_state())
     _wait(qtbot, p, lambda: len(p.project.get("slots", [])) == 0, timeout=20000)
+    # recording (AS3-13): arm the track in the mixer, record from the test device, stop — a take on the track
+    p.tabs.setCurrentIndex(1)
+    _wait(qtbot, p, lambda: p.mixer.cellWidget(0, 6) is not None, timeout=10000)
+    p.mixer.cellWidget(0, 6).setChecked(True)
+    _wait(qtbot, p, lambda: next(x for x in p.project["tracks"] if x["id"] == tid)["armed"], timeout=20000)
+    clips_before = len(p.project["clips"])
+    p.call("as.record.start", {}, lambda r: p.refresh_state())
+    qtbot.wait(1500)
+    p.call("as.record.stop", {}, lambda r: p.refresh_state())
+    _wait(qtbot, p, lambda: len(p.project.get("clips", [])) == clips_before + 1, timeout=20000)
+    take = [c for c in p.project["clips"] if c["track_id"] == tid][-1]
+    assert take["length_s"] > 0.5
+    rec_dir = os.path.join(p.state_dir, "Panel test.dkpas", "assets", "rec")     # the host's view of the folder
+    wavs = [f for f in os.listdir(rec_dir) if f.endswith(".wav")]
+    assert len(wavs) == 1
+    z, zsr = sf.read(os.path.join(rec_dir, wavs[0]), always_2d=True)
+    seg = z[zsr // 10: zsr // 10 + zsr // 2, 0]
+    spec = np.abs(np.fft.rfft(seg * np.hanning(len(seg))))
+    assert abs(np.fft.rfftfreq(len(seg), 1 / zsr)[int(np.argmax(spec))] - 440.0) < 3.0   # the test device's tone
 
 
 def test_every_studio_command_title_and_panel_string_is_translated():
@@ -137,3 +171,116 @@ def test_every_studio_command_title_and_panel_string_is_translated():
     for lang in (lang_en, lang_he):
         missing = [s for s in titles + sorted(panel) if s not in lang.STRINGS]
         assert missing == [], (lang.__name__, missing)
+
+
+def test_midi_and_automation_are_edited_in_the_panel_and_heard_in_the_export(panel, qtbot, tmp_path):
+    """AT-25 / AS-QA-003-11: an instrument track, notes written in the step grid (C4 for one beat in every bar),
+    saved as a MIDI clip of the project and read back; a volume automation (-30 dB -> 0 dB over the first bar)
+    entered as points; the export plays the note (261.6 Hz) and the ramp (the first beat quieter than the third);
+    undo removes the automation."""
+    import soundfile as sf
+    w, p = panel
+    p.call("as.project.new", {"name": "Grid test"}, lambda r: (p.refresh_projects(), p.refresh_state()))
+    _wait(qtbot, p, lambda: p.project is not None and p.project.get("name") == "Grid test", timeout=20000)
+    p.call("as.track.add", {"kind": "instrument", "name": "Keys"}, lambda r: p.refresh_state())
+    _wait(qtbot, p, lambda: any(t["kind"] == "instrument" for t in p.project["tracks"]), timeout=20000)
+    p.tabs.setCurrentIndex(6)
+    _wait(qtbot, p, lambda: p.ed_track.count() == 1, timeout=10000)
+    p.ed_bars.setValue(2)
+    row = p.ROWS - 1 - (60 - p.ed_base.value())                     # C4
+    for bar in range(2):
+        for step in range(4):
+            p._toggle_step(row, bar * 16 + step)
+    assert p.grid_notes() == [[0, 960, 60, 100], [3840, 960, 60, 100]]
+    p.save_midi_clip()
+    _wait(qtbot, p, lambda: any(c["kind"] == "midi" for c in p.project.get("clips", [])), timeout=20000)
+    _wait(qtbot, p, lambda: p.ed_clip.currentData() is not None, timeout=10000)
+    p._grid_clear()
+    assert p.grid_notes() == []
+    p.load_midi_clip()
+    _wait(qtbot, p, lambda: p.grid_notes() == [[0, 960, 60, 100], [3840, 960, 60, 100]], timeout=10000)
+    # automation: volume of the instrument track, -30 dB at bar 1 rising to 0 dB at bar 2
+    keys = next(t["id"] for t in p.project["tracks"] if t["kind"] == "instrument")
+    p.au_track.setCurrentIndex(p.au_track.findData(keys))
+    _wait(qtbot, p, lambda: p.au_param.findText("volume") >= 0, timeout=10000)
+    p.au_param.setCurrentIndex(p.au_param.findText("volume"))
+    p._add_point(1.0, -30.0)
+    p._add_point(2.0, 0.0)
+    assert p.automation_points() == [[0, -30.0, "linear"], [3840, 0.0, "linear"]]
+    p.save_automation()
+    _wait(qtbot, p, lambda: "volume" in p._lanes, timeout=20000)
+    p.tabs.setCurrentIndex(3)
+    p.ex_name.setText("grid.wav")
+    p.ex_format.setCurrentText("WAV")
+    p.ex_norm.setChecked(False)
+    p.export()
+    _wait(qtbot, p, lambda: '"grid.wav"' in p.ex_report.toPlainText() or "grid.wav" in p.ex_report.toPlainText(),
+          timeout=60000)
+    rep = json.loads(p.ex_report.toPlainText())
+    y, sr = sf.read(rep["path"], always_2d=True)
+    beat = sr // 2                                                  # 120 BPM
+    first, bar2 = y[: beat // 2, 0], y[beat * 4: beat * 4 + beat // 2, 0]      # the note in bar 1 and in bar 2
+    spec = np.abs(np.fft.rfft(bar2 * np.hanning(len(bar2))))
+    f = np.fft.rfftfreq(len(bar2), 1 / sr)
+    spec[(f < 100) | (f > 2000)] = 0.0
+    assert abs(f[int(np.argmax(spec))] - 261.6) < 4.0                       # C4 is heard
+    assert np.sqrt(np.mean(first ** 2)) < 0.5 * np.sqrt(np.mean(bar2 ** 2))   # the volume ramp from -30 dB
+    # save, reopen from the project list: the notes and the automation come back from the files
+    p.call("as.project.save", {}, lambda r: p.refresh_projects())
+    _wait(qtbot, p, lambda: p.projects.findItems("Grid test.dkpas", Qt.MatchExactly) != [], timeout=20000)
+    p.call("as.project.new", {"name": "Other"}, lambda r: p.refresh_state())
+    _wait(qtbot, p, lambda: p.project.get("name") == "Other", timeout=20000)
+    p.projects.setCurrentItem(p.projects.findItems("Grid test.dkpas", Qt.MatchExactly)[0])
+    p.open_project()
+    _wait(qtbot, p, lambda: p.project.get("name") == "Grid test", timeout=20000)
+    p.tabs.setCurrentIndex(6)
+    _wait(qtbot, p, lambda: p.ed_clip.count() == 2, timeout=10000)
+    p.ed_clip.setCurrentIndex(1)
+    p._grid_clear()
+    p.load_midi_clip()
+    _wait(qtbot, p, lambda: p.grid_notes() == [[0, 960, 60, 100], [3840, 960, 60, 100]], timeout=10000)
+    p.au_track.setCurrentIndex(p.au_track.findData(keys))
+    p.load_automation()
+    _wait(qtbot, p, lambda: p._lanes.get("volume") == [[0, -30.0, "linear"], [3840, 0.0, "linear"]], timeout=10000)
+    p.call("as.automation.set", {"track_id": keys, "param": "volume", "points": []},
+           lambda r: (p.refresh_state(), p.load_automation()))
+    _wait(qtbot, p, lambda: "volume" not in p._lanes, timeout=20000)
+    p.call("as.edit.undo", {}, lambda r: (p.refresh_state(), p.load_automation()))      # undo brings it back
+    _wait(qtbot, p, lambda: "volume" in p._lanes, timeout=20000)
+
+
+def test_commands_keep_their_order_and_unsaved_changes_are_never_dropped(panel, qtbot, monkeypatch):
+    """Found while testing R1 (data loss): panel commands were sent without a queue, so "Save" followed at once by
+    "New project" could reach the studio in the opposite order — the new project was saved and the edits of the
+    first were lost; and opening or creating a project dropped unsaved changes silently. Now the panel runs its
+    commands strictly in order, asks about unsaved changes (save / discard / cancel), and the studio itself refuses
+    to replace a project with unsaved changes unless the caller says to discard them."""
+    import json as _json
+    from PySide6.QtWidgets import QInputDialog, QMessageBox
+    from dkpreadeditor.core.commands import REGISTRY, CommandError
+    w, p = panel
+    p.call("as.project.new", {"name": "Order A"}, lambda r: p.refresh_state())
+    p.call("as.track.add", {"kind": "audio", "name": "Edited"}, None)
+    p.call("as.project.save", {}, None)                             # the three go out at once ...
+    p.call("as.project.new", {"name": "Order B"}, lambda r: p.refresh_state())
+    _wait(qtbot, p, lambda: p.project is not None and p.project.get("name") == "Order B", timeout=30000)
+    man = _json.load(open(os.path.join(p.state_dir, "Order A.dkpas", "manifest.json"), encoding="utf-8"))
+    assert any(t["name"] == "Edited" for t in man["session"]["tracks"])     # ... and ran in this order
+    # unsaved changes: the studio refuses to replace the project without the caller's decision
+    p.call("as.track.add", {"kind": "aux", "name": "Unsaved"}, lambda r: p.refresh_state())
+    _wait(qtbot, p, lambda: p.project.get("dirty") is True, timeout=20000)
+    with pytest.raises(CommandError) as e:
+        REGISTRY.execute("as.project.new", {"name": "Order C"})
+    assert e.value.code == "context_unavailable" and "unsaved" in e.value.message
+    # the panel asks: Cancel keeps everything as it is
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(lambda *a, **k: ("Order C", True)))
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.Cancel))
+    p.new_project()
+    qtbot.wait(1500)
+    assert p.project.get("name") == "Order B" and not os.path.exists(os.path.join(p.state_dir, "Order C.dkpas"))
+    # Save: the changes are saved first, then the new project is created
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.Save))
+    p.new_project()
+    _wait(qtbot, p, lambda: p.project.get("name") == "Order C", timeout=30000)
+    man = _json.load(open(os.path.join(p.state_dir, "Order B.dkpas", "manifest.json"), encoding="utf-8"))
+    assert any(t["name"] == "Unsaved" for t in man["session"]["tracks"])

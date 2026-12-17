@@ -20,6 +20,7 @@
 """
 from __future__ import annotations
 
+import collections
 import json
 import os
 import shutil
@@ -57,6 +58,9 @@ class AudioPanel(QWidget):
         self.setObjectName("dkp-as-panel")
         self.project = None
         self._pending = 0
+        self._queue = collections.deque()
+        self._busy = False
+        self._running_poll = False
         lay = QVBoxLayout(self)
         note = QLabel(_t("DKP Audio Studio работает в отдельном процессе песочницы (без сети). Звуковая карта — "
                          "только через DKP OS и только с выданными правами; файлы — только из папки студии."))
@@ -69,6 +73,7 @@ class AudioPanel(QWidget):
         self.tabs.addTab(self._export_tab(), _t("Экспорт"))
         self.tabs.addTab(self._restore_tab(), _t("Реставрация"))
         self.tabs.addTab(self._plugins_tab(), _t("Плагины"))
+        self.tabs.addTab(self._edit_tab(), _t("MIDI и автоматизация"))
         lay.addWidget(self.tabs, 1)
         self.status = QLabel("")
         lay.addWidget(self.status)
@@ -79,24 +84,45 @@ class AudioPanel(QWidget):
         QTimer.singleShot(0, self.refresh_all)
 
     # ------------------------------------------------------------------ команды
-    def call(self, cid: str, params: dict | None, done=None, what: str = "", quiet: bool = False):
-        """Команда студии без блокировки интерфейса; итог — ``done(результат)`` или сообщение об ошибке."""
+    def call(self, cid: str, params: dict | None, done=None, what: str = "", quiet: bool = False,
+             poll: bool = False):
+        """Команда студии без блокировки интерфейса; итог — ``done(результат)`` или сообщение об ошибке.
+
+        Команды выполняются строго по очереди, в порядке действий пользователя: асинхронная отправка без очереди
+        могла поменять их местами («Сохранить», затем «Новый проект» — и сохранялся уже новый проект).
+        Периодический опрос (``poll``) не встаёт в очередь за командой пользователя и не дублируется — он
+        пропускается до следующего такта."""
+        if poll and ((self._busy and not self._running_poll) or any(q[0] == cid for q in self._queue)):
+            return
+        self._queue.append((cid, params or {}, done, what, quiet, poll))
+        self._pump()
+
+    def _pump(self):
+        if self._busy or not self._queue:
+            return
+        cid, params, done, what, quiet, poll = self._queue.popleft()
+        self._busy = True
+        self._running_poll = poll
         self._pending += 1
         if not quiet:
             self.status.setText(_t("Выполняется: ") + (what or cid))
 
         def on_done(ok, value):
             self._pending -= 1
-            if ok:
-                if not quiet:
-                    self.status.setText(_t("Готово: ") + (what or cid))
-                if done is not None:
-                    done(value)
-            else:
-                msg = value.message if isinstance(value, CommandError) else str(value)
-                self.status.setText(_t("Ошибка: ") + msg)
+            self._busy = False
+            try:
+                if ok:
+                    if not quiet:
+                        self.status.setText(_t("Готово: ") + (what or cid))
+                    if done is not None:
+                        done(value)
+                else:
+                    msg = value.message if isinstance(value, CommandError) else str(value)
+                    self.status.setText(_t("Ошибка: ") + msg)
+            finally:
+                QTimer.singleShot(0, self._pump)
         try:
-            self.registry.submit(cid, params or {}, USER, on_done=on_done)
+            self.registry.submit(cid, params, USER, on_done=on_done)
         except CommandError as e:
             on_done(False, e)
 
@@ -118,10 +144,28 @@ class AudioPanel(QWidget):
     def poll(self):
         if not self.isVisible() or not self.available() or self._pending > 4:
             return
-        self.call("as.status", {}, self._show_status, quiet=True)
-        self.call("as.meter.loudness", {}, self._show_loudness, quiet=True)
+        self.call("as.status", {}, self._show_status, quiet=True, poll=True)
+        self.call("as.meter.loudness", {}, self._show_loudness, quiet=True, poll=True)
         if self.tabs.currentIndex() == 2:
-            self.call("as.live.poll", {}, self._show_live, quiet=True)
+            self.call("as.live.poll", {}, self._show_live, quiet=True, poll=True)
+        if self.tabs.currentIndex() == 1:
+            self.call("as.meter.tracks", {}, self._show_meters, quiet=True, poll=True)
+
+    def _show_meters(self, r):
+        """Post-fader peak / RMS of every track (dBFS) in the mixer's level column."""
+        meters = (r or {}).get("tracks") or {}
+        tracks = [t for t in (self.project or {}).get("tracks", []) if t["kind"] != "master"]
+        for row, t in enumerate(tracks):
+            if row >= self.mixer.rowCount():
+                break
+            m = meters.get(t["id"]) or {}
+            pk, rms = m.get("peak_db"), m.get("rms_db")
+            text = "—" if pk is None else f"{pk:.1f} / {rms:.1f}" if rms is not None else f"{pk:.1f}"
+            it = QTableWidgetItem(text)
+            it.setFlags(it.flags() & ~Qt.ItemIsEditable)
+            if pk is not None and pk > -0.1:
+                it.setBackground(QColor("#e06060"))       # at or over full scale
+            self.mixer.setItem(row, 7, it)
 
     # ------------------------------------------------------------------ проект и транспорт
     def _project_tab(self) -> QWidget:
@@ -157,8 +201,11 @@ class AudioPanel(QWidget):
         for title, cid in ((_t("▶ Воспроизвести"), "as.transport.play"), (_t("■ Стоп"), "as.transport.stop"),
                            (_t("● Запись"), "as.record.start"), (_t("Остановить запись"), "as.record.stop")):
             b = QPushButton(title)
-            b.clicked.connect(lambda _c=False, c=cid: self.call(c, {}, lambda r: self.refresh_state()))
+            b.clicked.connect(lambda _c=False, c=cid: self.call(c, self._record_params() if c == "as.record.start"
+                                                                else {}, lambda r: self.refresh_state()))
             tr.addWidget(b)
+        self.punch = QCheckBox(_t("Punch: только в пределах петли"))
+        tr.addWidget(self.punch)
         self.loop_on = QCheckBox(_t("Петля, с:"))
         self.loop_a = QDoubleSpinBox()
         self.loop_b = QDoubleSpinBox()
@@ -197,11 +244,27 @@ class AudioPanel(QWidget):
             self.projects.addItems(r.get("projects", []))
         self.call("as.project.list", {}, show, quiet=True)
 
+    def _keep_unsaved(self, then) -> None:
+        """Before another project replaces this one: unsaved changes are saved, discarded or the action is
+        cancelled — by the user, never silently."""
+        if not (self.project or {}).get("dirty"):
+            then(False)
+            return
+        ans = QMessageBox.question(self, _t("Несохранённые изменения"),
+                                   _t("В проекте есть несохранённые изменения. Сохранить их?"),
+                                   QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel, QMessageBox.Save)
+        if ans == QMessageBox.Save:
+            self.call("as.project.save", {}, lambda r: then(False), _t("сохранение"))
+        elif ans == QMessageBox.Discard:
+            then(True)
+
     def open_project(self):
         it = self.projects.currentItem()
         if it is None:
             return
-        self.call("as.project.open", {"path": it.text()}, self._opened, _t("открытие проекта"))
+        path = it.text()
+        self._keep_unsaved(lambda discard: self.call("as.project.open", {"path": path, "discard_changes": discard},
+                                                     self._opened, _t("открытие проекта")))
 
     def _opened(self, r):
         """After open: an autosave newer than the project or a recording cut off by a crash — the user decides."""
@@ -231,8 +294,9 @@ class AudioPanel(QWidget):
     def new_project(self):
         name, ok = QInputDialog.getText(self, _t("Новый проект"), _t("Название"))
         if ok and name.strip():
-            self.call("as.project.new", {"name": name.strip()},
-                      lambda r: (self.refresh_projects(), self.refresh_state()), _t("новый проект"))
+            self._keep_unsaved(lambda discard: self.call(
+                "as.project.new", {"name": name.strip(), "discard_changes": discard},
+                lambda r: (self.refresh_projects(), self.refresh_state()), _t("новый проект")))
 
     def refresh_devices(self):
         def show(r):
@@ -251,6 +315,13 @@ class AudioPanel(QWidget):
             return
         self.call("as.audio.select", {"device_id": dev, "mode": self.dev_mode.currentIndex() + 1},
                   None, _t("выбор устройства"))
+
+    def _record_params(self) -> dict:
+        """Punch-in/out: the take keeps only what was recorded between the loop's start and end."""
+        if not self.punch.isChecked():
+            return {}
+        sr = (self.project or {}).get("sample_rate", 48000)
+        return {"punch_in": int(self.loop_a.value() * sr), "punch_out": int(self.loop_b.value() * sr)}
 
     def set_loop(self, on):
         sr = (self.project or {}).get("sample_rate", 48000)
@@ -281,6 +352,8 @@ class AudioPanel(QWidget):
         self._fill_mixer()
         self._fill_live_grid()
         self._fill_clip_lists()
+        self._fill_edit_lists()
+        self._fill_clips()
 
     # ------------------------------------------------------------------ микшер
     def _mixer_tab(self) -> QWidget:
@@ -297,12 +370,87 @@ class AudioPanel(QWidget):
         b.clicked.connect(self.import_audio)
         row.addWidget(b)
         lay.addLayout(row)
-        self.mixer = QTableWidget(0, 7)
+        self.mixer = QTableWidget(0, 8)
         self.mixer.setHorizontalHeaderLabels([_t("Дорожка"), _t("Тип"), _t("Громкость, дБ"), _t("Панорама"),
-                                              "Mute", "Solo", _t("Запись")])
+                                              "Mute", "Solo", _t("Запись"), _t("Уровень, dBFS (пик / RMS)")])
         self.mixer.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         lay.addWidget(self.mixer, 1)
+        lay.addWidget(QLabel(_t("Клипы на таймлайне")))
+        self.clips = QTableWidget(0, 4)
+        self.clips.setHorizontalHeaderLabels([_t("Клип"), _t("Дорожка"), _t("Начало, с"), _t("Длина, с")])
+        self.clips.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.clips.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.clips.setSelectionBehavior(QTableWidget.SelectRows)
+        lay.addWidget(self.clips, 1)
+        row = QHBoxLayout()
+        for title, fn in ((_t("Переместить…"), self.move_clip), (_t("Разрезать…"), self.split_clip),
+                          (_t("Обрезать…"), self.trim_clip), (_t("Удалить клип"), self.delete_clip)):
+            b = QPushButton(title)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        lay.addLayout(row)
         return w
+
+    def _fill_clips(self):
+        clips = (self.project or {}).get("clips", [])
+        names = {t["id"]: t["name"] for t in (self.project or {}).get("tracks", [])}
+        cur = self.selected_clip()
+        self.clips.setRowCount(len(clips))
+        for r, c in enumerate(clips):
+            it = QTableWidgetItem(c["name"] or c["id"])
+            it.setData(Qt.UserRole, c["id"])
+            self.clips.setItem(r, 0, it)
+            self.clips.setItem(r, 1, QTableWidgetItem(names.get(c["track_id"], c["track_id"])))
+            self.clips.setItem(r, 2, QTableWidgetItem(f"{c['start_s']:.3f}"))
+            self.clips.setItem(r, 3, QTableWidgetItem(f"{c['length_s']:.3f}"))
+            if c["id"] == cur:
+                self.clips.selectRow(r)
+
+    def selected_clip(self):
+        r = self.clips.currentRow() if hasattr(self, "clips") else -1
+        it = self.clips.item(r, 0) if r >= 0 else None
+        return it.data(Qt.UserRole) if it is not None else None
+
+    def _clip_info(self):
+        cid = self.selected_clip()
+        return next((c for c in (self.project or {}).get("clips", []) if c["id"] == cid), None)
+
+    def move_clip(self):
+        c = self._clip_info()
+        if c is None:
+            return
+        v, ok = QInputDialog.getDouble(self, _t("Переместить клип"), _t("Новое начало, с"), c["start_s"], 0.0, 36000.0, 3)
+        if ok:
+            self.call("as.clip.move", {"clip_id": c["id"], "start_s": v}, self._after_edit, _t("перемещение клипа"))
+
+    def split_clip(self):
+        c = self._clip_info()
+        if c is None:
+            return
+        mid = c["start_s"] + c["length_s"] / 2
+        v, ok = QInputDialog.getDouble(self, _t("Разрезать клип"), _t("Точка разреза, с"), mid, c["start_s"],
+                                       c["start_s"] + c["length_s"], 3)
+        if ok:
+            self.call("as.clip.split", {"clip_id": c["id"], "at_s": v}, self._after_edit, _t("разрез клипа"))
+
+    def trim_clip(self):
+        c = self._clip_info()
+        if c is None:
+            return
+        a, ok = QInputDialog.getDouble(self, _t("Обрезать клип"), _t("Начало, с"), c["start_s"], c["start_s"],
+                                       c["start_s"] + c["length_s"], 3)
+        if not ok:
+            return
+        b, ok = QInputDialog.getDouble(self, _t("Обрезать клип"), _t("Конец, с"), c["start_s"] + c["length_s"], a,
+                                       c["start_s"] + c["length_s"], 3)
+        if ok:
+            self.call("as.clip.trim", {"clip_id": c["id"], "start_s": a, "end_s": b}, self._after_edit,
+                      _t("обрезка клипа"))
+
+    def delete_clip(self):
+        c = self._clip_info()
+        if c is not None:
+            self.call("as.clip.delete", {"clip_id": c["id"]}, self._after_edit, _t("удаление клипа"))
 
     def _fill_mixer(self):
         tracks = [t for t in (self.project or {}).get("tracks", []) if t["kind"] != "master"]
@@ -784,6 +932,260 @@ class AudioPanel(QWidget):
             return
         self.call("as.plugin.set", {"device_id": self.pl_device.currentData(), "param_id": int(pid), "value": v})
 
+    # ------------------------------------------------------------------ MIDI и автоматизация
+    STEP = 240                      # 1/16 при 960 тиках на четверть
+    ROWS = 24                       # две октавы от базовой ноты
+
+    def _edit_tab(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        row = QHBoxLayout()
+        self.ed_track = QComboBox()
+        self.ed_track.currentIndexChanged.connect(lambda _i: self._fill_edit_lists())
+        self.ed_clip = QComboBox()
+        self.ed_bars = QSpinBox()
+        self.ed_bars.setRange(1, 32)
+        self.ed_bars.setValue(1)
+        self.ed_bars.valueChanged.connect(lambda _v: self._grid_resize())
+        self.ed_base = QSpinBox()
+        self.ed_base.setRange(0, 127 - self.ROWS + 1)
+        self.ed_base.setValue(48)
+        self.ed_base.valueChanged.connect(lambda _v: self._grid_labels())
+        self.ed_vel = QSpinBox()
+        self.ed_vel.setRange(1, 127)
+        self.ed_vel.setValue(100)
+        for label, wid in ((_t("Инструмент:"), self.ed_track), (_t("Клип:"), self.ed_clip), (_t("Тактов:"), self.ed_bars),
+                           (_t("Нижняя нота:"), self.ed_base), (_t("Сила:"), self.ed_vel)):
+            row.addWidget(QLabel(label))
+            row.addWidget(wid)
+        lay.addLayout(row)
+        self.ed_grid = QTableWidget(self.ROWS, 16)
+        self.ed_grid.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.ed_grid.cellClicked.connect(self._toggle_step)
+        self.ed_grid.horizontalHeader().setDefaultSectionSize(22)
+        self.ed_grid.verticalHeader().setDefaultSectionSize(16)
+        self._grid_resize()
+        lay.addWidget(self.ed_grid, 2)
+        row = QHBoxLayout()
+        for title, fn in ((_t("Загрузить клип"), self.load_midi_clip), (_t("Сохранить клип"), self.save_midi_clip),
+                          (_t("Очистить сетку"), self._grid_clear)):
+            b = QPushButton(title)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        lay.addLayout(row)
+        lay.addWidget(QLabel(_t("Автоматизация")))
+        row = QHBoxLayout()
+        self.au_track = QComboBox()
+        self.au_track.currentIndexChanged.connect(lambda _i: self.load_automation())
+        self.au_param = QComboBox()
+        self.au_param.currentIndexChanged.connect(lambda _i: self._show_lane())
+        row.addWidget(QLabel(_t("Дорожка:")))
+        row.addWidget(self.au_track, 1)
+        row.addWidget(QLabel(_t("Параметр:")))
+        row.addWidget(self.au_param, 1)
+        lay.addLayout(row)
+        self.au_points = QTableWidget(0, 3)
+        self.au_points.setHorizontalHeaderLabels([_t("Такт (1 = начало)"), _t("Значение"), _t("Ступенькой")])
+        self.au_points.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        lay.addWidget(self.au_points, 1)
+        row = QHBoxLayout()
+        for title, fn in ((_t("+ точка"), self._add_point), (_t("− точка"), self._del_point),
+                          (_t("Сохранить автоматизацию"), self.save_automation)):
+            b = QPushButton(title)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        lay.addLayout(row)
+        self._lanes = {}
+        return w
+
+    def _grid_resize(self):
+        self.ed_grid.setColumnCount(16 * self.ed_bars.value())
+        self.ed_grid.setHorizontalHeaderLabels([f"{c // 16 + 1}.{c % 16 // 4 + 1}" if c % 4 == 0 else ""
+                                                for c in range(self.ed_grid.columnCount())])
+        self._grid_labels()
+
+    def _grid_labels(self):
+        names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+        base = self.ed_base.value()
+        self.ed_grid.setVerticalHeaderLabels([f"{names[(base + r) % 12]}{(base + r) // 12 - 1}"
+                                              for r in reversed(range(self.ROWS))])
+
+    def _cell_on(self, r, c) -> bool:
+        it = self.ed_grid.item(r, c)
+        return it is not None and bool(it.data(Qt.UserRole))
+
+    def _set_cell(self, r, c, on, vel=None):
+        it = self.ed_grid.item(r, c) or QTableWidgetItem("")
+        it.setData(Qt.UserRole, bool(on))
+        it.setData(Qt.UserRole + 1, int(vel or self.ed_vel.value()))
+        it.setBackground(QColor("#5a8fd8") if on else QColor(0, 0, 0, 0))
+        self.ed_grid.setItem(r, c, it)
+
+    def _toggle_step(self, r, c):
+        self._set_cell(r, c, not self._cell_on(r, c))
+
+    def _grid_clear(self):
+        for r in range(self.ed_grid.rowCount()):
+            for c in range(self.ed_grid.columnCount()):
+                if self._cell_on(r, c):
+                    self._set_cell(r, c, False)
+
+    def grid_notes(self) -> list:
+        """Neighbouring steps of one pitch are one note: [tick, length, key, velocity]."""
+        out = []
+        base = self.ed_base.value()
+        for r in range(self.ROWS):
+            key = base + (self.ROWS - 1 - r)
+            c = 0
+            while c < self.ed_grid.columnCount():
+                if self._cell_on(r, c):
+                    start, vel = c, int(self.ed_grid.item(r, c).data(Qt.UserRole + 1) or self.ed_vel.value())
+                    while c < self.ed_grid.columnCount() and self._cell_on(r, c):
+                        c += 1
+                    out.append([start * self.STEP, (c - start) * self.STEP, key, vel])
+                else:
+                    c += 1
+        return sorted(out)
+
+    def save_midi_clip(self):
+        tid = self.ed_track.currentData()
+        if not tid:
+            self.status.setText(_t("Добавьте дорожку-инструмент"))
+            return
+        p = {"track_id": tid, "notes": self.grid_notes(), "length_ticks": 16 * self.STEP * self.ed_bars.value()}
+        if self.ed_clip.currentData():
+            p["clip_id"] = self.ed_clip.currentData()
+
+        def done(r):
+            self._select_clip = r.get("clip_id")
+            self.refresh_state()
+        self.call("as.midi.clip.set", p, done, _t("MIDI-клип"))
+
+    def load_midi_clip(self):
+        cid = self.ed_clip.currentData()
+        if not cid:
+            return
+
+        def show(r):
+            self.ed_bars.setValue(max(1, -(-int(r["length_ticks"]) // (16 * self.STEP))))
+            keys = [n[2] for n in r["notes"]]
+            if keys and (min(keys) < self.ed_base.value() or max(keys) >= self.ed_base.value() + self.ROWS):
+                self.ed_base.setValue(max(0, min(127 - self.ROWS + 1, min(keys))))
+            self._grid_clear()
+            base = self.ed_base.value()
+            for tick, length, key, vel in r["notes"]:
+                if not (base <= key < base + self.ROWS):
+                    continue
+                c0 = int(round(tick / self.STEP))
+                for c in range(c0, min(self.ed_grid.columnCount(), c0 + max(1, int(round(length / self.STEP))))):
+                    self._set_cell(self.ROWS - 1 - (key - base), c, True, vel)
+        self.call("as.midi.clip.get", {"clip_id": cid}, show, _t("MIDI-клип"))
+
+    def _fill_edit_lists(self):
+        tracks = [t for t in (self.project or {}).get("tracks", [])]
+        cur = self.ed_track.currentData()
+        self.ed_track.blockSignals(True)
+        self.ed_track.clear()
+        for t in tracks:
+            if t["kind"] == "instrument":
+                self.ed_track.addItem(t["name"], t["id"])
+        i = self.ed_track.findData(cur)
+        if i >= 0:
+            self.ed_track.setCurrentIndex(i)
+        self.ed_track.blockSignals(False)
+        tid = self.ed_track.currentData()
+        want = getattr(self, "_select_clip", None) or self.ed_clip.currentData()
+        self.ed_clip.clear()
+        self.ed_clip.addItem(_t("новый клип"), None)
+        for c in (self.project or {}).get("clips", []):
+            if c["track_id"] == tid and c["kind"] == "midi":
+                self.ed_clip.addItem(f"{c['name'] or c['id']} ({c['start_s']:.2f} s)", c["id"])
+        i = self.ed_clip.findData(want)
+        if i >= 0:
+            self.ed_clip.setCurrentIndex(i)
+        self._select_clip = None
+        cur = self.au_track.currentData()
+        self.au_track.blockSignals(True)
+        self.au_track.clear()
+        for t in tracks:
+            self.au_track.addItem(t["name"], t["id"])
+        i = self.au_track.findData(cur)
+        if i >= 0:
+            self.au_track.setCurrentIndex(i)
+        self.au_track.blockSignals(False)
+
+    def load_automation(self):
+        tid = self.au_track.currentData()
+        if not tid:
+            return
+
+        def show(r):
+            self._lanes = r.get("lanes", {})
+            cur = self.au_param.currentText()
+            self.au_param.blockSignals(True)
+            self.au_param.clear()
+            self.au_param.addItems(r.get("params", []))
+            i = self.au_param.findText(cur)
+            if i >= 0:
+                self.au_param.setCurrentIndex(i)
+            self.au_param.blockSignals(False)
+            self._show_lane()
+        self.call("as.automation.get", {"track_id": tid}, show, quiet=True)
+
+    def _ticks_per_bar(self) -> int:
+        tempo = (self.project or {}).get("tempo") or [{"signature": [4, 4]}]
+        num, den = tempo[0]["signature"]
+        return int(960 * 4 * num / den)
+
+    def _show_lane(self):
+        pts = self._lanes.get(self.au_param.currentText(), [])
+        self.au_points.setRowCount(0)
+        tpb = self._ticks_per_bar()
+        for tick, value, interp in pts:
+            self._add_point(1 + tick / tpb, value, interp == "step")
+
+    def _add_point(self, bar=None, value=None, step=False):
+        r = self.au_points.rowCount()
+        self.au_points.insertRow(r)
+        if bar is None:
+            bar = 1.0 if r == 0 else float(self.au_points.item(r - 1, 0).text() or 1) + 1
+            value = 0.0
+        self.au_points.setItem(r, 0, QTableWidgetItem(f"{bar:g}"))
+        self.au_points.setItem(r, 1, QTableWidgetItem(f"{value:g}"))
+        it = QTableWidgetItem("")
+        it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+        it.setCheckState(Qt.Checked if step else Qt.Unchecked)
+        self.au_points.setItem(r, 2, it)
+
+    def _del_point(self):
+        r = self.au_points.currentRow()
+        if r >= 0:
+            self.au_points.removeRow(r)
+
+    def automation_points(self) -> list:
+        tpb = self._ticks_per_bar()
+        out = []
+        for r in range(self.au_points.rowCount()):
+            try:
+                bar = float(self.au_points.item(r, 0).text().replace(",", "."))
+                value = float(self.au_points.item(r, 1).text().replace(",", "."))
+            except (AttributeError, ValueError):
+                raise ValueError(_t("Точка автоматизации: такт и значение — числа")) from None
+            step = self.au_points.item(r, 2).checkState() == Qt.Checked
+            out.append([int(round((bar - 1.0) * tpb)), value, "step" if step else "linear"])
+        return out
+
+    def save_automation(self):
+        tid, param = self.au_track.currentData(), self.au_param.currentText()
+        if not tid or not param:
+            return
+        try:
+            pts = self.automation_points()
+        except ValueError as e:
+            self.status.setText(str(e))
+            return
+        self.call("as.automation.set", {"track_id": tid, "param": param, "points": pts},
+                  lambda _r: (self.refresh_state(), self.load_automation()), _t("автоматизация"))
 
 def create(services, parent):
     """Фабрика панели для ``ModuleManager(host_panels=...)``: панель работает с реестром команд DKP OS; папка

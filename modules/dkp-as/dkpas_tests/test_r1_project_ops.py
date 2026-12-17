@@ -194,3 +194,90 @@ def test_scan_and_insert_plugins(ctrl, tmp_path, monkeypatch):
     again = ops.scan_plugins(ctrl, [str(folder)])
     assert set(again["found"]) >= {"clap:org.dkp-os.test.gain", "clap:org.dkp-os.test.sine"}
     assert os.path.isfile(os.path.join(str(tmp_path / "state"), "plugin-streams", "plugins.json"))
+
+
+def test_midi_clip_and_automation_operations(ctrl, tmp_path):
+    from dkpas.application.project_store import ProjectStore
+    bundle = str(tmp_path / "ed.dkpas")
+    ops.new_project(ctrl, bundle, "Edit")
+    inst = ops.add_track(ctrl, "instrument")["track_id"]
+    aud = ops.add_track(ctrl, "audio")["track_id"]
+    notes = [[0, 480, 60, 100], [480, 480, 64, 90], [960, 960, 67, 80]]
+    r = ops.set_midi_clip(ctrl, inst, notes, 3840)
+    got = ops.get_midi_clip(ctrl, r["clip_id"])
+    assert got["notes"] == notes and got["length_ticks"] == 3840 and got["track_id"] == inst
+    ops.set_midi_clip(ctrl, inst, [[0, 240, 72, 127]], 1920, clip_id=r["clip_id"])          # replace in place
+    assert ops.get_midi_clip(ctrl, r["clip_id"])["notes"] == [[0, 240, 72, 127]]
+    assert sum(1 for c in ctrl.session.clips if c.id == r["clip_id"]) == 1
+    for bad in ([[0, 0, 60, 100]], [[0, 10, 200, 100]], [[0, 10, 60, 0]], [[4000, 10, 60, 90]], "x"):
+        with pytest.raises(ops.OpsError) as e:
+            ops.set_midi_clip(ctrl, inst, bad, 3840)
+        assert e.value.code == "invalid"
+    with pytest.raises(ops.OpsError):
+        ops.set_midi_clip(ctrl, aud, notes, 3840)                                      # not an instrument track
+    assert ctrl.undo()                                                                  # back to the first notes
+    assert ops.get_midi_clip(ctrl, r["clip_id"])["notes"] == notes
+    params = ops.get_automation(ctrl, inst)["params"]
+    assert {"volume", "pan", "mute"} <= set(params)
+    ops.set_automation(ctrl, inst, "volume", [[0, -30.0], [3840, 0.0, "linear"]])
+    ops.set_automation(ctrl, inst, "pan", [[0, -1.0, "step"], [1920, 1.0, "step"]])
+    lanes = ops.get_automation(ctrl, inst)["lanes"]
+    assert lanes["volume"] == [[0, -30.0, "linear"], [3840, 0.0, "linear"]] and lanes["pan"][1] == [1920, 1.0, "step"]
+    for param, pts in (("volume", [[0, 50.0]]), ("pan", [[0, 2.0]]), ("dev.nope.cutoff", [[0, 1.0]]),
+                       ("volume", [[-5, 0.0]]), ("volume", [[0, 0.0, "cubic"]])):
+        with pytest.raises(ops.OpsError):
+            ops.set_automation(ctrl, inst, param, pts)
+    ops.set_automation(ctrl, inst, "pan", [])                                          # empty removes the lane
+    assert "pan" not in ops.get_automation(ctrl, inst)["lanes"]
+    ctrl.save_project()                                                                 # in-memory MIDI is written
+    s, _root, issues = ProjectStore.open(bundle)
+    assert issues == [] and any(l.param_id == "volume" for l in s.track(inst).automation)
+    assert any(c.id == r["clip_id"] and c.midi_asset_id for c in s.clips)
+
+
+@pytest.mark.skipif(not is_available(), reason="native lib not built")
+def test_timeline_edits_split_trim_move_delete(ctrl, tmp_path):
+    """A split clip plays exactly what the whole clip played (audio and MIDI); trim keeps the audio at its place on
+    the timeline (the source offset moves); move and delete are undoable; refusals are typed."""
+    import soundfile as sf
+    from dkpas.application.render_plan import clip_frame_span
+    bundle = str(tmp_path / "tl.dkpas")
+    ops.new_project(ctrl, bundle, "Timeline")
+    aud = ops.add_track(ctrl, "audio")["track_id"]
+    inst = ops.add_track(ctrl, "instrument")["track_id"]
+    src = str(tmp_path / "r.wav")
+    ramp = (np.arange(48000) / 48000.0 * 0.5).astype(np.float32)
+    sf.write(src, np.stack([ramp, ramp], axis=1), 48000, subtype="FLOAT")
+    clip = ops.import_audio(ctrl, src, aud, start_s=0.25)["clip_id"]
+    mclip = ops.set_midi_clip(ctrl, inst, [[0, 1920, 60, 100], [1920, 1920, 64, 100]], 3840,
+                              start_tick=7680)["clip_id"]                  # 4 .. 6 s, after the audio
+    ctrl.save_project()
+
+    def render():
+        out = str(tmp_path / "x.wav")
+        ctrl.export(out)
+        y, _ = sf.read(out, always_2d=True)
+        return y
+    ref = render()
+    r = ops.split_clip(ctrl, clip, 0.75)
+    rm = ops.split_clip(ctrl, mclip, 5.0)                     # between the two notes (120 BPM)
+    assert len([x for x in ctrl.session.clips if x.track_id == aud]) == 2
+    assert np.max(np.abs(render() - ref)) < 1e-6              # the split is inaudible
+    ops.trim_clip(ctrl, r["right_clip_id"], start_s=1.0)      # the right part now starts at 1.0 s
+    y = render()
+    right = next(x for x in ctrl.session.clips if x.id == r["right_clip_id"])
+    assert clip_frame_span(right, ctrl.session)[0] == 48000
+    assert np.max(np.abs(y[48000:60000] - ref[48000:60000])) < 1e-6   # same samples at the same place
+    assert np.max(np.abs(y[36000:48000, 0])) < 1e-6         # the trimmed gap 0.75 .. 1.0 s is silent
+    ops.move_clip(ctrl, clip, 2.0)
+    assert clip_frame_span(next(x for x in ctrl.session.clips if x.id == clip), ctrl.session)[0] == 96000
+    ops.delete_clip(ctrl, rm["right_clip_id"])
+    assert not any(x.id == rm["right_clip_id"] for x in ctrl.session.clips)
+    for _ in range(5):
+        assert ctrl.undo()
+    assert np.max(np.abs(render() - ref)) < 1e-6              # all undone: the original sound
+    for bad in (lambda: ops.split_clip(ctrl, clip, 0.1), lambda: ops.trim_clip(ctrl, clip, start_s=5.0),
+                lambda: ops.move_clip(ctrl, clip, -1.0), lambda: ops.move_clip(ctrl, clip, 1.0, track_id=inst),
+                lambda: ops.delete_clip(ctrl, "nope")):
+        with pytest.raises(ops.OpsError):
+            bad()

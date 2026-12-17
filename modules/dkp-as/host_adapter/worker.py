@@ -129,7 +129,9 @@ class ASHandler:
                  "quality": {"type": "number"}, "channels": {"type": "integer"}, "tail_seconds": {"type": "number"}},
                  "required": ["path"]}},
             {"id": "as.project.open", "title": "Audio Studio: открыть проект", "permissions": ["read"], "shared": False,
-             "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
+             "params": {"type": "object", "properties": {"path": {"type": "string"},
+                                                         "discard_changes": {"type": "boolean"}},
+                        "required": ["path"]}},
             # R1-B: sound devices through DKP OS (the user's audio.playback / audio.record permissions)
             {"id": "as.audio.devices", "title": "Audio Studio: звуковые устройства", "permissions": ["read"],
              "shared": False},
@@ -140,7 +142,9 @@ class ASHandler:
              "shared": False, "params": {"type": "object", "properties": {
                  "track_id": {"type": "string"}, "armed": {"type": "boolean"},
                  "monitor": {"type": "string", "enum": ["off", "auto", "in"]}}, "required": ["track_id"]}},
-            {"id": "as.record.start", "title": "Audio Studio: начать запись", "permissions": ["write"], "shared": False},
+            {"id": "as.record.start", "title": "Audio Studio: начать запись", "permissions": ["write"], "shared": False,
+             "params": {"type": "object", "properties": {"punch_in": {"type": "integer"},
+                                                         "punch_out": {"type": "integer"}}}},
             {"id": "as.transport.loop", "title": "Audio Studio: петля транспорта", "permissions": ["write"],
              "shared": False, "params": {"type": "object", "properties": {
                  "start": {"type": "integer"}, "end": {"type": "integer"}, "enabled": {"type": "boolean"}},
@@ -196,8 +200,8 @@ class ASHandler:
             cmd("as.live.quantization", "квантование запуска", "write", {"value": S}, ("value",)),
             # R1-G: project, tracks, edits, import and plugins for the DKP OS Audio Studio panel
             cmd("as.project.list", "проекты", "read"),
-            cmd("as.project.new", "новый проект", "write", {"name": S, "sample_rate": I, "bpm": {"type": "number"}},
-                ("name",)),
+            cmd("as.project.new", "новый проект", "write", {"name": S, "sample_rate": I, "bpm": {"type": "number"},
+                                                             "discard_changes": {"type": "boolean"}}, ("name",)),
             cmd("as.project.save", "сохранить проект", "write"),
             cmd("as.project.state", "состояние проекта", "read"),
             cmd("as.project.recover", "восстановление после сбоя", "write",
@@ -221,8 +225,25 @@ class ASHandler:
             cmd("as.plugin.gui", "окно плагина", "write", {"device_id": S}, ("device_id",)),
             cmd("as.plugin.status", "состояние плагинов", "read"),
             cmd("as.plugin.restart", "перезапустить плагин", "write", {"device_id": S}, ("device_id",)),
+            cmd("as.midi.clip.set", "MIDI-клип (ноты)", "write",
+                {"track_id": S, "clip_id": S, "notes": {"type": "array"}, "length_ticks": I, "start_tick": I},
+                ("track_id", "notes", "length_ticks")),
+            cmd("as.midi.clip.get", "ноты MIDI-клипа", "read", {"clip_id": S}, ("clip_id",)),
+            cmd("as.automation.set", "автоматизация параметра", "write",
+                {"track_id": S, "param": S, "points": {"type": "array"}}, ("track_id", "param", "points")),
+            cmd("as.automation.get", "автоматизация дорожки", "read", {"track_id": S}, ("track_id",)),
+            cmd("as.clip.move", "переместить клип", "write",
+                {"clip_id": S, "start_s": {"type": "number"}, "track_id": S}, ("clip_id", "start_s")),
+            cmd("as.clip.trim", "обрезать клип", "write",
+                {"clip_id": S, "start_s": {"type": ["number", "null"]}, "end_s": {"type": ["number", "null"]}},
+                ("clip_id",)),
+            cmd("as.clip.split", "разрезать клип", "write", {"clip_id": S, "at_s": {"type": "number"}},
+                ("clip_id", "at_s")),
+            cmd("as.clip.delete", "удалить клип", "write", {"clip_id": S}, ("clip_id",)),
             # R1-F: master loudness meter (EBU Mode) and stems
             {"id": "as.meter.loudness", "title": "Audio Studio: громкость мастера (EBU R 128)", "permissions": ["read"],
+             "shared": False},
+            {"id": "as.meter.tracks", "title": "Audio Studio: уровни дорожек", "permissions": ["read"],
              "shared": False},
             {"id": "as.meter.control", "title": "Audio Studio: измеритель громкости (сброс, пауза)",
              "permissions": ["write"], "shared": False, "params": {"type": "object", "properties": {
@@ -295,7 +316,10 @@ class ASHandler:
             rev = self._ctrl.set_record_armed(tid, bool(params.get("armed", True)))
             return {"revision": rev}
         if method == "as.record.start":
-            return self._ctrl.start_recording()
+            a, b = params.get("punch_in"), params.get("punch_out")
+            if (a is None) != (b is None) or (a is not None and not (0 <= int(a) < int(b))):
+                raise ValueError("punch: punch_in < punch_out, both in samples")
+            return self._ctrl.start_recording(punch=(int(a), int(b)) if a is not None else None)
         if method == "as.transport.loop":
             return self._ctrl.set_loop(int(params["start"]), int(params["end"]), bool(params.get("enabled", True)))
         if method == "as.record.stop":
@@ -316,13 +340,16 @@ class ASHandler:
                 # typed refusals of the studio -> DKP OS codes: a crashed, hung or stopped plugin, or a plugin editor
                 # this platform cannot show (Linux: no X11 run loop in the plugin host) -> context_unavailable
                 e.code = {"not_found": "invalid_params", "invalid": "invalid_params", "exists": "invalid_params",
-                          "state": "context_unavailable", "refused": "context_unavailable",
+                          "state": "context_unavailable", "context_unavailable": "context_unavailable",
+                          "refused": "context_unavailable",
                           "crashed": "context_unavailable", "timeout": "context_unavailable",
                           "unavailable": "context_unavailable",
                           "permission_denied": "permission_denied"}.get(e.code, "failed")
                 raise
         if method == "as.meter.loudness":
             return {"loudness": self._ctrl.loudness()}
+        if method == "as.meter.tracks":
+            return {"tracks": self._ctrl.track_meters()}
         if method == "as.meter.control":
             return self._ctrl.loudness_control(str(params.get("op")))
         if method.startswith("as.restore."):
@@ -383,6 +410,7 @@ class ASHandler:
                     found.append(d.name)
             return {"projects": found, "current": c.project_root}
         if method == "as.project.new":
+            self._unsaved_guard(p)
             name = str(p["name"]).strip()
             safe = "".join(ch for ch in name if ch.isalnum() or ch in " -_")[:80].strip() or "project"
             dest = self._scope_check(safe + ".dkpas")
@@ -435,6 +463,24 @@ class ASHandler:
         if method == "as.plugin.restart":
             c.restart_plugin(str(p["device_id"]))
             return c.plugin_status()
+        if method == "as.midi.clip.set":
+            return O.set_midi_clip(c, str(p["track_id"]), p["notes"], int(p["length_ticks"]),
+                                   int(p.get("start_tick", 0)), (str(p["clip_id"]) if p.get("clip_id") else None))
+        if method == "as.midi.clip.get":
+            return O.get_midi_clip(c, str(p["clip_id"]))
+        if method == "as.automation.set":
+            return O.set_automation(c, str(p["track_id"]), str(p["param"]), p["points"])
+        if method == "as.automation.get":
+            return O.get_automation(c, str(p["track_id"]))
+        if method == "as.clip.move":
+            return O.move_clip(c, str(p["clip_id"]), float(p["start_s"]),
+                               str(p["track_id"]) if p.get("track_id") else None)
+        if method == "as.clip.trim":
+            return O.trim_clip(c, str(p["clip_id"]), p.get("start_s"), p.get("end_s"))
+        if method == "as.clip.split":
+            return O.split_clip(c, str(p["clip_id"]), float(p["at_s"]))
+        if method == "as.clip.delete":
+            return O.delete_clip(c, str(p["clip_id"]))
         raise KeyError(method)
 
     def _live(self, op, p):
@@ -511,10 +557,19 @@ class ASHandler:
         if not path:
             raise ValueError("open requires 'path'")
         scoped = self._scope_check(path)
+        self._unsaved_guard(params)
         res = self._ctrl.open_project(scoped)
         return {"session_id": res["session_id"], "revision": res["revision"],
                 "project_root": res["project_root"],
                 "missing_assets": res.get("missing_assets", []), "recovery": res.get("recovery")}
+
+    def _unsaved_guard(self, params):
+        """Another project would replace one with unsaved changes: refused unless the caller says to discard them
+        (the DKP OS panel asks the user first). Data is never dropped silently."""
+        from dkpas.application.project_ops import OpsError  # type: ignore
+        if self._ctrl.dirty and self._ctrl.project_root and not params.get("discard_changes"):
+            raise OpsError("context_unavailable", "the open project has unsaved changes: save them or pass "
+                                                  "discard_changes")
 
     def _render(self, params):
         path = params.get("path")
@@ -564,7 +619,8 @@ _OPS_COMMANDS = frozenset({
     "as.project.list", "as.project.new", "as.project.save", "as.project.state", "as.track.add", "as.track.set",
     "as.edit.undo", "as.edit.redo", "as.clip.import", "as.plugin.scan", "as.plugin.list", "as.plugin.add",
     "as.plugin.params", "as.plugin.set", "as.plugin.gui", "as.plugin.status", "as.plugin.restart",
-    "as.project.recover"})
+    "as.project.recover", "as.midi.clip.set", "as.midi.clip.get", "as.automation.set", "as.automation.get",
+    "as.clip.move", "as.clip.trim", "as.clip.split", "as.clip.delete"})
 
 
 def _error(exc):

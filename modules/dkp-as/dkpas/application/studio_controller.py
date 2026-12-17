@@ -1139,6 +1139,27 @@ class StudioController:
         return {"directory": os.path.abspath(directory), "manifest": manifest,
                 "stems": [{"path": r.path, "frames": r.frames, "sha256": r.sha256} for r in results]}
 
+    # ---- R1-G: level meters of the tracks (AS4-07, AS7-03) -----------------------------------------------
+    def track_meters(self) -> Dict[str, Any]:
+        """Post-fader level of every track and of the master in the running engine: peak and RMS of the last
+        block, dBFS (None = digital silence). Read from the meters of the fader nodes (no audio-thread work)."""
+        import math
+        from .session_compiler import MASTER_FADER
+        eng = self._engine
+        out: Dict[str, Any] = {}
+        if eng is None:
+            return out
+
+        def db(x: float):
+            return round(20.0 * math.log10(x), 1) if x > 1e-10 else None
+        for t in self.session.tracks:
+            m = eng.node_meter(MASTER_FADER if t.kind == TRACK_MASTER else f"t:{t.id}:fader")
+            if m is None:
+                continue
+            out[t.id] = {"peak_db": db(max(m[0], m[1])), "rms_db": db(max(m[2], m[3])),
+                         "peak_l_db": db(m[0]), "peak_r_db": db(m[1])}
+        return out
+
     # ---- R1-F: live loudness meter of the master (EBU Mode) -----------------------------------------------
     def loudness(self) -> Optional[Dict[str, Any]]:
         eng = self._engine
@@ -1154,7 +1175,8 @@ class StudioController:
 
     # ---- recording ------------------------------------------------------
     def start_recording(self, destination: Optional[str] = None,
-                        device: Optional[DeviceConfig] = None) -> Dict[str, Any]:
+                        device: Optional[DeviceConfig] = None,
+                        punch: Optional[Tuple[int, int]] = None) -> Dict[str, Any]:
         """Start a real C++ capture stream (DEV-007 §6, D6/AS8R-06). Everything about the take is fixed NOW:
         the one armed track, the device, rate/channels, and the file — inside the project folder
         (``assets/rec/<id>.wav`` by default; an explicit ``destination`` must resolve inside the project, no
@@ -1229,7 +1251,8 @@ class StudioController:
                 pass
             self._capture_meta = {"track_id": armed[0].id, "rel_path": rel, "path": dest, "key": take_key,
                                   "sample_rate": int(eng.sr), "channels": int(eng.ch), "device": cfg.label,
-                                  "revision": int(self.session.revision)}
+                                  "revision": int(self.session.revision),
+                                  "punch": (int(punch[0]), int(punch[1])) if punch else None}
             return {"state": "recording", "device": cfg.label,
                     "destination": dest, "armed_tracks": [armed[0].id]}
 
@@ -1279,10 +1302,21 @@ class StudioController:
                           rel_path=meta["rel_path"], sha256=sha, size_bytes=size,
                           sample_rate=meta["sample_rate"], channels=meta["channels"],
                           frames=int(frames), bit_depth=24)
-            take = Take(id=take_id, asset_id=asset_id, start_frame=0,
-                        length_frames=int(frames))
-            clip = Clip(id=clip_id, track_id=meta["track_id"], start_tick=int(start_frame),
-                        length_ticks=int(frames), timebase="sample",
+            # R1-G (AT-04): punch — the whole pass is kept in the file, the take is the part between punch-in and
+            # punch-out, placed exactly at punch-in (sample timebase)
+            off, length = 0, int(frames)
+            if meta.get("punch"):
+                pin, pout = meta["punch"]
+                a, b = max(int(pin), int(start_frame)), min(int(pout), int(start_frame) + int(frames))
+                if b <= a:
+                    self._discard_take(dest)
+                    raise ControllerError("invalid", f"the recording ({start_frame}..{start_frame + frames}) did "
+                                                     f"not reach the punch range {pin}..{pout}; nothing committed")
+                off, length = a - int(start_frame), b - a
+            take = Take(id=take_id, asset_id=asset_id, start_frame=off,
+                        length_frames=length)
+            clip = Clip(id=clip_id, track_id=meta["track_id"], start_tick=int(start_frame) + off,
+                        length_ticks=length, timebase="sample",
                         kind="audio", take_id=take_id)
             rev = self.execute_edit(cmd_composite(
                 "record_take", [cmd_add_asset(asset),
@@ -1292,7 +1326,18 @@ class StudioController:
             remove_rec_note(dest)
             return {"state": "stopped", "asset_id": asset_id, "take_id": take_id,
                     "clip_id": clip_id, "frames": int(frames), "start_frame": int(start_frame),
-                    "dropped": int(dropped_frames), "path": dest, "revision": rev}
+                    "dropped": int(dropped_frames), "path": dest, "revision": rev,
+                    "take_offset": off, "take_frames": length}
+
+    @staticmethod
+    def _discard_take(dest: str) -> None:
+        """A recording that cannot become a take is kept aside (never deleted): ``*.outside-punch.wav``."""
+        from .autosave import remove_rec_note
+        try:
+            os.replace(dest, dest[:-4] + ".outside-punch.wav")
+        except OSError:
+            pass
+        remove_rec_note(dest)
 
     def shutdown(self) -> None:
         """Idempotent: finalize an active recording (asset committed only on success), release the device,

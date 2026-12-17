@@ -139,3 +139,36 @@ def test_standard_plugin_folders_of_the_system(tmp_path, monkeypatch):
         monkeypatch.setenv("HOME", str(home))
         assert str(home / ".clap") in module_host.standard_plugin_dirs()
         assert str(home / ".vst3") not in module_host.standard_plugin_dirs()     # only existing folders
+
+
+@pytest.mark.skipif(not (os.path.isfile(TESTPLUG) and os.path.isfile(HOSTEXE)),
+                    reason="PLATFORM: test plugins / plugin host not built")
+def test_revoking_a_grant_of_a_running_module_takes_effect_at_once(main_window, tmp_path, monkeypatch):
+    """AT-26: the permissions of a running module live in its process (folders opened to it, the audio broker, the
+    granted list it was started with). Changing them in «Subsystems» stops it; the next start has only the new
+    grants — a revoked plugins.read means no plugin folder and a typed refusal of the scan."""
+    from dkpreadeditor.core import module_host
+    from dkpreadeditor.core.commands import REGISTRY, CommandError
+    w = main_window
+    _need_isolated(w)
+    folder = tmp_path / "CLAP"
+    folder.mkdir()
+    shutil.copy2(TESTPLUG, folder / "dkpas_testplug.clap")
+    monkeypatch.setattr(module_host, "standard_plugin_dirs", lambda: (str(folder),))
+    first = _activate(w, ["plugins.read"])
+    try:
+        assert REGISTRY.execute("as.plugin.scan")["dirs"] == [str(folder)]
+        w.modules.enable(MID, [])                           # the user revokes plugins.read
+        assert MID not in w.modules._handles and not first.service.alive
+        assert w.modules.get(MID).granted == []
+        info = w.modules.activate(MID)
+        assert info["state"] == "active"
+        second = w.modules._handles[MID][1]
+        assert second.plugin_dirs() == () and str(folder) not in second.profile().read_only
+        with pytest.raises(CommandError) as e:
+            REGISTRY.execute("as.plugin.scan")
+        assert e.value.code == "permission_denied"
+        w.modules.enable(MID, [])                           # the same grants again: the module keeps running
+        assert MID in w.modules._handles and second.service.alive
+    finally:
+        _stop(w)

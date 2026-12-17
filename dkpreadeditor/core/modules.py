@@ -210,8 +210,14 @@ class ModuleManager:
             extra = set(granted) - asked
             if extra:
                 raise ContractError("permission_denied", f"права не запрошены модулем: {sorted(extra)}")
+            # DKP-DEV-011-R1 (AT-26): права работающего модуля закреплены в его процессе (брокер звука, папки
+            # плагинов, контекст) — изменённый набор, особенно отзыв, вступает в силу сразу: процесс завершается,
+            # следующий запуск получает только новые права
+            if mid in self._handles and sorted(granted) != sorted(m.granted):
+                self.deactivate(mid)
+                self._audit("module.grants_changed", mid, before=sorted(m.granted), after=sorted(granted))
             m.enabled, m.granted, m.failures, m.error = True, sorted(granted), 0, ""
-            m.state = "enabled"
+            m.state = "active" if mid in self._handles else "enabled"     # unchanged grants: it keeps running
             self._save()
         self._audit("module.enable", mid, granted=sorted(granted), trust=m.trust)
         self._notify()

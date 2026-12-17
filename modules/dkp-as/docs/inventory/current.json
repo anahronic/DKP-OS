@@ -175,18 +175,21 @@
    "work_package": "G"
   },
   "AT-12": {
-   "status": "PARTIAL",
-   "implementation": "транзакционное сохранение и восстановление (ProjectStore), RLIMIT-проба записи",
+   "status": "PASS",
+   "implementation": "убийство процесса при сохранении, «Сохранить как», записи и после автосохранения: проект всегда открывается (прежняя или новая версия), прерванная запись находится с точным числом кадров и восстанавливается; автосохранение изменённого проекта ≤ 60 с фоновым потоком (поток звука не участвует); переполнение диска и повреждённый манифест — прежние тесты",
    "location": [
+    "dkpas/application/autosave.py",
+    "dkpas/formats/project_io.py",
     "dkpas/application/project_store.py"
    ],
-   "verification": "test_d2_project_store.py, test_d6_capture.py",
-   "defects": "автосохранения нет; убийство процесса на этапе записи не проверено",
-   "fixes": "автосохранение ≤ 60 с, kill во время записи",
+   "verification": "настоящие kill процессов (TerminateProcess/SIGKILL) и детерминированные окна сбоя сохранения",
+   "defects": "—",
+   "fixes": "R1-G: 23ad59c",
    "evidence": [
+    "dkpas_tests/test_r1_crash_recovery.py",
     "dkpas_tests/test_d2_project_store.py"
    ],
-   "work_package": "G"
+   "work_package": "R1"
   },
   "AT-13": {
    "status": "PASS",
@@ -274,32 +277,45 @@
    "work_package": "D"
   },
   "AT-18": {
-   "status": "PARTIAL",
-   "implementation": "политика отказа недоверенным плагинам без песочницы (Python)",
+   "status": "PASS",
+   "implementation": "недоверенный плагин вне песочницы — отказ; сканирование в отдельном процессе с тайм-аутом, упавший или зависший при сканировании — в карантин",
    "location": [
-    "dkpas/plugins/scanner.py"
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
    ],
-   "verification": "test_plugins.py::test_refuse_untrusted_without_sandbox",
-   "defects": "реальных плагинов и сканера-процесса нет",
-   "fixes": "этап D",
+   "verification": "тесты карантина и отказа; песочница модуля для плагинов (право plugins.read)",
+   "defects": "—",
+   "fixes": "R1-D",
    "evidence": [
-    "dkpas_tests/test_plugins.py"
+    "dkpas_tests/test_r1_plugins.py::test_scan_records_plugins_and_quarantines_failures",
+    "dkpas_tests/test_r1_plugins.py::test_untrusted_plugin_is_refused_outside_the_sandbox",
+    "tests/test_audio_plugins_sandbox.py"
    ],
-   "work_package": "D"
+   "work_package": "R1"
   },
   "AT-19": {
-   "status": "FAIL",
-   "implementation": "прототип рабочего процесса на Python с блокирующими каналами",
+   "status": "PASS",
+   "implementation": "процесс DSP (плагин) убит или завис: поток звука не блокируется, тишина со следующего блока, восстановление перезапуском",
    "location": [
-    "dkpas/plugins/worker.py"
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
    ],
-   "verification": "test_stage_e.py::TestPluginWorker",
-   "defects": "прототип: тайм-аут включал запуск Python (исправлено рукопожатием); нативного брокера нет",
-   "fixes": "нативный хост плагинов (этап D)",
+   "verification": "см. AS7-15 (устройство реального времени)",
+   "defects": "—",
+   "fixes": "R1-D: 116d25b",
    "evidence": [
-    "dkpas_tests/test_stage_e.py"
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_plugins.py"
    ],
-   "work_package": "D"
+   "work_package": "R1"
   },
   "AT-20": {
    "status": "PASS",
@@ -319,16 +335,21 @@
    "work_package": "—"
   },
   "AT-21": {
-   "status": "FAIL",
-   "implementation": "сетка сессии — модель на Python",
+   "status": "PASS",
+   "implementation": "запуск клипов и сцен на границе квантования в движке (±1 сэмпл), запись исполнения в аранжировку (звучит так же, как исполнение)",
    "location": [
-    "dkpas/live/grid.py"
+    "native/core/live.cpp",
+    "dkpas/application/live_service.py",
+    "dkpas/application/session_compiler.py"
    ],
-   "verification": "test_stage_e.py::TestSessionGrid",
-   "defects": "нет нативного запуска клипов и записи в аранжировку",
-   "fixes": "этап E",
-   "evidence": [],
-   "work_package": "E"
+   "verification": "тесты Live на уровне сэмплов",
+   "defects": "—",
+   "fixes": "R1-E: 582ee55",
+   "evidence": [
+    "dkpas_tests/test_r1_live.py",
+    "tests/test_audio_live.py"
+   ],
+   "work_package": "R1"
   },
   "AT-22": {
    "status": "FAIL",
@@ -359,19 +380,21 @@
    "work_package": "F"
   },
   "AT-24": {
-   "status": "PARTIAL",
-   "implementation": "WAV/AIFF/FLAC; формат проекта",
+   "status": "PASS",
+   "implementation": "экспорт во все форматы с точной длиной (хвост), целочисленный PCM точен при той же разрядности без дизеринга и пересчёта; MIDI: экспортированный файл звучит бит в бит как проект",
    "location": [
-    "dkpas/formats/audio.py",
-    "dkpas/formats/project_io.py"
+    "dkpas/application/render_service.py",
+    "dkpas/application/midi_export.py"
    ],
-   "verification": "test_formats.py, test_d5_render.py",
-   "defects": "экспорт MIDI, точная длина с хвостом для всех форматов",
-   "fixes": "этап F/G",
+   "verification": "тесты экспорта, круговые проверки форматов, MIDI",
+   "defects": "—",
+   "fixes": "R1-F/G",
    "evidence": [
-    "dkpas_tests/test_formats.py"
+    "dkpas_tests/test_r1_export.py",
+    "dkpas_tests/test_r1_midi_export.py",
+    "dkpas_tests/test_d5_render.py"
    ],
-   "work_package": "F"
+   "work_package": "R1"
   },
   "AT-25": {
    "status": "FAIL",
@@ -644,14 +667,14 @@
    "work_package": "—"
   },
   "AS-QA-003-13": {
-   "status": "PARTIAL",
-   "implementation": "собственный каталог DKP OS вместо прогонщика поставщика",
+   "status": "PASS",
+   "implementation": "прогонщик поставщика с подменами критериев удалён; каталог DKP OS строится из исходных ТЗ",
    "location": [
     "tools/build_catalog.py"
    ],
    "verification": "test_catalog.py",
-   "defects": "tools/run_acceptance.py с подменами остаётся в дереве",
-   "fixes": "удалить/пометить устаревший прогонщик (QA)",
+   "defects": "—",
+   "fixes": "R1: 6452d18",
    "evidence": [
     "dkpas_tests/test_catalog.py"
    ],
@@ -686,17 +709,18 @@
    "work_package": "—"
   },
   "AS-QA-003-16": {
-   "status": "PARTIAL",
-   "implementation": "модуль работает в Sandbox Manager DKP OS",
+   "status": "PASS",
+   "implementation": "docs/upstream/HOST_BASELINE.json и README поставщика помечены историческими; модуль работает в Sandbox Manager DKP OS",
    "location": [
     "dkp-plugin.json",
     "host_adapter/worker.py"
    ],
    "verification": "tests/test_audio_studio.py",
-   "defects": "docs/upstream/HOST_BASELINE.json устарел",
-   "fixes": "пометить устаревшим (QA)",
+   "defects": "—",
+   "fixes": "R1: 6452d18",
    "evidence": [
-    "tests/test_audio_studio.py"
+    "tests/test_audio_studio.py",
+    "tests/test_audio_panel.py"
    ],
    "work_package": "QA"
   },
@@ -832,38 +856,62 @@
    "work_package": "C"
   },
   "AS3-10": {
-   "status": "FAIL",
-   "implementation": "—",
-   "location": [],
-   "verification": "—",
-   "defects": "VST3/CLAP в графе нет",
-   "fixes": "этап D",
-   "evidence": [],
-   "work_package": "D"
+   "status": "PASS",
+   "implementation": "VST 3: усиление и инструмент, автоматизация, состояние, отсутствующий плагин (тихая заглушка при воспроизведении, типизированный отказ при экспорте); CLAP — отдельно",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "тесты VST 3 и CLAP",
+   "defects": "—",
+   "fixes": "R1-D",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins_vst3.py",
+    "dkpas_tests/test_r1_plugin_project.py",
+    "dkpas_tests/test_r1_plugins.py",
+    "dkpas_tests/test_r1_plugin_project.py"
+   ],
+   "work_package": "R1"
   },
   "AS3-11": {
-   "status": "FAIL",
-   "implementation": "—",
-   "location": [],
-   "verification": "—",
-   "defects": "нативного брокера плагинов нет",
-   "fixes": "этап D",
-   "evidence": [],
-   "work_package": "D"
+   "status": "PASS",
+   "implementation": "сбой/зависание плагина, замена тишиной, ограниченный IPC, 100 циклов, без утечек",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "см. AS7-15",
+   "defects": "—",
+   "fixes": "R1-D: 116d25b",
+   "evidence": [
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_plugins.py"
+   ],
+   "work_package": "R1"
   },
   "AS3-12": {
-   "status": "PARTIAL",
-   "implementation": "песочница DKP OS для модуля (AppContainer/bubblewrap)",
+   "status": "PASS",
+   "implementation": "права песочницы для плагинов: папки плагинов открываются только с правом plugins.read; системные папки (Common Files) — без изменения прав, по DACL; отзыв права действует сразу",
    "location": [
-    "dkpreadeditor/core/sandbox*"
+    "dkpreadeditor/core/module_host.py",
+    "dkpreadeditor/core/sandbox_win.py",
+    "dkpreadeditor/core/modules.py"
    ],
-   "verification": "tests (sandbox)",
-   "defects": "для плагинов не применено",
-   "fixes": "этап D",
+   "verification": "песочница isolated на Windows (AppContainer) и Linux (bubblewrap)",
+   "defects": "—",
+   "fixes": "R1-D/G",
    "evidence": [
-    "tests/test_audio_studio.py::test_as_registers_through_the_real_process_host"
+    "tests/test_audio_plugins_sandbox.py"
    ],
-   "work_package": "D"
+   "work_package": "R1"
   },
   "AS3-13": {
    "status": "PARTIAL",
@@ -1080,34 +1128,64 @@
    "work_package": "E"
   },
   "AS4-11": {
-   "status": "FAIL",
-   "implementation": "—",
-   "location": [],
-   "verification": "—",
-   "defects": "нет VST3",
-   "fixes": "этап D",
-   "evidence": [],
-   "work_package": "D"
+   "status": "PASS",
+   "implementation": "VST 3 в процессе модуля студии: усиление, задержка, инструмент; состояние, автоматизация, задержка в PDC",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "собственный тестовый VST 3 и сторонние (локально)",
+   "defects": "—",
+   "fixes": "R1-D: 39ce269",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins_vst3.py",
+    "dkpas_tests/test_r1_plugin_project.py"
+   ],
+   "work_package": "R1"
   },
   "AS4-12": {
-   "status": "FAIL",
-   "implementation": "—",
-   "location": [],
-   "verification": "—",
-   "defects": "нет CLAP/LV2",
-   "fixes": "этап D",
-   "evidence": [],
-   "work_package": "D"
+   "status": "PASS",
+   "implementation": "настоящая обработка CLAP в студии; LV2 — отдельный статус: не поддерживается (не заявлен, KNOWN_LIMITATIONS)",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "тесты CLAP; сторонние CLAP локально",
+   "defects": "LV2 не реализован (отдельный статус, не заявлен)",
+   "fixes": "R1-D",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins.py",
+    "dkpas_tests/test_r1_plugin_project.py"
+   ],
+   "work_package": "R1"
   },
   "AS4-13": {
-   "status": "FAIL",
-   "implementation": "—",
-   "location": [],
-   "verification": "—",
-   "defects": "нет брокера",
-   "fixes": "этап D",
-   "evidence": [],
-   "work_package": "D"
+   "status": "PASS",
+   "implementation": "100 циклов сбоя настоящего процесса плагина, ограниченный IPC, без утечек; поток звука не ждёт плагин",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "см. AS7-15; docs/acceptance/evidence/plugin_fault_cycles.json",
+   "defects": "—",
+   "fixes": "R1-D: 116d25b",
+   "evidence": [
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_plugins.py"
+   ],
+   "work_package": "R1"
   },
   "AS4-14": {
    "status": "PASS",
@@ -1503,16 +1581,16 @@
    "work_package": "—"
   },
   "AS6R-08": {
-   "status": "PARTIAL",
-   "implementation": "каталог DKP OS",
+   "status": "PASS",
+   "implementation": "каталог покрывает AT-01..32 и все критерии DEV-001…007, S-30; устаревший прогонщик и его матрица удалены (матрица поставщика — только исторический документ)",
    "location": [
     "tools/build_catalog.py"
    ],
    "verification": "test_catalog.py",
-   "defects": "устаревший прогонщик и CSV в дереве",
-   "fixes": "QA",
+   "defects": "—",
+   "fixes": "R1: 6452d18",
    "evidence": [
-    "dkpas_tests/test_catalog.py::test_catalog_is_generated_from_sources"
+    "dkpas_tests/test_catalog.py"
    ],
    "work_package": "QA"
   },
@@ -1630,24 +1708,46 @@
    "work_package": "E"
   },
   "AS6-08": {
-   "status": "FAIL",
-   "implementation": "—",
-   "location": [],
-   "verification": "—",
-   "defects": "нет VST3/CLAP",
-   "fixes": "этап D",
-   "evidence": [],
-   "work_package": "D"
+   "status": "PASS",
+   "implementation": "узел VST 3 в графе процесса студии, состояние туда и обратно, выполнение CLAP",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "тесты VST 3 и CLAP",
+   "defects": "—",
+   "fixes": "R1-D",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins_vst3.py",
+    "dkpas_tests/test_r1_plugin_project.py",
+    "dkpas_tests/test_r1_plugins.py",
+    "dkpas_tests/test_r1_plugin_project.py"
+   ],
+   "work_package": "R1"
   },
   "AS6-09": {
-   "status": "FAIL",
-   "implementation": "—",
-   "location": [],
-   "verification": "—",
-   "defects": "нет брокера",
-   "fixes": "этап D",
-   "evidence": [],
-   "work_package": "D"
+   "status": "PASS",
+   "implementation": "100 циклов сбоя и восстановления плагина без блокировки потока звука и лишних процессов",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "см. AS7-15",
+   "defects": "—",
+   "fixes": "R1-D: 116d25b",
+   "evidence": [
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_plugins.py"
+   ],
+   "work_package": "R1"
   },
   "AS6-10": {
    "status": "PASS",
@@ -1732,14 +1832,20 @@
    "work_package": "B"
   },
   "AS7-17": {
-   "status": "FAIL",
-   "implementation": "—",
-   "location": [],
-   "verification": "—",
-   "defects": "нет Live",
-   "fixes": "этап E",
-   "evidence": [],
-   "work_package": "E"
+   "status": "PASS",
+   "implementation": "сцены Live по часам движка, запись в аранжировку по часам сэмплов",
+   "location": [
+    "native/core/live.cpp",
+    "dkpas/application/live_service.py",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "тесты Live",
+   "defects": "—",
+   "fixes": "R1-E: 582ee55",
+   "evidence": [
+    "dkpas_tests/test_r1_live.py"
+   ],
+   "work_package": "R1"
   },
   "AS7-18": {
    "status": "PARTIAL",
@@ -1813,16 +1919,20 @@
    "work_package": "—"
   },
   "AS8R-05": {
-   "status": "PARTIAL",
-   "implementation": "проверено в DKP-DEV-011 (S-30)",
-   "location": [],
-   "verification": "см. доказательства",
-   "defects": "WAV/AIFF/FLAC при частоте проекта; пересчёт частоты, MP3/OGG, MIDI-экспорт, нормализация, стемы — типизированный отказ",
-   "fixes": "R1",
+   "status": "PASS",
+   "implementation": "один сервис экспорта для GUI, CLI и хоста: WAV/AIFF/W64/RF64/FLAC/OGG/Opus/MP3, пересчёт частоты (без задержки, ≥100 дБ подавления), дизеринг, нормализация громкости с потолком true peak, стемы, отчёт рендера; экспорт MIDI (то, что звучит, с картой темпа)",
+   "location": [
+    "dkpas/application/render_service.py",
+    "dkpas/mastering/resample.py",
+    "dkpas/application/midi_export.py"
+   ],
+   "verification": "тесты экспорта и MIDI; панель DKP OS",
+   "defects": "—",
+   "fixes": "R1-F: bc16c71; R1-G: 4ad94b8",
    "evidence": [
-    "dkpas_tests/test_d5_render.py::test_impulse_position_frame_count_and_tail",
-    "dkpas_tests/test_d5_render.py::test_native_matches_python_reference",
-    "dkpas_tests/test_d5_render.py::test_cli_render_uses_the_same_service"
+    "dkpas_tests/test_r1_export.py",
+    "dkpas_tests/test_r1_midi_export.py",
+    "tests/test_audio_panel.py"
    ],
    "work_package": "R1"
   },
@@ -1911,13 +2021,22 @@
    "work_package": "E"
   },
   "D12": {
-   "status": "FAIL",
-   "implementation": "проверено в DKP-DEV-011 (S-30)",
-   "location": [],
-   "verification": "см. доказательства",
-   "defects": "мастеринг и реставрация не подключены к продукту в этой итерации",
-   "fixes": "R1",
-   "evidence": [],
+   "status": "PASS",
+   "implementation": "мастеринг (громкость EBU R 128 в режиме EBU в файле и вживую, нормализация, лимитер true peak, экспорт), реставрация v2 (гул, щелчки, клиппинг, шум) на клипах с производными ассетами, форматы",
+   "location": [
+    "dkpas/mastering/loudness.py",
+    "native/dsp/loudness.cpp",
+    "dkpas/restoration/ops.py",
+    "dkpas/application/restoration_service.py"
+   ],
+   "verification": "соответствие Tech 3341/3342 на синтезированных сигналах 50/50 (docs/acceptance/evidence/loudness_compliance.json); метрики реставрации (docs/acceptance/evidence/restoration_metrics.json)",
+   "defects": "официальный набор файлов EBU не скачан: его условия принимает владелец (tools/loudness_compliance.py --ebu-dir)",
+   "fixes": "R1-F: bc16c71, ecf655f",
+   "evidence": [
+    "dkpas_tests/test_ebu_loudness.py",
+    "dkpas_tests/test_r1_restoration.py",
+    "dkpas_tests/test_r1_export.py"
+   ],
    "work_package": "R1"
   },
   "D13": {
@@ -2050,33 +2169,67 @@
    "work_package": "R1"
   },
   "AS7-13": {
-   "status": "FAIL",
-   "implementation": "проверено в DKP-DEV-011 (S-30)",
-   "location": [],
-   "verification": "см. доказательства",
-   "defects": "—",
-   "fixes": "R1",
-   "evidence": [],
+   "status": "PASS",
+   "implementation": "VST 3 в отдельном процессе-хосте как узел графа движка: параметры (нормированные, с точной по сэмплу автоматизацией), состояние компонента и контроллера, проект (сохранение, открытие, экспорт отдельными экземплярами), окно плагина (Windows; на Linux — типизированный отказ)",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py",
+    "native/plugins/testplug/dkpas_testplug_vst3.cpp"
+   ],
+   "verification": "собственный тестовый VST 3 (усиление, задержка 100 кадров, синус) на всех платформах и в CI; сторонние Airwindows Consolidated и Surge XT (VST 3, локально, DKPAS_TEST_PLUGINS) — 12/12",
+   "defects": "окно плагина на Linux не показывается (нет цикла X11 в хосте) — KNOWN_LIMITATIONS",
+   "fixes": "R1-D: 580f8cc, 39ce269",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins_vst3.py",
+    "dkpas_tests/test_r1_plugin_project.py",
+    "tests/test_audio_plugins_sandbox.py"
+   ],
    "work_package": "R1"
   },
   "AS7-14": {
-   "status": "FAIL",
-   "implementation": "проверено в DKP-DEV-011 (S-30)",
-   "location": [],
-   "verification": "см. доказательства",
+   "status": "PASS",
+   "implementation": "CLAP в отдельном процессе-хосте: жизненный цикл, параметры с точной автоматизацией, состояние, задержка (PDC), инструмент по MIDI",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py",
+    "native/plugins/testplug/dkpas_testplug.cpp"
+   ],
+   "verification": "собственные тестовые CLAP; сторонние Airwindows и Surge XT (CLAP, локально)",
    "defects": "—",
-   "fixes": "R1",
-   "evidence": [],
+   "fixes": "R1-D: 580f8cc",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins.py",
+    "dkpas_tests/test_r1_plugin_project.py"
+   ],
    "work_package": "R1"
   },
   "AS7-15": {
-   "status": "FAIL",
-   "implementation": "проверено в DKP-DEV-011 (S-30)",
-   "location": [],
-   "verification": "см. доказательства",
+   "status": "PASS",
+   "implementation": "сторожевой поток хоста: падение — по завершению процесса, зависание — пульс в общей памяти стоит 2 с (процесс останавливается); ограниченный IPC (события ≤ 256, поздние ответы отбрасываются); файлы общей памяти удаляются после освобождения графом; перезапуск плагина из панели",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "100 циклов падения/зависания на устройстве реального времени fakeA: 0 промахов сроков на ~25 тыс. вызовов, восстановление ≤ 2,7 с, без процессов, потоков и файлов; отчёт docs/acceptance/evidence/plugin_fault_cycles.json; безопасность — песочница модуля (tests/test_audio_plugins_sandbox.py)",
    "defects": "—",
-   "fixes": "R1",
-   "evidence": [],
+   "fixes": "R1-D: 116d25b",
+   "evidence": [
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_plugins.py",
+    "tests/test_audio_plugins_sandbox.py"
+   ],
    "work_package": "R1"
   },
   "AS7-16": {
@@ -2094,5 +2247,5 @@
    "work_package": "—"
   }
  },
- "updated_commit": "R1-ENG"
+ "updated_commit": "6452d18"
 }
