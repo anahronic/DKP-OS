@@ -68,7 +68,12 @@ def bind(action: QAction, cmd_id: str, on_error=None):
     action.setProperty(PROPERTY, cmd_id)
 
     def done(ok, value):
-        if ok or not isinstance(value, CommandError) or value.code == "context_unavailable":
+        if ok or not isinstance(value, CommandError):
+            return
+        # контекст DKP OS не выполнен — действие просто недоступно; отказ модуля (плагин упал, нет окна, несохранённые
+        # изменения) — сообщение пользователю, а не тишина (аудит DKP-DEV-011-R1, замечание 10)
+        from_module = isinstance(value.details, dict) and "module_code" in value.details
+        if value.code == "context_unavailable" and not from_module:
             return
         log.error("Команда %s: %s", cmd_id, value)
         if on_error is not None:

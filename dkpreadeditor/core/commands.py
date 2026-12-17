@@ -276,12 +276,17 @@ class CommandRegistry:
     # ---------------------------------------------------------- выполнение
     def _fail(self, id, caller, params, err: "CommandError", t0):
         self._record(id, caller, params, False, err.code, t0)
+        # отказ, о котором сообщил сам модуль (``details.module_code``), помечается источником: в журнале аудита его
+        # «permission_denied» не выдаётся за отказ системы разрешений DKP OS (аудит DKP-DEV-011-R1, замечание 10)
+        origin = {}
+        if isinstance(err.details, dict) and "module_code" in err.details:
+            origin = {"origin": "module", "module_code": str(err.details["module_code"])[:64]}
         try:
-            self._audit(caller, id, "failed", code=err.code)
+            self._audit(caller, id, "failed", code=err.code, **origin)
         except CommandError:
             pass
         self.bus.publish("command.failed", {"id": id, "caller": caller.kind, "code": err.code,
-                                            "message": err.message}, source="commands")
+                                            "message": err.message, **origin}, source="commands")
 
     def _audit(self, caller, id, decision, **meta):
         if self.audit is None or caller.kind not in AUDITED_CALLERS:

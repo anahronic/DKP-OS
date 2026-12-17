@@ -337,14 +337,7 @@ class ASHandler:
             try:
                 return self._ops(method, params)
             except (OpsError, ControllerError, PluginError) as e:
-                # typed refusals of the studio -> DKP OS codes: a crashed, hung or stopped plugin, or a plugin editor
-                # this platform cannot show (Linux: no X11 run loop in the plugin host) -> context_unavailable
-                e.code = {"not_found": "invalid_params", "invalid": "invalid_params", "exists": "invalid_params",
-                          "state": "context_unavailable", "context_unavailable": "context_unavailable",
-                          "refused": "context_unavailable",
-                          "crashed": "context_unavailable", "timeout": "context_unavailable",
-                          "unavailable": "context_unavailable",
-                          "permission_denied": "permission_denied"}.get(e.code, "failed")
+                e.code = ops_code(e.code)
                 raise
         if method == "as.meter.loudness":
             return {"loudness": self._ctrl.loudness()}
@@ -625,6 +618,16 @@ def entry(ctx):
 
 
 # ---- Standalone mini-module_boot (probe / standalone use) ----
+def ops_code(code: str) -> str:
+    """Typed refusals of the studio -> DKP OS command codes. A refusal ("not now": a stopped plugin, unsaved
+    changes, a plugin editor this platform cannot show) is context_unavailable; a plugin that crashed or hung during
+    the call is a failure (audit R1-10: it was reported as context_unavailable and a bound action dropped it)."""
+    return {"not_found": "invalid_params", "invalid": "invalid_params", "exists": "invalid_params",
+            "state": "context_unavailable", "context_unavailable": "context_unavailable",
+            "refused": "context_unavailable", "unavailable": "context_unavailable",
+            "permission_denied": "permission_denied"}.get(code, "failed")
+
+
 _OPS_COMMANDS = frozenset({
     "as.project.list", "as.project.new", "as.project.save", "as.project.state", "as.track.add", "as.track.set",
     "as.edit.undo", "as.edit.redo", "as.clip.import", "as.plugin.scan", "as.plugin.list", "as.plugin.add",
