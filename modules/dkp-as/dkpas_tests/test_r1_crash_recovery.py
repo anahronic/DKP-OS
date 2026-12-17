@@ -351,19 +351,14 @@ def test_every_window_of_an_interrupted_save_opens(tmp_path, monkeypatch):
     with open(os.path.join(bundle, pio.JOURNAL_NAME), "a", encoding="utf-8") as f:
         f.write('{"rev": 99, "sha256": "ab')                  # (3) a torn append
     assert _valid(bundle).track(tid).name == "interrupted"
-    # (4) a lock left by a killed writer (its PID no longer exists) is taken over; a live writer's is not
-    dead = subprocess.Popen([sys.executable, "-c", "pass"])
-    dead.wait()
-    with open(os.path.join(bundle, pio.LOCK_NAME), "w") as f:
-        f.write(f"{dead.pid}\n")
-    assert pio.acquire_lock(bundle)
-    pio.release_lock(bundle)
-    live = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    # (4) the lock of a writer killed during a save is free at once (an OS lock dies with its process, audit R1-9);
+    # a live writer's lock is respected
+    from .test_r1_audit_lock import hold_lock
+    live = hold_lock(bundle)
     try:
-        with open(os.path.join(bundle, pio.LOCK_NAME), "w") as f:
-            f.write(f"{live.pid}\n")
-        assert not pio.acquire_lock(bundle)
+        assert not pio.acquire_lock(bundle, wait=0.2)
     finally:
         live.kill()
         live.wait()
-        os.remove(os.path.join(bundle, pio.LOCK_NAME))
+    assert pio.acquire_lock(bundle)
+    pio.release_lock(bundle)

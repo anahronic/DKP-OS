@@ -10,10 +10,10 @@ Layout::
         assets/                # managed audio/midi/sf2/sfz assets
             <asset_id>/<name>
         backups/               # rolling backups of previous manifest revisions
-        LOCK                   # writer-lock sentinel (atomic create)
+        LOCK                   # writer lock: an OS file lock held for the save (not its content)
 
 Save protocol (atomic, journal-backed):
-  1. Acquire LOCK (O_CREAT|O_EXCL). If present and fresh -> read-only.
+  1. Lock LOCK (flock / LockFile, released by the OS when the writer ends). Held -> LockedByOtherWriter.
   2. Serialize session to manifest.json.tmp in the same filesystem.
   3. fsync the tmp file.
   4. Append a journal line ``{rev, sha256, ts}``.
@@ -36,6 +36,7 @@ import json
 import os
 import shutil
 import struct
+import threading
 import time
 import zipfile
 from dataclasses import dataclass
@@ -107,45 +108,6 @@ def _fsync(path: str) -> None:
         pass
 
 
-def _pid_alive(pid: int) -> bool:
-    """True unless the process certainly does not exist (an unknown answer counts as alive)."""
-    if pid <= 0:
-        return True
-    if os.name == "nt":
-        import ctypes
-        from ctypes import wintypes
-        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        k32.OpenProcess.restype = wintypes.HANDLE
-        k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
-        h = k32.OpenProcess(0x1000, False, pid)          # PROCESS_QUERY_LIMITED_INFORMATION
-        if not h:
-            return ctypes.get_last_error() != 87          # ERROR_INVALID_PARAMETER: no such process
-        try:
-            code = wintypes.DWORD()
-            if not k32.GetExitCodeProcess(h, ctypes.byref(code)):
-                return True
-            return code.value == 259                      # STILL_ACTIVE
-        finally:
-            k32.CloseHandle(h)
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except OSError:
-        return True
-    return True
-
-
-def _lock_owner_gone(lp: str) -> bool:
-    """The lock names its writer's PID: a writer killed during a save leaves it behind."""
-    try:
-        with open(lp, "rb") as f:
-            pid = int(f.read(32).split()[0])
-    except (OSError, ValueError, IndexError):
-        return False
-    return pid != os.getpid() and not _pid_alive(pid)
-
-
 def _sharing_retry(fn, *args, seconds: float = 3.0):
     """Windows: a file just written or a process just killed can be held for a moment (an antivirus scan, handles
     being closed) — a sharing violation is retried briefly instead of reporting a valid project as unreadable."""
@@ -170,36 +132,73 @@ def _lock_path(bundle: str) -> str:
     return os.path.join(bundle, LOCK_NAME)
 
 
-def acquire_lock(bundle: str, stale_seconds: int = LOCK_STALE_SECONDS) -> bool:
-    ensure_dir(bundle)
-    lp = _lock_path(bundle)
+_held: Dict[str, int] = {}
+_held_lock = threading.Lock()
+
+
+def _os_lock(fd: int) -> bool:
     try:
-        fd = os.open(lp, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o644)
-    except FileExistsError:
-        # check staleness: the writer that holds it has ended (killed during a save), or it is very old
-        try:
-            mtime = os.path.getmtime(lp)
-        except OSError:
-            return False
-        if _lock_owner_gone(lp) or time.time() - mtime > stale_seconds:
-            # stale; reclaim
-            try:
-                os.remove(lp)
-                fd = os.open(lp, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o644)
-            except OSError:
-                return False
+        if os.name == "nt":
+            import msvcrt
+            os.lseek(fd, 0, 0)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
         else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def acquire_lock(bundle: str, stale_seconds: int = LOCK_STALE_SECONDS, wait: float = 2.0) -> bool:
+    """Take the bundle's writer lock: an exclusive OS lock on ``LOCK`` (``flock`` / ``LockFile``) held until
+    ``release_lock``. The OS releases it when the writer ends — a writer killed during a save never blocks the next
+    one, whatever PID namespace, machine or PID reuse (audit R1-9: the former PID-in-the-file check misjudged a
+    restarted sandbox process with the same in-namespace PID as alive, a writer on another machine as dead, and two
+    takers could both win). ``wait``: Windows releases a killed process's locks a moment later. The file itself is
+    never removed (removing it would let two writers lock two different files). ``stale_seconds`` is accepted for
+    compatibility and not used: a live writer's lock is never taken over."""
+    ensure_dir(bundle)
+    lp = os.path.abspath(_lock_path(bundle))
+    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    deadline = time.monotonic() + max(0.0, wait)
+    while True:
+        try:
+            fd = os.open(lp, flags, 0o644)
+        except OSError:
+            # Windows: the file is being opened/closed by the holder right now; POSIX: LOCK is a symbolic link
+            # (ELOOP, never followed) — no lock
+            fd = None
+        if fd is not None:
+            if _os_lock(fd):
+                with _held_lock:
+                    old = _held.pop(lp, None)
+                    _held[lp] = fd
+                if old is not None:          # not possible while the OS lock works; never leak a handle
+                    os.close(old)
+                return True
+            os.close(fd)
+        if time.monotonic() >= deadline:
             return False
-    os.write(fd, f"{os.getpid()}\n".encode())
-    os.close(fd)
-    return True
+        time.sleep(0.05)
 
 
 def release_lock(bundle: str) -> None:
+    lp = os.path.abspath(_lock_path(bundle))
+    with _held_lock:
+        fd = _held.pop(lp, None)
+    if fd is None:
+        return
     try:
-        os.remove(_lock_path(bundle))
-    except FileNotFoundError:
-        pass
+        if os.name == "nt":
+            import msvcrt
+            os.lseek(fd, 0, 0)
+            try:
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
+    finally:
+        os.close(fd)                        # closing releases flock / LockFile as well
 
 
 def save_session(bundle: str, session: Session, overwrite: bool = True) -> str:
