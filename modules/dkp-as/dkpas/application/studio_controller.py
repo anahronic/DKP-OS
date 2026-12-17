@@ -328,8 +328,16 @@ class StudioController:
                 self._plugins.crashed[device_id] = why
                 self.last_apply_error = f"plugin {device_id} crashed: {why} — it is silent until restarted"
             self._plugins = LivePlugins(PluginManager(self._plugin_workdir(), self.trusted_plugins, on_crash=crashed),
-                                        self.plugin_registry)
+                                        self.registry)
         return self._plugins
+
+    def registry(self):
+        """The scanned plugins of this computer, loaded on first use (a reopened module finds the plugins scanned
+        before; only registry entries run, see plugin_service.resolve)."""
+        if self.plugin_registry is None:
+            from .project_ops import registry
+            registry(self)
+        return self.plugin_registry
 
     def plugin_device(self, device_id: str):
         for t in self.session.tracks:
@@ -1133,7 +1141,7 @@ class StudioController:
         s = spec or self.session.render_spec
         snap, loader = self.snapshot()
         from .plugin_service import ClonePlugins
-        clones = ClonePlugins(self._plugins.manager if self._plugins else None, self.plugin_registry,
+        clones = ClonePlugins(self._plugins.manager if self._plugins else None, self.registry,
                               workdir=self._plugin_workdir(), trusted=self.trusted_plugins)
         try:
             res = render(snap, loader, destination, s, engine=engine, block_size=self._block_size,
@@ -1167,7 +1175,7 @@ class StudioController:
         s = spec or self.session.render_spec
         snap, loader = self.snapshot()
         from .plugin_service import ClonePlugins
-        clones = ClonePlugins(self._plugins.manager if self._plugins else None, self.plugin_registry,
+        clones = ClonePlugins(self._plugins.manager if self._plugins else None, self.registry,
                               workdir=self._plugin_workdir(), trusted=self.trusted_plugins)
         try:
             results, manifest = render_stems(snap, loader, directory, s, block_size=self._block_size,

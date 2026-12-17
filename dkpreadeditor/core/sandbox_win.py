@@ -197,15 +197,18 @@ def acl_has(path: str, sid: str) -> bool:
 
 
 ALL_APP_PACKAGES = "S-1-15-2-1"
+ALL_RESTRICTED_APP_PACKAGES = "S-1-15-2-2"      # LPAC (less privileged AppContainer) sees only these grants
 _READ_MASK = 0x0001 | 0x80000000 | 0x10000000          # FILE_LIST_DIRECTORY/READ_DATA, GENERIC_READ, GENERIC_ALL
 _EXEC_MASK = 0x0020 | 0x20000000 | 0x10000000          # FILE_TRAVERSE/EXECUTE, GENERIC_EXECUTE, GENERIC_ALL
 
 
-def readable_by_all_app_packages(path: str) -> bool:
+def readable_by_all_app_packages(path: str, sid: str = ALL_APP_PACKAGES) -> bool:
     """Каталог уже открыт на чтение каждому AppContainer (ALL APPLICATION PACKAGES, так устроены
     ``Program Files`` и ``Common Files``): разрешающая запись для каталога и наследуемая — для его содержимого,
     без запрещающих. Права меняет только владелец/администратор, поэтому для таких каталогов выдача права
-    контейнеру не нужна и невозможна. Проверка по SID (DACL через Win32 API), без зависимости от языка системы."""
+    контейнеру не нужна и невозможна. Проверка по SID (DACL через Win32 API), без зависимости от языка системы.
+    ``sid=ALL_RESTRICTED_APP_PACKAGES`` — то же для LPAC: ``Common Files`` открыт и ему (аудит R1-5), поэтому
+    скрыть системные папки плагинов от песочницы ни AppContainer, ни LPAC не может."""
     a = _api()
     ctypes, wt, adv, k32 = a["ctypes"], a["wt"], a["adv"], a["k32"]
     PSID = ctypes.c_void_p
@@ -216,7 +219,7 @@ def readable_by_all_app_packages(path: str) -> bool:
     adv.GetAce.argtypes = (ctypes.c_void_p, wt.DWORD, ctypes.POINTER(ctypes.c_void_p))
     adv.EqualSid.argtypes = (PSID, PSID)
     aap = PSID()
-    if not adv.ConvertStringSidToSidW(ALL_APP_PACKAGES, ctypes.byref(aap)):
+    if not adv.ConvertStringSidToSidW(sid, ctypes.byref(aap)):
         return False
     sd, dacl = ctypes.c_void_p(), ctypes.c_void_p()
     try:

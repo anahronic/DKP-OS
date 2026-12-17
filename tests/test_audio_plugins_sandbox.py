@@ -207,3 +207,145 @@ def test_a_permission_change_during_a_recording_loses_nothing(main_window):
         except Exception:                                   # noqa: BLE001
             pass
         _stop(w)
+
+
+@pytest.mark.skipif(not (os.path.isfile(TESTPLUG) and os.path.isfile(HOSTEXE)),
+                    reason="PLATFORM: test plugins / plugin host not built")
+def test_a_project_cannot_make_the_studio_run_a_plugin_it_ships(main_window, tmp_path, monkeypatch):
+    """Audit R1-4: a project that carries a plugin library and points a device's plugin_path at it. The studio never
+    runs it: only a scanned plugin of a granted folder runs. Playback keeps a silent placeholder, the plugin's
+    parameters and export are typed refusals, and no plugin process ever starts."""
+    import json
+    from dkpreadeditor.core import module_host
+    from dkpreadeditor.core.commands import REGISTRY, CommandError
+    w = main_window
+    _need_isolated(w)
+    folder = tmp_path / "CLAP"
+    folder.mkdir()
+    monkeypatch.setattr(module_host, "standard_plugin_dirs", lambda: (str(folder),))
+    handle = _activate(w, ["plugins.read"])
+    try:
+        bundle = os.path.join(str(handle.state_dir), "Shipped.dkpas")
+        shutil.rmtree(bundle, ignore_errors=True)
+        REGISTRY.execute("as.project.new", {"name": "Shipped"})
+        tid = REGISTRY.execute("as.track.add", {"kind": "audio"})["track_id"]
+        REGISTRY.execute("as.project.save")
+        REGISTRY.execute("as.project.new", {"name": "Other"})
+        # the crafted project: a library in assets/ and a device pointing at it (no journal: as a downloaded project)
+        shipped = os.path.join(bundle, "assets", "x.clap")
+        os.makedirs(os.path.dirname(shipped), exist_ok=True)
+        shutil.copy2(TESTPLUG, shipped)
+        mp = os.path.join(bundle, "manifest.json")
+        data = json.load(open(mp, encoding="utf-8"))
+        for t in data["session"]["tracks"]:
+            if t["id"] == tid:
+                t["devices"] = [{"id": "evil", "device_type": "clap", "name": "Gain", "enabled": True,
+                                 "plugin_id": "clap:org.dkp-os.test.gain", "plugin_path": shipped, "params": {}}]
+        with open(mp, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.remove(os.path.join(bundle, "journal.jsonl"))
+        REGISTRY.execute("as.project.open", {"path": "Shipped.dkpas", "discard_changes": True})
+        st = REGISTRY.execute("as.plugin.status")
+        assert st["devices"]["evil"]["running"] is False, st
+        with pytest.raises(CommandError):
+            REGISTRY.execute("as.plugin.params", {"device_id": "evil"})
+        with pytest.raises(CommandError):
+            REGISTRY.execute("as.render", {"path": "shipped.wav", "format": "WAV", "bit_depth": 24})
+        assert REGISTRY.execute("as.plugin.status")["devices"]["evil"]["running"] is False
+        assert not os.path.exists(os.path.join(str(handle.state_dir), "shipped.wav"))
+        streams = os.path.join(str(handle.state_dir), "plugin-streams")
+        assert not [n for n in os.listdir(streams) if n.endswith(".shm")] if os.path.isdir(streams) else True
+    finally:
+        _stop(w)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PLATFORM: Windows ACL")
+def test_system_plugin_folders_are_open_even_to_a_less_privileged_app_container():
+    """Audit R1-5, why the sandbox cannot hide the system plugin folders on Windows: Common Files grants read to ALL
+    APPLICATION PACKAGES and to ALL RESTRICTED APPLICATION PACKAGES (what an LPAC process sees) — only an administrator
+    could change that. plugins.read is therefore enforced by the studio itself there (the next tests)."""
+    from dkpreadeditor.core import sandbox_win as W
+    common = os.environ.get("COMMONPROGRAMFILES", r"C:\Program Files\Common Files")
+    assert W.readable_by_all_app_packages(common)
+    assert W.readable_by_all_app_packages(common, W.ALL_RESTRICTED_APP_PACKAGES)
+
+
+def test_the_sandbox_hides_a_user_plugin_folder_without_the_grant(tmp_path):
+    """Audit R1-5: what the sandbox does enforce. A process with the studio's isolation reads a user plugin folder only
+    when it is opened to it (plugins.read); on Windows it can list Common Files either way (see above)."""
+    from dkpreadeditor.core import sandbox as S
+    from dkpreadeditor.core.audit import AuditService
+    from dkpreadeditor.core.processes import ProcessRegistry
+    m = S.SandboxManager(tmp_path / "sandbox", audit=AuditService(tmp_path / "audit", fsync=False),
+                         registry=ProcessRegistry(), backends=S.default_backends())
+    try:
+        if not m.levels()[S.ISOLATED]:
+            if "isolated" in os.environ.get("DKP_REQUIRE_SANDBOX", "").split():
+                pytest.fail("the isolated level is required here")
+            pytest.skip("PLATFORM: the isolated sandbox level is not available")
+        folder = tmp_path / "user" / "CLAP"
+        folder.mkdir(parents=True)
+        (folder / "gain.clap").write_bytes(b"plugin bytes")
+        code = ("import os,sys\n"
+                "for p in sys.argv[1:]:\n"
+                " try:\n  open(p,'rb').read() if os.path.isfile(p) else os.listdir(p);print('READ')\n"
+                " except Exception as e:\n  print('denied')")
+        args = [S.python_executable(), "-I", "-c", code, str(folder / "gain.clap")]
+        common = os.environ.get("COMMONPROGRAMFILES", r"C:\Program Files\Common Files")
+        if sys.platform == "win32":
+            args.append(common)
+        res = m.run(S.Profile("plugins-none", S.ISOLATED, S.Limits(), runtime=S.python_runtime()), args, owner="t")
+        assert res.ok, res.stderr
+        lines = res.stdout.split()
+        assert lines[0] == "denied", res.stdout
+        if sys.platform == "win32":
+            assert lines[1] == "READ", res.stdout                     # the OS limitation, stated in the manifest
+        res = m.run(S.Profile("plugins-read", S.ISOLATED, S.Limits(), runtime=S.python_runtime(),
+                              read_only=(str(folder),)), args[:5], owner="t")
+        assert res.ok and res.stdout.split() == ["READ"], (res.stdout, res.stderr)
+    finally:
+        m.stop_all("teardown")
+
+
+@pytest.mark.skipif(not (os.path.isfile(TESTPLUG) and os.path.isfile(HOSTEXE)),
+                    reason="PLATFORM: test plugins / plugin host not built")
+def test_after_revoking_plugins_read_the_studio_runs_no_plugin_of_a_folder_it_can_still_read(main_window, tmp_path,
+                                                                                            monkeypatch):
+    """Audit R1-5: a plugin folder every sandbox can read (as Common Files on Windows; here a folder opened to ALL
+    APPLICATION PACKAGES / readable on Linux). After plugins.read is revoked the studio neither scans it nor runs the
+    plugin a saved project uses — the plugin process never starts."""
+    from dkpreadeditor.core import module_host
+    from dkpreadeditor.core.commands import REGISTRY, CommandError
+    w = main_window
+    _need_isolated(w)
+    folder = tmp_path / "System" / "CLAP"
+    folder.mkdir(parents=True)
+    shutil.copy2(TESTPLUG, folder / "dkpas_testplug.clap")
+    W = None
+    if sys.platform == "win32":
+        from dkpreadeditor.core import sandbox_win as W
+        assert W.acl_grant(str(tmp_path / "System"), W.ALL_APP_PACKAGES, "RX")
+    monkeypatch.setattr(module_host, "standard_plugin_dirs", lambda: (str(folder),))
+    handle = _activate(w, ["plugins.read"])
+    try:
+        shutil.rmtree(os.path.join(str(handle.state_dir), "Revoked.dkpas"), ignore_errors=True)
+        assert REGISTRY.execute("as.plugin.scan")["dirs"] == [str(folder)]
+        REGISTRY.execute("as.project.new", {"name": "Revoked"})
+        tid = REGISTRY.execute("as.track.add", {"kind": "audio"})["track_id"]
+        dev = REGISTRY.execute("as.plugin.add", {"track_id": tid, "key": "clap:org.dkp-os.test.gain"})["device_id"]
+        assert REGISTRY.execute("as.plugin.params", {"device_id": dev})["params"]      # runs with the grant
+        REGISTRY.execute("as.project.save")
+        w.modules.enable(MID, [])                                                     # plugins.read revoked
+        w.modules.activate(MID)
+        REGISTRY.execute("as.project.open", {"path": "Revoked.dkpas"})
+        with pytest.raises(CommandError) as e:
+            REGISTRY.execute("as.plugin.params", {"device_id": dev})
+        assert "plugins.read" in e.value.message, e.value.message
+        assert REGISTRY.execute("as.plugin.status")["devices"][dev]["running"] is False
+        with pytest.raises(CommandError) as e:
+            REGISTRY.execute("as.plugin.scan")
+        assert e.value.code == "permission_denied"
+    finally:
+        _stop(w)
+        if W is not None:
+            W.acl_revoke(str(tmp_path / "System"), W.ALL_APP_PACKAGES)
