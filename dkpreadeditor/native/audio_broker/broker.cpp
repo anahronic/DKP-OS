@@ -50,18 +50,25 @@ Header* g_hdr = nullptr;
 float* g_pb = nullptr;
 float* g_cap = nullptr;
 std::atomic<bool> g_stop{false};
+// The ring geometry, fixed by the broker's own validated arguments. The ring file is writable by the sandboxed
+// engine (it must be: it writes the playback ring and the counters), so the broker NEVER re-reads geometry from it:
+// channels and capacity come from these constants, every counter difference is bounded by g_capacity, every index is
+// taken modulo g_capacity (audit DKP-DEV-011-R1, finding 1: a module rewriting the header could otherwise make this
+// unsandboxed process write outside its buffers).
+std::uint32_t g_ch = 0;
+std::uint32_t g_capacity = 0;
 
 // Playback: take `n` frames from the ring; a short ring is an underrun (counted), the rest is silence. Before the
 // engine's first block the stream has not started: that silence is not an underrun.
 void pull_playback(float* out, std::uint32_t n) {
     Header* h = g_hdr;
-    const std::uint32_t ch = h->channels;
+    const std::uint32_t ch = g_ch;
     const std::uint64_t w = h->pb_write.load(std::memory_order_acquire);
     const std::uint64_t r = h->pb_read.load(std::memory_order_relaxed);
     std::uint64_t avail = w - r;
-    if (avail > h->capacity) avail = 0;                       // corrupt counters: never read outside the ring
+    if (avail > g_capacity) avail = 0;                        // corrupt counters: never read outside the ring
     const std::uint32_t take = (std::uint32_t)(avail < n ? avail : n);
-    dkp_audio::ring_get(g_pb, h->capacity, ch, r, out, take);
+    dkp_audio::ring_get(g_pb, g_capacity, ch, r, out, take);
     if (take < n) {
         std::memset(out + (std::size_t)take * ch, 0, (std::size_t)(n - take) * ch * sizeof(float));
         if (w > 0) h->underruns.fetch_add(1, std::memory_order_relaxed);
@@ -75,12 +82,12 @@ void push_capture(const float* in, std::uint32_t n) {
     const std::uint64_t w = h->cap_write.load(std::memory_order_relaxed);
     const std::uint64_t r = h->cap_read.load(std::memory_order_acquire);
     const std::uint64_t used = w - r;
-    if (used > h->capacity || h->capacity - used < n) {
+    if (used > g_capacity || g_capacity - used < n) {
         h->overruns.fetch_add(1, std::memory_order_relaxed);
         h->dropped_frames.fetch_add(n, std::memory_order_relaxed);
         return;
     }
-    dkp_audio::ring_put(g_cap, h->capacity, h->channels, w, in, n);
+    dkp_audio::ring_put(g_cap, g_capacity, g_ch, w, in, n);
     h->cap_write.store(w + n, std::memory_order_release);
 }
 
@@ -185,7 +192,8 @@ bool resolve(ma_context* ctx, const std::string& want, bool playback, ma_device_
 #endif
 
 void test_null_clock(std::uint32_t sr, std::uint32_t period, bool play, bool rec) {
-    std::vector<float> buf((std::size_t)period * g_hdr->channels);
+    const std::uint32_t ch = g_ch;
+    std::vector<float> buf((std::size_t)period * ch);
     std::uint64_t k = 0;
     auto next = std::chrono::steady_clock::now();
     const auto step = std::chrono::nanoseconds((std::int64_t)(1e9 * period / sr));
@@ -193,8 +201,8 @@ void test_null_clock(std::uint32_t sr, std::uint32_t period, bool play, bool rec
         if (play) pull_playback(buf.data(), period);
         if (rec) {                                           // deterministic test signal: a frame counter ramp
             for (std::uint32_t i = 0; i < period; ++i)
-                for (std::uint32_t c = 0; c < g_hdr->channels; ++c)
-                    buf[(std::size_t)i * g_hdr->channels + c] = (float)(((k + i) % 48000) / 48000.0) * (c ? -1.f : 1.f);
+                for (std::uint32_t c = 0; c < ch; ++c)
+                    buf[(std::size_t)i * ch + c] = (float)(((k + i) % 48000) / 48000.0) * (c ? -1.f : 1.f);
             push_capture(buf.data(), period);
         }
         k += period;
@@ -254,8 +262,10 @@ int main(int argc, char** argv) {
     h->flags = (!play.empty() ? dkp_audio::FLAG_PLAYBACK : 0) | (!rec.empty() ? dkp_audio::FLAG_CAPTURE : 0);
     h->state.store(dkp_audio::STARTING);
     g_hdr = h;
-    g_pb = dkp_audio::playback_ring(h);
-    g_cap = dkp_audio::capture_ring(h);
+    g_ch = ch;
+    g_capacity = capacity;
+    g_pb = reinterpret_cast<float*>(static_cast<char*>(map.data()) + sizeof(Header));
+    g_cap = reinterpret_cast<float*>(static_cast<char*>(map.data()) + sizeof(Header) + dkp_audio::ring_bytes(capacity, ch));
 
     std::thread worker;
 #ifdef DKP_HAVE_MINIAUDIO
