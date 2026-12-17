@@ -98,6 +98,13 @@ struct dkpas_device_s {
 // devices (fakeA/fakeB) it injects a deterministic sine into the INPUT buffer so
 // a capture/duplex test observes a real, distinguishable stream (AS6R-05/6B 3.4).
 static void null_driver_thread(dkpas_device_s* d) {
+#ifdef _WIN32
+    // like the broker pump: a 1 ms timer and the highest thread priority, so the test device keeps its cadence under
+    // load (the 60-minute Live run 3 counted 222 late blocks against a budget of 67, all from this thread waking
+    // late with the default 15.6 ms timer and normal priority)
+    timeBeginPeriod(1);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+#endif
     std::vector<float> inbuf(d->ch * d->bs, 0.0f);
     std::vector<float> outbuf(d->ch * d->bs, 0.0f);
     const double per_block = (double)d->bs / d->sr;
@@ -124,6 +131,9 @@ static void null_driver_thread(dkpas_device_s* d) {
         next += std::chrono::microseconds((int64_t)(per_block * 1e6));
         std::this_thread::sleep_until(next);
     }
+#ifdef _WIN32
+    timeEndPeriod(1);
+#endif
 }
 
 // ---------------- R1-B: broker pump ----------------
