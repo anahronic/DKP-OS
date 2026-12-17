@@ -127,3 +127,27 @@ def test_inputs_found_while_correcting_the_methodology_replay_cleanly(fp, path, 
 def test_the_regression_inputs_are_there():
     found = glob.glob(os.path.join(REGRESSIONS, "*", "*.bin"))
     assert {os.path.basename(os.path.dirname(p)) for p in found} >= {"project", "autosave", "audio"}, found
+
+
+def test_structural_json_mutation_never_builds_a_cycle(fp, tmp_path):
+    """A 30-minute run lost workers to "Circular reference detected": a shared empty list from the table of odd
+    values ended up in a document twice and was later appended into. Each value is now a fresh copy."""
+    import random
+    data = (fp._seed_project(tmp_path) / "manifest.json").read_bytes()
+    rnd = random.Random(3)
+    for _ in range(3000):
+        data = fp.json_mutate(data, rnd) if len(data) < 200_000 else fp.json_mutate(
+            (tmp_path / "seed.dkpas" / "manifest.json").read_bytes(), rnd)
+    assert [x for x in fp.WEIRD if isinstance(x, (list, dict)) and not x] == [[], {}]   # the table never changes
+
+
+def test_seeds_are_the_same_on_every_run(fp, tmp_path):
+    """A saved finding replays against the very project it was found with (asset files, ids, session id)."""
+    import json
+    a = fp._seed_project(tmp_path / "a")
+    b = fp._seed_project(tmp_path / "b")
+    assert sorted(p.name for p in (a / "assets" / "import").iterdir()) == \
+        sorted(p.name for p in (b / "assets" / "import").iterdir())
+    sa = json.loads((a / "manifest.json").read_bytes())["session"]
+    sb = json.loads((b / "manifest.json").read_bytes())["session"]
+    assert sa["id"] == sb["id"] and [x["id"] for x in sa["assets"]] == [x["id"] for x in sb["assets"]]

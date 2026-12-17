@@ -996,24 +996,24 @@ class Session:
 # --------------------------------------------------------------------------
 _MAX_INT = 1 << 53
 _MAX_TICK = 1 << 40                  # ~18 years at 960 PPQ and 120 BPM
-_RANGES = {                          # (class, field): (min, max) — None: unbounded on that side
+_RANGES = {                          # (class, field): (min, max) — None: unbounded on that side; gains: the engine's 0..16
     ("Session", "sample_rate"): (8000, 768000), ("Session", "revision"): (0, None), ("Session", "ppq"): (1, 96000),
     ("TempoMap", "ppq"): (1, 96000), ("TempoEvent", "tick"): (0, _MAX_TICK), ("TempoEvent", "bpm"): (1.0, 999.0),
     ("Track", "gain_db"): (-200.0, 48.0), ("Track", "pan"): (-1.0, 1.0), ("Track", "input_channels"): (0, 64),
     ("Track", "height_px"): (0, 100000), ("Track", "preroll_frames"): (0, _MAX_TICK),
     ("DeviceState", "latency_samples"): (0, 1 << 31), ("DeviceState", "tail_samples"): (0, 1 << 40),
     ("Clip", "start_tick"): (0, _MAX_TICK), ("Clip", "length_ticks"): (1, _MAX_TICK),
-    ("Clip", "gain"): (0.0, 1000.0), ("Clip", "pan"): (-1.0, 1.0), ("Clip", "fade_in_ticks"): (0, _MAX_TICK),
+    ("Clip", "gain"): (0.0, 16.0), ("Clip", "pan"): (-1.0, 1.0), ("Clip", "fade_in_ticks"): (0, _MAX_TICK),
     ("Clip", "fade_out_ticks"): (0, _MAX_TICK), ("Clip", "stretch_ratio"): (1e-3, 1e3),
     ("Clip", "pitch_semitones"): (-96.0, 96.0),
-    ("Take", "start_frame"): (0, _MAX_TICK), ("Take", "length_frames"): (0, _MAX_TICK), ("Take", "gain"): (0.0, 1000.0),
+    ("Take", "start_frame"): (0, _MAX_TICK), ("Take", "length_frames"): (0, _MAX_TICK), ("Take", "gain"): (0.0, 16.0),
     ("Asset", "size_bytes"): (0, None), ("Asset", "sample_rate"): (1, 768000), ("Asset", "channels"): (1, 64),
     ("Asset", "frames"): (0, None), ("Asset", "bit_depth"): (0, 64),
-    ("Route", "gain"): (0.0, 1000.0), ("Route", "channels"): (1, 64), ("Marker", "tick"): (0, _MAX_TICK),
+    ("Route", "gain"): (0.0, 16.0), ("Route", "channels"): (1, 64), ("Marker", "tick"): (0, _MAX_TICK),
     ("Scene", "tempo"): (1.0, 999.0),
     ("SessionSlot", "scene"): (0, 100000), ("SessionSlot", "length"): (0, _MAX_TICK), ("SessionSlot", "start"): (0, _MAX_TICK),
     ("SessionSlot", "loop_start"): (0, _MAX_TICK), ("SessionSlot", "loop_end"): (0, _MAX_TICK),
-    ("SessionSlot", "gain"): (0.0, 1000.0), ("SessionSlot", "pan"): (-1.0, 1.0), ("SessionSlot", "fade_in"): (0, _MAX_TICK),
+    ("SessionSlot", "gain"): (0.0, 16.0), ("SessionSlot", "pan"): (-1.0, 1.0), ("SessionSlot", "fade_in"): (0, _MAX_TICK),
     ("SessionSlot", "fade_out"): (0, _MAX_TICK), ("SessionSlot", "follow_after"): (0.0, 1e6),
     ("LiveMapping", "scene"): (-1, 100000),
     ("RenderSpec", "sample_rate"): (8000, 768000), ("RenderSpec", "channels"): (1, 8), ("RenderSpec", "bit_depth"): (0, 64),

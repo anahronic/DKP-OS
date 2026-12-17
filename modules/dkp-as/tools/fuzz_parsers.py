@@ -32,6 +32,8 @@ phase and kind, findings). Exit code 1 if anything was found."""
 from __future__ import annotations
 
 import argparse
+import contextlib
+import copy
 import hashlib
 import json
 import os
@@ -121,7 +123,7 @@ def json_mutate(data: bytes, rnd: random.Random) -> bytes:
         elif isinstance(cur, dict) and op < 0.35:
             del cur[path[-1]]                                       # a missing field
         else:
-            cur[path[-1]] = rnd.choice(WEIRD)
+            cur[path[-1]] = copy.deepcopy(rnd.choice(WEIRD))     # never the shared constant (a cycle later)
     return json.dumps(doc, allow_nan=True).encode("utf-8")
 
 
@@ -185,29 +187,48 @@ class Target:
         pass
 
 
+@contextlib.contextmanager
+def _deterministic_ids(seed: int = 20261217):
+    """Seeds are built with the same ids on every run, so a saved finding replays against the very project it was
+    found with (ids are random UUIDs in the studio)."""
+    import uuid
+    rng = random.Random(seed)
+    real = uuid.uuid4
+    uuid.uuid4 = lambda: uuid.UUID(int=rng.getrandbits(128), version=4)
+    try:
+        yield
+    finally:
+        uuid.uuid4 = real
+
+
 def _seed_project(work: Path) -> Path:
+    b = work / "seed.dkpas"
+    if not b.exists():
+        with _deterministic_ids():
+            _build_seed(b, work)
+    return b
+
+
+def _build_seed(b: Path, work: Path) -> None:
     import numpy as np
     import soundfile as sf
     from dkpas.application import StudioController
     from dkpas.application import project_ops as ops
-    b = work / "seed.dkpas"
-    if not b.exists():
-        c = StudioController()
-        try:
-            ops.new_project(c, str(b), "Fuzz seed")
-            tid = ops.add_track(c, "audio")["track_id"]
-            inst = ops.add_track(c, "instrument")["track_id"]
-            ops.add_track(c, "aux")
-            src = str(work / "s.wav")
-            t = np.arange(4800) / 48000.0
-            sf.write(src, np.stack([0.2 * np.sin(2 * np.pi * 440 * t)] * 2, axis=1), 48000)
-            ops.import_audio(c, src, tid)
-            ops.set_track(c, tid, gain_db=-3.0, pan=0.2)
-            ops.set_midi_clip(c, inst, [[0, 240, 60, 100], [480, 240, 64, 90]], 960)
-            c.save_project()
-        finally:
-            c.shutdown()
-    return b
+    c = StudioController()
+    try:
+        ops.new_project(c, str(b), "Fuzz seed")
+        tid = ops.add_track(c, "audio")["track_id"]
+        inst = ops.add_track(c, "instrument")["track_id"]
+        ops.add_track(c, "aux")
+        src = str(work / "s.wav")
+        t = np.arange(4800) / 48000.0
+        sf.write(src, np.stack([0.2 * np.sin(2 * np.pi * 440 * t)] * 2, axis=1), 48000)
+        ops.import_audio(c, src, tid)
+        ops.set_track(c, tid, gain_db=-3.0, pan=0.2)
+        ops.set_midi_clip(c, inst, [[0, 240, 60, 100], [480, 240, 64, 90]], 960)
+        c.save_project()
+    finally:
+        c.shutdown()
 
 
 class SMF(Target):
@@ -318,9 +339,10 @@ class Autosave(Target):
         try:
             c.open_project(str(root))
             tid = next(t.id for t in c.session.tracks if t.kind == "audio")
-            ops.set_track(c, tid, name="unsaved edit", gain_db=-6.0)
-            inst = next(t.id for t in c.session.tracks if t.kind == "instrument")
-            ops.set_midi_clip(c, inst, [[0, 120, 67, 80]], 960)        # an in-memory asset in the autosave
+            with _deterministic_ids(7):
+                ops.set_track(c, tid, name="unsaved edit", gain_db=-6.0)
+                inst = next(t.id for t in c.session.tracks if t.kind == "instrument")
+                ops.set_midi_clip(c, inst, [[0, 120, 67, 80]], 960)        # an in-memory asset in the autosave
             c.autosave_now()
             data = Path(autosave_path(str(root))).read_bytes()
         finally:
@@ -417,6 +439,12 @@ def fuzz(name: str, minutes: float, out: Path, seed: int = 1, checkpoint: Path |
     corpus = target.corpus(work)
     for i, c in enumerate(corpus):
         (out / f"seed-{i}").write_bytes(c)
+    # warm-up, not counted: the first use imports the export path (scipy and others, seconds in a cold process);
+    # the 5-second rule measures inputs, not imports (the seeds are mutated and classified in the loop as usual)
+    try:
+        target.use(target.parse(corpus[0], work), corpus[0], work)
+    except Exception:                               # noqa: BLE001 — only the imports matter here
+        pass
     t_end = time.monotonic() + minutes * 60
     st = {"iterations": 0, "accepted": 0, "used": 0, "refusals": {}, "findings": [], "n_findings": 0}
     last_cp = time.monotonic()

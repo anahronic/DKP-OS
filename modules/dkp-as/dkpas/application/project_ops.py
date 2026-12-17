@@ -136,6 +136,10 @@ def import_audio(ctrl, src: str, track_id: str, start_s: float = 0.0) -> Dict[st
         raise OpsError("invalid", f"not a readable audio file: {e}") from None
     if info.frames <= 0 or info.channels not in (1, 2):
         raise OpsError("invalid", "only mono or stereo audio files are imported")
+    if not (MIN_IMPORT_RATE <= int(info.samplerate) <= MAX_IMPORT_RATE):
+        # a damaged or crafted header (fuzzing found 33 MHz .. 1.9 GHz): the converter would need gigabytes
+        raise OpsError("invalid", f"sample rate {int(info.samplerate)} Hz is outside "
+                                  f"{MIN_IMPORT_RATE}..{MAX_IMPORT_RATE} Hz")
     sr_p = int(ctrl.session.sample_rate)
     key = new_uuid()[:12]
     rel = f"assets/import/{key}.wav"
@@ -166,6 +170,8 @@ def import_audio(ctrl, src: str, track_id: str, start_s: float = 0.0) -> Dict[st
                 if len(y):
                     fout.write(_finite32(y))
                     frames += len(y)
+        if frames <= 0:
+            raise ValueError("the file contains no audio frames")    # a header that promises frames it lacks
         h, size = hashlib.sha256(), 0
         with open(tmp, "rb") as f:
             for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -200,6 +206,9 @@ def import_audio(ctrl, src: str, track_id: str, start_s: float = 0.0) -> Dict[st
     rev = ctrl.execute_edit(Command(f"import {name}", ap, un))
     return {"clip_id": clip.id, "asset_id": asset.id, "frames": frames, "converted_from": int(info.samplerate),
             "revision": rev}
+
+
+MIN_IMPORT_RATE, MAX_IMPORT_RATE = 1000, 768000
 
 
 def _finite32(y):
