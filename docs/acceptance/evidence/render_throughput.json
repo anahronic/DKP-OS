@@ -1,0 +1,44 @@
+{
+ "criterion": "AT-29 (B2)",
+ "platform": "Windows-10-10.0.19045-SP0",
+ "processor": "Intel64 Family 6 Model 158 Stepping 9, GenuineIntel",
+ "cpu_count": 8,
+ "audio_tracks": 8,
+ "instrument_tracks": 4,
+ "aux_tracks": 2,
+ "devices": 36,
+ "sends": 16,
+ "automation_lanes": 4,
+ "project_seconds": 30,
+ "rendered_frames": 1536000,
+ "planned_frames": 1536000,
+ "wall_s": 17.779,
+ "real_time_ratio": 1.8,
+ "process_rss_mb": 182.0,
+ "engine": "native",
+ "revision": "08e0cb7",
+ "conditions": "run on the frozen tree at 08e0cb7 (fixes of both audits), one test at a time, in this order: Live 60 min, synthetic capture 30 min, plugin fault cycles, render throughput, physical loopback 30 min at 128 frames, loopback 60 min, input 30 min, input 60 min (2026-12-17, 17:26-22:01). A user application (a 3D game) ran on the same machine for the whole sequence, using about 50 % of the CPU — the results were obtained under that load.",
+ "result": "FAIL under load: 1.80x real time against the 2x target",
+ "ab_under_the_same_load": {
+  "note": "the same test and native build, the code before the audits (ecf655f) and after (08e0cb7), interleaved, while the game ran: no regression — both vary around 2x with the load",
+  "ecf655f": [
+   1.96,
+   2.1,
+   1.81
+  ],
+  "08e0cb7": [
+   2.17,
+   1.91,
+   1.94
+  ],
+  "08e0cb7_reruns_before_the_ab": [
+   1.69,
+   2.1,
+   2.57,
+   2.39,
+   2.47,
+   2.71
+  ]
+ },
+ "open": "a measurement on a machine without concurrent load is still to be made: DKPAS_WRITE_EVIDENCE=1 pytest modules/dkp-as/dkpas_tests/test_r1_render_throughput.py"
+}

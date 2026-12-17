@@ -1,0 +1,22 @@
+{
+ "criterion": "AS7-15 / AS4-13",
+ "plugin": "dkpas_testplug.clap org.dkp-os.test.gain (local build)",
+ "device": "fakeA (test device, real-time clock)",
+ "platform": "Windows-10-10.0.19045-SP0",
+ "cycles": 100,
+ "crashes": 50,
+ "hangs": 50,
+ "hang_seconds": 2.0,
+ "detect_crash_max_s": 0.215,
+ "detect_hang_max_s": 2.131,
+ "recovery_max_s": 2.237,
+ "recovery_median_s": 1.218,
+ "callbacks": 23132,
+ "deadline_misses": 0,
+ "longest_callback_ms": 0.165,
+ "reports": 100,
+ "processes_left": 0,
+ "shm_files_left": 0,
+ "revision": "08e0cb7",
+ "conditions": "run on the frozen tree at 08e0cb7 (fixes of both audits), one test at a time, in this order: Live 60 min, synthetic capture 30 min, plugin fault cycles, render throughput, physical loopback 30 min at 128 frames, loopback 60 min, input 30 min, input 60 min (2026-12-17, 17:26-22:01). A user application (a 3D game) ran on the same machine for the whole sequence, using about 50 % of the CPU — the results were obtained under that load."
+}

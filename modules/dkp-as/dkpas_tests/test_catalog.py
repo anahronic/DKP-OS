@@ -59,6 +59,13 @@ def test_pass_entries_have_existing_tests():
         assert r["evidence"], f"{r['id']}: {r['status']} without evidence"
         checkable = [ev for ev in r["evidence"] if not ev.startswith("CI ")]
         assert checkable, f"{r['id']}: only a CI reference, no test in the repository"
+        # a recorded measurement (docs/acceptance/evidence/*.json) must exist, and it never stands alone: the test
+        # that produced it is listed as well
+        records = [ev for ev in checkable if ev.startswith("docs/acceptance/evidence/")]
+        for ev in records:
+            assert ev.endswith(".json") and (REPO / ev).is_file(), f"{r['id']}: evidence file {ev} missing"
+        checkable = [ev for ev in checkable if ev not in records]
+        assert checkable, f"{r['id']}: only recorded measurements, no test in the repository"
         for ev in checkable:
             if ev.startswith("tests/"):                             # DKP OS host-level test file
                 assert (REPO / ev.split("::")[0]).is_file(), f"{r['id']}: {ev}"

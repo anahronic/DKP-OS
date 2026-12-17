@@ -1002,5 +1002,6 @@
    "engine_beat": 1077374,
    "state": 1
   }
- ]
+ ],
+ "superseded_by": "physical_audio_loopback_30min_block128.json — the 30-minute loopback repeated at 08e0cb7 (fixes of both audits) at 128 frames (the stricter AT-06 block); this run is from fe9da06, before the fixes"
 }
