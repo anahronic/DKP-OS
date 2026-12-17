@@ -128,6 +128,9 @@ class ExportResult:
     report_path: Optional[str] = None
 
 
+_STREAMS_SWEPT = False      # stale plugin shared-memory files of an earlier module process removed (audit R1-13)
+
+
 class ControllerError(Exception):
     """Typed controller failure. ``code`` matches the host error taxonomy."""
     def __init__(self, code: str, message: str):
@@ -313,9 +316,16 @@ class StudioController:
     # ---- plugins (R1-D) -------------------------------------------------
     def _plugin_workdir(self) -> str:
         import tempfile
-        base = os.environ.get("DKP_MODULE_STATE") or tempfile.gettempdir()
+        global _STREAMS_SWEPT
+        own = os.environ.get("DKP_MODULE_STATE")
+        base = own or tempfile.gettempdir()
         d = os.path.join(base, "plugin-streams")
         os.makedirs(d, exist_ok=True)
+        if own and not _STREAMS_SWEPT:
+            # the module's own folder, before the first plugin of this process starts: what is there is left over
+            from ..plugins.host import sweep_stale_streams
+            _STREAMS_SWEPT = True
+            sweep_stale_streams(d)
         return d
 
     def plugins(self):

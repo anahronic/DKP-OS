@@ -82,6 +82,33 @@ class AudioService:
         self.audit, self.log = audit, log
         self._streams: dict[str, tuple[subprocess.Popen, Path, dict]] = {}
         self._lock = threading.Lock()
+        self.swept = self.sweep_stale()
+
+    def sweep_stale(self) -> int:
+        """Кольцевые файлы потоков, оставшиеся после аварийного завершения DKP OS (до ~49 МБ каждый; аудит R1-13):
+        при запуске модуля потоков у него ещё нет, поэтому всё ``audio/<id>.ring`` — остатки. Удаляются только
+        обычные файлы с именем потока (ссылки и прочее, что мог положить модуль, не трогаются; по ссылкам не
+        переходим); файл, который ещё держит процесс, Windows удалить не даст — он остаётся до следующего раза."""
+        import re
+        import stat as _stat
+        folder = self.state_dir / "audio"
+        n = 0
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            return 0
+        for name in names:
+            if not re.fullmatch(r"[0-9a-f]{32}\.ring", name):
+                continue
+            p = folder / name
+            try:
+                if not _stat.S_ISREG(os.lstat(p).st_mode):
+                    continue
+                os.remove(p)
+                n += 1
+            except OSError:
+                continue
+        return n
 
     def _has(self, need: str) -> bool:
         return any(p.split(":", 1)[0] == need for p in self.granted)

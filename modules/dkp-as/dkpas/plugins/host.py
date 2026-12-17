@@ -382,6 +382,31 @@ def _at_exit() -> None:
 atexit.register(_at_exit)
 
 
+def sweep_stale_streams(workdir: str) -> int:
+    """Shared-memory files of plugin instances of an earlier module process (killed: its files stay; audit R1-13).
+    Called once per module process before its first plugin starts, only for the module's own folder. Only regular
+    files named like ours are removed (never followed links); a file still mapped elsewhere stays (Windows)."""
+    import re
+    import stat as _stat
+    n = 0
+    try:
+        names = os.listdir(workdir)
+    except OSError:
+        return 0
+    for name in names:
+        if not re.fullmatch(r"plugin-[0-9a-f]{32}\.shm", name):
+            continue
+        path = os.path.join(workdir, name)
+        try:
+            if not _stat.S_ISREG(os.lstat(path).st_mode):
+                continue
+            os.remove(path)
+            n += 1
+        except OSError:
+            continue
+    return n
+
+
 def remove_pending_files() -> int:
     """Retry deleting mapped files of stopped instances; returns how many are still in use."""
     with _PENDING_LOCK:
@@ -529,4 +554,4 @@ class PluginManager:
 
 
 __all__ = ["ManagedPlugin", "PluginError", "PluginHostProcess", "PluginManager", "PluginRegistry", "file_sha256",
-           "host_exe", "plugin_format", "remove_pending_files", "sandboxed", "scan"]
+           "host_exe", "plugin_format", "remove_pending_files", "sandboxed", "scan", "sweep_stale_streams"]

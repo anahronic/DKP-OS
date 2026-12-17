@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import os
 import sys
 from typing import Any, Dict, List, Optional
@@ -302,6 +303,19 @@ def _note_list(notes) -> List[tuple]:
     return sorted(out)
 
 
+def _asset_in_use(s, asset_id: str) -> bool:
+    """Any clip, take, Live slot or device (sampler zones) of the session refers to the asset."""
+    if any(c.midi_asset_id == asset_id for c in s.clips) or any(t.asset_id == asset_id for t in s.takes):
+        return True
+    if any(sl.midi_asset_id == asset_id for sl in getattr(s, "slots", [])):
+        return True
+    for t in s.tracks:
+        for d in t.devices:
+            if asset_id in json.dumps(d.to_dict(), default=str):
+                return True
+    return False
+
+
 def set_midi_clip(ctrl, track_id: str, notes, length_ticks: int, start_tick: int = 0,
                   clip_id: Optional[str] = None) -> Dict[str, Any]:
     """Create or replace a MIDI clip of an instrument track from a note list (the project's PPQ). The notes are an
@@ -340,9 +354,13 @@ def set_midi_clip(ctrl, track_id: str, notes, length_ticks: int, start_tick: int
                 midi_asset_id=asset.id, name=old.name if old else tr.name)
     before = copy.deepcopy((ctrl.session.assets, ctrl.session.clips))
 
-    def ap(s, a=asset, c=clip):
-        s.assets.append(a)                                 # the bytes travel with the object (not deep-copied twice)
+    def ap(s, a=asset, c=clip, superseded=(old.midi_asset_id if old else None)):
         s.clips = [x for x in s.clips if x.id != c.id] + [copy.deepcopy(c)]
+        if superseded and not _asset_in_use(s, superseded):
+            # audit R1-13: the replaced notes are not kept (an orphan .mid on every Save, in every autosave and
+            # undo snapshot); undo restores them
+            s.assets = [x for x in s.assets if x.id != superseded]
+        s.assets.append(a)                                 # the bytes travel with the object (not deep-copied twice)
 
     def un(s, before=before):
         s.assets, s.clips = copy.deepcopy(before)
