@@ -206,7 +206,8 @@ class ASHandler:
             cmd("as.project.save", "сохранить проект", "write"),
             cmd("as.project.state", "состояние проекта", "read"),
             cmd("as.project.recover", "восстановление после сбоя", "write",
-                {"action": {"type": "string", "enum": ["autosave", "discard", "take"]}, "rel_path": S}, ("action",)),
+                {"action": {"type": "string", "enum": ["autosave", "discard", "keep", "take"]}, "rel_path": S},
+                ("action",)),
             cmd("as.track.add", "добавить дорожку", "write", {"kind": S, "name": S}, ("kind",)),
             cmd("as.track.set", "параметры дорожки", "write",
                 {"track_id": S, "gain_db": {"type": "number"}, "pan": {"type": "number"}, "muted": {"type": "boolean"},
@@ -428,6 +429,8 @@ class ASHandler:
             if act == "discard":
                 c.discard_autosave()
                 return {"recovery": c.recovery()}
+            if act == "keep":                                   # decide later: kept aside, autosave runs again
+                return {"kept_as": c.keep_autosave_aside(), "recovery": c.recovery()}
             return c.restore_take(str(p.get("rel_path") or ""))
         if method == "as.track.add":
             return O.add_track(c, str(p["kind"]), p.get("name"))

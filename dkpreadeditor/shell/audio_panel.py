@@ -51,6 +51,14 @@ def fmt_db(v, unit) -> str:
     return "—" if v is None else f"{v:.1f} {unit}"
 
 
+def inbox_name(path: str) -> str:
+    """The name of the copy handed to the studio: a unique prefix and the user's file name, with the characters some
+    systems allow in a name but no copy may carry replaced (":" makes a Windows stream, "\\" a folder) — "Intro: Take
+    2.wav" is imported, not refused (audit 2, L3)."""
+    base = "".join("_" if c in '/\\:*?"<>|' or ord(c) < 32 else c for c in os.path.basename(path)) or "audio"
+    return f"{uuid.uuid4().hex[:8]}-{base}"
+
+
 def _copy_to(src, path: str) -> None:
     src.seek(0)
     with open(path, "xb") as out:
@@ -290,14 +298,29 @@ class AudioPanel(QWidget):
         rec = (r or {}).get("recovery") or {}
         a = rec.get("autosave")
         if a and a.get("damaged"):
-            self.status.setText(_t("Автосохранение повреждено и не загружено"))
+            self.status.setText(_t("Автосохранение повреждено и не загружено") +
+                                (f" ({_t('сохранено как')} {a['kept_as']})" if a.get("kept_as") else ""))
         elif a:
             when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(a["saved_at"]))
             ans = QMessageBox.question(self, _t("Восстановление"),
                                        _t("Найдено автосохранение, более новое, чем сохранённый проект. "
-                                          "Восстановить его?") + "\n" + when)
-            act = "autosave" if ans == QMessageBox.Yes else "discard"
-            self.call("as.project.recover", {"action": act}, lambda _r: self.refresh_state(), _t("восстановление"))
+                                          "Восстановить его? «Нет» — удалить его; закрыть окно — решить позже "
+                                          "(оно будет отложено в папку автосохранения).") + "\n" + when,
+                                       QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.Yes)
+            # audit 2, M3: only an explicit "No" discards; closing the question keeps the autosave aside
+            act = {QMessageBox.Yes: "autosave", QMessageBox.No: "discard"}.get(ans, "keep")
+
+            def done(r):
+                self.refresh_state()
+                if r and r.get("kept_as"):
+                    self.status.setText(_t("Автосохранение отложено: ") + r["kept_as"])
+                # restored: the takes found at open (none of them is in the autosave); otherwise the studio's new list
+                self._offer_takes(rec if act == "autosave" else ((r or {}).get("recovery") or {}))
+            self.call("as.project.recover", {"action": act}, done, _t("восстановление"))
+            return                                   # the takes are offered once the autosave is decided
+        self._offer_takes(rec)
+
+    def _offer_takes(self, rec):
         for t in rec.get("takes", []):
             if t.get("error") or not t.get("frames"):
                 continue
@@ -526,7 +549,7 @@ class AudioPanel(QWidget):
     def import_file(self, path: str, track_id: str, start_s: float = 0.0):
         """The copy goes into the studio's own folder without following links (audit R1-6: the sandboxed studio
         writes there too and could put a link in place of ``inbox``); the studio removes it after the import."""
-        name = f"{uuid.uuid4().hex[:8]}-{os.path.basename(path)}"
+        name = inbox_name(path)
 
         def copy(dst):
             with open(path, "rb") as src:

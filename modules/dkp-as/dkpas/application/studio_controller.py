@@ -183,6 +183,7 @@ class StudioController:
         self._capture_path: Optional[str] = None
         self._capture_meta: Dict[str, Any] = {}
         self._lock = threading.RLock()
+        self._autosave_write_lock = threading.Lock()   # taken before self._lock, never the other way round
         self.asset_issues: list = []          # D2: missing/changed project files (block play/render/save)
         self.last_save = None
         # R1-G: autosave (a background thread, application/autosave.py) and what an open found to recover
@@ -266,7 +267,7 @@ class StudioController:
             raise ControllerError(e.code, str(e)) from None
         self.stop()  # release old transport + device before swapping model
         self._close_plugins()                    # R1-D: hosts of the previous project end with it
-        from .autosave import discard_autosave, find_interrupted_takes, read_autosave
+        from .autosave import discard_autosave, find_interrupted_takes, read_autosave, set_aside_autosave
         # audit R1-7: the whole swap under the controller lock — the autosave thread never sees the new session
         # with the old project folder (it would write one project's autosave into another project)
         with self._lock:
@@ -287,6 +288,15 @@ class StudioController:
             if auto is not None and not auto.get("damaged") and auto["revision"] <= stored_revision:
                 discard_autosave(root)               # older than the saved project (a crash right after Save)
                 auto = None
+            if auto is not None and auto.get("damaged"):
+                # audit 2, M2: kept aside, never replaced by the next autosave of this session
+                try:
+                    kept = set_aside_autosave(root, "foreign" if auto.get("foreign") else "damaged")
+                except OSError as e:
+                    kept = None
+                    auto["error"] = f"{auto.get('error')}; it could not be moved aside: {e}"[:400]
+                if kept:
+                    auto["kept_as"] = kept
             takes = find_interrupted_takes(root, sess)
             if auto is not None and not auto.get("damaged"):  # a take the autosave already holds is not offered
                 held = {a.rel_path for a in auto["session"].assets}
@@ -458,8 +468,10 @@ class StudioController:
         return res.path
 
     def _release_notes(self, persisted_rel_paths) -> None:
-        """Takes now held by a saved project or an autosave no longer need their crash note (audit R1-3)."""
+        """Takes now held by the SAVED project no longer need their crash note (audit R1-3; audit 2, M3: only a save
+        releases them — also notes of takes restored from an autosave, which this controller did not record)."""
         from .autosave import remove_rec_note
+        from .project_store import resolve
         keep = []
         for path in self._notes_pending:
             rel = os.path.relpath(path, self.project_root).replace(os.sep, "/") if self.project_root else None
@@ -468,6 +480,13 @@ class StudioController:
             else:
                 keep.append(path)
         self._notes_pending = keep
+        if self.project_root:
+            for rel in persisted_rel_paths:
+                if isinstance(rel, str) and rel.startswith("assets/rec/"):
+                    try:
+                        remove_rec_note(resolve(self.project_root, rel))
+                    except Exception:            # noqa: BLE001 — an unsafe path is not ours to touch
+                        pass
 
     # ---- autosave and crash recovery (R1-G, AT-12) ----------------------
     def autosave_now(self) -> Optional[Dict[str, Any]]:
@@ -475,24 +494,28 @@ class StudioController:
         Nothing for an unsaved project (no folder yet), an unchanged one, or one already autosaved at this revision.
         A failure is kept in ``autosave_error`` (shown in status), never raised into the caller's thread."""
         from .autosave import write_autosave
-        with self._lock:
-            root = self.project_root
-            rev = int(getattr(self.session, "revision", 0))
-            if not root or not self.dirty or rev == self._autosaved_revision or self._autosave_pending_decision():
+        # audit 2, M4: one autosave write at a time, snapshot and file together — a later call always writes a later
+        # revision (the periodic thread could replace the final autosave of a shutdown with an older snapshot)
+        with self._autosave_write_lock:
+            with self._lock:
+                root = self.project_root
+                rev = int(getattr(self.session, "revision", 0))
+                if not root or not self.dirty or rev == self._autosaved_revision or self._autosave_pending_decision():
+                    return None
+                snap = copy.deepcopy(self.session)
+                saved = int(self.saved_revision)
+            try:
+                info = write_autosave(root, snap, saved)
+            except Exception as e:                   # noqa: BLE001 — disk full, permissions: reported
+                self.autosave_error = f"{type(e).__name__}: {e}"[:300]
                 return None
-            snap = copy.deepcopy(self.session)
-            saved = int(self.saved_revision)
-        try:
-            info = write_autosave(root, snap, saved)
-        except Exception as e:                       # noqa: BLE001 — disk full, permissions: reported
-            self.autosave_error = f"{type(e).__name__}: {e}"[:300]
-            return None
-        with self._lock:
-            self._autosaved_revision = rev
-            self.last_autosave = info
-            self.autosave_error = None
-            if root == self.project_root:
-                self._release_notes({a.rel_path for a in snap.assets})
+            with self._lock:
+                if root == self.project_root:        # a write that belonged to a previous project changes nothing
+                    self._autosaved_revision = rev
+                    self.last_autosave = info
+                    self.autosave_error = None
+            # audit 2, M3: a take's recording note stays until a SAVED project holds the take (_store_save): an
+            # autosave can still be discarded, damaged or replaced, and the note is the way back to the take
         return info
 
     def _autosave_pending_decision(self) -> bool:
@@ -557,7 +580,8 @@ class StudioController:
         out: Dict[str, Any] = {"takes": [t for t in r.get("takes", [])]}
         a = r.get("autosave")
         if a is not None:
-            out["autosave"] = {"damaged": True, "error": a.get("error")} if a.get("damaged") else \
+            out["autosave"] = {"damaged": True, "error": a.get("error"), "kept_as": a.get("kept_as")} \
+                if a.get("damaged") else \
                 {"revision": a["revision"], "saved_at": a["saved_at"], "tracks": len(a["session"].tracks),
                  "clips": len(a["session"].clips)}
         return out
@@ -599,6 +623,24 @@ class StudioController:
         if self._recovery:
             self._recovery.pop("autosave", None)
         discard_autosave(self.project_root)
+        self._offer_takes_again()
+
+    def keep_autosave_aside(self) -> Optional[str]:
+        """The user postponed the decision (closed the question): the autosave is moved aside, kept, and autosave
+        runs again for the new edits (audit 2, M3: closing the question used to discard it)."""
+        from .autosave import set_aside_autosave
+        if self._recovery:
+            self._recovery.pop("autosave", None)
+        kept = set_aside_autosave(self.project_root, "kept")
+        self._offer_takes_again()
+        return kept
+
+    def _offer_takes_again(self) -> None:
+        """Takes the autosave held are interrupted recordings again once it is not restored (their notes remain)."""
+        from .autosave import find_interrupted_takes
+        if self.project_root:
+            takes = find_interrupted_takes(self.project_root, self.session)
+            self._recovery = dict(self._recovery or {}, takes=takes) if (takes or self._recovery) else None
 
     def restore_take(self, rel_path: str) -> Dict[str, Any]:
         """An interrupted recording becomes a take on its track: the file keeps exactly its complete frames (the
@@ -643,8 +685,19 @@ class StudioController:
         edits (add/remove track/clip/route) invalidate the live graph; parameter
         edits (gain/pan/mute/solo) are applied as a bounded RT control update
         when a graph is attached, otherwise picked up on next compile."""
+        from ..domain.model import validate_session
         with self._lock:
+            redo = list(self.stack._redo)
             self.stack.execute(command)
+            try:
+                validate_session(self.session)
+            except ValueError as e:
+                # audit 2, M1: an edit whose result the project reader would refuse is not applied — before, it was
+                # saved silently and the project no longer opened
+                self.stack._restore(self.stack._undo.pop())
+                self.stack._redo[:] = redo
+                raise ControllerError("invalid", f"{command.name}: not applied, the project would be invalid — "
+                                                 f"{e}"[:500]) from None
             rev = self._publish_revision()
             self._apply_edit_to_live(command)
             return rev
@@ -831,6 +884,8 @@ class StudioController:
             kw.update(kind="midi", midi_asset_id=str(spec["midi_asset_id"]))
         else:
             raise ControllerError("invalid_params", "slot.set needs clip_id, take_id or midi_asset_id")
+        if self.live.recording_cell() == (track_id, int(scene)):
+            raise ControllerError("state", "this cell is recording; stop the recording first")
         if kw["kind"] == "audio" and tr.kind != TRACK_AUDIO:
             raise ControllerError("invalid_params", "audio clips go to audio tracks")
         if kw["kind"] == "midi" and tr.kind not in (TRACK_INSTRUMENT, "midi"):
@@ -1446,6 +1501,14 @@ class StudioController:
         Audit R1-3: nothing unsaved is lost on a normal stop (closing DKP OS, disabling the subsystem, a change of its
         permissions): an active recording (normal or Live slot) is finished into the project, then the final
         autosave is written — before the engine, the plugins and the autosave thread stop."""
+        # audit 2, M4/L1: the periodic thread stops first (it can no longer replace the final autosave); the edits are
+        # written before the recording is finished (hashing a long take takes time; the take itself is safe through
+        # its recording note), and once more with the finished take
+        self.stop_autosave()
+        try:
+            self.autosave_now()
+        except Exception as e:              # noqa: BLE001
+            self.autosave_error = f"{type(e).__name__}: {e}"[:300]
         with self._lock:
             if self._capturing:
                 try:
@@ -1461,7 +1524,6 @@ class StudioController:
             self.autosave_now()
         except Exception as e:              # noqa: BLE001
             self.autosave_error = f"{type(e).__name__}: {e}"[:300]
-        self.stop_autosave()
         with self._lock:
             eng, self._engine = self._engine, None
             if eng is not None:

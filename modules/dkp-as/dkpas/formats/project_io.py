@@ -32,9 +32,11 @@ size capped to guard against ZIP bombs).
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shutil
+import stat
 import struct
 import threading
 import time
@@ -80,6 +82,10 @@ class PathTraversal(ProjectIOError):
 
 class LockedByOtherWriter(ProjectIOError):
     pass
+
+
+class LockUnsupported(LockedByOtherWriter):
+    """The file system of the project offers no file locks (some network and FUSE mounts)."""
 
 
 @dataclass
@@ -136,7 +142,12 @@ _held: Dict[str, int] = {}
 _held_lock = threading.Lock()
 
 
+_LOCK_UNSUPPORTED = {getattr(errno, n) for n in ("ENOLCK", "ENOTSUP", "EOPNOTSUPP", "ENOSYS") if hasattr(errno, n)}
+
+
 def _os_lock(fd: int) -> bool:
+    """True: locked; False: another writer holds it. A file system without locks is ``LockUnsupported`` (audit 2,
+    L6: it looked like "locked by another writer" for ever)."""
     try:
         if os.name == "nt":
             import msvcrt
@@ -146,7 +157,10 @@ def _os_lock(fd: int) -> bool:
             import fcntl
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return True
-    except OSError:
+    except OSError as e:
+        if e.errno in _LOCK_UNSUPPORTED:
+            raise LockUnsupported(f"this file system does not support file locks ({e}); the project cannot be "
+                                  "saved here safely — save it to a local drive") from None
         return False
 
 
@@ -160,6 +174,12 @@ def acquire_lock(bundle: str, stale_seconds: int = LOCK_STALE_SECONDS, wait: flo
     compatibility and not used: a live writer's lock is never taken over."""
     ensure_dir(bundle)
     lp = os.path.abspath(_lock_path(bundle))
+    try:
+        st = os.lstat(lp)
+        if stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & 0x400:   # Windows: no O_NOFOLLOW
+            raise ProjectIOError(f"{lp} is a link, not the project's lock file; remove it")
+    except FileNotFoundError:
+        pass
     flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     deadline = time.monotonic() + max(0.0, wait)
     while True:
@@ -170,7 +190,12 @@ def acquire_lock(bundle: str, stale_seconds: int = LOCK_STALE_SECONDS, wait: flo
             # (ELOOP, never followed) — no lock
             fd = None
         if fd is not None:
-            if _os_lock(fd):
+            try:
+                locked = _os_lock(fd)
+            except BaseException:
+                os.close(fd)
+                raise
+            if locked:
                 with _held_lock:
                     old = _held.pop(lp, None)
                     _held[lp] = fd

@@ -313,8 +313,9 @@ def test_incomplete_staging_rolls_back_to_old_project(tmp_path):
     dest, _ = _project_with_clip(tmp_path / "dst", clip_ticks=960, tail=0.0)
     old_tree = _tree(dest)
     parent, name = os.path.split(dest)
-    backup = os.path.join(parent, f".{name}.backup-deadbeef")
-    staging = os.path.join(parent, f".{name}.staging-deadbeef")
+    stem = name[: -len(".dkpas")]                           # the names the studio makes (audit 2, H1: only those)
+    backup = os.path.join(parent, f".{stem}.backup-deadbeef.dkpas")
+    staging = os.path.join(parent, f".{stem}.staging-deadbeef.dkpas")
     os.replace(dest, backup)                                # state after a kill: old moved aside, copy unfinished
     os.mkdir(staging)
     open(os.path.join(staging, "manifest.json"), "w").write("{")

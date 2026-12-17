@@ -35,6 +35,12 @@ def _now(eng) -> int:
             pass
     return int(eng.position)
 
+
+def _without_cell(slots, slot):
+    """One clip per cell (audit 2, M1: a clip put into the cell while it recorded made a second slot there, which
+    the project reader refuses as a duplicate): the recording replaces it; undo brings it back."""
+    return [x for x in slots if not (x.track_id == slot.track_id and x.scene == slot.scene)]
+
 class LiveError(Exception):
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -578,6 +584,10 @@ class LiveSession:
     def recording_slot(self) -> bool:
         return self._record is not None
 
+    def recording_cell(self) -> Optional[Tuple[str, int]]:
+        rec = self._record
+        return (rec["track_id"], int(rec["scene"])) if rec is not None else None
+
     def finish_recording_on_shutdown(self) -> Optional[Dict[str, Any]]:
         """Audit R1-3: a normal stop finishes a slot recording into the project (what was recorded up to now)
         instead of leaving a file no asset refers to."""
@@ -646,7 +656,7 @@ class LiveSession:
             def apply(sess, asset=asset, take=take, slot=slot):
                 sess.assets.append(copy.deepcopy(asset))
                 sess.takes.append(copy.deepcopy(take))
-                sess.slots.append(copy.deepcopy(slot))
+                sess.slots = _without_cell(sess.slots, slot) + [copy.deepcopy(slot)]
 
             def undo(sess, ids=(asset.id, take.id, slot.id)):
                 sess.assets = [a for a in sess.assets if a.id != ids[0]]
@@ -686,7 +696,7 @@ class LiveSession:
                 a = copy.deepcopy(asset)
                 a._smf_bytes = asset._smf_bytes
                 sess.assets.append(a)
-                sess.slots.append(copy.deepcopy(slot))
+                sess.slots = _without_cell(sess.slots, slot) + [copy.deepcopy(slot)]
 
             def undo(sess, ids=(asset.id, slot.id)):
                 sess.assets = [a for a in sess.assets if a.id != ids[0]]

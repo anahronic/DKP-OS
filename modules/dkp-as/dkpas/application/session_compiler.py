@@ -552,6 +552,8 @@ def _build(g, session: Session, loader, cache, include_metronome: bool, monitor_
     sr = session.sample_rate
     g.track_nodes = {}
 
+    decoded_frames: Dict[int, int] = {}
+
     def load_audio(asset) -> int:
         ad = loader(asset)
         if not isinstance(ad, AudioData):
@@ -559,7 +561,16 @@ def _build(g, session: Session, loader, cache, include_metronome: bool, monitor_
         if int(ad.sample_rate) != int(sr):
             raise CompileError("unsupported", f"asset {asset.id}: {ad.sample_rate} Hz in a {sr} Hz project "
                                               f"(convert it on import)")
-        return cache.get(_asset_key(asset), ad.samples, ad.sample_rate)
+        h = cache.get(_asset_key(asset), ad.samples, ad.sample_rate)
+        x = ad.samples
+        decoded_frames[h] = int(x.shape[-1] if getattr(x, "ndim", 1) == 2 else len(x))
+        return h
+
+    def frames_of(h: int) -> int:
+        """The frames the decoded audio really has — never the asset record's ``frames`` (a project or autosave may
+        say anything there; fuzzing found a record longer than its file reaching the engine as an invalid clip)."""
+        return decoded_frames[h]
+    load_audio.frames_of = frames_of               # the Live part (_live) places slots with the same truth
 
     def apply(node: str, params: Dict[int, float]) -> None:
         for pid, val in params.items():
@@ -615,9 +626,9 @@ def _build(g, session: Session, loader, cache, include_metronome: bool, monitor_
                     h = load_audio(asset)
                     start, end = clip_frame_span(c, session)
                     length = max(1, end - start)
-                    frames = int(asset.frames or 0) if asset.frames else None
+                    frames = frames_of(h)
                     src_off = int(getattr(take, "start_frame", 0) or 0)
-                    if frames is not None and src_off + length > frames:
+                    if src_off + length > frames:
                         length = max(0, frames - src_off)
                     if length <= 0:
                         continue
@@ -771,7 +782,7 @@ def _live(g, session: Session, load_audio, loader) -> None:
                 asset = assets[take.asset_id]
                 h = load_audio(asset)
                 src = int(getattr(take, "start_frame", 0) or 0)
-                avail = int(asset.frames or 0) - src if asset.frames else int(take.length_frames)
+                avail = load_audio.frames_of(h) - src
                 take_len = min(int(take.length_frames or avail), avail)
                 length = min(int(sl.length) or take_len, take_len)
                 if length <= 0 or sl.start >= length:

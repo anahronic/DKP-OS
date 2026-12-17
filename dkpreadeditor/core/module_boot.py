@@ -130,6 +130,7 @@ def _reader(inp, q, ctx):
 def serve(handler, ctx, inp):
     q = queue.Queue()
     threading.Thread(target=_reader, args=(inp, q, ctx), daemon=True).start()
+    done = False
     while True:
         msg = q.get()
         if msg is None:
@@ -141,6 +142,15 @@ def serve(handler, ctx, inp):
                 ctx.granted = tuple(str(p) for p in params.get("granted") or ())
                 result = {"protocol": PROTOCOL, "module": ctx.module_id, "commands": list(handler.commands())}
             elif method == "dkp.shutdown":
+                # сначала модуль завершает работу (запись, автосохранение), потом отвечает: DKP OS ждёт ответа и только
+                # после него останавливает процесс (аудит DKP-DEV-011-R1-2, L1: ответ до завершения давал 5 с)
+                done = True
+                shutdown = getattr(handler, "shutdown", None)
+                try:
+                    if callable(shutdown):
+                        shutdown()
+                except Exception:   # noqa: BLE001 — ответ и выход всё равно
+                    traceback.print_exc(limit=6, file=sys.stderr)
                 ctx.send({"id": rid, "result": True})
                 break
             else:
@@ -154,7 +164,7 @@ def serve(handler, ctx, inp):
             ctx._cancelled.discard(rid)
         ctx.send(reply)
     shutdown = getattr(handler, "shutdown", None)
-    if callable(shutdown):
+    if callable(shutdown) and not done:
         shutdown()
 
 

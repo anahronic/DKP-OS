@@ -1087,6 +1087,19 @@ def check_document(s: "Session") -> None:
         raise SchemaError(f"session: {e}") from None
 
 
+def validate_session(s: "Session") -> None:
+    """What ``Session.from_dict`` checks, on a session in memory: references and uniqueness (``__post_init__``) and
+    ``check_document``. ValueError (SchemaError) — the studio applies no edit that would fail it (audit 2, M1: one
+    validation for writing and reading)."""
+    try:
+        s.__post_init__()
+    except SchemaError:
+        raise
+    except (TypeError, KeyError, ValueError) as e:
+        raise SchemaError(f"session: {e}") from None
+    check_document(s)
+
+
 __all__ = [
     "PPQ_DEFAULT", "TimeSignature", "TempoEvent", "TempoMap",
     "Marker", "Scene", "AutomationPoint", "AutomationLane",

@@ -170,11 +170,11 @@ def test_service_remote_errors_keep_known_codes(mgr):
         assert e.value.code == "not_found" and "нет такого дела" in e.value.message
         with pytest.raises(ContractError) as e:
             svc.call("weird")
-        assert e.value.code == "failed" and e.value.details is None   # неизвестный код не проходит
+        assert e.value.code == "failed" and e.value.details == {"remote": True}   # неизвестный код не проходит
         with pytest.raises(ContractError) as e:
             svc.call("later")
         # код уровня команд DKP OS: контракт — failed, сам код — в подробностях (для ошибки команды)
-        assert e.value.code == "failed" and e.value.details == {"command_code": "context_unavailable"}
+        assert e.value.code == "failed" and e.value.details == {"remote": True, "command_code": "context_unavailable"}
         assert svc.call("echo", {"still": "alive"}) == {"still": "alive"}
     finally:
         svc.stop()

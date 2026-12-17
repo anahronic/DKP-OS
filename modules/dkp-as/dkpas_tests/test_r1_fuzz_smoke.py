@@ -28,11 +28,11 @@ def fp():
     return fuzz_parsers
 
 
-@pytest.mark.parametrize("target", ["smf", "project", "autosave", "audio"])
+@pytest.mark.parametrize("target", ["smf", "project", "autosave", "audio", "marker", "note", "registry", "commands"])
 def test_fuzzer_target_runs_and_finds_nothing_quickly(fp, target, tmp_path, monkeypatch):
     monkeypatch.setenv("DKP_MODULE_STATE", str(tmp_path / "state"))
     s = fp.fuzz(target, 6.0 / 60, tmp_path, seed=7)
-    assert s["methodology"] == 2 and s["iterations"] > 10, s
+    assert s["methodology"] == 3 and s["iterations"] > 10, s
     assert s["accepted"] > 0 and s["used"] > 0, s           # inputs reach the studio's use, not only the parser
     assert s["n_findings"] == 0, s["findings"]
     assert (tmp_path / target / "summary.json").is_file()
@@ -151,3 +151,54 @@ def test_seeds_are_the_same_on_every_run(fp, tmp_path):
     sa = json.loads((a / "manifest.json").read_bytes())["session"]
     sb = json.loads((b / "manifest.json").read_bytes())["session"]
     assert sa["id"] == sb["id"] and [x["id"] for x in sa["assets"]] == [x["id"] for x in sb["assets"]]
+
+
+class _Wrapping:
+    """Methodology 3 negative control: the use phase raises a typed refusal that wraps another exception."""
+    refusals = (LookupError,)
+
+    def __init__(self, inner):
+        from dkpas.application.render_service import RenderError
+        self.use_refusals = (RenderError,)
+        self.inner = inner
+
+    def corpus(self, work):
+        return [b"abc"]
+
+    def parse(self, data, work):
+        return data
+
+    def use(self, parsed, data, work):
+        from dkpas.application.render_service import RenderError
+        try:
+            raise self.inner
+        except BaseException as e:
+            raise RenderError("failed", "export failed") from e
+
+    def close(self):
+        pass
+
+
+@pytest.mark.parametrize("inner,finds", [(MemoryError("9 GiB"), True), (TypeError("None + 1"), True),
+                                         (RecursionError("deep"), True), (OSError("disk full"), False)])
+def test_a_typed_refusal_that_hides_a_defect_is_a_finding(fp, inner, finds):
+    fp.TARGETS["wrapping"] = lambda: _Wrapping(inner)
+    try:
+        s = fp.fuzz("wrapping", 0.2 / 60, Path(tempfile.mkdtemp()))
+        assert (s["n_findings"] > 0) == finds, s
+    finally:
+        del fp.TARGETS["wrapping"]
+
+
+def test_the_watchdog_stops_a_hung_iteration(fp, monkeypatch):
+    import threading
+    import time
+    exits = []
+    monkeypatch.setattr(fp.os, "_exit", lambda code: exits.append(code))
+    stop = threading.Event()
+    t = threading.Thread(target=fp._watchdog, args=({"t0": time.monotonic() - fp.HANG_SECONDS - 1}, stop))
+    t.start()
+    time.sleep(1.5)
+    stop.set()
+    t.join(5)
+    assert exits and exits[0] == fp.HUNG

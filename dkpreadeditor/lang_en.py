@@ -1755,6 +1755,10 @@ STRINGS.update({k: v for k, v in {
     'Audio Studio: экспорт в файл': 'Audio Studio: export to file',
     'Audio Studio: открыть проект': 'Audio Studio: open project',
     # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
+    'Автосохранение отложено: ': 'Autosave set aside: ',
+    'сохранено как': 'kept as',
+    'Найдено автосохранение, более новое, чем сохранённый проект. Восстановить его? «Нет» — удалить его; закрыть окно — решить позже (оно будет отложено в папку автосохранения).': 'An autosave newer than the saved project was found. Restore it? "No" deletes it; closing this window decides later (it is set aside in the autosave folder).',
+    # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
     'Audio Studio: метрики реального времени движка': 'Audio Studio: real-time metrics of the engine',
     # DKP Audio Studio: commands of R1 and the DKP OS Audio Studio panel (DKP-DEV-011-R1)
     'Импорт отклонён: ': 'Import refused: ',

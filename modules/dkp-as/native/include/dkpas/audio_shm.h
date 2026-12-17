@@ -124,7 +124,7 @@ bool Mapping::open_impl(const char* path, std::uint64_t size, bool create) {
     close();
     std::wstring w = widen(path);
     HANDLE f = CreateFileW(w.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                           create ? CREATE_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_TEMPORARY, nullptr);
+                           create ? CREATE_NEW : OPEN_EXISTING, FILE_ATTRIBUTE_TEMPORARY, nullptr);
     if (f == INVALID_HANDLE_VALUE) return false;
     if (!create) {
         LARGE_INTEGER li;
@@ -146,14 +146,30 @@ void Mapping::close() {
 }
 }  // namespace dkp_audio
 #else
+#include <cstring>
 #include <fcntl.h>
+#include <string>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 namespace dkp_audio {
 bool Mapping::open_impl(const char* path, std::uint64_t size, bool create) {
     close();
-    int fd = ::open(path, create ? (O_RDWR | O_CREAT | O_TRUNC) : O_RDWR, 0600);
+    int fd = -1;
+    if (create) {
+        // A new file only, in a folder that is not a link (the folder is writable by the sandboxed module, which could
+        // put a link there; audit DKP-DEV-011-R1-2, L4): the folder is opened without following a link, the file is
+        // created inside it exclusively and without following one.
+        const char* slash = std::strrchr(path, '/');
+        std::string dir = slash ? std::string(path, (size_t)(slash - path)) : std::string(".");
+        const char* name = slash ? slash + 1 : path;
+        int dfd = ::open(dir.empty() ? "/" : dir.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+        if (dfd < 0) return false;
+        fd = ::openat(dfd, name, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+        ::close(dfd);
+    } else {
+        fd = ::open(path, O_RDWR | O_NOFOLLOW);
+    }
     if (fd < 0) return false;
     if (create) {
         if (ftruncate(fd, (off_t)size) != 0) { ::close(fd); return false; }

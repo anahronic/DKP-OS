@@ -24,7 +24,8 @@ from dkpas.application.autosave import autosave_path, read_autosave
 from dkpas.application.studio_controller import ControllerError, DEV_DUPLEX, DeviceConfig
 from dkpas.native_bridge import is_available
 
-pytestmark = pytest.mark.skipif(not is_available(), reason="native lib not built")
+# audit 2: only the tests that record need the native engine (the file used to be skipped as a whole without it)
+native = pytest.mark.skipif(not is_available(), reason="PLATFORM: native lib not built")
 FAKE_A = DeviceConfig.test("fakeA", mode=DEV_DUPLEX)
 
 
@@ -78,19 +79,22 @@ def test_autosave_keeps_running_after_restore_discard_and_a_damaged_file(tmp_pat
         assert c.autosave_now() is not None
     finally:
         c.shutdown()
-    # a damaged autosave is reported, and a new autosave replaces it
+    # a damaged autosave is reported and kept aside (audit 2, M2: never replaced by the next autosave)
     with open(autosave_path(bundle), "wb") as f:
         f.write(b"{not json")
     c = StudioController()
     try:
         r = c.open_project(bundle)
-        assert r["recovery"]["autosave"]["damaged"]
+        kept = r["recovery"]["autosave"]["kept_as"]
+        assert r["recovery"]["autosave"]["damaged"] and kept.startswith("autosave/damaged-")
         ops.set_track(c, tid, gain_db=-4.0)
         assert c.autosave_now() is not None and not read_autosave(bundle).get("damaged")
+        assert open(os.path.join(bundle, kept), "rb").read() == b"{not json"
     finally:
         c.shutdown()
 
 
+@native
 def test_a_normal_stop_keeps_an_active_recording_and_unsaved_edits(tmp_path):
     bundle, tid = _project(tmp_path)
     c = StudioController()
@@ -116,6 +120,7 @@ def test_a_normal_stop_keeps_an_active_recording_and_unsaved_edits(tmp_path):
         c2.shutdown()
 
 
+@native
 def test_a_take_note_stays_until_the_take_is_persisted(tmp_path):
     bundle, tid = _project(tmp_path)
     c = StudioController()
@@ -127,11 +132,15 @@ def test_a_take_note_stays_until_the_take_is_persisted(tmp_path):
         r = c.stop_recording()
         assert os.path.exists(r["path"] + ".rec.json")       # only in memory: a crash now must not lose it
         c.autosave_now()
-        assert not os.path.exists(r["path"] + ".rec.json")   # the autosave holds it
+        # audit 2, M3: an autosave can still be discarded or damaged — the note stays until the project is saved
+        assert os.path.exists(r["path"] + ".rec.json")
+        c.save_project()
+        assert not os.path.exists(r["path"] + ".rec.json")   # the saved project holds it
     finally:
         c.shutdown()
 
 
+@native
 def test_a_normal_stop_finishes_a_live_slot_recording(tmp_path):
     bundle, tid = _project(tmp_path)
     c = StudioController()
@@ -153,6 +162,7 @@ def test_a_normal_stop_finishes_a_live_slot_recording(tmp_path):
         c2.shutdown()
 
 
+@native
 def test_a_crashed_live_slot_recording_is_found_and_restored(tmp_path):
     import subprocess
     import sys
@@ -226,6 +236,7 @@ def test_an_autosave_is_never_written_into_another_project(tmp_path):
         c.shutdown()
 
 
+@native
 def test_recording_is_refused_while_a_live_slot_records(tmp_path):
     bundle, tid = _project(tmp_path)
     c = StudioController()

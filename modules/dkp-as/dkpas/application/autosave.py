@@ -135,6 +135,37 @@ def read_autosave(root: str) -> Optional[Dict[str, Any]]:
         return {"damaged": True, "error": f"{type(e).__name__}: {e}"[:300]}
 
 
+KEEP_ASIDE = 5
+
+
+def set_aside_autosave(root: Optional[str], why: str) -> Optional[str]:
+    """Move the autosave of a project aside (``autosave/<why>-<time>.json``, the newest ``KEEP_ASIDE`` kept) instead of
+    letting the next autosave replace it (audit 2, M2/M3: a damaged, foreign or postponed autosave is never
+    overwritten). Returns the path relative to the project, or None if there was nothing to move."""
+    if not root:
+        return None
+    path = autosave_path(root)
+    if not os.path.isfile(path):
+        return None
+    folder = os.path.dirname(path)
+    stamp = time.strftime("%Y%m%dT%H%M%S")
+    dest = os.path.join(folder, f"{why}-{stamp}.json")
+    k = 1
+    while os.path.exists(dest):
+        dest = os.path.join(folder, f"{why}-{stamp}-{k}.json")
+        k += 1
+    os.replace(path, dest)
+    kept = sorted((n for n in os.listdir(folder) if n.endswith(".json") and n != os.path.basename(path)
+                   and n.split("-", 1)[0] in ("damaged", "foreign", "kept")),
+                  key=lambda n: os.path.getmtime(os.path.join(folder, n)))
+    for n in kept[:-KEEP_ASIDE]:
+        try:
+            os.remove(os.path.join(folder, n))
+        except OSError:
+            pass
+    return os.path.relpath(dest, root).replace(os.sep, "/")
+
+
 def discard_autosave(root: Optional[str]) -> None:
     if not root:
         return
@@ -156,6 +187,22 @@ def remove_rec_note(wav_path: str) -> None:
         os.remove(wav_path + REC_NOTE)
     except OSError:
         pass
+
+
+def _check_note(note) -> None:
+    """ValueError unless a recording note has what restoring its take needs, in the ranges a project accepts."""
+    def num(key, lo, hi, default=None):
+        v = note.get(key, default)
+        if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+            raise ValueError(f"note: {key} not an integer in {lo}..{hi}")
+    if not isinstance(note, dict) or not isinstance(note.get("track_id"), str) or not note["track_id"]:
+        raise ValueError("note: no track")
+    num("channels", 1, 8)
+    num("sample_rate", 8000, 768000)
+    num("start_frame", -1, 1 << 40, -1)
+    num("position", 0, 1 << 40, 0)
+    if note.get("scene") is not None:
+        num("scene", 0, 255)
 
 
 def find_interrupted_takes(root: str, session) -> List[Dict[str, Any]]:
@@ -180,6 +227,7 @@ def find_interrupted_takes(root: str, session) -> List[Dict[str, Any]]:
             wav = resolve(root, rel)
             with open(os.path.join(rec_dir, name), "rb") as f:
                 note = json.loads(f.read(1 << 16).decode("utf-8"))
+            _check_note(note)                        # audit 2, M1: a note is untrusted (it is a file in the project)
             ch = int(note["channels"])
             # the capture writes <take>.wav.tmp and renames it when it ends: an interrupted take is the .tmp
             data = wav if os.path.isfile(wav) else (wav + ".tmp" if os.path.isfile(wav + ".tmp") else None)

@@ -320,13 +320,29 @@ def recover(dest: str) -> Optional[str]:
     if not os.path.isfile(marker):
         return None
     parent = os.path.dirname(dest)
+    name = os.path.basename(dest)
+    stem = re.escape(name[: -len(BUNDLE_SUFFIX)] if name.endswith(BUNDLE_SUFFIX) else name)
     try:
+        if _is_link(marker):
+            raise ValueError("the record is a link")
         with open(marker, encoding="utf-8") as f:
             info = json.load(f)
-        staging = os.path.join(parent, os.path.basename(str(info["staging"])))
-        backup = os.path.join(parent, os.path.basename(str(info["backup"])))
-    except (OSError, ValueError, KeyError, TypeError):
-        raise StoreError("invalid_project", f"unreadable transaction record {marker}") from None
+        if not isinstance(info, dict) or info.get("dest", name) != name:
+            raise ValueError("not a record of this project")
+        names = {}
+        for kind in ("staging", "backup"):
+            v = info[kind]
+            # exactly the names _save_as makes (audit 2, H1: a crafted record named "." — the studio folder — or a
+            # sibling project, and recovery deleted or renamed it)
+            if not isinstance(v, str) or not re.fullmatch(rf"\.{stem}\.{kind}-[0-9a-f]{{8}}{re.escape(BUNDLE_SUFFIX)}", v):
+                raise ValueError(f"{kind}: not a name this studio makes")
+            names[kind] = os.path.join(parent, v)
+        staging, backup = names["staging"], names["backup"]
+        if _is_link(staging) or _is_link(backup):
+            raise ValueError("a link in place of a working folder")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise StoreError("invalid_project", f"damaged Save As record {marker} ({e}); nothing was changed — remove the "
+                                            f"record if this project was not being saved") from None
     outcome = "cleaned"
     if not os.path.exists(dest):
         if _is_valid_project(staging):

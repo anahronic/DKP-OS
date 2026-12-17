@@ -137,9 +137,13 @@ class PluginRegistry:
             with open(path, encoding="utf-8") as f:
                 d = json.load(f)
             if isinstance(d, dict):
-                self.data["plugins"] = dict(d.get("plugins", {}))
-                self.data["quarantine"] = dict(d.get("quarantine", {}))
-        except (OSError, ValueError):
+                # only well-formed entries (fuzzing, audit 2 L2: "plugins": 5 failed every plugin command); a damaged
+                # file is an empty registry — the plugins are found again by the next scan
+                for key in ("plugins", "quarantine"):
+                    part = d.get(key, {})
+                    self.data[key] = {k: v for k, v in part.items() if isinstance(k, str) and isinstance(v, dict)} \
+                        if isinstance(part, dict) else {}
+        except (OSError, ValueError, RecursionError):
             pass
 
     def save(self) -> None:

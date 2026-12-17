@@ -26,6 +26,8 @@ import threading
 import uuid
 from pathlib import Path
 
+from . import safefile
+
 from .api import ContractError
 
 MAX_STREAMS = 2
@@ -84,6 +86,19 @@ class AudioService:
         self._lock = threading.Lock()
         self.swept = self.sweep_stale()
 
+    def stream_folder(self) -> Path:
+        """``state_dir/audio`` as a real folder. The module can write there: a link it put in place of the folder goes
+        (its target is not touched) and a real folder takes its place; the broker then creates the ring inside it
+        exclusively and without following links (audit 2, L4)."""
+        folder = self.state_dir / "audio"
+        if safefile.is_link(folder):
+            try:
+                os.rmdir(folder)            # a junction or a link to a folder: removed without its target
+            except OSError:
+                os.unlink(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
     def sweep_stale(self) -> int:
         """Кольцевые файлы потоков, оставшиеся после аварийного завершения DKP OS (до ~49 МБ каждый; аудит R1-13):
         при запуске модуля потоков у него ещё нет, поэтому всё ``audio/<id>.ring`` — остатки. Удаляются только
@@ -93,6 +108,8 @@ class AudioService:
         import stat as _stat
         folder = self.state_dir / "audio"
         n = 0
+        if safefile.is_link(folder):                 # never into a link the module put there (audit 2, L4)
+            return 0
         try:
             names = os.listdir(folder)
         except OSError:
@@ -190,9 +207,7 @@ class AudioService:
             if len(self._streams) >= MAX_STREAMS:
                 raise ContractError("busy", f"у модуля уже {MAX_STREAMS} потока звука")
             sid = uuid.uuid4().hex
-            folder = self.state_dir / "audio"
-            folder.mkdir(parents=True, exist_ok=True)
-            ring = folder / f"{sid}.ring"
+            ring = self.stream_folder() / f"{sid}.ring"
             capacity = max(2 * sr, 8 * period)          # 2 s: a recording survives load spikes of the engine
             self._record("module.audio.open", f"audio:{play or '-'}|{rec or '-'}", module=self.module_id,
                          playback=play, record=rec, sample_rate=sr, channels=ch, broker_sha256=_sha256(exe))

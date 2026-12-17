@@ -54,6 +54,7 @@ from .sandbox_service import PROTOCOL
 
 BOOT = Path(__file__).with_name("module_boot.py")
 HELLO_TIMEOUT = 120.0
+SHUTDOWN_TIMEOUT = 120.0    # модуль завершает запись и пишет автосохранение до ответа (аудит DKP-DEV-011-R1-2, L1)
 CALL_TIMEOUT = 300.0
 USER_CALLERS = frozenset({"ui", "shortcut", "palette", "system", "test"})   # доверенные контексты DKP OS
 MODULE_COMMAND_PERMISSIONS = frozenset({"read", "write", "net"})
@@ -355,8 +356,13 @@ class ProcessModule:
             try:
                 return self.service.call(cid, params, timeout=timeout, token=getattr(tctx, "token", None))
             except ContractError as e:
+                d = e.details if isinstance(e.details, dict) else {}
+                if not d.get("remote"):
+                    # тайм-аут, закрытый канал, процесс завершился — решение DKP OS, не отказ модуля (аудит R1-2, L5)
+                    code = e.code if e.code in CommandError.CODES else "failed"
+                    raise CommandError(code, e.message or e.code, cid, details={"dkp_code": e.code}) from None
                 # модуль сообщил код уровня команд (контекст недоступен, бюджет) — он и передаётся; иначе код контракта
-                remote = e.details.get("command_code") if isinstance(e.details, dict) else None
+                remote = d.get("command_code")
                 code = remote if remote in CommandError.CODES else (e.code if e.code in CommandError.CODES else "failed")
                 raise CommandError(code, e.message or e.code, cid, details={"module_code": remote or e.code}) from None
 
@@ -485,7 +491,7 @@ class ProcessModule:
             self._stopping = True
         if self.service is not None and self.service.alive:
             try:
-                self.service.call("dkp.shutdown", timeout=5.0)
+                self.service.call("dkp.shutdown", timeout=SHUTDOWN_TIMEOUT)
             except ContractError:
                 pass
             self.service.stop(grace=5.0, reason="модуль отключён")

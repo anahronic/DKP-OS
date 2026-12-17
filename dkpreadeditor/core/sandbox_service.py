@@ -92,7 +92,9 @@ def _remote_error(err) -> ContractError:
     message = redaction.scrub(str(err.get("message") or ""))[:4000]
     # код уровня команд DKP OS (модуль сообщает «контекст недоступен», «бюджет исчерпан») — в подробностях; код
     # контракта остаётся из словаря контракта (неизвестный — failed)
-    details = {"command_code": code} if code in COMMAND_LEVEL_CODES else None
+    # "remote": ошибку сообщил сам процесс в ответе — в отличие от тайм-аута, закрытого канала и т. п. на стороне DKP OS
+    # (аудит DKP-DEV-011-R1-2, L5: иначе отказ DKP OS записывался в аудит как отказ модуля)
+    details = {"remote": True, "command_code": code} if code in COMMAND_LEVEL_CODES else {"remote": True}
     return ContractError(code if code in ERROR_CODES else "failed", message, details)
 
 
