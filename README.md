@@ -14,10 +14,11 @@
 
 ## Текущее состояние
 Основа DKP OS — настольное приложение **DKPReadEditor** (Windows, Linux).
-* Стабильная версия — **1.4.1** (`main`, контур Stable).
-* **Phase 1** (модульное ядро) реализована в ветке `phase-1-foundation`, кандидат выпуска
-  **1.5.0-rc.1**. Статус — UNDER_REVIEW: независимый аудит и архитектурная приёмка. Отчёт —
-  [docs/reports/PHASE_1_REPORT.md](docs/reports/PHASE_1_REPORT.md).
+* Стабильная версия — **1.5.0** (`main`, контур Stable): Phase 1, модульное ядро
+  ([docs/reports/PHASE_1_REPORT.md](docs/reports/PHASE_1_REPORT.md)).
+* Ветка `phase-2-code-studio` — кандидат выпуска **1.6.0-rc.1**: среда разработки, DKP Graphics Studio и
+  DKP Audio Studio в составе DKP OS (DKP-DEV-011-R1). Статус — UNDER_REVIEW: ждёт приёмки владельцем;
+  независимые аудиты и их рассмотрение — `docs/acceptance/DKP-DEV-011-R1_AUDIT_1.md`, `…_AUDIT_2.md`.
 * Ядро без Qt: события, команды, форматы, обработчики, права агентов. Студия PDF. Палитра команд
   (Ctrl+Shift+P). Интерфейс на иврите справа налево.
 

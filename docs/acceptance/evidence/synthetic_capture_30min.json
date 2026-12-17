@@ -1,0 +1,382 @@
+{
+ "criterion": "AT-08 / AS3-07 / AS4-09 / AS7-12",
+ "minutes": 30.0,
+ "platform": "Windows-10-10.0.19045-SP0",
+ "device": "fakeA (test device, real-time clock, 440 Hz)",
+ "target_frames": 86400000,
+ "recorded_frames": 86400512,
+ "file_frames": 86400512,
+ "header_frames": 86400512,
+ "dropped": 0,
+ "file_bytes": 518403116,
+ "elapsed_s": 1804.2,
+ "frames_per_second": 47887.2,
+ "continuity_max_residual": 2.5991978813699745e-07,
+ "continuity_worst_sample": 25904244,
+ "amplitude": 0.5,
+ "rss_growth_after_1min_pct": -6.21,
+ "samples": [
+  {
+   "t": 0.1,
+   "frames": 0,
+   "dropped": 0,
+   "rss_mb": 72.6
+  },
+  {
+   "t": 30.1,
+   "frames": 1442816,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 60.1,
+   "frames": 2883328,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 90.2,
+   "frames": 4325888,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 120.2,
+   "frames": 5766400,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 150.2,
+   "frames": 7206912,
+   "dropped": 0,
+   "rss_mb": 72.6
+  },
+  {
+   "t": 180.2,
+   "frames": 8647424,
+   "dropped": 0,
+   "rss_mb": 72.6
+  },
+  {
+   "t": 210.2,
+   "frames": 10088192,
+   "dropped": 0,
+   "rss_mb": 72.6
+  },
+  {
+   "t": 240.2,
+   "frames": 11526144,
+   "dropped": 0,
+   "rss_mb": 72.6
+  },
+  {
+   "t": 270.2,
+   "frames": 12968192,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 300.2,
+   "frames": 14408448,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 330.2,
+   "frames": 15846400,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 360.2,
+   "frames": 17286656,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 390.2,
+   "frames": 18727168,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 420.2,
+   "frames": 20167424,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 450.2,
+   "frames": 21607680,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 480.2,
+   "frames": 23048192,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 510.2,
+   "frames": 24488960,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 540.2,
+   "frames": 25929216,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 570.2,
+   "frames": 27368448,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 600.2,
+   "frames": 28808960,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 630.2,
+   "frames": 30249216,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 660.2,
+   "frames": 31689472,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 690.2,
+   "frames": 33127680,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 720.2,
+   "frames": 34568192,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 750.2,
+   "frames": 36008448,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 780.2,
+   "frames": 37448704,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 810.2,
+   "frames": 38888960,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 840.2,
+   "frames": 40329472,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 870.2,
+   "frames": 41769984,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 900.2,
+   "frames": 43210240,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 930.2,
+   "frames": 44648192,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 960.2,
+   "frames": 46088704,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 990.2,
+   "frames": 47528960,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1020.2,
+   "frames": 48969472,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1050.2,
+   "frames": 50409984,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1080.2,
+   "frames": 51850496,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1110.2,
+   "frames": 53290752,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1140.2,
+   "frames": 54729216,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1170.2,
+   "frames": 56169728,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1200.2,
+   "frames": 57610240,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1230.2,
+   "frames": 59050752,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1260.2,
+   "frames": 60491520,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1290.2,
+   "frames": 61929472,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1320.2,
+   "frames": 63370240,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1350.2,
+   "frames": 64810752,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1380.2,
+   "frames": 66251264,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1410.2,
+   "frames": 67692032,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1440.2,
+   "frames": 69129728,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1470.2,
+   "frames": 70570496,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1500.2,
+   "frames": 72010752,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1530.2,
+   "frames": 73451520,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1560.2,
+   "frames": 74892032,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1590.2,
+   "frames": 76332288,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1620.2,
+   "frames": 77771776,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1650.2,
+   "frames": 79212288,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1680.2,
+   "frames": 80652800,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1710.2,
+   "frames": 82090752,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1740.2,
+   "frames": 83531008,
+   "dropped": 0,
+   "rss_mb": 72.7
+  },
+  {
+   "t": 1770.2,
+   "frames": 84971008,
+   "dropped": 0,
+   "rss_mb": 53.3
+  }
+ ],
+ "revision": "08e0cb7",
+ "conditions": "run on the frozen tree at 08e0cb7 (fixes of both audits), one test at a time, in this order: Live 60 min, synthetic capture 30 min, plugin fault cycles, render throughput, physical loopback 30 min at 128 frames, loopback 60 min, input 30 min, input 60 min (2026-12-17, 17:26-22:01). A user application (a 3D game) ran on the same machine for the whole sequence, using about 50 % of the CPU — the results were obtained under that load."
+}

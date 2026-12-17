@@ -1,0 +1,49 @@
+{
+ "protocol": {
+  "prompt": "система dkp хранит память",
+  "seed": 42,
+  "repetitions": 3,
+  "temperature": 0.3,
+  "max_tokens": 32,
+  "corpus": "синтетический (300 документов, seed=33)"
+ },
+ "engine": "ngram",
+ "runs": [
+  {
+   "rep": 1,
+   "cold": true,
+   "tokens": 4,
+   "seconds": 0.0004,
+   "ttft_s": 0.0002,
+   "tokens_per_s": 11119.51,
+   "ram_peak_mb": 26.5,
+   "llm_ram_peak_mb": null
+  },
+  {
+   "rep": 2,
+   "cold": false,
+   "tokens": 4,
+   "seconds": 0.0002,
+   "ttft_s": 0.0001,
+   "tokens_per_s": 20014.41,
+   "ram_peak_mb": 26.5,
+   "llm_ram_peak_mb": null
+  },
+  {
+   "rep": 3,
+   "cold": false,
+   "tokens": 4,
+   "seconds": 0.0002,
+   "ttft_s": 0.0001,
+   "tokens_per_s": 22726.89,
+   "ram_peak_mb": 26.5,
+   "llm_ram_peak_mb": null
+  }
+ ],
+ "median_tokens_per_s": 20014.41,
+ "p95_ttft_s": 0.0002,
+ "note": "RAM — RSS процессов (родитель + дочерний LLM-бэкенд, если запущен); первый прогон помечен cold",
+ "experiment": "E1",
+ "wall_seconds": 0.017,
+ "ts": "2026-12-02T20:25:48.313761Z"
+}

@@ -1,0 +1,61 @@
+{
+ "protocol": {
+  "prompt": "система dkp хранит память",
+  "seed": 42,
+  "repetitions": 3,
+  "temperature": 0.3,
+  "max_tokens": 32,
+  "corpus": "корпус профиля (обучен ранее)"
+ },
+ "engine": "llamacpp",
+ "runs": [
+  {
+   "rep": 1,
+   "cold": true,
+   "tokens": 32,
+   "seconds": 1.8322,
+   "ttft_s": 0.3437,
+   "tokens_per_s": 17.47,
+   "ram_peak_mb": 29.8,
+   "llm_ram_peak_mb": 609.4
+  },
+  {
+   "rep": 2,
+   "cold": false,
+   "tokens": 32,
+   "seconds": 1.4184,
+   "ttft_s": 0.0343,
+   "tokens_per_s": 22.56,
+   "ram_peak_mb": 29.8,
+   "llm_ram_peak_mb": 609.4
+  },
+  {
+   "rep": 3,
+   "cold": false,
+   "tokens": 32,
+   "seconds": 1.4731,
+   "ttft_s": 0.0611,
+   "tokens_per_s": 21.72,
+   "ram_peak_mb": 29.8,
+   "llm_ram_peak_mb": 609.4
+  }
+ ],
+ "median_tokens_per_s": 21.72,
+ "p95_ttft_s": 0.3437,
+ "note": "RAM — RSS процессов (родитель + дочерний LLM-бэкенд, если запущен); первый прогон помечен cold",
+ "experiment": "E1",
+ "wall_seconds": 4.724,
+ "ts": "2026-12-02T20:18:15.371750Z",
+ "llm_metadata": {
+  "model_file": "ace_model.gguf",
+  "model_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "license": "Qwen2.5-0.5B-Instruct (Apache-2.0, пользовательская копия)",
+  "backend": "llama.cpp llama-server (loopback, CPU, 2 threads)",
+  "binary": "/tmp/llamabuild/build/bin/llama-server",
+  "register_seconds": 0.35,
+  "backend_start_seconds": 0.61,
+  "answer_sample": "Long-term memory consolidation involves the process by which new information is integrated into existing memory structures, making it easier to retrieve later.",
+  "offline": true,
+  "machine": "x86_64"
+ }
+}

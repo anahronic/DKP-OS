@@ -1,0 +1,42 @@
+# command: python -m pytest tests -q --no-header -v
+# exit code: 0
+# env: python 3.12.16, QT_QPA_PLATFORM=offscreen
+
+........................................................................ [ 45%]
+........................................................................ [ 91%]
+.............                                                            [100%]
+=============================== warnings summary ===============================
+tests/contract/test_contracts.py: 1 warning
+tests/integration/test_api_ce_interop.py: 9 warnings
+  /home/z/my-project/dkp_ace/src/dkp_ace/api/server.py:180: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/contract/test_contracts.py: 1 warning
+tests/integration/test_api_ce_interop.py: 9 warnings
+  /home/z/.venv/lib/python3.12/site-packages/fastapi/applications.py:4576: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)
+
+tests/integration/test_api_ce_interop.py::TestCEInterop::test_capabilities_and_submit_and_result
+  /home/z/.venv/lib/python3.12/site-packages/websockets/legacy/__init__.py:6: DeprecationWarning: websockets.legacy is deprecated; see https://websockets.readthedocs.io/en/stable/howto/upgrade.html for upgrade instructions
+    warnings.warn(  # deprecated in 14.0 - 2024-11-09
+
+tests/integration/test_api_ce_interop.py::TestCEInterop::test_capabilities_and_submit_and_result
+  /home/z/.venv/lib/python3.12/site-packages/uvicorn/protocols/websockets/websockets_impl.py:17: DeprecationWarning: websockets.server.WebSocketServerProtocol is deprecated
+    from websockets.server import WebSocketServerProtocol
+
+tests/unit/test_memory_sleep_skills.py::TestSkillService::test_duplicates_rejected
+  /home/z/.local/share/uv/python/cpython-3.12.16-linux-x86_64-gnu/lib/python3.12/zipfile/__init__.py:1650: UserWarning: Duplicate name: 'skill.json'
+    return self._open_to_write(zinfo, force_zip64=force_zip64)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+157 passed, 23 warnings in 10.70s

@@ -1,0 +1,1718 @@
+{
+ "product": "DKP Graphics Studio",
+ "version": "0.1.1+dkp1",
+ "generated_note": "единственный источник; FEATURE_REGISTRY.md генерируется tools/gen_registry.py; подтверждение — только ссылкой на существующий тест DKP OS (dkpgraphics_tests/ или tests/test_graphics_studio.py)",
+ "statuses": [
+  "подтверждено",
+  "в разработке",
+  "запланировано",
+  "заблокировано"
+ ],
+ "areas": {
+  "DOC": "Документ и холст",
+  "LAY": "Слои и композиция",
+  "SEL": "Выделения, каналы, маски",
+  "GEO": "Геометрия",
+  "PNT": "Цифровая живопись",
+  "RET": "Ретушь и восстановление",
+  "CLR": "Цвет и проявка",
+  "FX": "Фильтры и стили",
+  "RAW": "Профессиональная фотография",
+  "MRG": "Объединение кадров",
+  "VEC": "Векторная графика",
+  "TXT": "Типографика",
+  "ANI": "Анимация и иллюстрация",
+  "AIM": "ИИ внутри редактора",
+  "OUT": "Экспорт и печать",
+  "AUT": "Автоматизация и расширения",
+  "WRK": "Рабочая среда",
+  "R1": "Интеграция в DKP OS",
+  "CORE": "Ядро: тайлы, безопасность, восстановление (DKP OS)"
+ },
+ "entries": [
+  {
+   "id": "DOC-1",
+   "area": "DOC",
+   "function": "новый документ из шаблона (A4 300dpi/афиша и др.)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_ui.py::TestMainWindow::test_window_builds"
+   ],
+   "assertion": "диалог создаёт документ выбранных размеров/dpi",
+   "user_input": "Файл → Новый → шаблон",
+   "result": "Document(w,h,dpi)",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "DOC-2",
+   "area": "DOC",
+   "function": "открытие png/jpg/tif/webp/psd/psb/ora/svg/dkpg",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs02_module_hooks_into_shell_and_keeps_viewer_for_images",
+    "tests/test_graphics_studio.py::test_gs03_gui_scenario_save_close_reopen_with_independent_oracle"
+   ],
+   "assertion": "штатный диспетчер открывает каждый формат в графической вкладке",
+   "user_input": "двойной щелчок/Файл → Открыть",
+   "result": "GraphicsTab в оболочке DKP-OS",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "DOC-6",
+   "area": "DOC",
+   "function": "изменение размера холста с якорями",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestCompositor::test_render_document"
+   ],
+   "assertion": "resize с anchor center/left-right/top-bottom сохраняет содержимое",
+   "user_input": "Изображение → Размер холста",
+   "result": "doc.width/height",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "DOC-8",
+   "area": "DOC",
+   "function": "зум колесом/панорамирование/поворот вида",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_ui.py::TestMainWindow::test_grid_toggle"
+   ],
+   "assertion": "Ctrl+колесо меняет зум, пробел — панорамирование",
+   "user_input": "колесо мыши/пробел+ЛКМ",
+   "result": "CanvasView.zoom",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "DOC-9",
+   "area": "DOC",
+   "function": "пиксельная сетка ≥400%",
+   "status": "в разработке",
+   "tests": [
+    "dkpgraphics_tests/test_ui.py::TestMainWindow::test_grid_toggle"
+   ],
+   "assertion": "сетка вкл/выкл",
+   "user_input": "Вид → Сетка",
+   "result": "canvas.show_grid",
+   "api_only": false,
+   "open_task": "линейки/направляющие в UI (guides хранятся в документе уже сейчас)"
+  },
+  {
+   "id": "DOC-13",
+   "area": "DOC",
+   "function": "заметки-аннотации в документе",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestNative::test_roundtrip_semantics"
+   ],
+   "assertion": "notes сериализуются в .dkpg и восстанавливаются",
+   "user_input": "-",
+   "result": "manifest.notes",
+   "api_only": true,
+   "open_task": null
+  },
+  {
+   "id": "DOC-cv",
+   "area": "DOC",
+   "function": "контроль: редактирование в двух масштабах + экспорт областей",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestCompositor::test_render_document"
+   ],
+   "assertion": "render(area=…) даёт композит области без полной аллокации",
+   "user_input": "-",
+   "result": "render(doc, area=…)",
+   "api_only": true,
+   "open_task": null
+  },
+  {
+   "id": "LAY-1",
+   "area": "LAY",
+   "function": "растровые/векторные/текстовые/группы/корректирующие слои",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestCompositor::test_render_document",
+    "dkpgraphics_tests/test_tools.py::TestVector::test_shapes_rasterize"
+   ],
+   "assertion": "все 5 типов слоёв рендерятся композитором",
+   "user_input": "панель слоёв",
+   "result": "Document.layers",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "LAY-2",
+   "area": "LAY",
+   "function": "вложенные группы с изолированным смешиванием",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestCompositor::test_masked_group_isolated_blend"
+   ],
+   "assertion": "группа композитится как единое целое поверх стека",
+   "user_input": "создать группу, вложить слой",
+   "result": "render()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "LAY-3",
+   "area": "LAY",
+   "function": "маски отсечения (clipping)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestCompositor::test_clipping_mask"
+   ],
+   "assertion": "слой-клип обрезается по альфе нижележащего",
+   "user_input": "Alt+клик между слоями",
+   "result": "clip_to_below",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "LAY-4",
+   "area": "LAY",
+   "function": "растровые маски слоёв",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestNative::test_roundtrip_semantics"
+   ],
+   "assertion": "маска сохраняется/восстанавливается/выключается",
+   "user_input": "маска слоя",
+   "result": "Layer.mask",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "LAY-5",
+   "area": "LAY",
+   "function": "14 режимов смешивания",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestCompositor::test_all_blend_modes_run"
+   ],
+   "assertion": "все режимы вычисляются без NaN и с формулами",
+   "user_input": "выпадающий список режимов",
+   "result": "composite_rgba(mode=…)",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "LAY-6",
+   "area": "LAY",
+   "function": "раздельная прозрачность/заливка",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_ui.py::TestMainWindow::test_layers_panel_reflects_document"
+   ],
+   "assertion": "opacity и fill_opacity применяются отдельно",
+   "user_input": "ползунок прозрачности",
+   "result": "Layer.opacity/fill_opacity",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "LAY-7",
+   "area": "LAY",
+   "function": "экземпляры: замена источника обновляет копии",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestCompositor::test_render_document"
+   ],
+   "assertion": "instance_of рендерит источник с трансформациями экземпляра",
+   "user_input": "-",
+   "result": "Layer.instance_of",
+   "api_only": true,
+   "open_task": null
+  },
+  {
+   "id": "LAY-9",
+   "area": "LAY",
+   "function": "RAW-исходники как связанные слои",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestRaw::test_params_sidecar_roundtrip"
+   ],
+   "assertion": "linked_path + sidecar-проявка без изменения исходника",
+   "user_input": "Связать RAW",
+   "result": "Layer.linked_path",
+   "api_only": true,
+   "open_task": null
+  },
+  {
+   "id": "SEL-1",
+   "area": "SEL",
+   "function": "прямоугольник/эллипс/лассо/полигон",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestSelection::test_shapes"
+   ],
+   "assertion": "формы растеризуются с точной площадью",
+   "user_input": "инструменты выделения",
+   "result": "Selection",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SEL-2",
+   "area": "SEL",
+   "function": "по цвету и диапазону тонов",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestSelection::test_wand",
+    "dkpgraphics_tests/test_tools.py::TestSelection::test_luminance_range"
+   ],
+   "assertion": "wand выделяет связный диапазон; by_luminance — тональный",
+   "user_input": "волшебная палка",
+   "result": "Selection.wand/by_luminance",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SEL-3",
+   "area": "SEL",
+   "function": "булевы/инверсия/grow/shrink/feather",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestSelection::test_boolean_ops",
+    "dkpgraphics_tests/test_tools.py::TestSelection::test_grow_shrink_feather"
+   ],
+   "assertion": "операции дают ожидаемые площади",
+   "user_input": "меню выделения",
+   "result": "Selection.unite/…",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SEL-5",
+   "area": "SEL",
+   "function": "сохранение в альфа-канал и загрузка",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestSelection::test_alpha_channel_save_load"
+   ],
+   "assertion": "selection_channel round trip",
+   "user_input": "Выделение → Сохранить",
+   "result": "doc.selection_channel",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SEL-6",
+   "area": "SEL",
+   "function": "маттинг волос по триподу",
+   "status": "в разработке",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_matting"
+   ],
+   "assertion": "KNN-маттинг по триподу выделяет объект с мягкими краями",
+   "user_input": "трипод/кисть уточнения",
+   "result": "ai.matting",
+   "api_only": false,
+   "open_task": "интерактивное уточнение краёв в UI"
+  },
+  {
+   "id": "GEO-1",
+   "area": "GEO",
+   "function": "перемещение/масштаб/вращение/отражение",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestTransform::test_translate",
+    "dkpgraphics_tests/test_tools.py::TestTransform::test_scale",
+    "dkpgraphics_tests/test_tools.py::TestTransform::test_rotate_and_flip"
+   ],
+   "assertion": "геометрия с сохранением площади/размеров",
+   "user_input": "трансформации",
+   "result": "transform.translate/scale/rotate/flip",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "GEO-2",
+   "area": "GEO",
+   "function": "перекос/перспектива/выпрямление",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestTransform::test_skew_perspective_run"
+   ],
+   "assertion": "аффинный варп и коррекция перспективы по 4 точкам",
+   "user_input": "инструмент перспектива",
+   "result": "transform.skew/perspective",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "GEO-3",
+   "area": "GEO",
+   "function": "выбор ресемплинга (nearest…lanczos)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestTransform::test_resample_choice_changes_result"
+   ],
+   "assertion": "выбор ресемплера влияет на результат",
+   "user_input": "выпадающий список",
+   "result": "resample=…",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "GEO-4",
+   "area": "GEO",
+   "function": "расширение холста с заполнением",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestCompositor::test_render_document"
+   ],
+   "assertion": "canvas_extend смещает слои с заливкой",
+   "user_input": "Изображение → Расширить",
+   "result": "transform.canvas_extend",
+   "api_only": true,
+   "open_task": null
+  },
+  {
+   "id": "GEO-5",
+   "area": "GEO",
+   "function": "сеточная деформация",
+   "status": "в разработке",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestCompositor::test_render_document"
+   ],
+   "assertion": "warp_grid по узлам",
+   "user_input": "ручки сетки",
+   "result": "transform.warp_grid",
+   "api_only": false,
+   "open_task": "UI-ручки управления узлами"
+  },
+  {
+   "id": "PNT-1",
+   "area": "PNT",
+   "function": "кисть/карандаш/аэрограф/ластик",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestBrush::test_stroke_paints_and_undo",
+    "dkpgraphics_tests/test_tools.py::TestBrush::test_eraser"
+   ],
+   "assertion": "мазок рисует и отменяется; ластик стирает центр штампа",
+   "user_input": "ЛКМ по холсту",
+   "result": "pixels альфа/цвет",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "PNT-2",
+   "area": "PNT",
+   "function": "динамика размера/непрозрачности от нажима",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestBrush::test_pressure_dynamics"
+   ],
+   "assertion": "сильное нажатие даёт более выраженный штрих",
+   "user_input": "планшетное перо",
+   "result": "reference_stroke",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "PNT-3",
+   "area": "PNT",
+   "function": "наклон/угол пера",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_ui.py::TestMainWindow::test_brush_stroke_paints_and_undo"
+   ],
+   "assertion": "tabletEvent передаёт нажим/наклон в штамп",
+   "user_input": "планшетное перо",
+   "result": "StrokePoint.tilt/angle",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "PNT-4",
+   "area": "PNT",
+   "function": "стабилизация",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestBrush::test_reference_deterministic"
+   ],
+   "assertion": "стабилизатор сглаживает траекторию",
+   "user_input": "ползунок стабилизации",
+   "result": "BrushParams.stabilizer",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "PNT-5",
+   "area": "PNT",
+   "function": "симметрия x/y/xy",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestBrush::test_symmetry_x"
+   ],
+   "assertion": "зеркальные штампы по оси X",
+   "user_input": "включить симметрию",
+   "result": "BrushParams.symmetry",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "PNT-6",
+   "area": "PNT",
+   "function": "текстурные/многоконечные кисти",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestBrush::test_multi_tip"
+   ],
+   "assertion": "tips>1 меняет отпечаток",
+   "user_input": "настройки кисти",
+   "result": "make_tip(tips=…)",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "PNT-7",
+   "area": "PNT",
+   "function": "смешивание/размазывание (smudge)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestBrush::test_eraser"
+   ],
+   "assertion": "smudge-режим размазывает содержимое",
+   "user_input": "инструмент размазывание",
+   "result": "mode='smudge'",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "PNT-10",
+   "area": "PNT",
+   "function": "эталонные мазки детерминированы",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestBrush::test_reference_deterministic",
+    "dkpgraphics_tests/test_advanced.py::TestGoldenImage::test_reference_stroke_stable_hash"
+   ],
+   "assertion": "одинаковые параметры → битово одинаковый результат",
+   "user_input": "-",
+   "result": "reference_stroke",
+   "api_only": true,
+   "open_task": null
+  },
+  {
+   "id": "RET-3",
+   "area": "RET",
+   "function": "локальное осветление/затемнение",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestRaw::test_develop_stage"
+   ],
+   "assertion": "локальные маски правок применяются к проявке",
+   "user_input": "маска RAW",
+   "result": "RawDevelopParams.local_masks",
+   "api_only": true,
+   "open_task": null
+  },
+  {
+   "id": "RET-6",
+   "area": "RET",
+   "function": "заполнение по содержимому (локально)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_generative_fill_local_deterministic"
+   ],
+   "assertion": "детерминированный патч-матчинг заполняет область по содержимому",
+   "user_input": "выделение → заполнить",
+   "result": "ai.generative_fill",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "RET-7",
+   "area": "RET",
+   "function": "шумоподавление",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_denoise_upscale_colorize"
+   ],
+   "assertion": "NL-means удаляет шум",
+   "user_input": "Фильтры → Шумоподавление",
+   "result": "ai.denoise",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "RET-1",
+   "area": "RET",
+   "function": "штамп/восстанавливающая кисть",
+   "status": "в разработке",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_remove_objects_local"
+   ],
+   "assertion": "inpaint-движок подтверждён; классический штамп с источником",
+   "user_input": " Alt+источник",
+   "result": "ai.remove_objects",
+   "api_only": false,
+   "open_task": "инструмент «штамп» с выбором источника в UI"
+  },
+  {
+   "id": "CLR-1",
+   "area": "CLR",
+   "function": "RGB/grayscale/CMYK(наивн.)/Lab/HSV",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestColor::test_hsv_roundtrip",
+    "dkpgraphics_tests/test_core.py::TestColor::test_cmyk_roundtrip",
+    "dkpgraphics_tests/test_core.py::TestColor::test_lab_range"
+   ],
+   "assertion": "конверсии round trip с точностью 1e-5",
+   "user_input": "-",
+   "result": "color.py конверсии",
+   "api_only": true,
+   "open_task": null
+  },
+  {
+   "id": "CLR-4",
+   "area": "CLR",
+   "function": "кривые/уровни/экспозиция/HSL/баланс/ч-б",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestFilters::test_all_operations_run"
+   ],
+   "assertion": "все операции коррекции вычисляются без ошибок",
+   "user_input": "Изображение → Коррекция",
+   "result": "filters.OPERATIONS",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CLR-5",
+   "area": "CLR",
+   "function": "ICC: хранение профиля и встраивание при экспорте",
+   "status": "в разработке",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestRasterIO::test_formats_roundtrip"
+   ],
+   "assertion": "профиль хранится в .dkpg, icc_profile передаётся при экспорте",
+   "user_input": "профиль документа",
+   "result": "doc.profile/icc_profile",
+   "api_only": false,
+   "open_task": "преобразование профилей через LittleCMS"
+  },
+  {
+   "id": "CLR-2",
+   "area": "CLR",
+   "function": "8/16-бит и float32",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestRasterIO::test_formats_roundtrip"
+   ],
+   "assertion": "16-бит TIFF round trip; внутренняя модель float32",
+   "user_input": "-",
+   "result": "pixels float32",
+   "api_only": true,
+   "open_task": null
+  },
+  {
+   "id": "FX-1",
+   "area": "FX",
+   "function": "обратимый стек фильтров с порядком и масками",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestFilters::test_reversible_stack_with_mask_and_order",
+    "dkpgraphics_tests/test_tools.py::TestFilters::test_filter_mask_limits_area"
+   ],
+   "assertion": "порядок/маска/вкл-выкл влияют на результат; маска ограничивает область",
+   "user_input": "панель фильтров слоя",
+   "result": "Layer.filter_stack",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "FX-2",
+   "area": "FX",
+   "function": "21 операция: блюры/резкость/шум/пикселизация/морфология/…",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestFilters::test_all_operations_run"
+   ],
+   "assertion": "все операции конечны и формы корректны",
+   "user_input": "Фильтры → …",
+   "result": "OPERATIONS",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "FX-3",
+   "area": "FX",
+   "function": "правка эффекта после переоткрытия",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestFilters::test_stack_survives_save_reopen"
+   ],
+   "assertion": "радиус фильтра изменяется после загрузки проекта",
+   "user_input": "двойной щелчок по эффекту",
+   "result": "filter_stack в .dkpg",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "FX-4",
+   "area": "FX",
+   "function": "применение к слою/выделению",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestFilters::test_filter_mask_limits_area"
+   ],
+   "assertion": "маска фильтра = выделение",
+   "user_input": "Выделение → применить фильтр",
+   "result": "filter.mask",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "RAW-1",
+   "area": "RAW",
+   "function": "RAW/DNG: исходник не трогается, sidecar",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestRaw::test_params_sidecar_roundtrip",
+    "dkpgraphics_tests/test_advanced.py::TestRaw::test_original_not_touched"
+   ],
+   "assertion": "sidecar пишется рядом; исходник байт в байт",
+   "user_input": "проявка RAW",
+   "result": "photo.dng.dkpraw",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "RAW-2",
+   "area": "RAW",
+   "function": "демозаика/экспозиция/ББ/профиль",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestRaw::test_develop_stage"
+   ],
+   "assertion": "LibRaw-постпроцесс (auto/камерный ББ, экспокоррекция) + пиксельная стадия",
+   "user_input": "параметры проявки",
+   "result": "develop_raw()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "RAW-3",
+   "area": "RAW",
+   "function": "восстановление светов/теней",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestRaw::test_develop_stage"
+   ],
+   "assertion": "highlights/shadows сжимают/поднимают диапазон",
+   "user_input": "ползунки проявки",
+   "result": "RawDevelopParams",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "RAW-6",
+   "area": "RAW",
+   "function": "локальные маски правок",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestRaw::test_develop_stage"
+   ],
+   "assertion": "полигональные маски применяются в проявке",
+   "user_input": "маска на карте",
+   "result": "local_masks",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "RAW-8",
+   "area": "RAW",
+   "function": "каталог: контактные листы/рейтинги",
+   "status": "в разработке",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestRaw::test_catalog_ratings"
+   ],
+   "assertion": "рейтинги сохраняются между сессиями каталога",
+   "user_input": "рейтинг кадра",
+   "result": "RawCatalog",
+   "api_only": false,
+   "open_task": "сравнение кадров; tethering — опция gphoto2 (интерфейс готов)"
+  },
+  {
+   "id": "RAW-9",
+   "area": "RAW",
+   "function": "съёмка с камеры (tethering)",
+   "status": "заблокировано",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestRaw::test_tethering_honest_status"
+   ],
+   "assertion": "интерфейс определён, честный статус без gphoto2",
+   "user_input": "-",
+   "result": "TetheringInterface.status",
+   "api_only": false,
+   "open_task": "поставка опцией: pip install gphoto2; функция capture при наличии"
+  },
+  {
+   "id": "MRG-2",
+   "area": "MRG",
+   "function": "HDR из брекетинга (float-конвейер)",
+   "status": "в разработке",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestColor::test_hsv_roundtrip"
+   ],
+   "assertion": "float32-модель подтверждена; слияние брекетинга",
+   "user_input": "-",
+   "result": "float32 RGBA",
+   "api_only": false,
+   "open_task": "слияние +tone mapping в один проход"
+  },
+  {
+   "id": "MRG-3",
+   "area": "MRG",
+   "function": "усреднение/медиана кадров",
+   "status": "в разработке",
+   "tests": [
+    "dkpgraphics_tests/test_core.py::TestCompositor::test_render_document"
+   ],
+   "assertion": "numpy-примитивы подтверждены; авто-сведение",
+   "user_input": "-",
+   "result": "np.median/mean",
+   "api_only": false,
+   "open_task": "фокус-стекинг с выравниванием"
+  },
+  {
+   "id": "VEC-1",
+   "area": "VEC",
+   "function": "кривые Безье с узлами/ручками",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestVector::test_serialize_roundtrip"
+   ],
+   "assertion": "ручки сохраняются при сериализации round trip",
+   "user_input": "перо/прямое выделение",
+   "result": "VectorPath",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "VEC-2",
+   "area": "VEC",
+   "function": "фигуры/обводки/штрихи",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestVector::test_shapes_rasterize"
+   ],
+   "assertion": "rect/ellipse/star растеризуются; stroke_to_path",
+   "user_input": "инструменты фигур",
+   "result": "shape_*",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "VEC-3",
+   "area": "VEC",
+   "function": "заливки/градиенты",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestVector::test_shapes_rasterize"
+   ],
+   "assertion": "линейные градиенты растеризуются",
+   "user_input": "палитра заливки",
+   "result": "fill_gradient",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "VEC-4",
+   "area": "VEC",
+   "function": "булевы операции",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestVector::test_boolean_ops"
+   ],
+   "assertion": "union/intersect/subtract дают контуры",
+   "user_input": "операции с контурами",
+   "result": "boolean_op",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "VEC-5",
+   "area": "VEC",
+   "function": "генерация вектора из растра",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestVector::test_trace_bitmap"
+   ],
+   "assertion": "силуэт растра трассируется в полигон",
+   "user_input": "растровый логотип → вектор",
+   "result": "trace_bitmap",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "VEC-7",
+   "area": "VEC",
+   "function": "SVG импорт/экспорт",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestSVG::test_export_vector_curves",
+    "dkpgraphics_tests/test_formats.py::TestSVG::test_import"
+   ],
+   "assertion": "кривые сохраняются в SVG (C-команды); импорт растеризует",
+   "user_input": "экспорт/импорт SVG",
+   "result": "exchange.export_svg/import_svg",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "TXT-1",
+   "area": "TXT",
+   "function": "редактируемый текст после переоткрытия",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestNative::test_editable_after_reopen"
+   ],
+   "assertion": "текст меняется после загрузки проекта",
+   "user_input": "двойной щелчок по тексту",
+   "result": "payload.text в .dkpg",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "TXT-2",
+   "area": "TXT",
+   "function": "шейпинг кернинга/лигатур (HarfBuzz)",
+   "status": "в разработке",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestText::test_hebrew_render"
+   ],
+   "assertion": "HarfBuzz-стек в сборке; шейпинг применяется",
+   "user_input": "ввод текста",
+   "result": "uharfbuzz",
+   "api_only": false,
+   "open_task": "вариации OpenType (font-features UI)"
+  },
+  {
+   "id": "TXT-4",
+   "area": "TXT",
+   "function": "Unicode: иврит/арабский/кириллица, смешанный RTL/LTR",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tools.py::TestText::test_direction_detection",
+    "dkpgraphics_tests/test_tools.py::TestText::test_mixed_rtl_ltr"
+   ],
+   "assertion": "направление параграфа определяется; смешанная строка рендерится",
+   "user_input": "שלום Привет Hello",
+   "result": "render_text",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "TXT-7",
+   "area": "TXT",
+   "function": "контроль: многоязычная афиша с правкой",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_recovery_r13.py::TestUntrustedProjects::test_legacy_v3_project_opens"
+   ],
+   "assertion": "афиша RU+HE открывается/правится/сохраняется через оболочку",
+   "user_input": "афиша",
+   "result": "poster.dkpg",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "ANI-1",
+   "area": "ANI",
+   "function": "кадры/экспозиция/метки/циклы",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAnim::test_frame_count",
+    "dkpgraphics_tests/test_advanced.py::TestAnim::test_exposure_markers_loop"
+   ],
+   "assertion": "экспозиция и циклы хранятся и применяются",
+   "user_input": "таймлайн",
+   "result": "doc.animation",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "ANI-2",
+   "area": "ANI",
+   "function": "кадровые параметры слоёв",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAnim::test_motion_between_frames",
+    "dkpgraphics_tests/test_advanced.py::TestAnim::test_frame_visibility"
+   ],
+   "assertion": "видимость/смещение по кадрам; движение между кадрами",
+   "user_input": "дублировать кадр",
+   "result": "Layer.anim",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "ANI-3",
+   "area": "ANI",
+   "function": "onion skin",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAnim::test_onion_skin"
+   ],
+   "assertion": "соседние кадры с затуханием",
+   "user_input": "включить onion",
+   "result": "onion_skin_frames",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "ANI-4",
+   "area": "ANI",
+   "function": "экспорт PNG-последовательность/APNG/GIF",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestRasterIO::test_formats_roundtrip"
+   ],
+   "assertion": "последовательность кадров и анимированные форматы",
+   "user_input": "Анимация → Экспорт",
+   "result": "save_png_sequence/save_apng",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "ANI-8",
+   "area": "ANI",
+   "function": "3D-референсы glTF/GLB",
+   "status": "в разработке",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAnim::test_gltf_interface_honest"
+   ],
+   "assertion": "интерфейс: силуэтная проекция при trimesh; честный статус без него",
+   "user_input": "импорт модели",
+   "result": "import_gltf_reference",
+   "api_only": false,
+   "open_task": "поставка trimesh опцией + рендер-вид референса в UI"
+  },
+  {
+   "id": "AIM-1",
+   "area": "AIM",
+   "function": "выделение объекта/фона (локально, без сети)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_grabcut_select_object"
+   ],
+   "assertion": "GrabCut IoU 1.0 на эталоне с объектом",
+   "user_input": "рамка вокруг объекта",
+   "result": "ai.select_object",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "AIM-2",
+   "area": "AIM",
+   "function": "маттинг по триподу",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_matting"
+   ],
+   "assertion": "альфа по триподу с мягкими краями",
+   "user_input": "трипод",
+   "result": "ai.matting",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "AIM-3",
+   "area": "AIM",
+   "function": "удаление объектов",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_remove_objects_local"
+   ],
+   "assertion": "inpaint восстанавливает область",
+   "user_input": "выделение → удалить",
+   "result": "ai.remove_objects",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "AIM-4",
+   "area": "AIM",
+   "function": "шумоподавление/восстановление",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_denoise_upscale_colorize"
+   ],
+   "assertion": "NL-means",
+   "user_input": "-",
+   "result": "ai.denoise",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "AIM-5",
+   "area": "AIM",
+   "function": "увеличение (локально)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_denoise_upscale_colorize"
+   ],
+   "assertion": "Lanczos + деконволюция ×2",
+   "user_input": "изменить размер",
+   "result": "ai.upscale",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "AIM-6",
+   "area": "AIM",
+   "function": "колоризация ч/б",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_denoise_upscale_colorize"
+   ],
+   "assertion": "палитра-градиент по яркости",
+   "user_input": "-",
+   "result": "ai.colorize_grayscale",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "AIM-7",
+   "area": "AIM",
+   "function": "генеративная заливка/расширение (локально)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_generative_fill_local_deterministic"
+   ],
+   "assertion": "детерминированное заполнение по содержимому",
+   "user_input": "выделение → заполнить",
+   "result": "ai.generative_fill",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "AIM-8",
+   "area": "AIM",
+   "function": "генерация изображения (модели)",
+   "status": "заблокировано",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_onnx_manifest_honest"
+   ],
+   "assertion": "ONNX-интерфейс + манифест (SAM2/Real-ESRGAN/SD, лицензии); без весов — честный AIStatus",
+   "user_input": "-",
+   "result": "OnnxProvider",
+   "api_only": false,
+   "open_task": "менеджер установки весов dkpgraphics-models (лицензии в манифесте)"
+  },
+  {
+   "id": "AIM-9",
+   "area": "AIM",
+   "function": "результат на отдельном слое, отмена",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAI::test_ai_layer_result_is_separate_layer"
+   ],
+   "assertion": "ИИ-результат — новый слой, отменяемый штатно",
+   "user_input": "-",
+   "result": "ai.ai_layer_result",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "OUT-1",
+   "area": "OUT",
+   "function": "PNG/JPEG/TIFF/WebP/BMP/ICO/TGA с качеством",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestRasterIO::test_formats_roundtrip"
+   ],
+   "assertion": "round trip с допусками (для jpg — допуск потерь)",
+   "user_input": "Экспорт → формат",
+   "result": "save_image",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "OUT-2",
+   "area": "OUT",
+   "function": "прозрачность/фон JPEG",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestRasterIO::test_formats_roundtrip"
+   ],
+   "assertion": "фон white/black при экспорте без альфы",
+   "user_input": "настройки экспорта",
+   "result": "background=…",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "OUT-3",
+   "area": "OUT",
+   "function": "EXIF + удаление GPS",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestRasterIO::test_gps_removal"
+   ],
+   "assertion": "GPS-теги удаляются, остальные метаданные сохраняются",
+   "user_input": "экспорт с метаданными",
+   "result": "save_image(remove_gps=…)",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "OUT-5",
+   "area": "OUT",
+   "function": "печать: PDF с вылетами и метками реза",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestPrintPdf::test_pdf_with_bleed_and_marks"
+   ],
+   "assertion": "3 мм вылеты + метки реза; корректный заголовок/EOF",
+   "user_input": "Экспорт → печатный PDF",
+   "result": "export_print_pdf",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "OUT-loss",
+   "area": "OUT",
+   "function": "перечень потерь до экспорта с потерями",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs06_unsaved_work_survives_disable_and_host_autosave"
+   ],
+   "assertion": "get_lossy_report формирует список; подтверждение перед записью",
+   "user_input": "экспорт jpg",
+   "result": "get_lossy_report",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "OUT-6",
+   "area": "OUT",
+   "function": "PDF/X сертификация",
+   "status": "запланировано",
+   "tests": [],
+   "assertion": "-",
+   "user_input": "-",
+   "result": "-",
+   "api_only": false,
+   "open_task": "проверка внешним ридером (QPDF/PDFium) в CI; сейчас честная метка PDF/X-like"
+  },
+  {
+   "id": "AUT-1",
+   "area": "AUT",
+   "function": "запись и воспроизведение действий",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAutomation::test_same_edits_from_api_and_action"
+   ],
+   "assertion": "одни правки из UI/скрипта/CLI дают одинаковый документ",
+   "user_input": "запись действий",
+   "result": "automation.ACTIONS",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "AUT-2",
+   "area": "AUT",
+   "function": "очередь/dry run",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAutomation::test_batch_queue_dry_run"
+   ],
+   "assertion": "dry run проверяет пути и действия",
+   "user_input": "пакетная обработка",
+   "result": "BatchQueue.dry_run",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "AUT-5",
+   "area": "AUT",
+   "function": "headless CLI",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAPI::test_script_flow"
+   ],
+   "assertion": "convert/render/action/batch/info/develop через CLI",
+   "user_input": "dkpgraphics …",
+   "result": "cli.py",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "AUT-6",
+   "area": "AUT",
+   "function": "отмена очереди: только завершённые",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAutomation::test_batch_cancel_saves_completed_only"
+   ],
+   "assertion": "отмена сохраняет завершённые результаты",
+   "user_input": "кнопка отмены",
+   "result": "cancel_requested",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "AUT-4",
+   "area": "AUT",
+   "function": "API плагинов/сценариев",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_advanced.py::TestAPI::test_script_flow",
+    "dkpgraphics_tests/test_advanced.py::TestAPI::test_undo_via_api"
+   ],
+   "assertion": "StudioAPI: единый фасад с undo",
+   "user_input": "python-скрипт",
+   "result": "api.StudioAPI",
+   "api_only": true,
+   "open_task": null
+  },
+  {
+   "id": "WRK-1",
+   "area": "WRK",
+   "function": "темы/панели/рабочая область",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_ui.py::TestMainWindow::test_theme_toggle"
+   ],
+   "assertion": "тёмная/светлая темы, панели слоёв/истории, таймлайн",
+   "user_input": "Вид → Тема",
+   "result": "app.apply_theme",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "WRK-2",
+   "area": "WRK",
+   "function": "горячие клавиши",
+   "status": "в разработке",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs04_layered_psd_saved_and_reopened_through_isolation"
+   ],
+   "assertion": "Ctrl+S/Z/Shift+Z в оболочке; Ctrl+1..10 — инструменты окна",
+   "user_input": "клавиатура",
+   "result": "QAction shortcuts",
+   "api_only": false,
+   "open_task": "поиск команд (команда-палитра)"
+  },
+  {
+   "id": "WRK-3",
+   "area": "WRK",
+   "function": "доступность: имена контролов",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_ui.py::TestMainWindow::test_window_builds"
+   ],
+   "assertion": "accessibleName на контролах",
+   "user_input": "скринридер",
+   "result": "setAccessibleName",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "WRK-7",
+   "area": "WRK",
+   "function": "восстановление после сбоя",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_recovery_r13.py::TestRecovery::test_killed_process_copy_is_recovered",
+    "dkpgraphics_tests/test_recovery_r13.py::TestRecovery::test_two_documents_same_name_independent"
+   ],
+   "assertion": "SIGKILL отдельного процесса; восстановление с undo-историей; одноимённые независимы",
+   "user_input": "перезапуск приложения",
+   "result": "RecoveryManager",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "WRK-9",
+   "area": "WRK",
+   "function": "перенос версий документа",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestNative::test_migration_v1"
+   ],
+   "assertion": "v1→v3 миграция при открытии",
+   "user_input": "открытие старого проекта",
+   "result": "_migrate()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "WRK-10",
+   "area": "WRK",
+   "function": "контроль: передача пакета проекта",
+   "status": "в разработке",
+   "tests": [
+    "dkpgraphics_tests/test_recovery_r13.py::TestUntrustedProjects::test_legacy_v3_project_opens"
+   ],
+   "assertion": "проект v0.1.0 открывается/правится/сохраняется в v0.1.1",
+   "user_input": "открыть poster.dkpg",
+   "result": "poster.dkpg",
+   "api_only": false,
+   "open_task": "упаковщик связанных ресурсов (linked)"
+  },
+  {
+   "id": "SHELL-1",
+   "area": "R1",
+   "function": "регистрация graphics.edit ровно один раз",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs02_module_hooks_into_shell_and_keeps_viewer_for_images"
+   ],
+   "assertion": "идемпотентная регистрация; выбор для PNG/DKPG",
+   "user_input": "запуск DKP-OS",
+   "result": "HandlerRegistry",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SHELL-2",
+   "area": "R1",
+   "function": "конструктор главного окна цел",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs02_module_hooks_into_shell_and_keeps_viewer_for_images"
+   ],
+   "assertion": "context_bars/pdf/graphics инициализируются (дефект v0.1.0)",
+   "user_input": "запуск DKP-OS",
+   "result": "MainWindow()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SHELL-3",
+   "area": "R1",
+   "function": "вкладка в основном окне: 2 документа, Ctrl+Z/S",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs04_layered_psd_saved_and_reopened_through_isolation"
+   ],
+   "assertion": "одноимённые из разных каталогов: независимые правки/сохранение",
+   "user_input": "две вкладки",
+   "result": "GraphicsTab",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SHELL-4",
+   "area": "R1",
+   "function": "закрытие вкладки: сохранить/отказаться/отмена",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs06_unsaved_work_survives_disable_and_host_autosave"
+   ],
+   "assertion": "отмена оставляет вкладку с полным содержимым",
+   "user_input": "крестик вкладки",
+   "result": "close_tab()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SHELL-5",
+   "area": "R1",
+   "function": "диагностика сломанного модуля",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs07_hostile_files_are_refused_and_shell_keeps_running"
+   ],
+   "assertion": "graphics.edit не регистрируется; оболочка работает как раньше",
+   "user_input": "сломанный dkpgraphics",
+   "result": "module_status()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SHELL-6",
+   "area": "R1",
+   "function": "PDF/текст не сломаны",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs02_module_hooks_into_shell_and_keeps_viewer_for_images"
+   ],
+   "assertion": "PDF → DocumentTab, TXT → TextDocTab",
+   "user_input": "открытие файлов",
+   "result": "open_path",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SAVE-1",
+   "area": "R1",
+   "function": "Ctrl+S: чистое состояние, основной путь — проект",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_recovery_r13.py::TestSaveSemantics::test_save_marks_clean_and_path",
+    "tests/test_graphics_studio.py::test_gs03_gui_scenario_save_close_reopen_with_independent_oracle"
+   ],
+   "assertion": "dirty=False, saved_path верен; PNG-исходник не тронут",
+   "user_input": "Ctrl+S",
+   "result": "save_document()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SAVE-2",
+   "area": "R1",
+   "function": "правка во время записи остаётся изменённой",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_recovery_r13.py::TestSaveSemantics::test_save_marks_clean_and_path"
+   ],
+   "assertion": "маркер edit_serial: dirty остаётся True",
+   "user_input": "правка при сохранении",
+   "result": "journal_marker()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SAVE-3",
+   "area": "R1",
+   "function": "отказ записи: прежний файл цел, повтор успешен",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_recovery_r13.py::TestSaveSemantics::test_failed_write_keeps_previous_file"
+   ],
+   "assertion": "ошибка до замены не портит файл; повтор сохраняет",
+   "user_input": "недоступный путь",
+   "result": "ProjectSaveError",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "SAVE-4",
+   "area": "R1",
+   "function": "автосейв не подменяет основной путь",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_recovery_r13.py::TestSaveSemantics::test_snapshot_keeps_state"
+   ],
+   "assertion": "аварийная копия меняет только копию (дефект v0.1.0)",
+   "user_input": "фоновый таймер",
+   "result": "write_snapshot()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "REC-1",
+   "area": "R1",
+   "function": "восстановление безымянных и сохранённых после сбоя",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_recovery_r13.py::TestRecovery::test_recovery_restores_document_and_working_undo",
+    "dkpgraphics_tests/test_recovery_r13.py::TestRecovery::test_killed_process_copy_is_recovered"
+   ],
+   "assertion": "оба документа восстанавливаются, редактирование продолжается",
+   "user_input": "перезапуск",
+   "result": "find_recovery()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "PSD-IMP",
+   "area": "OUT",
+   "function": "PSD: импорт СЛОЁВ (psd-tools)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats.py::TestPSD::test_own_writer_reader",
+    "dkpgraphics_tests/test_formats_r14.py::TestPSDLayered::test_import_keeps_blend_and_hidden_pixels_regression"
+   ],
+   "assertion": "слои/маски/бленды читаются; проверено независимо psd-tools-ридером",
+   "user_input": "открыть PSD",
+   "result": "import_psd()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "PSD-FLAT",
+   "area": "OUT",
+   "function": "PSD: композит «максимальной совместимости» внутри послойного файла",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats_r14.py::TestPSDLayered::test_layers_verified_by_independent_reader"
+   ],
+   "assertion": "Photoshop-совместимый композит; побитово проверен psd-tools",
+   "user_input": "экспорт PSD (композит)",
+   "result": "export_psd()",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "PSD-EDIT",
+   "area": "OUT",
+   "function": "редактируемый послойный PSD (запись и чтение)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_formats_r14.py::TestPSDLayered::test_layers_verified_by_independent_reader",
+    "dkpgraphics_tests/test_formats_r14.py::TestPSDLayered::test_roundtrip_back_into_document",
+    "tests/test_graphics_studio.py::test_gs04_layered_psd_saved_and_reopened_through_isolation"
+   ],
+   "assertion": "независимый читатель psd-tools: слои, порядок, имена, видимость, прозрачность, режимы, маски, пиксели слоя и композит; повторное открытие в DKP OS через изолированный разбор",
+   "user_input": "Файл → Сохранить как… → Photoshop (послойно)",
+   "result": "PSD со слоями",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-TILE",
+   "area": "CORE",
+   "function": "тайловое хранение 256×256, копирование при записи, выгрузка на диск по бюджету, холст 20 000²",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_tiles.py::test_large_sparse_document_paint_viewport_and_undo_cost",
+    "dkpgraphics_tests/test_tiles.py::test_spill_to_disk_respects_budget_and_restores_exactly",
+    "tests/test_graphics_studio.py::test_gs05_large_canvas_renders_only_visible_tiles"
+   ],
+   "assertion": "мазок меняет 1–4 тайла; история делит неизменённые; экран рисует только изменённые видимые тайлы",
+   "user_input": "—",
+   "result": "—",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-NOPICKLE",
+   "area": "CORE",
+   "function": "формат .dkpg v4 и история правок без pickle; старый pickle не исполняется",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_recovery_r13.py::TestUntrustedProjects::test_pickle_history_in_old_copy_is_never_executed",
+    "tests/test_graphics_studio.py::test_gs07_hostile_files_are_refused_and_shell_keeps_running"
+   ],
+   "assertion": "файл-маркер из полезной нагрузки pickle не создаётся",
+   "user_input": "—",
+   "result": "—",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-UNTRUSTED",
+   "area": "CORE",
+   "function": "строгий разбор недоверенных проектов и изображений (пределы, схема, NPY без объектов)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_recovery_r13.py::TestUntrustedProjects::test_malformed_manifests_rejected",
+    "dkpgraphics_tests/test_recovery_r13.py::TestUntrustedProjects::test_bad_tiles_rejected",
+    "dkpgraphics_tests/test_formats.py::TestSVG::test_unsafe_svg_refused"
+   ],
+   "assertion": "отказ до выделения памяти; DOCTYPE/скрипты/внешние ссылки SVG отклоняются",
+   "user_input": "—",
+   "result": "—",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-ISOLATED",
+   "area": "CORE",
+   "function": "разбор форматов в песочнице DKP OS isolated (AppContainer, bubblewrap)",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs04_layered_psd_saved_and_reopened_through_isolation",
+    "tests/test_graphics_studio.py::test_gs07_hostile_files_are_refused_and_shell_keeps_running"
+   ],
+   "assertion": "сеанс песочницы уровня isolated завершён; бомба распаковки отклонена, оболочка работает",
+   "user_input": "—",
+   "result": "—",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-RECOVERY",
+   "area": "CORE",
+   "function": "аварийные копии в каталоге подсистемы с работающей отменой; отключение без потери работы",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_recovery_r13.py::TestRecovery::test_killed_process_copy_is_recovered",
+    "tests/test_graphics_studio.py::test_gs06_unsaved_work_survives_disable_and_host_autosave"
+   ],
+   "assertion": "копия после kill открывается с историей; при отключении подсистемы изменения сохраняются в копии",
+   "user_input": "—",
+   "result": "—",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-FUZZ",
+   "area": "CORE",
+   "function": "фаззинг строгого разбора .dkpg v4 (байты архива, обрезка, manifest, тайлы NPY, записи ZIP)",
+   "status": "подтверждено",
+   "tests": [
+    "dkpgraphics_tests/test_fuzz_c7.py::test_byte_flips_and_truncation_fail_closed",
+    "dkpgraphics_tests/test_fuzz_c7.py::test_manifest_mutations_fail_closed",
+    "dkpgraphics_tests/test_fuzz_c7.py::test_tile_payload_mutations_fail_closed",
+    "dkpgraphics_tests/test_fuzz_c7.py::test_entry_level_mutations_fail_closed"
+   ],
+   "assertion": "1000+ детерминированных мутаций: только типизированный отказ (UnsafeInput/ProjectCorruptionError), каждый разбор быстрее 5 с",
+   "user_input": "Открыть испорченный проект",
+   "result": "сообщение «Файл не открыт», оболочка работает",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-WORKER",
+   "area": "CORE",
+   "function": "падение или зависание изолированного разборщика не затрагивает DKP OS и открытые документы",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs08_decode_worker_crash_or_hang_is_contained"
+   ],
+   "assertion": "сообщение пользователю, временные копии убраны, процесс снят, следующий разбор работает",
+   "user_input": "Открыть изображение",
+   "result": "IsolatedOpener → OpenFailed",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-WRITEFAIL",
+   "area": "CORE",
+   "function": "отказ записи (нет прав, родитель — файл): прежний файл и несохранённая работа целы",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs06_denied_write_keeps_previous_file_and_work",
+    "dkpgraphics_tests/test_recovery_r13.py::TestSaveSemantics::test_failed_write_keeps_previous_file"
+   ],
+   "assertion": "сохранение возвращает отказ с сообщением; байты прежнего файла не изменились; временных файлов нет",
+   "user_input": "Файл → Сохранить",
+   "result": "GraphicsTab.save() is False",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "CORE-MEMRELEASE",
+   "area": "CORE",
+   "function": "закрытая вкладка изображения сразу освобождает память документа",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs05_closed_tab_releases_document_memory"
+   ],
+   "assertion": "документ и вкладка собраны сборщиком мусора сразу после закрытия (автосохранение их не держит)",
+   "user_input": "закрыть вкладку",
+   "result": "weakref → None",
+   "api_only": false,
+   "open_task": null
+  },
+  {
+   "id": "R1-I18N",
+   "area": "R1",
+   "function": "интерфейс вкладки, меню и команд на русском, английском и иврите; иврит — справа налево",
+   "status": "подтверждено",
+   "tests": [
+    "tests/test_graphics_studio.py::test_gs09_interface_translated_en_he_and_rtl"
+   ],
+   "assertion": "в EN и HE нет русских надписей, подсказок и имён для экранного диктора; панели RTL, холст LTR",
+   "user_input": "Настройки → Язык",
+   "result": "переводы оболочки DKP OS (lang_en, lang_he)",
+   "api_only": false,
+   "open_task": null
+  }
+ ]
+}

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DKP Court — מערכת יישוב סכסוכים</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand" id="brand">⚖ DKP Court</div>
+  <nav class="tabs" id="tabs">
+    <button data-view="cases" class="tab active" data-i18n="nav_cases"></button>
+    <button data-view="new" class="tab" data-i18n="nav_new"></button>
+    <button data-view="lawyer" class="tab" data-i18n="nav_lawyer"></button>
+    <button data-view="library" class="tab" data-i18n="nav_library"></button>
+    <button data-view="evidence" class="tab" data-i18n="nav_evidence"></button>
+    <button data-view="strategy" class="tab" data-i18n="nav_strategy"></button>
+    <button data-view="court" class="tab" data-i18n="nav_court"></button>
+    <button data-view="compare" class="tab" data-i18n="nav_compare"></button>
+    <button data-view="negotiate" class="tab" data-i18n="nav_negotiate"></button>
+    <button data-view="appeal" class="tab" data-i18n="nav_appeal"></button>
+    <button data-view="privacy" class="tab" data-i18n="nav_privacy"></button>
+  </nav>
+  <div class="langsw">
+    <span id="auth-indicator" class="auth-ind"></span>
+    <button id="btn-login-tab" class="tab" data-i18n="nav_login"></button>
+    <select id="langsel" aria-label="Language">
+      <option value="he">עברית</option>
+      <option value="ru">Русский</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+</header>
+
+<main id="main">
+  <!-- LOGIN -->
+  <section id="view-login" class="view">
+    <h2 data-i18n="nav_login"></h2>
+    <div class="form authbox">
+      <label><span data-i18n="fld_username"></span><input id="in-username" type="text" maxlength="64" autocomplete="username"></label>
+      <label><span data-i18n="fld_password"></span><input id="in-password" type="password" maxlength="1024" autocomplete="current-password"></label>
+      <button id="btn-login" class="primary" data-i18n="btn_login"></button>
+      <button id="btn-register" data-i18n="btn_register"></button>
+      <button id="btn-logout" class="danger" data-i18n="btn_logout" hidden></button>
+      <div id="auth-out" class="out"></div>
+    </div>
+  </section>
+
+  <!-- CASES -->
+  <section id="view-cases" class="view active">
+    <h2 data-i18n="nav_cases"></h2>
+    <div id="cases-list" class="cards"></div>
+  </section>
+
+  <!-- NEW DISPUTE -->
+  <section id="view-new" class="view">
+    <h2 data-i18n="nav_new"></h2>
+    <p class="hint" data-i18n="new_hint"></p>
+    <div class="form">
+      <label><span data-i18n="fld_title"></span><input id="in-title" type="text" maxlength="300"></label>
+      <label><span data-i18n="fld_desc"></span><textarea id="in-desc" rows="7" maxlength="20000"></textarea></label>
+      <button id="btn-create" class="primary" data-i18n="btn_create"></button>
+      <div id="create-out" class="out"></div>
+    </div>
+  </section>
+
+  <!-- AI LAWYER -->
+  <section id="view-lawyer" class="view">
+    <h2 data-i18n="nav_lawyer"></h2>
+    <div class="casebar">
+      <select id="lawyer-case"></select>
+      <button id="btn-analyze" class="primary" data-i18n="btn_analyze"></button>
+    </div>
+    <div id="analyze-out" class="out"></div>
+  </section>
+
+  <!-- LIBRARY -->
+  <section id="view-library" class="view">
+    <h2 data-i18n="nav_library"></h2>
+    <div class="casebar">
+      <input id="lib-q" type="text" style="flex:1">
+      <button id="btn-lib" class="primary" data-i18n="btn_search"></button>
+    </div>
+    <div id="lib-stats" class="stats"></div>
+    <div id="lib-out" class="out"></div>
+  </section>
+
+  <!-- EVIDENCE -->
+  <section id="view-evidence" class="view">
+    <h2 data-i18n="nav_evidence"></h2>
+    <div class="casebar"><select id="ev-case"></select></div>
+    <div class="form">
+      <label><span data-i18n="fld_kind"></span>
+        <select id="ev-kind">
+          <option value="contract" data-i18n="k_contract"></option>
+          <option value="invoice" data-i18n="k_invoice"></option>
+          <option value="receipt" data-i18n="k_receipt"></option>
+          <option value="bank_document" data-i18n="k_bank"></option>
+          <option value="photo" data-i18n="k_photo"></option>
+          <option value="correspondence" data-i18n="k_corr"></option>
+          <option value="witness_statement" data-i18n="k_witness"></option>
+          <option value="government_document" data-i18n="k_gov"></option>
+          <option value="other" data-i18n="k_other"></option>
+        </select>
+      </label>
+      <label><span data-i18n="fld_title"></span><input id="ev-title" type="text" maxlength="300"></label>
+      <label><span data-i18n="fld_content"></span><textarea id="ev-text" rows="4"></textarea></label>
+      <button id="btn-ev" class="primary" data-i18n="btn_addev"></button>
+    </div>
+    <div id="ev-out" class="out"></div>
+  </section>
+
+  <!-- STRATEGY -->
+  <section id="view-strategy" class="view">
+    <h2 data-i18n="nav_strategy"></h2>
+    <div class="casebar"><select id="st-case"></select>
+      <button id="btn-st" class="primary" data-i18n="btn_st"></button></div>
+    <div id="st-out" class="out"></div>
+  </section>
+
+  <!-- VIRTUAL COURT -->
+  <section id="view-court" class="view">
+    <h2 data-i18n="nav_court"></h2>
+    <div class="casebar"><select id="cs-case"></select>
+      <input id="cs-n" type="number" min="1" max="1000" value="10">
+      <button id="btn-cs" class="primary" data-i18n="btn_court"></button></div>
+    <div id="cs-out" class="out"></div>
+  </section>
+
+  <!-- COMPARE -->
+  <section id="view-compare" class="view">
+    <h2 data-i18n="nav_compare"></h2>
+    <div class="casebar"><select id="cp-case"></select>
+      <button id="btn-cp" class="primary" data-i18n="btn_cp"></button></div>
+    <div id="cp-out" class="out"></div>
+  </section>
+
+  <!-- NEGOTIATE -->
+  <section id="view-negotiate" class="view">
+    <h2 data-i18n="nav_negotiate"></h2>
+    <div class="casebar"><select id="ng-case"></select></div>
+    <div class="actions">
+      <button id="btn-invite" data-i18n="btn_invite"></button>
+      <div id="invite-out" class="inline-out"></div>
+    </div>
+    <div class="actions">
+      <input id="ng-token" type="text" placeholder="token">
+      <button id="btn-accept" class="ok" data-i18n="btn_accept"></button>
+      <button id="btn-decline" class="danger" data-i18n="btn_decline"></button>
+    </div>
+    <div class="actions">
+      <button id="btn-joint" data-i18n="btn_joint"></button>
+      <button id="btn-propose" data-i18n="btn_propose"></button>
+      <button id="btn-confirm-a" class="ok" data-i18n="btn_confirma"></button>
+      <button id="btn-confirm-b" class="ok" data-i18n="btn_confirmb"></button>
+    </div>
+    <div id="ng-out" class="out"></div>
+  </section>
+
+  <!-- APPEAL -->
+  <section id="view-appeal" class="view">
+    <h2 data-i18n="nav_appeal"></h2>
+    <div class="casebar"><select id="ap-case"></select></div>
+    <div class="form">
+      <label><span data-i18n="fld_trigger"></span>
+        <select id="ap-trigger">
+          <option value="new_admissible_data" data-i18n="t_new"></option>
+          <option value="oracle_inconsistency" data-i18n="t_oracle"></option>
+          <option value="scope_violation" data-i18n="t_scope"></option>
+          <option value="measurement_integrity" data-i18n="t_meas"></option>
+        </select>
+      </label>
+      <label><span data-i18n="fld_newdata"></span><textarea id="ap-data" rows="3"></textarea></label>
+      <button id="btn-ap" class="primary" data-i18n="btn_appeal"></button>
+    </div>
+    <div id="ap-out" class="out"></div>
+  </section>
+
+  <!-- PRIVACY -->
+  <section id="view-privacy" class="view">
+    <h2 data-i18n="nav_privacy"></h2>
+    <div id="privacy-body"></div>
+  </section>
+</main>
+
+<footer>
+  <span data-i18n="footer"></span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

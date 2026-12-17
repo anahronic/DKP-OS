@@ -1,0 +1,21 @@
+{
+ "criterion": "AT-27",
+ "tool": "modules/dkp-as/tools/fuzz_parsers.py",
+ "revision": "a405ad5",
+ "methodology": 3,
+ "target": "commands",
+ "minutes": 30.0,
+ "seed": 3031,
+ "workers": 1,
+ "iterations": 10170,
+ "accepted_by_parser": 10170,
+ "passed_every_use": 10170,
+ "refusals": {},
+ "n_findings": 0,
+ "findings": [],
+ "machine": {
+  "platform": "Windows-10-10.0.19045-SP0",
+  "python": "3.12.10"
+ },
+ "notes": "Methodology 3 (audit R1-11 and R1-2, L2): the parser without catch-alls, then the studio's use of every accepted input; a typed refusal that wraps a defect is a finding; a supervisor records native crashes and hangs (60 s watchdog). Earlier runs (methodology 1 and 2) are void."
+}

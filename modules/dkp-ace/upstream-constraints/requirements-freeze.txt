@@ -1,0 +1,13 @@
+# Зафиксированные версии стенда разработки (Linux x86_64)
+PySide6==6.12.1
+fastapi==0.128.0
+httpx==0.28.1
+jsonschema==4.26.0
+psutil==7.2.2
+pydantic==2.12.5
+pytest-cov==7.0.0
+pytest-qt==4.5.0
+pytest==9.0.2
+shiboken6==6.12.1
+starlette==0.50.0
+uvicorn==0.44.0

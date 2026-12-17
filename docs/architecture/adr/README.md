@@ -19,3 +19,10 @@
 | [0010](0010-testing-strategy.md) | Стратегия тестирования | Claude Code | ACCEPTED |
 | [0011](0011-release-acceptance.md) | Стабильные теги и переходы фаз — только после приёмки | ChatGPT (основа §6) | ACCEPTED; частично заменяет 0008 |
 | [0012](0012-universal-engine-adapter.md) | Universal Engine Adapter: реестры движков и возможностей, супервизор, JobSpec, изоляция | Z.ai / Claude Code | ACCEPTED концептуально (S-11 §7); реализация — Phase 3+ |
+| [0013](0013-code-editor.md) | Редактор Code Studio: QPlainTextEdit + Pygments; Monaco — возможная замена | Claude Code | ACCEPTED (обратимое, Phase 2) |
+| [0014](0014-terminal.md) | Встроенный терминал: ConPTY/PTY + модель экрана pyte + свой разборщик VT | Claude Code | ACCEPTED (обратимое, Phase 2) |
+| [0015](0015-agent-integration.md) | ИИ-агенты: официальный CLI (stream-json) + MCP-сервер подтверждений DKP OS | Claude Code | ACCEPTED (обратимое, Phase 2) |
+| [0016](0016-mcp-over-command-registry.md) | Инструменты DKP OS для агентов: MCP поверх реестра команд | Claude Code | ACCEPTED (обратимое, Phase 2, S-21 §5) |
+| [0017](0017-core-contracts-v1.md) | Контракты ядра v1 (2M): версии, хранилище, события 1.1, аудит, Git и рабочие области, задачи и процессы, общая остановка ИИ, права, манифест, `HostServices` | Claude Code | ACCEPTED (обратимое, Phase 2, S-22 §2) |
+| [0018](0018-sandbox-manager.md) | Sandbox Manager (2N): уровни, политика без понижения, гарантии по пробному запуску, AppContainer (Windows), bubblewrap (Linux), порт модуля | Claude Code | ACCEPTED (Phase 2, S-25 §5) |
+| [0019](0019-subsystems-and-module-manager.md) | Подсистемы: рабочие копии в `modules/`, уровни доверия (встроенные — в процессе через `HostServices`, внешние — никогда), менеджер модулей, порт ui | Claude Code | ACCEPTED (Phase 2, S-25 §11) |

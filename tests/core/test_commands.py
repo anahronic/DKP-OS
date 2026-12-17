@@ -40,6 +40,17 @@ def test_schema_defaults_and_types():
         validate(True, {"type": "integer"})  # bool — не целое число
 
 
+def test_type_union_works_in_registered_command(reg):
+    """Список типов (``["integer", "null"]``) действует и после регистрации, когда схема заморожена (список —
+    кортеж)."""
+    add(reg, "doc.seeded", params=object_schema({"seed": {"type": ["integer", "null"], "default": None}}))
+    assert reg.execute("doc.seeded", {}) == {"seed": None}
+    assert reg.execute("doc.seeded", {"seed": 3}) == {"seed": 3}
+    with pytest.raises(CommandError) as err:
+        reg.execute("doc.seeded", {"seed": "3"})
+    assert err.value.code == "invalid_params"
+
+
 # ------------------------------------------------------------------ регистрация
 def test_register_and_describe(reg):
     add(reg, permissions={"write"}, undoable=True, side_effects="меняет страницы", category="pdf")

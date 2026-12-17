@@ -1,0 +1,2459 @@
+{
+ "schema": 1,
+ "baseline_commit": "4a65cc0",
+ "task": "DKP-DEV-011-R1 (living status; baseline in baseline_4a65cc0.json)",
+ "statuses": [
+  "PASS",
+  "FAIL",
+  "PARTIAL",
+  "BLOCKED",
+  "NOT_TESTED"
+ ],
+ "criteria": {
+  "AT-01": {
+   "status": "PARTIAL",
+   "implementation": "CMake-сборка нативной библиотеки (MSVC/GCC), приложение на Python/Qt, CLI-рендер без хоста",
+   "location": [
+    "native/CMakeLists.txt",
+    ".github/workflows/tests.yml",
+    "dkpas/cli/main.py"
+   ],
+   "verification": "CI: сборка MSVC/GCC + CTest; dkpas_tests/test_cli.py",
+   "defects": "нет сборки из чистого архива; артефакты CI не сохраняются",
+   "fixes": "сборка из чистого архива и журналы в QA",
+   "evidence": [
+    "CI 49502586304",
+    "dkpas_tests/test_cli.py"
+   ],
+   "work_package": "QA"
+  },
+  "AT-02": {
+   "status": "PASS",
+   "implementation": "нативный рендер; маршрутизация и панорама с аналитическими ожидаемыми значениями",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "сравнение с Python-эталоном ≤ 1e-5; аналитические значения панорамы и посылов ≤ 1e-6",
+   "defects": "R1: мастер с законом дорожки давал −3 дБ лишних (исправлено: баланс мастера)",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_d5_render.py::test_native_matches_python_reference",
+    "dkpas_tests/test_r1_routing.py::test_pan_mute_send_and_device_automation",
+    "dkpas_tests/test_r1_routing.py::test_post_fader_send_to_a_return_adds_the_wet_path_once"
+   ],
+   "work_package": "—"
+  },
+  "AT-03": {
+   "status": "PASS",
+   "implementation": "нативный движок на 44,1/48/88,2/96 кГц, блоки 32…2048, неполный последний блок",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "импульс на точном отсчёте при каждом сочетании; рендер побитно одинаков при любом блоке",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_engine.py::test_every_rate_and_block_size_places_the_impulse_exactly"
+   ],
+   "work_package": "—"
+  },
+  "AT-04": {
+   "status": "PASS",
+   "implementation": "петля транспорта (перенос на точном сэмпле с хвостами), перемотка и паника отпускают удержанные ноты, punch-запись (дубль — ровно диапазон, на точке punch-in), смена темпа во время воспроизведения (живая и сцены) на сетке тиков с точностью ±1 сэмпл, в том числе при позднем графе",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/live.cpp",
+    "dkpas/application/studio_controller.py"
+   ],
+   "verification": "сверка с независимым расчётом сетки (EngineTempo) и непрерывностью сигнала",
+   "defects": "—",
+   "fixes": "R1-ENG/E/G",
+   "evidence": [
+    "dkpas_tests/test_r1_engine.py::test_transport_loop_wraps_at_the_exact_sample_and_keeps_tails",
+    "dkpas_tests/test_r1_engine.py::test_midi_panic_and_seek_release_held_notes",
+    "dkpas_tests/test_r1_punch.py",
+    "dkpas_tests/test_r1_live.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-05": {
+   "status": "PASS",
+   "implementation": "собственный код реального времени: ноль выделений/освобождений памяти и блокировок в обратном вызове на 100 000 блоках после инициализации для графа со всеми типами процессоров; ввод-вывод устройства — в отдельном процессе брокера, в потоке движка его нет",
+   "location": [
+    "native/tests/rt_instrumented_test.cpp",
+    "native/CMakeLists.txt"
+   ],
+   "verification": "CTest rt_instrumented_test (положительный и отрицательный контроль) на Linux и Windows (llvm-mingw)",
+   "defects": "сборка MSVC не инструментирована; сторонние библиотеки (miniaudio в брокере) — вне потока движка",
+   "fixes": "R1-ENG",
+   "evidence": [
+    "native/tests/rt_instrumented_test.cpp"
+   ],
+   "work_package": "R1"
+  },
+  "AT-06": {
+   "status": "PASS",
+   "implementation": "на этой машине через полный путь продукта (студия в песочнице → служба audio.* DKP OS → брокер → устройство), блок 128 кадров при 48 кГц: p50 ≤ 37,8 мкс, p95 ≤ 56,2 мкс, p99 ≤ 85,6 мкс (предел 70 % срока — 1866,7 мкс), максимум 396,9 мкс; 0 блоков дольше срока и 0 недоборов брокера за 30 мин после прогрева 60 с; при 256 кадрах (петля и вход 60 мин) p99 ≤ 237 мкс под параллельной нагрузкой (игра пользователя, около 50 % CPU)",
+   "location": [
+    "tests/test_audio_physical.py",
+    "dkpreadeditor/core/audio_broker.py"
+   ],
+   "verification": "физическая петля 30 мин (блок 128), 60 мин и вход 30/60 мин (блок 256), ревизия 08e0cb7",
+   "defects": "—",
+   "fixes": "R1-B, 2e29d58",
+   "evidence": [
+    "docs/acceptance/evidence/physical_audio_loopback_30min_block128.json",
+    "docs/acceptance/evidence/physical_audio_loopback_60min.json",
+    "docs/acceptance/evidence/physical_audio_input_30min.json",
+    "docs/acceptance/evidence/physical_audio_input_60min.json",
+    "tests/test_audio_physical.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-07": {
+   "status": "NOT_TESTED",
+   "implementation": "нет измерения задержки по петле",
+   "location": [],
+   "verification": "не выполнялось",
+   "defects": "нет теста RTL",
+   "fixes": "измерение RTL; физическая петля — при наличии кабеля",
+   "evidence": [],
+   "work_package": "B"
+  },
+  "AT-08": {
+   "status": "PASS",
+   "implementation": "30 мин записи 2 каналов 48 кГц на тестовом устройстве с часами реального времени: 86 400 512 кадров, 0 пропущенных и повторённых (непрерывность синуса, остаток ≤ 2,6e-7); физический вход 30/60 мин: кадры файла = кадрам записи, 0 сброшенных; дрейф часов устройства относительно часов системы 0,99984…0,99980 (кадров за секунду стены меньше 48 000 — часы устройства идут чуть медленнее)",
+   "location": [
+    "dkpas_tests/test_r1_long_capture.py",
+    "tests/test_audio_physical.py"
+   ],
+   "verification": "длительные прогоны 08e0cb7 под параллельной нагрузкой (игра пользователя, около 50 % CPU)",
+   "defects": "—",
+   "fixes": "R1-B/G",
+   "evidence": [
+    "docs/acceptance/evidence/synthetic_capture_30min.json",
+    "docs/acceptance/evidence/physical_audio_loopback_30min_block128.json",
+    "docs/acceptance/evidence/physical_audio_loopback_60min.json",
+    "docs/acceptance/evidence/physical_audio_input_30min.json",
+    "docs/acceptance/evidence/physical_audio_input_60min.json",
+    "dkpas_tests/test_r1_long_capture.py",
+    "tests/test_audio_physical.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-09": {
+   "status": "PARTIAL",
+   "implementation": "PDC в каждой точке слияния графа, выравнивание сайдчейна",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "параллельные ветви с задержками 0/100/300/777 сходятся на одном отсчёте",
+   "defects": "смещение записи (recording offset) и плагин с задержкой в рабочем процессе не проверены",
+   "fixes": "этапы B, D",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_pdc_aligns_parallel_paths_with_different_latencies"
+   ],
+   "work_package": "B"
+  },
+  "AT-10": {
+   "status": "PASS",
+   "implementation": "сохранение и открытие проекта со звуком, MIDI, автоматизацией, маршрутизацией, устройствами и состоянием плагинов; повторный рендер тождествен",
+   "location": [
+    "dkpas/formats/project_io.py",
+    "dkpas/application/project_store.py"
+   ],
+   "verification": "рендер после повторного открытия совпадает (≤ 1e-6, по факту бит в бит)",
+   "defects": "—",
+   "fixes": "R1-ENG, R1-D",
+   "evidence": [
+    "dkpas_tests/test_r1_engine.py::test_save_reopen_renders_identically_with_routing_automation_devices_and_instruments",
+    "dkpas_tests/test_r1_plugin_project.py",
+    "dkpas_tests/test_r1_demo.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-11": {
+   "status": "PASS",
+   "implementation": "110 последовательных правок таймлайна (перемещение, разрез, обрезка, удаление клипов), MIDI (ноты клипа), микшера и автоматизации через операции продукта с отменой и повтором после каждой группы: состояние каждой точки восстанавливается, полная отмена и повтор, хеши исходных файлов неизменны, сохранённый проект открывается в том же виде",
+   "location": [
+    "dkpas/application/project_ops.py",
+    "dkpas/domain/undo.py"
+   ],
+   "verification": "канонический состав проекта",
+   "defects": "—",
+   "fixes": "R1-G",
+   "evidence": [
+    "dkpas_tests/test_r1_undo_100.py",
+    "dkpas_tests/test_r1_project_ops.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-12": {
+   "status": "PASS",
+   "implementation": "убийство процесса при сохранении, «Сохранить как», записи и после автосохранения: проект всегда открывается (прежняя или новая версия), прерванная запись находится с точным числом кадров и восстанавливается; автосохранение изменённого проекта ≤ 60 с фоновым потоком (поток звука не участвует); переполнение диска и повреждённый манифест — прежние тесты",
+   "location": [
+    "dkpas/application/autosave.py",
+    "dkpas/formats/project_io.py",
+    "dkpas/application/project_store.py"
+   ],
+   "verification": "настоящие kill процессов (TerminateProcess/SIGKILL) и детерминированные окна сбоя сохранения",
+   "defects": "—",
+   "fixes": "R1-G: 23ad59c",
+   "evidence": [
+    "dkpas_tests/test_r1_crash_recovery.py",
+    "dkpas_tests/test_d2_project_store.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-13": {
+   "status": "PASS",
+   "implementation": "SMF 0/1 (Python), нативный синтезатор: A4 = 440 Гц, строй",
+   "location": [
+    "dkpas/midi/smf.py",
+    "native/dsp/instruments.cpp"
+   ],
+   "verification": "круговой SMF с CC/sustain/pitch bend; частота основного тона по спектру ±0,5 Гц",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_midi.py::TestSMFRoundtrip::test_cc_sustain_pitchbend_roundtrip",
+    "dkpas_tests/test_r1_instruments.py::test_synth_a4_is_440_hz_and_tuning_follows"
+   ],
+   "work_package": "—"
+  },
+  "AT-14": {
+   "status": "PASS",
+   "implementation": "нативные синтезатор, сэмплер, драм-машина в графе; параметры в модели проекта",
+   "location": [
+    "native/dsp/instruments.cpp",
+    "dkpas/application/session_compiler.py",
+    "dkpas/domain/model.py"
+   ],
+   "verification": "звучание под MIDI, детерминизм при любом блоке, сохранение и открытие параметров и сэмплов",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_instruments.py::test_synth_subtractive_filter_and_noise_are_audible_and_deterministic",
+    "dkpas_tests/test_r1_instruments.py::test_sampler_root_transpose_reverse_loop_and_zones",
+    "dkpas_tests/test_r1_instruments.py::test_drum_rack_pads_choke_level_pan_and_outputs",
+    "dkpas_tests/test_r1_engine.py::test_save_reopen_renders_identically_with_routing_automation_devices_and_instruments"
+   ],
+   "work_package": "—"
+  },
+  "AT-15": {
+   "status": "PASS",
+   "implementation": "mute/solo/посылы/возвраты/группы/сайдчейн в нативном графе, петля маршрутизации — отказ",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "каждая функция отдельно с аналитическим ожидаемым значением",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_solo_in_place_keeps_destinations_sources_and_returns",
+    "dkpas_tests/test_r1_routing.py::test_group_bus_sums_its_children_once_and_its_fader_and_mute_apply",
+    "dkpas_tests/test_r1_routing.py::test_sidechain_compressor_ducks_a_track_on_another_track",
+    "dkpas_tests/test_r1_routing.py::test_routing_cycle_is_a_typed_error"
+   ],
+   "work_package": "—"
+  },
+  "AT-16": {
+   "status": "PASS",
+   "implementation": "нативные FX-01…11 и лимитер True Peak",
+   "location": [
+    "native/dsp/fx.cpp",
+    "native/include/dkpas/truepeak.h"
+   ],
+   "verification": "независимые ожидаемые значения: цели фильтров, статическая кривая, потолок, задержки, RT60, алиасинг",
+   "defects": "R1: начальное усиление strip нарастало за блок; демпфирование задержки на максимуме не отключалось (исправлено)",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_fx.py::test_fx02_bell_and_shelves_hit_their_design_targets",
+    "dkpas_tests/test_r1_fx.py::test_fx03_static_curve_and_attack",
+    "dkpas_tests/test_r1_fx.py::test_fx04_sample_peak_ceiling_is_exact_and_latency_is_reported",
+    "dkpas_tests/test_r1_fx.py::test_fx07_reverb_tail_is_finite_and_decays_with_rt60",
+    "dkpas_tests/test_r1_fx.py::test_all_effects_are_finite_and_block_size_independent"
+   ],
+   "work_package": "—"
+  },
+  "AT-17": {
+   "status": "PASS",
+   "implementation": "собственные тестовые VST3 (усиление, задержка 100 кадров, синус-инструмент) из исходников VST3 SDK на обеих заявленных платформах: создаются, обрабатывают звук и MIDI (численная проверка), состояние восстанавливается, автоматизация, отсутствующий плагин — тихая заглушка; поиск с тайм-аутом в отдельном процессе, вне интерфейса",
+   "location": [
+    "native/plugins/host",
+    "dkpas/plugins/host.py"
+   ],
+   "verification": "Linux — CI (CI run 50162268948 (64e4c6c), тесты VST3 выполнены и прошли); Windows — полная проверка 64e4c6c и CI после исправления теста (он сканировал копию сборки Debug)",
+   "defects": "—",
+   "fixes": "R1-D",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins_vst3.py",
+    "CI ubuntu-latest / Run tests: test_r1_plugins_vst3 — CI run 50162268948 (64e4c6c)"
+   ],
+   "work_package": "R1"
+  },
+  "AT-18": {
+   "status": "PASS",
+   "implementation": "недоверенный плагин вне песочницы — отказ; сканирование в отдельном процессе с тайм-аутом, упавший или зависший при сканировании — в карантин",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "тесты карантина и отказа; песочница модуля для плагинов (право plugins.read)",
+   "defects": "—",
+   "fixes": "R1-D",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins.py::test_scan_records_plugins_and_quarantines_failures",
+    "dkpas_tests/test_r1_plugins.py::test_untrusted_plugin_is_refused_outside_the_sandbox",
+    "tests/test_audio_plugins_sandbox.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-19": {
+   "status": "PASS",
+   "implementation": "процесс DSP (плагин) убит или завис: поток звука не блокируется, тишина со следующего блока, восстановление перезапуском",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "см. AS7-15 (устройство реального времени)",
+   "defects": "—",
+   "fixes": "R1-D: 116d25b",
+   "evidence": [
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_plugins.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-20": {
+   "status": "PASS",
+   "implementation": "автоматизация громкости/панорамы/mute/посылов/параметров устройств с точностью до отсчёта",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "ступень точно на отсчёте точки; линейный в дБ наклон (−6 дБ в середине); совпадает после сохранения",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_volume_automation_is_sample_accurate_and_ramps_in_db",
+    "dkpas_tests/test_r1_routing.py::test_pan_mute_send_and_device_automation"
+   ],
+   "work_package": "—"
+  },
+  "AT-21": {
+   "status": "PASS",
+   "implementation": "запуск клипов и сцен на границе квантования в движке (±1 сэмпл), запись исполнения в аранжировку (звучит так же, как исполнение)",
+   "location": [
+    "native/core/live.cpp",
+    "dkpas/application/live_service.py",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "тесты Live на уровне сэмплов",
+   "defects": "—",
+   "fixes": "R1-E: 582ee55",
+   "evidence": [
+    "dkpas_tests/test_r1_live.py",
+    "tests/test_audio_live.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-22": {
+   "status": "PARTIAL",
+   "implementation": "измеритель громкости EBU R 128 (файл и живой) проверен на всех синтезированных сигналах Tech 3341 (1–6, 9–23) и Tech 3342 (1–4): 50/50 в пределах допусков спецификации",
+   "location": [
+    "dkpas/mastering/loudness.py",
+    "native/dsp/loudness.cpp",
+    "tools/loudness_compliance.py"
+   ],
+   "verification": "docs/acceptance/evidence/loudness_compliance.json",
+   "defects": "официальные файлы EBU не скачаны: условия набора (только внутренние исследования) принимает владелец; инструмент проверки по ним готов (--ebu-dir --accept-ebu-terms)",
+   "fixes": "действие владельца",
+   "evidence": [
+    "dkpas_tests/test_ebu_loudness.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-23": {
+   "status": "PASS",
+   "implementation": "реставрация в продукте (сервис на клипах, производные ассеты, отмена, A/B) и в панели DKP OS: обход STFT ≤ −90 dBFS, гул ≥ 20 дБ (по факту ≥ 30) при соседней полосе ≤ 0,5 дБ, щелчки ≥ 20 дБ, шум ≥ 6 дБ; искажение чистого материала измерено и раскрыто",
+   "location": [
+    "dkpas/restoration/ops.py",
+    "dkpas/application/restoration_service.py",
+    "dkpreadeditor/shell/audio_panel.py"
+   ],
+   "verification": "тесты на речеподобных и музыкальных фикстурах; docs/acceptance/evidence/restoration_metrics.json",
+   "defects": "—",
+   "fixes": "R1-F: ecf655f",
+   "evidence": [
+    "dkpas_tests/test_restoration.py",
+    "dkpas_tests/test_r1_restoration.py",
+    "tests/test_audio_panel.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-24": {
+   "status": "PASS",
+   "implementation": "экспорт во все форматы с точной длиной (хвост), целочисленный PCM точен при той же разрядности без дизеринга и пересчёта; MIDI: экспортированный файл звучит бит в бит как проект",
+   "location": [
+    "dkpas/application/render_service.py",
+    "dkpas/application/midi_export.py"
+   ],
+   "verification": "тесты экспорта, круговые проверки форматов, MIDI",
+   "defects": "—",
+   "fixes": "R1-F/G",
+   "evidence": [
+    "dkpas_tests/test_r1_export.py",
+    "dkpas_tests/test_r1_midi_export.py",
+    "dkpas_tests/test_d5_render.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-25": {
+   "status": "PASS",
+   "implementation": "полный путь через интерфейс DKP OS с настоящим движком: создание проекта, импорт, правка нот (пошаговая сетка), инструмент, микшер, автоматизация (точки), экспорт, сохранение, повторное открытие; результат проверяется независимым анализом (спектр, уровень); масштаб 100/150/200 % и клавиатура на русском, английском и иврите",
+   "location": [
+    "dkpreadeditor/shell/audio_panel.py",
+    "host_adapter/worker.py",
+    "dkpas/application/project_ops.py"
+   ],
+   "verification": "тесты панели в песочнице isolated; масштаб и клавиатура — отдельными процессами Qt",
+   "defects": "пиано-ролл — пошаговая сетка 1/16 (без свободной длины нот); ручная проверка на физическом экране — отдельно",
+   "fixes": "R1-G",
+   "evidence": [
+    "tests/test_audio_panel.py",
+    "tests/test_audio_panel_dpi.py",
+    "dkpas_tests/test_r1_project_ops.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-26": {
+   "status": "PASS",
+   "implementation": "права подсистемы: отсутствующие права — пустой список устройств и отказ; отзыв права у работающей подсистемы действует сразу (перезапуск с новыми правами); отменённая задача, изоляция хранилища, без повторной регистрации, без сети и секретов",
+   "location": [
+    "dkpreadeditor/core/modules.py",
+    "dkpreadeditor/core/module_host.py"
+   ],
+   "verification": "песочница isolated",
+   "defects": "—",
+   "fixes": "R1-G",
+   "evidence": [
+    "tests/test_audio_plugins_sandbox.py",
+    "tests/test_audio_studio.py",
+    "dkpas_tests/test_host.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-27": {
+   "status": "PASS",
+   "implementation": "некорректные проекты, архивы, MIDI, аудио (NaN/Inf, ложные заголовки), записи «Сохранить как», заметки о дублях, реестр плагинов, последовательности команд; обход путей и ссылки; IPC: враждебная перезапись заголовка кольца брокера, ограниченный IPC хоста плагинов. Фаззинг по методике 3 (разбор без общих перехватчиков, затем использование принятого; отказ со скрытым дефектом — находка; падения и зависания — через надзорный процесс), 8 целей по 30 мин: 0 находок на итоговой ревизии; найденные по ходу дефекты исправлены, входы — в fixtures/fuzz_regressions",
+   "location": [
+    "tools/fuzz_parsers.py"
+   ],
+   "verification": "прогоны 08e0cb7 (7 целей) и a405ad5 (commands после исправления)",
+   "defects": "—",
+   "fixes": "аудиты R1-11 и R1-2 L2",
+   "evidence": [
+    "docs/acceptance/evidence/fuzz_smf.json",
+    "docs/acceptance/evidence/fuzz_project.json",
+    "docs/acceptance/evidence/fuzz_autosave.json",
+    "docs/acceptance/evidence/fuzz_audio.json",
+    "docs/acceptance/evidence/fuzz_marker.json",
+    "docs/acceptance/evidence/fuzz_note.json",
+    "docs/acceptance/evidence/fuzz_registry.json",
+    "docs/acceptance/evidence/fuzz_commands.json",
+    "dkpas_tests/test_r1_fuzz_smoke.py",
+    "dkpas_tests/test_redteam_project.py",
+    "tests/test_audio_broker_tamper.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-28": {
+   "status": "PASS",
+   "implementation": "60 мин после прогрева: память студии −13,5 % (без роста; стек отмены — ограниченный кэш 200 снимков); 20 циклов открытия/закрытия проекта без утечек процессов, дескрипторов и файлов",
+   "location": [
+    "dkpas_tests/test_r1_live_soak.py",
+    "dkpas_tests/test_r1_open_close_cycles.py"
+   ],
+   "verification": "08e0cb7",
+   "defects": "—",
+   "fixes": "R1-G",
+   "evidence": [
+    "docs/acceptance/evidence/live_soak_60min.json",
+    "dkpas_tests/test_r1_open_close_cycles.py",
+    "dkpas_tests/test_r1_live_soak.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-29": {
+   "status": "PASS",
+   "implementation": "B2: офлайн-рендер проекта 8 аудио + 4 инструментальные дорожки, 36 устройств, 16 посылов, 4 линии автоматизации, 30 с — 3,16× реального времени (замеры 3,45/3,54/3,48×) на машине без параллельной нагрузки, без потерь кадров (нативный движок); под нагрузкой игры пользователя было 1,80× — код до и после аудитов при той же нагрузке одинаков (около 2×). B3: Live 60 мин и физические 60 мин без сбоев и потерь (0 блоков дольше срока)",
+   "location": [
+    "dkpas_tests/test_r1_render_throughput.py"
+   ],
+   "verification": "1ef6b01 (рендер), 08e0cb7 (Live и физические)",
+   "defects": "—",
+   "fixes": "R1",
+   "work_package": "R1",
+   "evidence": [
+    "docs/acceptance/evidence/render_throughput.json",
+    "docs/acceptance/evidence/live_soak_60min.json",
+    "dkpas_tests/test_r1_render_throughput.py",
+    "dkpas_tests/test_r1_live_soak.py"
+   ]
+  },
+  "AT-30": {
+   "status": "PARTIAL",
+   "implementation": "CLAP — отдельно проверен (собственные и сторонние плагины); расширенные эффекты FX-01…11 — проверены по отдельности; LV2, SF2/SFZ, комбинирование дублей, варпинг, DAWproject, видео — не заявлены и не реализованы (KNOWN_LIMITATIONS KL-048)",
+   "location": [
+    "native/plugins/host/clap_adapter.cpp"
+   ],
+   "verification": "по каждой заявленной функции — свои тесты",
+   "defects": "LV2, SF2/SFZ, comping, warping, DAWproject, видео — нет",
+   "fixes": "решение координатора о составе",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins.py",
+    "dkpas_tests/test_r1_fx.py"
+   ],
+   "work_package": "R1"
+  },
+  "AT-31": {
+   "status": "PARTIAL",
+   "implementation": "генератор SBOM, лицензии, NOTICE",
+   "location": [
+    "tools/generate_sbom.py",
+    "LICENSE"
+   ],
+   "verification": "чтение",
+   "defects": "нет сборки из чистого архива",
+   "fixes": "QA",
+   "evidence": [
+    "dkpas_tests/test_fix_v02.py::TestFix12License::test_full_agpl_text_present"
+   ],
+   "work_package": "QA"
+  },
+  "AT-32": {
+   "status": "PASS",
+   "implementation": "полный демо-сценарий через продукт: проект, дорожки, импорт, инструменты, эффекты, автоматизация, экспорт микса и стемов; результат проверяется спектром, стемами и громкостью",
+   "location": [
+    "tools/make_demo.py"
+   ],
+   "verification": "тест демо",
+   "defects": "—",
+   "fixes": "R1-G",
+   "evidence": [
+    "dkpas_tests/test_r1_demo.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS-QA-003-01": {
+   "status": "PASS",
+   "implementation": "GUI воспроизводит через контроллер и нативный транспорт",
+   "location": [
+    "dkpas/application/studio_controller.py",
+    "dkpas/gui/app.py"
+   ],
+   "verification": "dkpas_tests/test_gui_native_session.py",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_gui_native_session.py"
+   ],
+   "work_package": "—"
+  },
+  "AS-QA-003-02": {
+   "status": "PASS",
+   "implementation": "буферы графа предвыделены в prepare",
+   "location": [
+    "native/core/graph.cpp"
+   ],
+   "verification": "rt_instrumented_test (Linux)",
+   "defects": "проверить заново на графе v3",
+   "fixes": "R1-ENG",
+   "evidence": [
+    "native/tests/rt_instrumented_test.cpp"
+   ],
+   "work_package": "R1-ENG"
+  },
+  "AS-QA-003-03": {
+   "status": "PASS",
+   "implementation": "независимая инструментация: глобальные new/delete и malloc/free/calloc/realloc через --wrap, страж на входе обратного вызова; положительный контроль внутри обратного вызова (вектор, malloc, блокировка) обнаруживается; 100 000 блоков графа со всеми типами процессоров, маршрутизацией, сайдчейном, автоматизацией и темпом — ноль собственных выделений, освобождений и блокировок",
+   "location": [
+    "native/tests/rt_instrumented_test.cpp",
+    "native/CMakeLists.txt"
+   ],
+   "verification": "CTest rt_instrumented_test: Linux (GCC) и Windows (llvm-mingw)",
+   "defects": "сборка MSVC без --wrap не инструментирована (её проверяют функциональные тесты)",
+   "fixes": "R1-ENG",
+   "evidence": [
+    "native/tests/rt_instrumented_test.cpp"
+   ],
+   "work_package": "QA"
+  },
+  "AS-QA-003-04": {
+   "status": "PASS",
+   "implementation": "шины проверяются в prepare, неизвестная шина — ошибка",
+   "location": [
+    "native/core/graph.cpp:76-81"
+   ],
+   "verification": "native/tests/test_graph_wiring.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_graph_wiring.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS-QA-003-05": {
+   "status": "PASS",
+   "implementation": "PDC в каждой точке слияния и на сайдчейне",
+   "location": [
+    "native/core/graph.cpp"
+   ],
+   "verification": "параллельные ветви и возвраты сходятся на отсчёте",
+   "defects": "старый граф компенсировал только на входе мастера (исправлено)",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_pdc_aligns_parallel_paths_with_different_latencies",
+    "native/tests/test_golden_project.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS-QA-003-06": {
+   "status": "PARTIAL",
+   "implementation": "вход, start/stop, seek на границе блока",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "test_as6r_lifecycle.cpp",
+   "defects": "нет петли/punch, мониторинга входа",
+   "fixes": "R1-ENG/B",
+   "evidence": [
+    "native/tests/test_as6r_lifecycle.cpp"
+   ],
+   "work_package": "R1-ENG"
+  },
+  "AS-QA-003-07": {
+   "status": "PASS",
+   "implementation": "метрики p50…max, пропуски, seqlock",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "native/tests/test_metrics.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_metrics.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS-QA-003-08": {
+   "status": "PASS",
+   "implementation": "постоянные голоса MIDI через блоки, NoteOff",
+   "location": [
+    "native/core/graph.cpp"
+   ],
+   "verification": "native/tests/test_midi_polyphony.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_midi_polyphony.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS-QA-003-09": {
+   "status": "PASS",
+   "implementation": "проверки C ABI",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "native/tests/test_abi_invalid.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_abi_invalid.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS-QA-003-10": {
+   "status": "PASS",
+   "implementation": "постоянный процесс-хост плагина: аудио через общую память без блокировок, команды — по отдельному потоку чтения, ограниченный IPC, сторож зависаний; настоящие VST3 и CLAP; вне песочницы — только явно доверенный файл (fail-closed)",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp"
+   ],
+   "verification": "100 циклов сбоя/зависания; тесты песочницы",
+   "defects": "—",
+   "fixes": "R1-D",
+   "evidence": [
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_plugins.py",
+    "tests/test_audio_plugins_sandbox.py"
+   ],
+   "work_package": "QA"
+  },
+  "AS-QA-003-11": {
+   "status": "PARTIAL",
+   "implementation": "Stop/Record/pan/solo через контроллер; правки через отмену",
+   "location": [
+    "dkpas/gui/app.py"
+   ],
+   "verification": "test_d4_mixer.py, test_d6_capture.py",
+   "defects": "пиано-ролл не полноценный редактор",
+   "fixes": "этап G",
+   "evidence": [
+    "dkpas_tests/test_d4_mixer.py"
+   ],
+   "work_package": "G"
+  },
+  "AS-QA-003-12": {
+   "status": "PASS",
+   "implementation": "экспорт через сервис рендера из текущей ревизии; пути от корня проекта",
+   "location": [
+    "dkpas/application/render_service.py",
+    "dkpas/application/project_store.py"
+   ],
+   "verification": "test_d5_render.py, test_d2_project_store.py",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_d5_render.py"
+   ],
+   "work_package": "—"
+  },
+  "AS-QA-003-13": {
+   "status": "PASS",
+   "implementation": "прогонщик поставщика с подменами критериев удалён; каталог DKP OS строится из исходных ТЗ",
+   "location": [
+    "tools/build_catalog.py"
+   ],
+   "verification": "test_catalog.py",
+   "defects": "—",
+   "fixes": "R1: 6452d18",
+   "evidence": [
+    "dkpas_tests/test_catalog.py"
+   ],
+   "work_package": "QA"
+  },
+  "AS-QA-003-14": {
+   "status": "PARTIAL",
+   "implementation": "общая библиотека собирается; тесты на check.h",
+   "location": [
+    "native/CMakeLists.txt"
+   ],
+   "verification": "CI",
+   "defects": "ALSA/JACK — заглушки",
+   "fixes": "нативные бэкенды через miniaudio; опции убрать (B)",
+   "evidence": [
+    "native/tests/test_engine.cpp"
+   ],
+   "work_package": "B"
+  },
+  "AS-QA-003-15": {
+   "status": "PASS",
+   "implementation": "в git нет бинарников и дампов",
+   "location": [
+    "SOURCE_MANIFEST.json"
+   ],
+   "verification": "git ls-files (нет .so/.exe/.dll/core)",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_catalog.py::test_catalog_is_generated_from_sources"
+   ],
+   "work_package": "—"
+  },
+  "AS-QA-003-16": {
+   "status": "PASS",
+   "implementation": "docs/upstream/HOST_BASELINE.json и README поставщика помечены историческими; модуль работает в Sandbox Manager DKP OS",
+   "location": [
+    "dkp-plugin.json",
+    "host_adapter/worker.py"
+   ],
+   "verification": "tests/test_audio_studio.py",
+   "defects": "—",
+   "fixes": "R1: 6452d18",
+   "evidence": [
+    "tests/test_audio_studio.py",
+    "tests/test_audio_panel.py"
+   ],
+   "work_package": "QA"
+  },
+  "AS3-01": {
+   "status": "PASS",
+   "implementation": "GUI → компилятор → нативный движок → звук; отрицательный контроль",
+   "location": [
+    "dkpas/application/studio_controller.py"
+   ],
+   "verification": "test_gui_native_session.py",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_gui_native_session.py"
+   ],
+   "work_package": "—"
+  },
+  "AS3-02": {
+   "status": "PASS",
+   "implementation": "−60 дБ живым параметром; задержка, фильтр, сайдчейн, вложенные группы без двойного суммирования",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "аналитические значения",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_d4_mixer.py::test_gain_minus_60_db_is_a_live_parameter_with_ack",
+    "dkpas_tests/test_r1_routing.py::test_group_bus_sums_its_children_once_and_its_fader_and_mute_apply",
+    "dkpas_tests/test_r1_routing.py::test_sidechain_compressor_ducks_a_track_on_another_track"
+   ],
+   "work_package": "—"
+  },
+  "AS3-03": {
+   "status": "PASS",
+   "implementation": "100k блоков, инъекции alloc/free/lock обнаруживаются",
+   "location": [
+    "native/tests/rt_instrumented_test.cpp"
+   ],
+   "verification": "CTest (Linux)",
+   "defects": "повторить на графе v3",
+   "fixes": "R1-ENG",
+   "evidence": [
+    "native/tests/rt_instrumented_test.cpp"
+   ],
+   "work_package": "R1-ENG"
+  },
+  "AS3-04": {
+   "status": "PASS",
+   "implementation": "PDC по путям; узел задержки (компенсируется) и творческая задержка (нет) раздельно",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "выравнивание ±0 отсчётов",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_pdc_aligns_parallel_paths_with_different_latencies",
+    "native/tests/test_pdc.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS3-05": {
+   "status": "PASS",
+   "implementation": "нота через блоки, полифония, NoteOff/release, sustain, panic (CC123), seek освобождает голоса",
+   "location": [
+    "native/dsp/instruments.cpp",
+    "native/core/graph.cpp"
+   ],
+   "verification": "проверки по спектру и огибающей",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_instruments.py::test_synth_polyphony_voice_limit_and_sample_accurate_start",
+    "dkpas_tests/test_r1_instruments.py::test_synth_envelope_release_and_sustain_pedal",
+    "dkpas_tests/test_r1_engine.py::test_midi_panic_and_seek_release_held_notes",
+    "native/tests/test_midi_polyphony.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS3-06": {
+   "status": "PARTIAL",
+   "implementation": "null-режим с темпом реального времени, метрики",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "test_metrics.cpp",
+   "defects": "60 с с внесённым пропуском срока не проверены",
+   "fixes": "B",
+   "evidence": [
+    "native/tests/test_metrics.cpp"
+   ],
+   "work_package": "B"
+  },
+  "AS3-07": {
+   "status": "PASS",
+   "implementation": "30-минутная запись: синтетическая и физическая (вход и петля), без потерь",
+   "location": [
+    "dkpas_tests/test_r1_long_capture.py",
+    "tests/test_audio_physical.py"
+   ],
+   "verification": "08e0cb7",
+   "defects": "—",
+   "fixes": "R1",
+   "evidence": [
+    "docs/acceptance/evidence/synthetic_capture_30min.json",
+    "docs/acceptance/evidence/physical_audio_loopback_30min_block128.json",
+    "docs/acceptance/evidence/physical_audio_loopback_60min.json",
+    "docs/acceptance/evidence/physical_audio_input_30min.json",
+    "docs/acceptance/evidence/physical_audio_input_60min.json",
+    "dkpas_tests/test_r1_long_capture.py",
+    "tests/test_audio_physical.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS3-08": {
+   "status": "PASS",
+   "implementation": "Live в нативном движке: сетка сессии, квантованный запуск, сцены, захват в аранжировку, темп и размер на сетке тиков",
+   "location": [
+    "native/core/live.cpp",
+    "dkpas/application/live_service.py"
+   ],
+   "verification": "тесты Live и панели; 60-минутный прогон — AS6-07",
+   "defects": "—",
+   "fixes": "R1-E",
+   "evidence": [
+    "dkpas_tests/test_r1_live.py",
+    "tests/test_audio_live.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS3-09": {
+   "status": "PASS",
+   "implementation": "захват исполнения Live в реальном времени и офлайн-рендер того же проекта совпадают (документированный эталон — рендер захваченной аранжировки)",
+   "location": [
+    "dkpas/application/live_service.py"
+   ],
+   "verification": "test_captured_performance_renders_exactly_like_the_live_performance",
+   "defects": "—",
+   "fixes": "R1-E",
+   "evidence": [
+    "dkpas_tests/test_r1_live.py::test_captured_performance_renders_exactly_like_the_live_performance"
+   ],
+   "work_package": "R1"
+  },
+  "AS3-10": {
+   "status": "PASS",
+   "implementation": "VST 3: усиление и инструмент, автоматизация, состояние, отсутствующий плагин (тихая заглушка при воспроизведении, типизированный отказ при экспорте); CLAP — отдельно",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "тесты VST 3 и CLAP",
+   "defects": "—",
+   "fixes": "R1-D",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins_vst3.py",
+    "dkpas_tests/test_r1_plugin_project.py",
+    "dkpas_tests/test_r1_plugins.py",
+    "dkpas_tests/test_r1_plugin_project.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS3-11": {
+   "status": "PASS",
+   "implementation": "сбой/зависание плагина, замена тишиной, ограниченный IPC, 100 циклов, без утечек",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "см. AS7-15",
+   "defects": "—",
+   "fixes": "R1-D: 116d25b",
+   "evidence": [
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_plugins.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS3-12": {
+   "status": "PASS",
+   "implementation": "права песочницы для плагинов: папки плагинов открываются только с правом plugins.read; системные папки (Common Files) — без изменения прав, по DACL; отзыв права действует сразу",
+   "location": [
+    "dkpreadeditor/core/module_host.py",
+    "dkpreadeditor/core/sandbox_win.py",
+    "dkpreadeditor/core/modules.py"
+   ],
+   "verification": "песочница isolated на Windows (AppContainer) и Linux (bubblewrap)",
+   "defects": "—",
+   "fixes": "R1-D/G",
+   "evidence": [
+    "tests/test_audio_plugins_sandbox.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS3-13": {
+   "status": "PASS",
+   "implementation": "сквозной путь через панель DKP OS: правка (микшер, ноты, автоматизация), транспорт и Live, запись с тестового устройства, экспорт, отмена, повторное открытие; звук проверяется после существенных правок (уровень дорожки, спектр экспорта и дубля, громкость)",
+   "location": [
+    "dkpreadeditor/shell/audio_panel.py",
+    "host_adapter/worker.py",
+    "dkpas/application/project_ops.py"
+   ],
+   "verification": "тесты панели в песочнице isolated",
+   "defects": "—",
+   "fixes": "R1-G",
+   "evidence": [
+    "tests/test_audio_panel.py",
+    "dkpas_tests/test_gui_native_session.py::TestGuiNativeSession::test_play_drives_native_runtime"
+   ],
+   "work_package": "R1"
+  },
+  "AS3-14": {
+   "status": "PASS",
+   "implementation": "отладочная сборка нативного движка и CTest в CI (Windows, MSVC); сборка под AddressSanitizer + UBSan (Linux)",
+   "location": [
+    "native/CMakeLists.txt",
+    ".github/workflows/tests.yml"
+   ],
+   "verification": "CI: шаги «Native engine, Debug build and CTest (Windows, MSVC)» и «Native engine under AddressSanitizer + UBSan (Linux)» — успешно, CI run 50162268948 (64e4c6c)",
+   "defects": "—",
+   "fixes": "R1-G",
+   "evidence": [
+    "native/tests/test_engine.cpp",
+    "CI windows-latest / Native engine, Debug build and CTest — CI run 50162268948 (64e4c6c)"
+   ],
+   "work_package": "R1"
+  },
+  "AS3-15": {
+   "status": "PASS",
+   "implementation": "Windows/Linux сборка и тесты с журналами",
+   "location": [
+    ".github/workflows/tests.yml"
+   ],
+   "verification": "CI 49502586304",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_engine.cpp",
+    "CI 49502586304"
+   ],
+   "work_package": "—"
+  },
+  "AS3-16": {
+   "status": "PARTIAL",
+   "implementation": "каталог DKP OS с уникальными ID",
+   "location": [
+    "tools/build_catalog.py"
+   ],
+   "verification": "test_catalog.py",
+   "defects": "125 критериев не перепроверены (эта инвентаризация)",
+   "fixes": "R1 A/QA",
+   "evidence": [
+    "dkpas_tests/test_catalog.py::test_catalog_is_generated_from_sources"
+   ],
+   "work_package": "QA"
+  },
+  "AS3-17": {
+   "status": "NOT_TESTED",
+   "implementation": "—",
+   "location": [],
+   "verification": "не выполнялось",
+   "defects": "нет проверки чистого архива",
+   "fixes": "QA",
+   "evidence": [],
+   "work_package": "QA"
+  },
+  "AS3-18": {
+   "status": "PASS",
+   "implementation": "контракт хоста по реальному API DKP OS",
+   "location": [
+    "host_adapter/worker.py",
+    "dkp-plugin.json"
+   ],
+   "verification": "test_host_contract_module_boot.py",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_host_contract_module_boot.py"
+   ],
+   "work_package": "—"
+  },
+  "AS4-01": {
+   "status": "NOT_TESTED",
+   "implementation": "—",
+   "location": [],
+   "verification": "не выполнялось",
+   "defects": "нет финального архива",
+   "fixes": "QA",
+   "evidence": [],
+   "work_package": "QA"
+  },
+  "AS4-02": {
+   "status": "PASS",
+   "implementation": "закреплённые хеши сторонних исходников; повторная сборка без сети из проверенного кэша; подмена архива или распакованного файла отвергается",
+   "location": [
+    "tools/build_native.py"
+   ],
+   "verification": "тест на копии кэша без сети; хеши — из самого архива при каждой сборке (аудит R1-12)",
+   "defects": "—",
+   "fixes": "R1: ac80c5f",
+   "evidence": [
+    "dkpas_tests/test_r1_bootstrap.py"
+   ],
+   "work_package": "QA"
+  },
+  "AS4-03": {
+   "status": "PASS",
+   "implementation": "бэкенд устройств собран, обратный вызов соединён с графом; физическое устройство — через брокер DKP OS (петля и вход 30/60 мин)",
+   "location": [
+    "native/devices/device_backend.cpp",
+    "dkpreadeditor/native/audio_broker/broker.cpp"
+   ],
+   "verification": "физические прогоны 08e0cb7",
+   "defects": "—",
+   "fixes": "R1-B",
+   "evidence": [
+    "docs/acceptance/evidence/physical_audio_loopback_30min_block128.json",
+    "docs/acceptance/evidence/physical_audio_loopback_60min.json",
+    "docs/acceptance/evidence/physical_audio_input_30min.json",
+    "docs/acceptance/evidence/physical_audio_input_60min.json",
+    "tests/test_audio_physical.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS4-04": {
+   "status": "PASS",
+   "implementation": "1000 переходов, ABI-отказы, санитайзеры",
+   "location": [
+    "native/tests/test_lifecycle_stress.cpp"
+   ],
+   "verification": "CTest + ASan/UBSan/TSan",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_lifecycle_stress.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS4-05": {
+   "status": "PASS",
+   "implementation": "граф v3: эффекты, инструменты, маршрутизация (посылы, группы, сайдчейн), PDC, автоматизация",
+   "location": [
+    "native/core/graph.cpp",
+    "native/dsp"
+   ],
+   "verification": "тесты графа, эффектов и маршрутизации",
+   "defects": "—",
+   "fixes": "R1-ENG/FX",
+   "evidence": [
+    "dkpas_tests/test_r1_engine.py",
+    "dkpas_tests/test_r1_fx.py",
+    "dkpas_tests/test_r1_routing.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS4-06": {
+   "status": "PASS",
+   "implementation": "паритет нативного графа: клипы, MIDI, группы, мастер, посылы, PDC, автоматизация",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "аналитические значения и детерминизм",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_playback_equals_export_for_any_block_size",
+    "dkpas_tests/test_r1_engine.py::test_save_reopen_renders_identically_with_routing_automation_devices_and_instruments"
+   ],
+   "work_package": "—"
+  },
+  "AS4-07": {
+   "status": "PASS",
+   "implementation": "действия интерфейса → звук: громкость, mute, solo, отмена; уровни дорожек и мастера (пик/RMS после фейдера); запись, остановка",
+   "location": [
+    "dkpreadeditor/shell/audio_panel.py",
+    "host_adapter/worker.py",
+    "dkpas/application/project_ops.py",
+    "dkpas/application/studio_controller.py"
+   ],
+   "verification": "панель DKP OS в песочнице и окно студии; измерители — на устройстве реального времени",
+   "defects": "перемотка в панели — через петлю транспорта",
+   "fixes": "R1-G",
+   "evidence": [
+    "dkpas_tests/test_d4_mixer.py::test_gui_fader_and_mute_through_real_qt_signals",
+    "dkpas_tests/test_r1_track_meters.py",
+    "tests/test_audio_panel.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS4-08": {
+   "status": "PASS",
+   "implementation": "Save As/открытие из другого cwd, отсутствующие ассеты, экспорт > 10 с",
+   "location": [
+    "dkpas/application/project_store.py"
+   ],
+   "verification": "test_d2, test_d5",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_d2_project_store.py"
+   ],
+   "work_package": "—"
+  },
+  "AS4-09": {
+   "status": "PASS",
+   "implementation": "30 мин: синтетическая запись и физические петля/вход без потерь кадров",
+   "location": [
+    "tests/test_audio_physical.py"
+   ],
+   "verification": "08e0cb7",
+   "defects": "—",
+   "fixes": "R1",
+   "evidence": [
+    "docs/acceptance/evidence/synthetic_capture_30min.json",
+    "docs/acceptance/evidence/physical_audio_loopback_30min_block128.json",
+    "docs/acceptance/evidence/physical_audio_input_30min.json",
+    "dkpas_tests/test_r1_long_capture.py",
+    "tests/test_audio_physical.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS4-10": {
+   "status": "PASS",
+   "implementation": "60 мин: физические петля (каждый из 2636 периодов MLS на месте, 0 выпадений) и вход без потерь; Live 60 мин",
+   "location": [
+    "tests/test_audio_physical.py",
+    "dkpas_tests/test_r1_live_soak.py"
+   ],
+   "verification": "08e0cb7",
+   "defects": "—",
+   "fixes": "R1",
+   "evidence": [
+    "docs/acceptance/evidence/physical_audio_loopback_60min.json",
+    "docs/acceptance/evidence/physical_audio_input_60min.json",
+    "docs/acceptance/evidence/live_soak_60min.json",
+    "tests/test_audio_physical.py",
+    "dkpas_tests/test_r1_live_soak.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS4-11": {
+   "status": "PASS",
+   "implementation": "VST 3 в процессе модуля студии: усиление, задержка, инструмент; состояние, автоматизация, задержка в PDC",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "собственный тестовый VST 3 и сторонние (локально)",
+   "defects": "—",
+   "fixes": "R1-D: 39ce269",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins_vst3.py",
+    "dkpas_tests/test_r1_plugin_project.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS4-12": {
+   "status": "PASS",
+   "implementation": "настоящая обработка CLAP в студии; LV2 — отдельный статус: не поддерживается (не заявлен, KNOWN_LIMITATIONS)",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "тесты CLAP; сторонние CLAP локально",
+   "defects": "LV2 не реализован (отдельный статус, не заявлен)",
+   "fixes": "R1-D",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins.py",
+    "dkpas_tests/test_r1_plugin_project.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS4-13": {
+   "status": "PASS",
+   "implementation": "100 циклов сбоя настоящего процесса плагина, ограниченный IPC, без утечек; поток звука не ждёт плагин",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "см. AS7-15; docs/acceptance/evidence/plugin_fault_cycles.json",
+   "defects": "—",
+   "fixes": "R1-D: 116d25b",
+   "evidence": [
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_plugins.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS4-14": {
+   "status": "PASS",
+   "implementation": "модуль вне процесса, RPC, команды",
+   "location": [
+    "host_adapter/worker.py"
+   ],
+   "verification": "tests/test_audio_studio.py",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "tests/test_audio_studio.py"
+   ],
+   "work_package": "—"
+  },
+  "AS4-15": {
+   "status": "PASS",
+   "implementation": "CI Windows+Linux",
+   "location": [
+    ".github/workflows/tests.yml"
+   ],
+   "verification": "CI",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_engine.cpp",
+    "CI 49502586304"
+   ],
+   "work_package": "—"
+  },
+  "AS4-16": {
+   "status": "PARTIAL",
+   "implementation": "мутационные тесты матрицы поставщика; каталог DKP OS",
+   "location": [
+    "tools/validate_evidence.py",
+    "tools/build_catalog.py"
+   ],
+   "verification": "test_matrix_mutation.py, test_catalog.py",
+   "defects": "каталог не проверяет пропуски/подмены по всем статусам",
+   "fixes": "QA",
+   "evidence": [
+    "dkpas_tests/test_matrix_mutation.py",
+    "dkpas_tests/test_catalog.py::test_pass_entries_have_existing_tests"
+   ],
+   "work_package": "QA"
+  },
+  "AS4-17": {
+   "status": "PARTIAL",
+   "implementation": "полный демо-проект строится через продукт и проверяется (AT-32); измеритель громкости проверен на всех синтезированных сигналах EBU Tech 3341/3342 (50/50)",
+   "location": [
+    "tools/make_demo.py",
+    "tools/loudness_compliance.py"
+   ],
+   "verification": "тесты демо и громкости",
+   "defects": "официальный набор файлов EBU не скачан: его условия принимает владелец (KL-048)",
+   "fixes": "действие владельца",
+   "evidence": [
+    "dkpas_tests/test_r1_demo.py",
+    "dkpas_tests/test_ebu_loudness.py",
+    "docs/acceptance/evidence/loudness_compliance.json"
+   ],
+   "work_package": "R1"
+  },
+  "AS4-18": {
+   "status": "PARTIAL",
+   "implementation": "SBOM, лицензии",
+   "location": [
+    "tools/generate_sbom.py"
+   ],
+   "verification": "чтение",
+   "defects": "транзитивные зависимости не проверены",
+   "fixes": "QA",
+   "evidence": [
+    "dkpas_tests/test_fix_v02.py::TestFix12License::test_full_agpl_text_present"
+   ],
+   "work_package": "QA"
+  },
+  "AS4R-01": {
+   "status": "PASS",
+   "implementation": "отложенное освобождение графа вне RT",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "test_graph_swap_rt.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_graph_swap_rt.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS4R-02": {
+   "status": "PASS",
+   "implementation": "SPSC-очередь графов, BUSY при переполнении",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "TSan, test_as6r_lifecycle.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_as6r_lifecycle.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS4R-03": {
+   "status": "PASS",
+   "implementation": "seek командой на границе блока",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "test_as6r_lifecycle.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_as6r_lifecycle.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS4R-04": {
+   "status": "PASS",
+   "implementation": "seqlock MetricRing (D9)",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "TSan, test_metrics.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_metrics.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS4R-05": {
+   "status": "PASS",
+   "implementation": "проверки block_size/frames",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "test_abi_invalid.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_abi_invalid.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS4R-06": {
+   "status": "PASS",
+   "implementation": "проверки указателей MIDI, OVERFLOW",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "test_abi_invalid.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_abi_invalid.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS4R-07": {
+   "status": "PARTIAL",
+   "implementation": "состояния жизненного цикла; события через граф",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "test_as6r_lifecycle.cpp",
+   "defects": "аргумент events в process не используется для живого MIDI",
+   "fixes": "R1-ENG (живой MIDI-вход)",
+   "evidence": [
+    "native/tests/test_as6r_lifecycle.cpp"
+   ],
+   "work_package": "R1-ENG"
+  },
+  "AS4R-08": {
+   "status": "PARTIAL",
+   "implementation": "строгий RT-guard",
+   "location": [
+    "native/core/rt_guard.cpp"
+   ],
+   "verification": "rt_instrumented_test",
+   "defects": "только Linux",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/rt_instrumented_test.cpp"
+   ],
+   "work_package": "R1-ENG"
+  },
+  "AS5-01": {
+   "status": "PASS",
+   "implementation": "INPUT_ACK поставщика",
+   "location": [
+    "docs/upstream/INPUT_ACK.json"
+   ],
+   "verification": "чтение",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_catalog.py::test_catalog_is_generated_from_sources"
+   ],
+   "work_package": "—"
+  },
+  "AS5-02": {
+   "status": "PASS",
+   "implementation": "0 alloc/free/lock при смене графа",
+   "location": [
+    "native/tests/test_graph_swap_rt.cpp"
+   ],
+   "verification": "CTest",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_graph_swap_rt.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS5-03": {
+   "status": "PASS",
+   "implementation": "1000 переходов, санитайзеры",
+   "location": [
+    "native/tests/test_lifecycle_stress.cpp"
+   ],
+   "verification": "CTest + ASan/TSan",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_lifecycle_stress.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS5-04": {
+   "status": "PARTIAL",
+   "implementation": "типизированные отказы ABI",
+   "location": [
+    "native/tests/test_abi_invalid.cpp"
+   ],
+   "verification": "CTest",
+   "defects": "нет фаззинга ABI",
+   "fixes": "QA",
+   "evidence": [
+    "native/tests/test_abi_invalid.cpp"
+   ],
+   "work_package": "QA"
+  },
+  "AS5-05": {
+   "status": "PASS",
+   "implementation": "панель DKP OS → движок → устройство: правки слышны (уровень дорожки, спектр экспорта и дубля), запись и экспорт с численными проверками; на физическом устройстве — петля 30/60 мин с проверкой каждого периода MLS; офлайн-подмены нет (устройство не открылось — типизированный отказ)",
+   "location": [
+    "dkpreadeditor/shell/audio_panel.py",
+    "tests/test_audio_physical.py"
+   ],
+   "verification": "тесты панели в песочнице; физические прогоны 08e0cb7",
+   "defects": "—",
+   "fixes": "R1-B/G",
+   "evidence": [
+    "tests/test_audio_panel.py",
+    "docs/acceptance/evidence/physical_audio_loopback_30min_block128.json",
+    "docs/acceptance/evidence/physical_audio_loopback_60min.json",
+    "docs/acceptance/evidence/physical_audio_input_30min.json",
+    "docs/acceptance/evidence/physical_audio_input_60min.json",
+    "tests/test_audio_physical.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS5-06": {
+   "status": "PARTIAL",
+   "implementation": "проверка закреплённых зависимостей без сети и отказ при подмене; сборка из чистого архива — шаг CI (Linux)",
+   "location": [
+    "tools/build_native.py",
+    "tools/clean_archive_check.py"
+   ],
+   "verification": "тест подмены; CI: clean_archive_check",
+   "defects": "результат CI для чистого архива — после прогона",
+   "fixes": "R1",
+   "evidence": [
+    "dkpas_tests/test_r1_bootstrap.py"
+   ],
+   "work_package": "QA"
+  },
+  "AS5-07": {
+   "status": "PASS",
+   "implementation": "реальный хост DKP OS",
+   "location": [
+    "host_adapter/worker.py"
+   ],
+   "verification": "tests/test_audio_studio.py",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "tests/test_audio_studio.py::test_as_registers_through_the_real_process_host"
+   ],
+   "work_package": "—"
+  },
+  "AS5-08": {
+   "status": "PARTIAL",
+   "implementation": "мутационные тесты",
+   "location": [
+    "dkpas_tests/test_matrix_mutation.py"
+   ],
+   "verification": "pytest",
+   "defects": "каталог DKP OS без мутаций",
+   "fixes": "QA",
+   "evidence": [
+    "dkpas_tests/test_matrix_mutation.py"
+   ],
+   "work_package": "QA"
+  },
+  "AS6R-01": {
+   "status": "PASS",
+   "implementation": "проверка формата в set_graph",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "test_as6r_lifecycle.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_as6r_lifecycle.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS6R-02": {
+   "status": "PASS",
+   "implementation": "process после Stop → STATE",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "test_as6r_lifecycle.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_as6r_lifecycle.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS6R-03": {
+   "status": "PASS",
+   "implementation": "насыщение очереди освобождения (исправлен нестабильный тест, D9)",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "test_as6r_lifecycle.cpp",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_as6r_lifecycle.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS6R-04": {
+   "status": "PASS",
+   "implementation": "seqlock MetricRing",
+   "location": [
+    "native/core/engine.cpp"
+   ],
+   "verification": "TSan",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_metrics.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS6R-05": {
+   "status": "PASS",
+   "implementation": "устройство по идентификатору, согласованный формат (D3)",
+   "location": [
+    "native/devices/device_backend.cpp"
+   ],
+   "verification": "test_d3_devices.cpp",
+   "defects": "физически не проверено",
+   "fixes": "этап B",
+   "evidence": [
+    "native/tests/test_d3_devices.cpp"
+   ],
+   "work_package": "B"
+  },
+  "AS6R-06": {
+   "status": "PASS",
+   "implementation": "коды возврата проверяются, границы буфера",
+   "location": [
+    "dkpas/native_bridge.py"
+   ],
+   "verification": "test_d3/test_d6",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_d3_devices.py::test_unavailable_device_is_a_typed_error_without_fallback",
+    "dkpas_tests/test_d6_capture.py::test_overflow_is_a_typed_error_and_nothing_is_committed"
+   ],
+   "work_package": "—"
+  },
+  "AS6R-07": {
+   "status": "PASS",
+   "implementation": "метод dkp.hello, реальный рендер",
+   "location": [
+    "host_adapter/worker.py"
+   ],
+   "verification": "test_host_contract_module_boot.py",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_host_contract_module_boot.py::test_module_boot_hello_handshake",
+    "dkpas_tests/test_host_contract_module_boot.py::test_module_boot_render_creates_real_file"
+   ],
+   "work_package": "—"
+  },
+  "AS6R-08": {
+   "status": "PASS",
+   "implementation": "каталог покрывает AT-01..32 и все критерии DEV-001…007, S-30; устаревший прогонщик и его матрица удалены (матрица поставщика — только исторический документ)",
+   "location": [
+    "tools/build_catalog.py"
+   ],
+   "verification": "test_catalog.py",
+   "defects": "—",
+   "fixes": "R1: 6452d18",
+   "evidence": [
+    "dkpas_tests/test_catalog.py"
+   ],
+   "work_package": "QA"
+  },
+  "AS6R-09": {
+   "status": "PASS",
+   "implementation": "сборка MSVC в CI",
+   "location": [
+    "native/CMakeLists.txt"
+   ],
+   "verification": "CI",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_engine.cpp",
+    "CI 49502586304"
+   ],
+   "work_package": "—"
+  },
+  "AS6-01": {
+   "status": "PASS",
+   "implementation": "ABI-отказы",
+   "location": [
+    "native/tests/test_abi_invalid.cpp"
+   ],
+   "verification": "CTest",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_abi_invalid.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS6-02": {
+   "status": "PASS",
+   "implementation": "насыщение, гонки, санитайзеры",
+   "location": [
+    "native/tests/"
+   ],
+   "verification": "CTest + санитайзеры",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_as6r_lifecycle.cpp",
+    "native/tests/test_as8r_ownership.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS6-03": {
+   "status": "PASS",
+   "implementation": "дуплекс через брокер на физическом устройстве: вывод и захват петлёй 30 мин (блок 128) и 60 мин, вход и вывод одновременно 30/60 мин",
+   "location": [
+    "dkpas/application/device_broker.py",
+    "native/devices/device_backend.cpp"
+   ],
+   "verification": "08e0cb7",
+   "defects": "—",
+   "fixes": "R1-B",
+   "evidence": [
+    "docs/acceptance/evidence/physical_audio_loopback_30min_block128.json",
+    "docs/acceptance/evidence/physical_audio_loopback_60min.json",
+    "docs/acceptance/evidence/physical_audio_input_30min.json",
+    "docs/acceptance/evidence/physical_audio_input_60min.json",
+    "tests/test_audio_physical.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS6-04": {
+   "status": "PASS",
+   "implementation": "золотой проект ≥ 20 с: генератор, клип, MIDI, посыл, PDC, мастер",
+   "location": [
+    "native/tests/test_golden_project.cpp"
+   ],
+   "verification": "Goertzel: клип 880 Гц только после 10 с; 440 Гц = (1 + 0,5) при выровненном посыле",
+   "defects": "тест поставщика полагался на неверный PDC и на перепутанные коды MIDI (исправлено)",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_golden_project.cpp",
+    "dkpas_tests/test_r1_routing.py::test_pdc_aligns_parallel_paths_with_different_latencies"
+   ],
+   "work_package": "—"
+  },
+  "AS6-05": {
+   "status": "PASS",
+   "implementation": "живой микшер + отмена, экспорт > 10 с, другой cwd",
+   "location": [
+    "dkpas/application/studio_controller.py"
+   ],
+   "verification": "test_d4, test_d5, test_d2",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_d4_mixer.py::test_mute_solo_pan_undo_redo_are_audible_without_swap",
+    "dkpas_tests/test_d5_render.py::test_as7_04_gui_export_15s_plus_tail"
+   ],
+   "work_package": "—"
+  },
+  "AS6-06": {
+   "status": "PASS",
+   "implementation": "память ограничена: Live 60 мин — студия −13,5 % после прогрева (стек отмены до предела 200 — документированный ограниченный кэш), дочерние процессы −37 %; физические 60 мин: DKP OS, модуль и брокер −6…−12 %",
+   "location": [
+    "dkpas_tests/test_r1_live_soak.py",
+    "tests/test_audio_physical.py"
+   ],
+   "verification": "08e0cb7",
+   "defects": "—",
+   "fixes": "R1-E",
+   "evidence": [
+    "docs/acceptance/evidence/live_soak_60min.json",
+    "docs/acceptance/evidence/physical_audio_loopback_60min.json",
+    "docs/acceptance/evidence/physical_audio_input_60min.json",
+    "dkpas_tests/test_r1_live_soak.py",
+    "tests/test_audio_physical.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS6-07": {
+   "status": "PASS",
+   "implementation": "Live 60 мин в нативном движке с плагином: 5829 действий (запуски, сцены, темп 716 раз, захват 52 раза), 3496 проверенных запусков — 0 мимо сетки, 0 потерянных событий и MIDI, 0 ошибок, 0 блоков дольше срока на 675 037 вызовах, 0 процессов-сирот под параллельной нагрузкой (игра пользователя, около 50 % CPU)",
+   "location": [
+    "dkpas_tests/test_r1_live_soak.py"
+   ],
+   "verification": "ревизия 08e0cb7; прогон 3 (222 блока дольше срока) — до исправления приоритета потока тестового устройства (7963661)",
+   "defects": "—",
+   "fixes": "R1-E",
+   "evidence": [
+    "docs/acceptance/evidence/live_soak_60min.json",
+    "dkpas_tests/test_r1_live_soak.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS6-08": {
+   "status": "PASS",
+   "implementation": "узел VST 3 в графе процесса студии, состояние туда и обратно, выполнение CLAP",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "тесты VST 3 и CLAP",
+   "defects": "—",
+   "fixes": "R1-D",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins_vst3.py",
+    "dkpas_tests/test_r1_plugin_project.py",
+    "dkpas_tests/test_r1_plugins.py",
+    "dkpas_tests/test_r1_plugin_project.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS6-09": {
+   "status": "PASS",
+   "implementation": "100 циклов сбоя и восстановления плагина без блокировки потока звука и лишних процессов",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "см. AS7-15",
+   "defects": "—",
+   "fixes": "R1-D: 116d25b",
+   "evidence": [
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_plugins.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS6-10": {
+   "status": "PASS",
+   "implementation": "манифест проверен настоящим хостом",
+   "location": [
+    "dkp-plugin.json"
+   ],
+   "verification": "test_host_contract_module_boot.py",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_host_contract_module_boot.py::test_module_boot_hello_handshake"
+   ],
+   "work_package": "—"
+  },
+  "AS6-11": {
+   "status": "PARTIAL",
+   "implementation": "каталог, валидатор",
+   "location": [
+    "tools/build_catalog.py"
+   ],
+   "verification": "test_catalog.py",
+   "defects": "отрицательные контроли каталога неполны",
+   "fixes": "QA",
+   "evidence": [
+    "dkpas_tests/test_catalog.py::test_pass_entries_have_existing_tests"
+   ],
+   "work_package": "QA"
+  },
+  "AS6-12": {
+   "status": "NOT_TESTED",
+   "implementation": "—",
+   "location": [],
+   "verification": "—",
+   "defects": "нет финального архива",
+   "fixes": "QA",
+   "evidence": [],
+   "work_package": "QA"
+  },
+  "AS7-01": {
+   "status": "PASS",
+   "implementation": "сборка с VST3 SDK и CLAP (проверенный кэш сторонних исходников), Release и Debug; CTest",
+   "location": [
+    "tools/build_native.py",
+    "native/CMakeLists.txt"
+   ],
+   "verification": "CI Windows (MSVC, Release и Debug) и Linux (GCC, ASan/UBSan) — CI run 50162268948 (64e4c6c); локально llvm-mingw",
+   "defects": "—",
+   "fixes": "R1",
+   "evidence": [
+    "native/tests/test_engine.cpp",
+    "dkpas_tests/test_r1_bootstrap.py",
+    "CI windows-latest / ubuntu-latest native steps — CI run 50162268948 (64e4c6c)"
+   ],
+   "work_package": "R1"
+  },
+  "AS7-09": {
+   "status": "PASS",
+   "implementation": "запись: C++ захват → дубль → проект → воспроизведение, отмена/открытие (тестовый драйвер)",
+   "location": [
+    "dkpas/application/studio_controller.py"
+   ],
+   "verification": "test_d6_capture.py",
+   "defects": "физическое устройство — этап B",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_d6_capture.py"
+   ],
+   "work_package": "B"
+  },
+  "AS7-11": {
+   "status": "PASS",
+   "implementation": "восстановление после сбоя записи: прерванный дубль находится по заметке, заголовок WAV исправляется до целых кадров, дубль ставится на место начала захвата; убийство процесса во время записи и сохранения; заметки проверяются (аудит R1-2)",
+   "location": [
+    "dkpas/application/autosave.py",
+    "dkpas/application/studio_controller.py"
+   ],
+   "verification": "тесты убийства процесса",
+   "defects": "—",
+   "fixes": "R1-G, аудит R1",
+   "evidence": [
+    "dkpas_tests/test_r1_crash_recovery.py",
+    "dkpas_tests/test_r1_audit_data.py",
+    "dkpas_tests/test_r1_audit2.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS7-17": {
+   "status": "PASS",
+   "implementation": "сцены Live по часам движка, запись в аранжировку по часам сэмплов",
+   "location": [
+    "native/core/live.cpp",
+    "dkpas/application/live_service.py",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "тесты Live",
+   "defects": "—",
+   "fixes": "R1-E: 582ee55",
+   "evidence": [
+    "dkpas_tests/test_r1_live.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS7-18": {
+   "status": "PARTIAL",
+   "implementation": "каталог, регрессия",
+   "location": [
+    "tools/build_catalog.py"
+   ],
+   "verification": "test_catalog.py",
+   "defects": "нет финального архива/SBOM-проверки",
+   "fixes": "QA",
+   "evidence": [
+    "dkpas_tests/test_catalog.py::test_pass_entries_have_existing_tests"
+   ],
+   "work_package": "QA"
+  },
+  "AS8R-01": {
+   "status": "PASS",
+   "implementation": "проверено в DKP-DEV-011 (S-30)",
+   "location": [],
+   "verification": "см. доказательства",
+   "defects": "ASan+UBSan и TSan 16/16 (Linux); отрицательный контроль — heap-use-after-free на движке поставщика; Qt Close при воспроизведении/записи отдельно не проверен",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_as8r_ownership.cpp",
+    "dkpas_tests/test_as7_integration.py::TestCapture::test_capture_success_commits_undoable_take",
+    "dkpas_tests/test_d3_devices.py::test_one_producer_repeated_play_and_play_then_record"
+   ],
+   "work_package": "—"
+  },
+  "AS8R-02": {
+   "status": "PASS",
+   "implementation": "проверено в DKP-DEV-011 (S-30)",
+   "location": [],
+   "verification": "см. доказательства",
+   "defects": "отрицательный контроль: 9 тестов падают на контроллере поставщика",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_d2_project_store.py::test_save_as_failures_leave_destination_and_no_staging",
+    "dkpas_tests/test_d2_project_store.py::test_kill_during_commit_is_recovered_on_open",
+    "dkpas_tests/test_d2_project_store.py::test_gui_save_in_place_and_save_as_needs_confirmation"
+   ],
+   "work_package": "—"
+  },
+  "AS8R-03": {
+   "status": "PARTIAL",
+   "implementation": "настоящий звук через брокер DKP OS: физические петля и вход 30/60 мин без потерь; потеря устройства (сбой, зависание, отзыв) — типизированное состояние, без подмены",
+   "location": [
+    "dkpreadeditor/core/audio_broker.py",
+    "dkpas/application/device_broker.py"
+   ],
+   "verification": "08e0cb7",
+   "defects": "горячее подключение устройства не проверено",
+   "fixes": "—",
+   "evidence": [
+    "docs/acceptance/evidence/physical_audio_loopback_30min_block128.json",
+    "docs/acceptance/evidence/physical_audio_loopback_60min.json",
+    "docs/acceptance/evidence/physical_audio_input_30min.json",
+    "docs/acceptance/evidence/physical_audio_input_60min.json",
+    "tests/test_audio_broker.py",
+    "tests/test_audio_physical.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS8R-04": {
+   "status": "PASS",
+   "implementation": "проверено в DKP-DEV-011 (S-30)",
+   "location": [],
+   "verification": "см. доказательства",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "native/tests/test_d4_params.cpp",
+    "dkpas_tests/test_d4_mixer.py::test_gain_minus_60_db_is_a_live_parameter_with_ack",
+    "dkpas_tests/test_d4_mixer.py::test_gui_fader_and_mute_through_real_qt_signals",
+    "dkpas_tests/test_d4_mixer.py::test_negative_control_disconnected_parameter_path_is_detected"
+   ],
+   "work_package": "—"
+  },
+  "AS8R-05": {
+   "status": "PASS",
+   "implementation": "один сервис экспорта для GUI, CLI и хоста: WAV/AIFF/W64/RF64/FLAC/OGG/Opus/MP3, пересчёт частоты (без задержки, ≥100 дБ подавления), дизеринг, нормализация громкости с потолком true peak, стемы, отчёт рендера; экспорт MIDI (то, что звучит, с картой темпа)",
+   "location": [
+    "dkpas/application/render_service.py",
+    "dkpas/mastering/resample.py",
+    "dkpas/application/midi_export.py"
+   ],
+   "verification": "тесты экспорта и MIDI; панель DKP OS",
+   "defects": "—",
+   "fixes": "R1-F: bc16c71; R1-G: 4ad94b8",
+   "evidence": [
+    "dkpas_tests/test_r1_export.py",
+    "dkpas_tests/test_r1_midi_export.py",
+    "tests/test_audio_panel.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS8R-06": {
+   "status": "PASS",
+   "implementation": "запись в проект и целостность данных: 30/60 мин без потерь; восстановление после сбоя; сохранность несохранённого при закрытии DKP OS, отключении подсистемы, смене прав (аудиты R1, R1-2)",
+   "location": [
+    "dkpas/application/studio_controller.py",
+    "dkpas/application/autosave.py"
+   ],
+   "verification": "08e0cb7",
+   "defects": "запись — одна дорожка за раз (KL-048)",
+   "fixes": "R1",
+   "evidence": [
+    "docs/acceptance/evidence/physical_audio_loopback_30min_block128.json",
+    "docs/acceptance/evidence/physical_audio_loopback_60min.json",
+    "docs/acceptance/evidence/physical_audio_input_30min.json",
+    "docs/acceptance/evidence/physical_audio_input_60min.json",
+    "dkpas_tests/test_r1_crash_recovery.py",
+    "dkpas_tests/test_r1_audit_data.py",
+    "dkpas_tests/test_r1_audit2.py",
+    "tests/test_audio_physical.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS8R-07": {
+   "status": "PASS",
+   "implementation": "SessionCompiler v3 и настоящий граф проекта (без отказов на маршрутизацию)",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "см. AS7-07",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_playback_equals_export_for_any_block_size",
+    "dkpas_tests/test_d7_compiler.py::test_invalid_routing_and_unknown_effects_are_refused_master_inserts_compile"
+   ],
+   "work_package": "—"
+  },
+  "AS8R-08": {
+   "status": "PARTIAL",
+   "implementation": "настоящая интеграция с DKP OS: модуль в песочнице isolated, доверенный брокер звуковых устройств (права audio.playback/audio.record), плагины по праву plugins.read, панель, сохранность данных при закрытии, смене прав, сбое (аудиты R1 и R1-2)",
+   "location": [
+    "dkpreadeditor/core/audio_broker.py",
+    "dkpreadeditor/shell/audio_panel.py"
+   ],
+   "verification": "тесты DKP OS в песочнице isolated",
+   "defects": "ИИ-предложения для студии не сделаны (KL-048)",
+   "fixes": "R1",
+   "evidence": [
+    "tests/test_audio_studio.py",
+    "tests/test_audio_panel.py",
+    "tests/test_audio_plugins_sandbox.py",
+    "tests/test_audio_broker_tamper.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS8R-09": {
+   "status": "PARTIAL",
+   "implementation": "проверено в DKP-DEV-011 (S-30)",
+   "location": [],
+   "verification": "см. доказательства",
+   "defects": "сборка Windows/Linux, санитайзеры, версии, каталог; большинство исходных AT/AS не перепроверено",
+   "fixes": "R1",
+   "evidence": [
+    "dkpas_tests/test_catalog.py::test_catalog_is_generated_from_sources",
+    "dkpas_tests/test_catalog.py::test_pass_entries_have_existing_tests"
+   ],
+   "work_package": "R1"
+  },
+  "D10": {
+   "status": "PASS",
+   "implementation": "VST3 и CLAP как узлы графа движка, каждый плагин в отдельном процессе-хосте с общей памятью и сторожем; поиск в отдельном процессе с тайм-аутом и карантином; в DKP OS — только найденный поиском плагин выданной папки с неизменным SHA-256 (аудит R1-4)",
+   "location": [
+    "native/plugins/host",
+    "dkpas/plugins/host.py",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "AS7-13/14/15; тесты песочницы DKP OS",
+   "defects": "—",
+   "fixes": "R1-D, аудит R1",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins.py",
+    "dkpas_tests/test_r1_plugins_vst3.py",
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_audit_plugins.py",
+    "tests/test_audio_plugins_sandbox.py"
+   ],
+   "work_package": "R1"
+  },
+  "D11": {
+   "status": "PASS",
+   "implementation": "Live (этап E), редактирование MIDI и автоматизации в панели, встроенные инструменты и эффекты",
+   "location": [
+    "native/core/live.cpp",
+    "dkpas/application/project_ops.py",
+    "native/dsp"
+   ],
+   "verification": "тесты Live, эффектов, инструментов, редактирования",
+   "defects": "—",
+   "fixes": "R1-E/G",
+   "evidence": [
+    "dkpas_tests/test_r1_live.py",
+    "dkpas_tests/test_r1_fx.py",
+    "dkpas_tests/test_r1_instruments.py",
+    "dkpas_tests/test_r1_project_ops.py"
+   ],
+   "work_package": "R1"
+  },
+  "D12": {
+   "status": "PASS",
+   "implementation": "мастеринг (громкость EBU R 128 в режиме EBU в файле и вживую, нормализация, лимитер true peak, экспорт), реставрация v2 (гул, щелчки, клиппинг, шум) на клипах с производными ассетами, форматы",
+   "location": [
+    "dkpas/mastering/loudness.py",
+    "native/dsp/loudness.cpp",
+    "dkpas/restoration/ops.py",
+    "dkpas/application/restoration_service.py"
+   ],
+   "verification": "соответствие Tech 3341/3342 на синтезированных сигналах 50/50 (docs/acceptance/evidence/loudness_compliance.json); метрики реставрации (docs/acceptance/evidence/restoration_metrics.json)",
+   "defects": "официальный набор файлов EBU не скачан: его условия принимает владелец (tools/loudness_compliance.py --ebu-dir)",
+   "fixes": "R1-F: bc16c71, ecf655f",
+   "evidence": [
+    "dkpas_tests/test_ebu_loudness.py",
+    "dkpas_tests/test_r1_restoration.py",
+    "dkpas_tests/test_r1_export.py"
+   ],
+   "work_package": "R1"
+  },
+  "D13": {
+   "status": "PARTIAL",
+   "implementation": "контрольная точка Audio Studio: D10–D12 выполнены; длительные и физические испытания на исправленной ревизии пройдены; два независимых аудита рассмотрены и исправлены",
+   "location": [
+    "docs/acceptance/DKP-DEV-011-R1_AUDIT_1.md",
+    "docs/acceptance/DKP-DEV-011-R1_AUDIT_2.md"
+   ],
+   "verification": "08e0cb7",
+   "defects": "открыто: AT-07 (физическая задержка — нужен кабель петли), официальный набор EBU (условия принимает владелец)",
+   "fixes": "действия владельца",
+   "evidence": [
+    "dkpas_tests/test_r1_audit_data.py",
+    "dkpas_tests/test_r1_audit2.py",
+    "dkpas_tests/test_r1_audit_plugins.py",
+    "tests/test_audio_broker_tamper.py",
+    "tests/test_audit2_dkp.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS7-02": {
+   "status": "PASS",
+   "implementation": "проверено в DKP-DEV-011 (S-30)",
+   "location": [],
+   "verification": "см. доказательства",
+   "defects": "физическое устройство — отдельно (NOT_RUN_HARDWARE)",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_gui_native_session.py::TestGuiNativeSession::test_play_drives_native_runtime",
+    "dkpas_tests/test_d3_devices.py::test_audio_settings_dialog_offers_default_physical_and_marked_test_devices"
+   ],
+   "work_package": "—"
+  },
+  "AS7-03": {
+   "status": "PASS",
+   "implementation": "микшер: громкость, mute/solo, отмена/повтор, непрерывная позиция, настоящие измерители (пик/RMS после фейдера, мастер)",
+   "location": [
+    "dkpreadeditor/shell/audio_panel.py",
+    "host_adapter/worker.py",
+    "dkpas/application/project_ops.py"
+   ],
+   "verification": "тесты микшера и измерителей",
+   "defects": "—",
+   "fixes": "R1-G",
+   "evidence": [
+    "dkpas_tests/test_d4_mixer.py::test_mute_solo_pan_undo_redo_are_audible_without_swap",
+    "dkpas_tests/test_r1_track_meters.py",
+    "tests/test_audio_panel.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS7-04": {
+   "status": "PASS",
+   "implementation": "проверено в DKP-DEV-011 (S-30)",
+   "location": [],
+   "verification": "см. доказательства",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_d5_render.py::test_as7_04_gui_export_15s_plus_tail",
+    "dkpas_tests/test_d5_render.py::test_impulse_position_frame_count_and_tail"
+   ],
+   "work_package": "—"
+  },
+  "AS7-05": {
+   "status": "PASS",
+   "implementation": "проверено в DKP-DEV-011 (S-30)",
+   "location": [],
+   "verification": "см. доказательства",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_d5_render.py::test_cli_render_uses_the_same_service",
+    "tests/test_audio_studio.py::test_open_and_export_inside_the_module_scope"
+   ],
+   "work_package": "—"
+  },
+  "AS7-06": {
+   "status": "PASS",
+   "implementation": "проверено в DKP-DEV-011 (S-30)",
+   "location": [],
+   "verification": "см. доказательства",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_as7_integration.py::TestSaveAs::test_save_as_copies_assets_and_survives_source_removal",
+    "dkpas_tests/test_d2_project_store.py::test_in_memory_midi_is_written_with_real_hash"
+   ],
+   "work_package": "—"
+  },
+  "AS7-07": {
+   "status": "PASS",
+   "implementation": "компилятор сессии: мастер, маршруты, группы/возвраты/сайдчейн, операции с клипами, PDC в каждом слиянии",
+   "location": [
+    "native/core/graph.cpp",
+    "native/core/proc_basic.cpp",
+    "dkpas/application/session_compiler.py"
+   ],
+   "verification": "аналитические значения; операции клипов",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_r1_routing.py::test_post_fader_send_to_a_return_adds_the_wet_path_once",
+    "dkpas_tests/test_r1_engine.py::test_clip_operations_offset_fades_reverse_gain_pan",
+    "dkpas_tests/test_d7_compiler.py::test_invalid_routing_and_unknown_effects_are_refused_master_inserts_compile"
+   ],
+   "work_package": "—"
+  },
+  "AS7-08": {
+   "status": "PASS",
+   "implementation": "проверено в DKP-DEV-011 (S-30)",
+   "location": [],
+   "verification": "см. доказательства",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_d7_compiler.py::test_missing_take_and_asset_are_typed_errors",
+    "dkpas_tests/test_as7_integration.py::TestSessionCompiler::test_unknown_fx_raises_not_silent_skip",
+    "native/tests/test_as8r_ownership.cpp"
+   ],
+   "work_package": "—"
+  },
+  "AS7-10": {
+   "status": "PASS",
+   "implementation": "проверено в DKP-DEV-011 (S-30)",
+   "location": [],
+   "verification": "см. доказательства",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "dkpas_tests/test_as7_integration.py::TestCapture::test_capture_io_failure_commits_no_asset"
+   ],
+   "work_package": "—"
+  },
+  "AS7-12": {
+   "status": "PASS",
+   "implementation": "30- и 60-минутные записи на физическом устройстве (вход и петля) и синтетическая 30 мин",
+   "location": [
+    "tests/test_audio_physical.py"
+   ],
+   "verification": "08e0cb7",
+   "defects": "—",
+   "fixes": "R1",
+   "evidence": [
+    "docs/acceptance/evidence/synthetic_capture_30min.json",
+    "docs/acceptance/evidence/physical_audio_loopback_30min_block128.json",
+    "docs/acceptance/evidence/physical_audio_loopback_60min.json",
+    "docs/acceptance/evidence/physical_audio_input_30min.json",
+    "docs/acceptance/evidence/physical_audio_input_60min.json",
+    "dkpas_tests/test_r1_long_capture.py",
+    "tests/test_audio_physical.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS7-13": {
+   "status": "PASS",
+   "implementation": "VST 3 в отдельном процессе-хосте как узел графа движка: параметры (нормированные, с точной по сэмплу автоматизацией), состояние компонента и контроллера, проект (сохранение, открытие, экспорт отдельными экземплярами), окно плагина (Windows; на Linux — типизированный отказ)",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py",
+    "native/plugins/testplug/dkpas_testplug_vst3.cpp"
+   ],
+   "verification": "собственный тестовый VST 3 (усиление, задержка 100 кадров, синус) на всех платформах и в CI; сторонние Airwindows Consolidated и Surge XT (VST 3, локально, DKPAS_TEST_PLUGINS) — 12/12",
+   "defects": "окно плагина на Linux не показывается (нет цикла X11 в хосте) — KNOWN_LIMITATIONS",
+   "fixes": "R1-D: 580f8cc, 39ce269",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins_vst3.py",
+    "dkpas_tests/test_r1_plugin_project.py",
+    "tests/test_audio_plugins_sandbox.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS7-14": {
+   "status": "PASS",
+   "implementation": "CLAP в отдельном процессе-хосте: жизненный цикл, параметры с точной автоматизацией, состояние, задержка (PDC), инструмент по MIDI",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py",
+    "native/plugins/testplug/dkpas_testplug.cpp"
+   ],
+   "verification": "собственные тестовые CLAP; сторонние Airwindows и Surge XT (CLAP, локально)",
+   "defects": "—",
+   "fixes": "R1-D: 580f8cc",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins.py",
+    "dkpas_tests/test_r1_plugin_project.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS7-15": {
+   "status": "PASS",
+   "implementation": "сторожевой поток хоста: падение — по завершению процесса, зависание — пульс в общей памяти стоит 2 с (процесс останавливается); ограниченный IPC (события ≤ 256, поздние ответы отбрасываются); файлы общей памяти удаляются после освобождения графом; перезапуск плагина из панели",
+   "location": [
+    "dkpas/plugins/host.py",
+    "native/plugins/host/plugin_host.cpp",
+    "native/plugins/host/vst3_adapter.cpp",
+    "native/plugins/host/clap_adapter.cpp",
+    "native/core/proc_plugin.cpp",
+    "dkpas/application/plugin_service.py"
+   ],
+   "verification": "100 циклов падения/зависания на устройстве реального времени fakeA: 0 промахов сроков на ~25 тыс. вызовов, восстановление ≤ 2,7 с, без процессов, потоков и файлов; отчёт docs/acceptance/evidence/plugin_fault_cycles.json; безопасность — песочница модуля (tests/test_audio_plugins_sandbox.py)",
+   "defects": "—",
+   "fixes": "R1-D: 116d25b",
+   "evidence": [
+    "dkpas_tests/test_r1_plugin_faults.py",
+    "dkpas_tests/test_r1_plugins.py",
+    "tests/test_audio_plugins_sandbox.py"
+   ],
+   "work_package": "R1"
+  },
+  "AS7-16": {
+   "status": "PASS",
+   "implementation": "проверено в DKP-DEV-011 (S-30)",
+   "location": [],
+   "verification": "см. доказательства",
+   "defects": "—",
+   "fixes": "—",
+   "evidence": [
+    "tests/test_audio_studio.py::test_as_registers_through_the_real_process_host",
+    "tests/test_audio_studio.py::test_open_and_export_inside_the_module_scope",
+    "dkpas_tests/test_host_adapter.py::test_ai_preview_is_unavailable_not_faked"
+   ],
+   "work_package": "—"
+  }
+ },
+ "updated_commit": "1ef6b01"
+}

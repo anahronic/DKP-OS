@@ -1,0 +1,76 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dkp-os.github.io/dkp-ce/contracts/v1/ace_protocol.schema.json",
+  "title": "DKP-CE <-> DKP-ACE Protocol v1",
+  "description": "Контракт интеграции ACE (ТЗ §6): capabilities/submit/status/cancel/result. CE посылает задания и получает ПРЕДЛОЖЕННЫЕ артефакты с provenance; применение — только по отдельному решению человека.",
+  "type": "object",
+  "definitions": {
+    "JobRequest": {
+      "type": "object",
+      "required": ["job_type", "payload"],
+      "additionalProperties": false,
+      "properties": {
+        "job_type": {
+          "enum": ["draft_spec", "explain", "split_task", "propose_patch",
+                   "propose_tests", "translate", "candidate_skill"]
+        },
+        "payload": {"type": "object"},
+        "allowed_workspace_paths": {"type": "array", "items": {"type": "string"}},
+        "network": {"type": "boolean", "default": false},
+        "allowed_tools": {"type": "array", "items": {"type": "string"}},
+        "expiry_seconds": {"type": "integer", "minimum": 1, "maximum": 3600},
+        "budget": {"type": "object"}
+      }
+    },
+    "JobStatus": {
+      "type": "object",
+      "required": ["job_id", "status"],
+      "properties": {
+        "job_id": {"type": "string"},
+        "status": {"enum": ["pending", "running", "completed", "failed", "cancelled", "rejected"]},
+        "message": {"type": "string"},
+        "progress": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "Artifact": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {"type": "string"},
+        "path": {"type": "string"},
+        "content": {"type": ["string", "null"]},
+        "hash": {"type": "string"}
+      }
+    },
+    "JobResult": {
+      "type": "object",
+      "required": ["job_id", "status"],
+      "properties": {
+        "job_id": {"type": "string"},
+        "status": {"enum": ["pending", "running", "completed", "failed", "cancelled", "rejected"]},
+        "artifacts": {"type": "array", "items": {"$ref": "#/definitions/Artifact"}},
+        "provenance": {
+          "type": "object",
+          "required": ["provider", "model"],
+          "properties": {
+            "provider": {"type": "string"},
+            "model": {"type": "string"},
+            "deterministic": {"type": "boolean"},
+            "note": {"type": "string"}
+          }
+        },
+        "message": {"type": "string"}
+      }
+    },
+    "Capabilities": {
+      "type": "object",
+      "required": ["provider", "available"],
+      "properties": {
+        "provider": {"type": "string"},
+        "available": {"type": "boolean"},
+        "job_types": {"type": "array", "items": {"type": "string"}},
+        "message": {"type": "string"}
+      }
+    }
+  }
+}

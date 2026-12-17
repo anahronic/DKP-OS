@@ -19,7 +19,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-_PROFILE = tempfile.mkdtemp(prefix="dkp-test-profile-")
+# Права каталога профиля — как у настоящего профиля (наследуются от каталога пользователя), а не «только
+# владелец», которые tempfile.mkdtemp ставит в Python 3.12.4+ на Windows: иначе файлы, созданные песочницей
+# Codex от имени её учётной записи, недоступны пользователю (испытание tests/real, S-23 §5)
+_PROFILE = os.path.join(tempfile.gettempdir(), f"dkp-test-profile-{os.urandom(6).hex()}")
+os.makedirs(_PROFILE)
 os.environ["DKP_PROFILE_DIR"] = _PROFILE
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 if (sys.platform == "win32" and os.environ["QT_QPA_PLATFORM"] == "offscreen"
@@ -30,6 +34,11 @@ atexit.register(shutil.rmtree, _PROFILE, True)
 
 import pytest  # noqa: E402
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox  # noqa: E402
+
+
+# реальные испытания с настоящими агентами (tests/real) — только по явному запросу: нужны учётные записи,
+# сеть и лимиты поставщиков; в обычном прогоне они не собираются (а не пропускаются)
+collect_ignore = [] if os.environ.get("DKP_REAL_AGENTS") == "1" else ["real"]
 
 
 def pytest_configure(config):
@@ -105,14 +114,21 @@ def app(qapp):
     qapp.setStyle("Fusion")
     theme.apply_theme(qapp)
     theme.apply_font(qapp)
-    return qapp
+    yield qapp
+    # KL-035: фоновые задачи и диспетчеры — до разрушения Qt в конце сеанса тестов
+    from dkpreadeditor.shell.host import shutdown_core_services
+    shutdown_core_services(timeout=10)
 
 
 @pytest.fixture
 def main_window(app, qtbot, dialogs):
     from dkpreadeditor.core.commands import REGISTRY
     from dkpreadeditor.mainwindow import MainWindow
+    from dkpreadeditor.utils import settings
 
+    # языковые серверы (отдельные процессы) — только в тестах, которые включают их явно
+    settings().setValue("lsp/enabled", False)
+    settings().remove("debug/breakpoints")  # точки останова прошлых тестов
     w = MainWindow()
     qtbot.addWidget(w)
     start = len(REGISTRY.journal)
@@ -120,6 +136,24 @@ def main_window(app, qtbot, dialogs):
     dialogs.answer = QMessageBox.Discard  # закрыть вкладки без сохранения
     for i in reversed(range(w.tabs.count())):
         w.close_tab(i)
+    w.autosaver.shutdown()  # черновики сеанса окна не должны выглядеть аварийными для следующих тестов
+    w.agents.shutdown()  # процессы агента, запущенные тестом
+    w.terminal.shutdown()  # процессы терминалов, открытых тестом
+    w.code.shutdown()  # языковые серверы, запущенные тестом
+    w.debug.shutdown()  # отлаживаемые программы
+    w.diskwatch.stop()
+    # подсистемы снимают команды, подписки и задачи, как в closeEvent: реестр команд общий для процесса, и
+    # команды подсистем закрытого окна не должны оставаться у следующих тестов (S-30 G)
+    try:
+        w.modules.deactivate_all()
+    except Exception:
+        pass
+    # фоновые задачи теста (с их процессами) завершаются до закрытия окна: следующий тест начинает с чистого
+    # планировщика, а поздние доставки не приходят в удалённое окно (KL-035)
+    from dkpreadeditor.core.tasks import TASKS
+    for tid in TASKS.cancel_where(lambda st: True):
+        TASKS.wait(tid, 10)
+    qtbot.wait(10)   # доставить уже поставленные в очередь результаты, пока окно живо
     # исключения в обработчиках команд не теряются: реестр оборачивает их в CommandError("failed")
     failed = [e for e in list(REGISTRY.journal)[start:] if e.code in ("failed", "invalid_result")]
     if failed:

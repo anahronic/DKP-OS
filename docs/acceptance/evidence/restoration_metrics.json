@@ -1,0 +1,109 @@
+{
+ "generated": "2026-12-16T01:21:27",
+ "fixtures": "seeded synthetic speech-like and music-like signals (dkpas_tests/restoration_fixtures.py)",
+ "note": "objective metrics against the clean reference; no listening test claimed; no recovery of irreversibly lost signal claimed (clicks and clipping are re-estimated from context)",
+ "speech": {
+  "dehum": {
+   "residual_hum_db": {
+    "50 Hz": -99.84,
+    "100 Hz": -162.87,
+    "150 Hz": -211.08,
+    "250 Hz": -229.31
+   },
+   "signal_change_snr_db": 15.68
+  },
+  "declick": {
+   "clicks": 30,
+   "detected": 26,
+   "click_amplitude_change_db_median": -Infinity,
+   "click_amplitude_change_db_worst": 0.0,
+   "false_positives_on_clean": 0,
+   "false_positives_per_minute": 0.0,
+   "clean_samples_changed": 0
+  },
+  "denoise": {
+   "white_0.01": {
+    "snr_in_db": 13.03,
+    "snr_out_db": 24.65,
+    "correlation": 0.9983
+   },
+   "white_0.03": {
+    "snr_in_db": 3.48,
+    "snr_out_db": 16.37,
+    "correlation": 0.9882
+   },
+   "pink_0.01": {
+    "snr_in_db": 13.0,
+    "snr_out_db": 16.33,
+    "correlation": 0.9913
+   },
+   "pink_0.03": {
+    "snr_in_db": 3.46,
+    "snr_out_db": 11.19,
+    "correlation": 0.9623
+   }
+  },
+  "declip": {
+   "clipped_fraction": 0.0079,
+   "error_change_db": -9.93,
+   "runs_repaired": 426,
+   "runs_too_long": 0
+  },
+  "selection": {
+   "outside_bit_identical": true,
+   "transition_samples_each_side": 480
+  }
+ },
+ "music": {
+  "dehum": {
+   "residual_hum_db": {
+    "50 Hz": -99.84,
+    "100 Hz": -162.87,
+    "150 Hz": -211.26,
+    "250 Hz": -229.53
+   },
+   "signal_change_snr_db": 13.67
+  },
+  "declick": {
+   "clicks": 30,
+   "detected": 30,
+   "click_amplitude_change_db_median": -41.59,
+   "click_amplitude_change_db_worst": -18.45,
+   "false_positives_on_clean": 1,
+   "false_positives_per_minute": 10.0,
+   "clean_samples_changed": 9
+  },
+  "denoise": {
+   "white_0.01": {
+    "snr_in_db": 14.7,
+    "snr_out_db": 25.41,
+    "correlation": 0.9986
+   },
+   "white_0.03": {
+    "snr_in_db": 5.15,
+    "snr_out_db": 16.53,
+    "correlation": 0.9889
+   },
+   "pink_0.01": {
+    "snr_in_db": 14.67,
+    "snr_out_db": 22.53,
+    "correlation": 0.997
+   },
+   "pink_0.03": {
+    "snr_in_db": 5.13,
+    "snr_out_db": 13.71,
+    "correlation": 0.9771
+   }
+  },
+  "declip": {
+   "clipped_fraction": 0.0003,
+   "error_change_db": -9.15,
+   "runs_repaired": 19,
+   "runs_too_long": 0
+  },
+  "selection": {
+   "outside_bit_identical": true,
+   "transition_samples_each_side": 480
+  }
+ }
+}

@@ -25,8 +25,27 @@ def test_own_source_files_carry_spdx_header():
     files = subprocess.run(["git", "ls-files", "*.py", "*.ps1", "*.bat", ".githooks/*", "*.yml", "*.toml"],
                            cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
     files += [str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("test_*.py")]  # и ещё не добавленные
-    missing = sorted({f for f in files if SPDX not in (ROOT / f).read_text(encoding="utf-8-sig")[:600]})
+    missing = sorted({f for f in files if not _license_header_ok(f.replace("\\", "/"),
+                                                                 (ROOT / f).read_text(encoding="utf-8-sig")[:600])})
     assert missing == [], missing
+
+
+# Файлы поставщиков со своей лицензией (ADR-0006: лицензии сторонних компонентов не меняются); новые файлы
+# DKP OS в этих каталогах — AGPL-3.0-or-later
+SUPPLIER_LICENSES = {"modules/dkp-court/": "SPDX-License-Identifier: MIT"}
+
+
+def _license_header_ok(rel: str, head: str) -> bool:
+    if SPDX in head:
+        return True
+    return any(rel.startswith(prefix) and tag in head for prefix, tag in SUPPLIER_LICENSES.items())
+
+
+def test_supplier_license_exception_is_narrow():
+    assert _license_header_ok("modules/dkp-court/dkp_court/cli.py", "# SPDX-License-Identifier: MIT")
+    assert not _license_header_ok("modules/dkp-ce/dkp_ce/x.py", "# SPDX-License-Identifier: MIT")
+    assert not _license_header_ok("dkpreadeditor/x.py", "# SPDX-License-Identifier: MIT")
+    assert (ROOT / "modules/dkp-court/LICENSE").read_text(encoding="utf-8").startswith("MIT License")
 
 
 def test_metadata_consistent():

@@ -37,6 +37,7 @@ class AgentPolicy:
     allow: tuple = ()
     deny: tuple = ()
     confirm: frozenset = field(default=DEFAULT_CONFIRM)
+    require_permissions: bool = False   # скрывать команды без объявленных разрешений (MCP, 2H)
 
     def __post_init__(self):
         for name in ("granted", "confirm"):
@@ -54,6 +55,8 @@ class AgentPolicy:
         if not any(fnmatch.fnmatchcase(cmd.id, p) for p in self.allow):
             return False
         if any(fnmatch.fnmatchcase(cmd.id, p) for p in self.deny):
+            return False
+        if self.require_permissions and not cmd.permissions:
             return False
         return cmd.permissions <= self.granted
 
@@ -93,16 +96,20 @@ def tool_descriptors(registry: CommandRegistry, policy: AgentPolicy) -> list[dic
         if c.context:
             notes.append(f"Доступна в контексте: {', '.join(c.context)}.")
         desc = " ".join([c.title + ".", c.description, *notes]).strip()
+        # «только чтение» — лишь команды, которые не меняют файлы, не запускают процессы и код, не
+        # обращаются к сети (S-21 §5: например, debug.evaluate выполняет код в отлаживаемой программе)
+        read_only = bool(c.permissions) and c.permissions <= {"read"}
         out.append({"name": tool_name(c.id), "title": c.title, "description": desc, "inputSchema": thaw(c.params),
-                    "annotations": {"readOnlyHint": "write" not in c.permissions and "dangerous" not in c.permissions,
-                                    "destructiveHint": "dangerous" in c.permissions,
+                    "annotations": {"readOnlyHint": read_only,
+                                    "destructiveHint": bool(c.permissions & {"write", "dangerous"}),
                                     "openWorldHint": "net" in c.permissions}})
     return out
 
 
 def execute_for_agent(registry: CommandRegistry, policy: AgentPolicy, tool_or_id: str, params: dict | None = None,
-                      confirm: Callable[[Command, dict], bool] | None = None):
-    """Выполнение команды от имени агента: видимость, подтверждение, затем обычный ``execute``."""
+                      confirm: Callable[[Command, dict], bool] | None = None, token=None):
+    """Выполнение команды от имени агента: видимость, подтверждение, затем обычный ``execute`` (права
+    вызывающего проверяются реестром непосредственно перед исполнением). ``token`` — отмена."""
     cid = command_id(tool_or_id)
     cmd = registry.get(cid)
     if cmd is None or not policy.permits(cmd):
@@ -112,4 +119,22 @@ def execute_for_agent(registry: CommandRegistry, policy: AgentPolicy, tool_or_id
     if policy.needs_confirmation(cmd):
         if confirm is None or not confirm(cmd, params):
             raise CommandError("permission_denied", "пользователь не подтвердил действие", cid)
-    return registry.execute(cid, params, caller=policy.caller())
+    return registry.execute(cid, params, caller=policy.caller(), token=token)
+
+
+def submit_for_agent(registry: CommandRegistry, policy: AgentPolicy, tool_or_id: str, params: dict | None = None, *,
+                     on_done: Callable[[bool, object], None], confirm: Callable[[Command, dict], bool] | None = None,
+                     token=None, correlation_id: str = "", budget=None, guard=None):
+    """Неблокирующий вариант ``execute_for_agent`` (S-22 §2): те же проверки, длительная часть команды —
+    в общем планировщике задач. Итог — ``on_done(ok, результат | CommandError)``."""
+    cid = command_id(tool_or_id)
+    cmd = registry.get(cid)
+    if cmd is None or not policy.permits(cmd):
+        on_done(False, CommandError("unknown_command", "команда недоступна агенту", cid))
+        return None
+    params = dict(params or {})
+    if policy.needs_confirmation(cmd) and (confirm is None or not confirm(cmd, params)):
+        on_done(False, CommandError("permission_denied", "пользователь не подтвердил действие", cid))
+        return None
+    return registry.submit(cid, params, caller=policy.caller(), on_done=on_done, token=token,
+                           correlation_id=correlation_id, budget=budget, guard=guard)

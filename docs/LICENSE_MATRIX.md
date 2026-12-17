@@ -22,6 +22,37 @@
 | python-docx | 1.2.0 | MIT | импорт | да | да |
 | lxml | 6.1.3 | BSD-3-Clause (libxml2/libxslt — MIT) | импорт | да | да |
 | olefile | 0.47 | BSD-2-Clause | импорт | да | да |
+| Pygments | 2.21.0 | BSD-2-Clause | импорт (подсветка Code Studio, Phase 2) | да | да |
+| pyte | 0.8.2 | LGPL-3.0 | импорт (модель экрана терминала, ADR-0014) | да | да, по LGPL: модуль заменяем |
+| wcwidth | 0.9.5 | MIT | импорт (ширина символов терминала) | да | да |
+| pywinpty (содержит ConPTY/OpenConsole из Windows Terminal и winpty) | 3.1.2 | MIT (все части) | импорт и процесс-посредник ConPTY; только Windows | да | да |
+| python-lsp-server (pylsp) | 1.15.0 | MIT | отдельный процесс (сервер языка Python, 2D); ставится с программой | да | да |
+| Jedi, parso, pyflakes, python-lsp-jsonrpc, black, click, mypy_extensions, platformdirs, pytokens, zipp | — | MIT / BSD-3-Clause | транзитивные зависимости pylsp; выполняются в процессе сервера | да | да |
+| docstring-to-markdown | 0.17 | LGPL-2.1-or-later | транзитивная зависимость pylsp (форматирование подсказок), процесс сервера | да | да, по LGPL: модуль заменяем |
+| ujson | 6.1.0 | BSD-3-Clause AND TCL | транзитивная зависимость pylsp | да | да |
+| pathspec | 1.1.1 | MPL-2.0 | транзитивная зависимость black (pylsp) | да (вторичные лицензии разрешены) | да |
+| importlib_metadata, lazy-importer | — | Apache-2.0 | транзитивные зависимости pylsp | да (Apache-2.0 → GPLv3 односторонне) | да |
+| debugpy (Microsoft) | 1.8.22 | MIT; вложенный **pydevd — EPL-1.0** (несовместима с GPL при связывании) | **только отдельный процесс** (адаптер отладки `python -m debugpy.adapter`, ADR-0013, D-060); в процесс DKP OS не импортируется — проверяется тестом `test_debugpy_is_never_imported_into_dkp_os`; pydevd загружается в процесс отлаживаемой программы пользователя | да как агрегат (GPLv3 §5); текст EPL-1.0 и указание на исходный код — `ThirdPartyNotices.txt` пакета | да |
+| Claude Code CLI (Anthropic) | ставит пользователь | проприетарная (условия Anthropic) | отдельный процесс (ADR-0015); **не распространяется** проектом | — (агрегат не образуется: не поставляется) | — |
+| Codex CLI (OpenAI) | ставит пользователь | Apache-2.0 | отдельный процесс; не распространяется проектом | да | да |
+| psutil | 7.2.2 | BSD-3-Clause | импорт (DKP-ACE: оборудование и ресурсы, 2O) | да | да |
+| numpy | 2.5.5 | BSD-3-Clause (вложенные: 0BSD, MIT, Zlib, CC0-1.0) | импорт (DKP-ACE: локальные эмбеддинги памяти, 2O) | да | да |
+| fastapi | 0.165.2 | MIT | импорт (HTTP-интерфейсы DKP-ACE и DKP Court, 2O–2Q) | да | да |
+| uvicorn | 0.55.0 | BSD-3-Clause | импорт (локальный сервер DKP Court, только loopback, 2Q) | да | да |
+| DKP Court (исходная реализация Z.ai, `modules/dkp-court`) | 0.2.0 | MIT (файлы поставщика); доработки DKP OS — AGPL-3.0-or-later | исходный код в репозитории; до приёмки выполняется только в изолированной среде (KL-043) | да (MIT → AGPL) | да |
+| Реестр законов Кнессета (Knesset ODATA) | данные | data.gov.il: свободное использование с указанием источника; у набора Кнессета — «Other (Open)» без текста лицензии | **не распространяется проектом**: получает пользователь из официального источника (`dkp_court/corpus/acquisition.py`) | — | — |
+| Протоколы Дикенократии (`anahronic/World`) | коммит `aad3e86` | Apache-2.0 | данные; в репозиторий не входят, загружаются с проверкой `SHA256SUMS.txt` | да | да |
+| Два текста законов Израиля (PDF, официальная публикация) | — | не охраняются авторским правом (Закон об авторском праве 2007, ст. 6) | тестовые данные `modules/dkp-court/dkp_court_tests/fixtures/statutes/` | — | — |
+| SQLAlchemy | 2.1.10 | MIT | импорт (сервер DKP-CE Community Hub: SQLite, PostgreSQL при развёртывании, 2P) | да | да |
+| PyJWT | 2.15.1 | MIT | импорт (сервер DKP-CE Community Hub: токены сеансов, 2P) | да | да |
+| pydantic, pydantic-core | 2.14.4 / 2.50.5 | MIT | импорт (схемы FastAPI, DKP Court) | да | да |
+| Транзитивные FastAPI: starlette, anyio, h11, annotated-types, annotated-doc, typing-inspection | — | BSD-3-Clause / MIT | импорт | да | да |
+| opentelemetry-api | 1.46.1 | Apache-2.0 | транзитивная зависимость fastapi | да (Apache-2.0 → GPLv3 односторонне) | да |
+| httpx, httpcore | 0.29.0 / 1.0.9 | BSD-3-Clause | только тесты (TestClient FastAPI) | да | да |
+| jsonschema, jsonschema-specifications, referencing, rpds-py | 4.26.0 / 2025.9.1 / 0.37.0 / 2026.9.1 | MIT | только тесты (проверка схем протоколов DKP-ACE и DKP-CE) | да | да |
+| torch (PyTorch, сборка CPU) | 2.15.0 | BSD-3-Clause (вложенные: Apache-2.0, Apache-2.0 WITH LLVM-exception, BSD-2-Clause, BSL-1.0, MIT и др.) | **необязательно** (`requirements-learning.txt`): нейротренер DKP-ACE (LoRA, 2O); без него обучение отключено | да | да |
+| bubblewrap (bwrap) | системный пакет | LGPL-2.0-or-later | отдельный процесс (песочница Linux, 2N, ADR-0018); ставит пользователь или дистрибутив, **не распространяется** проектом | да | да |
+| icacls, AppContainer API (Windows) | компонент Windows | лицензия Windows | системная программа и API ОС (песочница Windows, 2N) | — (часть ОС) | — |
 | Pillow | 12.3.0 | MIT-CMU (HPND) | импорт | да | да |
 | cryptography | 50.0.1 | Apache-2.0 / BSD-3-Clause | импорт | да | да |
 | Транзитивные: asn1crypto, oscrypto, attrs, tzlocal, uritools, python-barcode, fonttools, cffi, pycparser, idna | — | MIT / MIT-0 / BSD | импорт | да | да |
@@ -35,7 +66,7 @@
 
 **Инструменты разработки** (в дистрибутив не входят): pytest (MIT), pytest-qt (MIT), pytest-timeout
 (MIT), pip-licenses (MIT), Pygments (BSD-2), pluggy (MIT), iniconfig (MIT), packaging
-(Apache-2.0/BSD), colorama (BSD), prettytable (BSD), wcwidth (MIT).
+(Apache-2.0/BSD), colorama (BSD), prettytable (BSD).
 
 ## 2. Лицензионные конфликты
 
@@ -83,6 +114,22 @@
 
 **Вывод:** при принятой лицензии AGPL-3.0-or-later замена не нужна (ADR 0007). Phase 1 изолирует PDF-движок за
 интерфейсом, чтобы замена оставалась возможной.
+
+### Компоненты отдельного процесса с обязательствами (debugpy, D-060)
+Совместная поставка debugpy **утверждена владельцем 2026-12-03** (D-060, D-069) по рекомендации
+координатора (S-21 §2, S-22 §1, S-23 §7) на следующих обязательных условиях:
+Обязательные условия и как они выполняются:
+
+| Условие | Выполнение | Проверка |
+|---------|------------|----------|
+| debugpy работает в отдельном процессе | адаптер `python -m debugpy.adapter`; отлаживаемая программа — его процесс | `studios/debug/dap.py` |
+| взаимодействие — стандартный DAP | stdio, кадры `Content-Length` | `tests/test_debug.py` (настоящий адаптер) |
+| нет импорта debugpy и EPL-компонентов в DKP OS | анализ `import` всего пакета | `test_debugpy_is_never_imported_into_dkp_os`, `tools/license_check.py` |
+| оригинальные уведомления сохраняются | `debugpy/ThirdPartyNotices.txt` и LICENSE в dist-info не удаляются при поставке | `tools/license_check.py` |
+| исходный код EPL-компонентов доступен | ссылки на исходный код в [NOTICE](../NOTICE) и `core/components.py` | `tools/license_check.py` |
+| независимый заменяемый компонент | запись в реестре `core/components.py`; адаптер заменяется настройкой `debug/adapter/python` | `tests/test_license_check.py` |
+| без debugpy остальное работает | отключается только отладка, с понятным сообщением | `test_without_debugpy_debugging_is_disabled_and_the_rest_works` |
+| проверка фактического дистрибутива при выпуске | шаг приёмки выпуска (ADR-0011 п. 5) | `tools/license_check.py --report` |
 
 ## 4. Компоненты как независимые процессы
 По позиции FSF, программы, которые взаимодействуют через командную строку, конвейеры, сокеты или

@@ -23,12 +23,16 @@
 | **TIFF** (`tiff`) | image | .tif .tiff | ✅ | ✅ | ✅ | — | — | ☑️ | ☑️ | — | — |
 | **WebP** (`webp`) | image | .webp | ✅ | — | — | — | — | — | — | — | — |
 | **SVG** (`svg`) | image | .svg | ✅ | ✅ | ✅ | — | — | ☑️ | — | — | — |
+| **Проект DKP Graphics Studio** (`dkpg`) | image | .dkpg | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | ✅ |
+| **Photoshop (PSD)** (`psd`) | image | .psd | ✅ | ✅ | ✅ | ◐ | — | — | ✅ | — | ◐ |
+| **OpenRaster** (`ora`) | image | .ora | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | — | ◐ |
 | **RTF** (`rtf`) | document | .rtf | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ◐ |
 | **HTML** (`html`) | document | .htm .html | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ◐ |
 | **FictionBook (FB2)** (`fb2`) | ebook | .fb2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ◐ |
 | **LaTeX** (`latex`) | source | .tex .latex .ltx .sty .cls .bib .bbl .dtx .ins | ✅ | ✅ | ✅ | ✅ | ☑️ | ✅ | ✅ | — | ✅ |
 | **Markdown** (`markdown`) | text | .md .markdown | ✅ | ✅ | ◐ | ✅ | ✅ | — | — | — | ✅ |
-| **Простой текст** (`text`) | text | .txt .text .log .csv .tsv .ini .cfg .conf .json .xml .yaml .yml .toml .properties .reg .nfo .srt .sub .bat .cmd .ps1 .sh .vbs .py .pyw .js .ts .css .scss .php .c .h .cpp .hpp .cs .java .kt .go .rs .sql .lua .pl .rb .swift .m3u .cue .env .gitignore .diff .patch .rst .asc | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ |
+| **Исходный код и конфигурация** (`source`) | code | .bash .bat .c .cc .cfg .cjs .cmake .cmd .code-workspace .conf .cpp .cs .csproj .css .cts .csx .cxx .dart .desktop .diff .dockerfile .env .gemspec .gitignore .go .gradle .h .hh .hpp .hxx .ini .ino .ipp .java .js .json .jsonc .jsx .kt .kts .ksh .less .lua .mak .mjs .mk .mts .patch .php .pl .plist .pm .properties .props .ps1 .psd1 .psm1 .py .pyi .pyw .qrc .r .rake .rb .reg .resx .rs .sass .scss .sh .sql .svelte .swift .targets .toml .ts .tsx .ui .vbs .vcxproj .vue .xaml .xml .xsd .xsl .xslt .yaml .yml .zsh | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ |
+| **Простой текст** (`text`) | text | .txt .text .log .csv .tsv .nfo .srt .sub .m3u .cue .rst .asc | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ |
 
 ## Примечания
 
@@ -48,11 +52,15 @@
 * **TIFF** — Чтение: через MuPDF; Конвертация: → PDF; Экспорт: → PDF.
 * **WebP** — MuPDF 1.28 не открывает WebP — только распознавание.
 * **SVG** — Чтение: растеризация через MuPDF; Конвертация: → PDF.
+* **Проект DKP Graphics Studio** — разбор файла — изолированный процесс или строгий разборщик формата v4 без pickle; Чтение: DKP Graphics Studio; Редактирование: слои, маски, история правок; Экспорт: PNG, JPEG, TIFF, WebP, PSD, ORA, SVG, PDF.
+* **Photoshop (PSD)** — Чтение: слои — DKP Graphics Studio в изолированном процессе; Редактирование: растровые слои, маски, прозрачность, режимы; Экспорт: послойная запись; Без потерь: эффекты, смарт-объекты, текст Photoshop — растром.
+* **OpenRaster** — Чтение: DKP Graphics Studio в изолированном процессе.
 * **RTF** — Чтение: включая \uN и суррогатные пары; Конвертация: → DOCX, ODT, RTF, HTML, TXT, PDF, EPUB, FB2; Экспорт: → PDF.
 * **HTML** — Чтение: HTML-движок Qt; Конвертация: → DOCX, ODT, RTF, HTML, TXT, PDF, EPUB, FB2; Экспорт: → PDF; Без потерь: Qt пересобирает HTML.
 * **FictionBook (FB2)** — Конвертация: → EPUB и др..
 * **LaTeX** — Просмотр: подсветка, предпросмотр PDF; Редактирование: автодополнение, проекты из нескольких файлов; Создание: шаблоны; Конвертация: → PDF (Tectonic); Экспорт: → PDF.
 * **Markdown** — Чтение: как текст; Просмотр: исходный текст, без отрисовки; Редактирование: как текст.
+* **Исходный код и конфигурация** — подсветка ≠ поддержка языка; анализ кода — через LSP (Phase 2); Распознавание: по расширению и имени файла; Чтение: UTF-8, UTF-8-BOM, UTF-16, CP1251; Редактирование: Code Studio: подсветка, отступы, автодополнение, сравнение; Без потерь: кодировка и переводы строк сохраняются.
 * **Простой текст** — Распознавание: расширение и эвристика содержимого; Чтение: UTF-8, UTF-8-BOM, UTF-16, CP1251; UTF-16 без BOM с кириллицей — KL-003; Конвертация: → DOCX, ODT, RTF, PDF и др.; Без потерь: кодировка и переводы строк сохраняются.
 
 Остальные категории ТЗ §6 (таблицы, презентации, видео, аудио, 3D, архивы, исполняемые файлы) пока не поддерживаются — см. MASTER_ROADMAP.md.

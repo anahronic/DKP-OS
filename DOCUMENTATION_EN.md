@@ -813,6 +813,11 @@ copy work the same way.
 
 On first start, data of the previous version (PDF Studio) is migrated automatically.
 
+**Data backup.** Tools → “Data backup…” saves subsystem data (DKP Court cases, DKP-CE contributions, DKP-ACE
+memory) and drafts into one ZIP. “Restore data from backup…” checks the archive and restores the data at the
+next start; the previous data stays in the `.before-restore-…` folder of the data directory. Keys and tokens
+are not included: they are kept in this computer's system store.
+
 ---
 
 ## 20. Limitations and tips
@@ -841,7 +846,137 @@ On first start, data of the previous version (PDF Studio) is migrated automatica
 
 ---
 
-## 21. For developers
+## 21. Graphics (DKP Graphics Studio)
+
+Graphics Studio is the subsystem for raster and vector graphics. Enable it in "Tools → DKP OS Subsystems"
+("DKP Graphics Studio" → "Enable…"; the "sandbox.run:isolated" permission is needed to open images and PSD files in
+the isolated environment). Once enabled, the **Graphics** menu appears.
+
+### Creating and opening
+* "Graphics → New Image…" — a new document (white background).
+* "Graphics → Open Image…" — PNG, JPEG, TIFF, WebP, BMP, GIF, TGA, SVG, PSD, OpenRaster (ORA) and `.dkpg` projects.
+  `.dkpg`, PSD and ORA files also open in Graphics Studio by double-click or "File → Open".
+* Ordinary images open in the viewer by default. To edit the open image — "Graphics → Edit Current Image".
+* Files from the internet and from other people are parsed in the isolated environment (no network, no access to
+  your files). A damaged or dangerous file is not opened — DKP OS reports the reason and keeps working.
+
+### Working
+The tab toolbar: brush, eraser, fill, text, rectangle, ellipse, lasso, magic wand, move, smudge; brush size. On the
+right — layers (visibility, opacity, blend mode, order, duplicate, rename) and the edit history. Ctrl+wheel zooms,
+space or the middle button pans. "Edit → Undo/Redo" undo every edit, including layer properties and moves. The
+canvas can be very large (up to 100,000 pixels per side): only the visible parts are drawn.
+
+### Saving and export
+* "File → Save" — a lossless `.dkpg` project (layers, masks, text, vectors, filters). An image opened from PNG or
+  PSD offers to save it as a project on the first save — the source file is not overwritten.
+* "File → Save As…" — `.dkpg`, **Photoshop (layered)** or **OpenRaster (layered)**. Before writing PSD/ORA the
+  program lists what the format will not keep (for example, text and vectors as raster, the edit history).
+* "Graphics → Export…" — PNG, JPEG, TIFF, WebP, BMP, SVG, print PDF. Layers are merged; losses are listed before
+  writing. Export does not change the document name or its "unsaved" state.
+* Autosave is shared: a `.dkpg` project is saved to its file, a document not yet saved as a project goes to a
+  recovery copy. After a crash or after disabling the subsystem — "Graphics → Recover Unsaved Images…".
+
+### Limitations
+See KL-047: a parsed image is limited to 16,384 × 16,384 pixels; PSD effects and smart objects become raster;
+bidirectional text in text layers is simplified; PDF is plain (not PDF/X); tablet and hardware printing were not
+tested.
+
+## 22. Audio (DKP Audio Studio)
+
+Audio Studio is an audio workstation: `.dkpas` projects (a folder with `manifest.json` and audio files), tracks and
+a mixer with sends, groups and sidechain, built-in instruments and effects, VST3 and CLAP plugins, Live mode,
+mastering, restoration, export, recording. Enable it in "Tools → DKP OS Subsystems" ("DKP Audio Studio" →
+"Enable…"); the permissions are granted there:
+* "playback" and "record" (`audio.playback`, `audio.record`) — the sound card is reached only through the trusted
+  DKP OS audio broker; without them only the marked test device is available;
+* "read plugin folders" (`plugins.read`) — the standard CLAP and VST3 folders are opened to the studio read-only. Only a plugin found by the scan in such a folder and unchanged since runs (a changed file must be scanned again); a plugin shipped inside a project never runs. Without this permission the studio neither scans nor runs plugins. Windows opens the system folders (`Program Files\Common Files\CLAP`, `VST3`) to every application, the sandbox included — they cannot be hidden, the studio itself keeps the permission; user folders stay closed by the sandbox without it.
+
+The studio runs in a separate isolated process — no network, no access to your files outside its data folder.
+Changing its permissions (revoking included) takes effect at once: the studio restarts with the new ones.
+
+### Panel in DKP OS
+"Open" in the subsystems window shows the studio panel:
+* **Project** — projects in the studio folder, new project, save, undo and redo; sound device; play, record,
+  loop, punch recording within the loop (the take keeps only that range, exactly in place); master loudness per
+  EBU R 128 (M, S, I, LRA, true peak) with reset.
+* **Mixer** — tracks (volume, pan, mute, solo, record) with post-fader levels; new tracks; audio import — DKP OS
+  copies the file you choose into the studio folder, another sample rate is converted to the project's. Below —
+  the clips on the timeline: move, split, trim, delete (all undoable).
+* **Live** — the grid of scenes and tracks: double-click a cell to launch its clip exactly on the quantization
+  boundary (green — playing, yellow — waiting), scene launch, stop, "to arrangement", panic; recording the
+  performance into the arrangement; recording into an empty slot; scene tempo.
+* **Export** — WAV, AIFF, FLAC, W64, RF64, OGG, Opus, MP3; sample rate, bit depth, dither; loudness normalization
+  with a true-peak ceiling; stems per track; a loudness and QC report; "Export MIDI" — the arrangement's MIDI clips
+  (what plays) with the tempo map; "Save a copy…" — wherever you choose.
+* **Restoration** — clip analysis (clicks, hum, clipping), a processing chain, A/B preview, apply (a new take,
+  the source stays; undoable).
+* **MIDI and automation** — a step grid of notes (sixteenths, two octaves from the chosen lowest note) for a clip
+  of an instrument track: load, edit, save; automation of volume, pan, sends and built-in device parameters as
+  points (bar, value, step).
+* **Plugins** — search in the granted folders, insert on a track, parameters, plugin window, restart. Every plugin
+  runs in its own process; a crashed or hung plugin goes silent (the other tracks keep sounding) and is restarted
+  with a button.
+
+Autosave: a changed project is saved into `autosave/` inside the project at least once a minute (the project itself
+is not overwritten). After a crash of DKP OS or the studio, opening the project offers to restore the autosave and
+to add an interrupted recording to its track.
+
+### Standalone window
+`python -m dkpas.gui` from `modules/dkp-as` (build the native engine with
+`python modules/dkp-as/tools/build_native.py`): "File → Open…/Save/Save As…", "Audio → Audio Settings…" (test
+drivers are marked [TEST]), mixer, export, recording. A project is checked before it opens (paths inside the
+folder, checksums); "Save As…" never deletes the previous project — it is kept as `<name>.replaced-<time>.dkpas`.
+
+### Limitations
+The plugin window is not shown on Linux (a clear refusal); LV2, SF2/SFZ, take comping, warping, DAWproject and
+video are not supported; the official EBU loudness test files are not shipped (their terms are for the owner to
+accept; the synthesized Tech 3341/3342 signals are checked). Details — KNOWN_LIMITATIONS.
+
+## 23. For developers
+
+**Development workspace.** **Code → Open project folder…** (Ctrl+K) opens everything needed for a
+project at once: a terminal in the project folder (bottom), the Git panel (left, next to the file
+tree), the agent panel (right) and a new code tab in the center. The new file exists only in the
+program until you save it; **Save as** suggests the project folder. Opening a project runs nothing:
+the agent does not start and receives nothing, Git does not fetch or push, no command is executed in
+the terminal. Reopening the same project does not add tabs or terminals; another project gets its
+own terminal and tab while the processes of the previous project keep running. Panels can be moved,
+resized and hidden; the layout is remembered per project. **Code → Development workspace** (or
+**View → Panels and session**) hides and shows the Git, agent and terminal panels without closing
+tabs.
+
+If the project folder is not a repository, the Git panel offers **Create Git repository…** (`git init`
+only after confirmation). If the repository settings (a `.git` folder from someone else's archive)
+define external programs that Git runs when reading the status (filters, external diff), the panel
+shows no status and runs nothing until you click **Trust repository…** and confirm.
+
+**Help → About** shows the version, the channel (Stable, Development or Testing) and the commit of the
+running copy.
+
+**External models (API).** **Agents → Connect a model…** (or the button in the agent panel) adds a model that
+is not in the list: a profile with an API type (OpenAI Responses; OpenAI-compatible Chat Completions — for
+OpenAI, Z.ai, DeepSeek, OpenRouter, Mistral and other compatible providers per their documentation; Anthropic
+Messages; Google Gemini), an address, an authentication method, a key and any model ID the provider supports.
+The key is entered in this window and stored only in the DKP OS secret store. **Get model list** and **Check
+connection** only read the model list; **Test request…** sends one short generation after confirmation (its
+cost depends on the provider's pricing). Saving a profile sends nothing. If the provider does not have the
+model ID, DKP OS says so and does not substitute another model.
+
+The profile appears in the provider list of the agent panel. The model only proposes actions: read or list a
+project file, write or edit a file, call an allowed DKP OS command (level: **Agents → DKP OS tools for the
+agent**). Every action is confirmed like Claude Code's, reading too, because the file content goes to the
+provider. Files outside the project folder are never given to the model, and the model does not run shell
+commands. A model without tool calling works in **Chat only** mode. A profile sets the output limit, requests
+per turn, a budget and token prices; without prices the cost is shown as unknown. After a turn the panel shows
+which provider and which actual model answered and how many tokens were used.
+
+Addresses of this computer and the local network (a local model server) are reachable only with the profile's
+"local or private network" option; a remote profile never reaches them, redirects are not followed and TLS is
+always verified.
+
+**The DKP-ACE local code agent is frozen** by the owner's decision: it is shown as frozen in the provider list
+and cannot be selected; code analysis by the model in the DKP-ACE lab does not run. DKP-ACE services for DKP
+Court, DKP-CE and compute tasks keep working.
 
 Technologies: Python 3.12, PySide6 (Qt 6), PyMuPDF (MuPDF), pyHanko, python-docx, olefile, lxml,
 Tectonic.

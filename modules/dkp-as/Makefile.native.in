@@ -1,0 +1,40 @@
+# GNU Makefile fallback for the native DKP-AS C++20 core (§1.4: both CMakeLists
+# and Makefile must build code, not print plans). Builds the engine library,
+# the standalone render tool, and runs the tests.
+CXX ?= g++
+CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -Wno-unused-parameter -I native/include
+NATIVE := native
+SRC := $(wildcard $(NATIVE)/core/*.cpp) $(wildcard $(NATIVE)/dsp/*.cpp) \
+       $(wildcard $(NATIVE)/midi/*.cpp) $(wildcard $(NATIVE)/devices/*.cpp) \
+       $(wildcard $(NATIVE)/ipc/*.cpp) $(wildcard $(NATIVE)/graph/*.cpp)
+TEST_SRC := $(wildcard $(NATIVE)/tests/*.cpp)
+LDFLAGS := -pthread
+
+LIB := libdkpas_engine.a
+RENDER := dkpas_native_render
+
+.PHONY: all tests clean
+all: $(LIB) $(RENDER)
+
+$(LIB): $(SRC:.cpp=.o)
+	ar rcs $@ $^
+
+%.o: %.cpp
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(RENDER): $(NATIVE)/tools/dkpas_native_render.cpp $(LIB)
+	$(CXX) $(CXXFLAGS) $< -L. -ldkpas_engine $(LDFLAGS) -o $@
+
+tests: $(LIB)
+	@for t in $(TEST_SRC); do \
+		echo "  building $$t"; \
+		$(CXX) $(CXXFLAGS) $$t -L. -ldkpas_engine $(LDFLAGS) -o $$(basename $${t%.cpp}) || exit 1; \
+	done
+	@for t in $$(basename -a $(TEST_SRC:.cpp=)); do \
+		echo "  running $$t"; \
+		./$$t || exit 1; \
+	done
+	@echo "all native tests passed"
+
+clean:
+	rm -f *.o $(NATIVE)/core/*.o $(NATIVE)/dsp/*.o $(NATIVE)/midi/*.o $(NATIVE)/devices/*.o $(NATIVE)/ipc/*.o $(NATIVE)/graph/*.o $(LIB) $(RENDER) $(basename -a $(TEST_SRC:.cpp=))

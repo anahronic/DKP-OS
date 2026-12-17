@@ -51,3 +51,22 @@ def test_release_candidates_never_become_stable():
     assert contours.pick_stable(["v1.5.0-rc.2", "v1.5.0-rc.1", "v1.4.1", "v1.4.0"]) == "v1.4.1"
     assert contours.pick_stable(["v2.0.0-rc.1"]) == "baseline-1.4"
     assert contours.pick_stable([]) == "baseline-1.4"
+
+
+def test_dev_and_stable_runs_keep_separate_profiles(monkeypatch):
+    """S-28 §1: Development — отдельный профиль .dkp-profile/dev и канал Development; Stable — обычный профиль
+    пользователя (переменной профиля нет): пробный запуск Development не трогает данные Stable."""
+    import importlib.util
+    import types
+    spec = importlib.util.spec_from_file_location("contours_under_test", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    calls = []
+    monkeypatch.setattr(mod, "_spawn", lambda main_py, files, env: calls.append((Path(main_py), env)))
+    monkeypatch.setenv("DKP_PROFILE_DIR", "should-not-leak")
+    mod.cmd_dev_run(types.SimpleNamespace(files=[]))
+    mod.cmd_stable_run(types.SimpleNamespace(files=[]))
+    (dev_main, dev_env), (_stable_main, stable_env) = calls
+    assert Path(dev_env["DKP_PROFILE_DIR"]) == mod.DEV_PROFILE and dev_env["DKP_CHANNEL"] == "Development"
+    assert dev_main == ROOT / "main.py"
+    assert "DKP_PROFILE_DIR" not in stable_env and stable_env["DKP_CHANNEL"] == "Stable"

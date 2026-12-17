@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dkp-os.github.io/dkp-ce/contracts/v1/policy_document.schema.json",
+  "title": "DKP-CE Policy Document v1",
+  "description": "Политика полномочий Policy Gate (ТЗ §9): default deny, явные гранты, ограниченные актёром/операцией/ресурсом/сроком. Для агента read-only; изменение — только владельцем по DKP-4-UPGRADE-001.",
+  "type": "object",
+  "required": ["policy_id", "version", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "policy_id": {"type": "string"},
+    "version": {"type": "string"},
+    "description": {"type": "string"},
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["grant_id", "actors", "operations", "resources"],
+        "properties": {
+          "grant_id": {"type": "string"},
+          "comment": {"type": "string"},
+          "actors": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "operations": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "resources": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "expires_at": {"type": ["string", "null"], "format": "date-time"}
+        }
+      }
+    },
+    "denied_operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["operation", "reason"],
+        "properties": {
+          "operation": {"type": "string"},
+          "reason": {"type": "string"}
+        }
+      }
+    }
+  }
+}

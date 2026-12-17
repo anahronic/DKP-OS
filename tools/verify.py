@@ -36,6 +36,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -89,10 +90,16 @@ def load_record(root, sha):
 
 
 # ------------------------------------------------------------------ анализ прогона
+FINAL_RX = re.compile(r"\bin \d+(?:\.\d+)?s\b")   # итоговая строка pytest: «… passed … in 12.3s»
+
+
 def parse_summary(output: str) -> dict:
     counts = {k: 0 for k in ("passed", "failed", "errors", "skipped", "xfailed", "xpassed", "deselected")}
     lines = [l for l in output.splitlines() if l.strip()]
-    for line in reversed(lines[-5:]):
+    # после итоговой строки при завершении процесса могут печататься сообщения фоновых потоков подсистем —
+    # итог ищется по форме строки (счётчики и время), а не только среди последних строк
+    candidates = [l for l in reversed(lines[-80:]) if FINAL_RX.search(l)] + list(reversed(lines[-5:]))
+    for line in candidates:
         found = SUMMARY_RX.findall(line)
         if found:
             for n, kind in found:
@@ -139,7 +146,8 @@ def verdict(rc: int, summary: dict, junit: dict, allow_skips: bool) -> list[str]
 
 def run_tests(root, scope, junit_out=None, allow_skips=False, extra=()):
     root = Path(root)
-    junit = Path(junit_out) if junit_out else Path(tempfile.mkdtemp(prefix="dkp-verify-")) / "junit.xml"
+    tmpdir = None if junit_out else tempfile.mkdtemp(prefix="dkp-verify-")
+    junit = Path(junit_out) if junit_out else Path(tmpdir) / "junit.xml"
     cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rfEX", f"--junitxml={junit}",
            *SCOPES[scope], *extra]
     clean_before, sha = tracked_clean(root), head_sha(root)
@@ -148,6 +156,8 @@ def run_tests(root, scope, junit_out=None, allow_skips=False, extra=()):
     summary = parse_summary(output)
     jr = parse_junit(junit) if junit.exists() else {"tests": 0, "failures": 0, "errors": 1, "skipped": 0,
                                                      "skip_reasons": [], "missing": True}
+    if tmpdir is not None:   # временный отчёт JUnit больше не нужен (не копить каталоги во временной папке)
+        shutil.rmtree(tmpdir, ignore_errors=True)
     problems = verdict(r.returncode, summary, jr, allow_skips)
     if jr.get("missing"):
         problems.append("нет отчёта JUnit")
@@ -240,8 +250,14 @@ def push_verified(root, remote, ref, sha, env_extra):
 
 def cmd_tests(a):
     rec, output = run_tests(a.root, a.scope, a.junit, a.allow_skips)
-    tail = "\n".join(output.strip().splitlines()[-25:])
-    print(tail)
+    lines = output.strip().splitlines()
+    crash = next((k for k, line in enumerate(lines) if line.startswith("Fatal Python error")), None)
+    if crash is not None:
+        # аварийное завершение процесса (например, SIGSEGV): верхние кадры стека указывают на тест,
+        # а хвост вывода — только на сам pytest
+        print("\n".join(lines[max(0, crash - 5):crash + 40]))
+        print("…")
+    print("\n".join(lines[-25:]))
     print("-" * 70)
     print(f"коммит {rec['sha'][:10]} · область {rec['scope']} · рабочая копия {'чистая' if rec['clean'] else 'ИЗМЕНЕНА — запись не сохранена'}")
     for s in rec["skips"]:

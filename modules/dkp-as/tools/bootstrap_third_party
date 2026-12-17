@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# tools/bootstrap_third_party v0.5.0 — fetch PINNED, SHA-verified source deps.
+#
+# AS4-02 / Gate A: every external dependency is pinned to an EXACT commit (or
+# tag) and verified by SHA-256 / git rev-parse. A tampered or missing hash is
+# REJECTED (exit 1) — printing a SHA is not verification. Offline after first
+# fetch: the cache is re-verified against the pinned hashes before reuse, so a
+# corrupted cache triggers re-fetch (or failure if offline).
+#
+# Pins (single source of truth — also written to third_party/DEPENDENCY_HASHES.txt):
+#   miniaudio  tag 0.11.26         sha256 6b376c7fbb1352ba1e0e432ab66069b335ea9405e45cb6c30b97ef0f3c9c3e0e
+#   vst3sdk    commit 3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96  (MIT)
+#   clap       commit e0657772aac32bb40ab383d9bc2e342ee77aab6a  (MIT)
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/.." && pwd)"
+TP="$ROOT/third_party"; mkdir -p "$TP"; cd "$TP"
+
+MA_TAG="0.11.26"
+MA_SHA="6b376c7fbb1352ba1e0e432ab66069b335ea9405e45cb6c30b97ef0f3c9c3e0e"
+MA_URL="https://raw.githubusercontent.com/mackron/miniaudio/${MA_TAG}/miniaudio.h"
+VST3_SHA="3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96"
+CLAP_SHA="e0657772aac32bb40ab383d9bc2e342ee77aab6a"
+
+# hash header (written first; re-verified at the end)
+cat > DEPENDENCY_HASHES.txt << EOF
+# DKP-AS v0.5.0 pinned third-party dependencies (AS4-02). Tamper = reject.
+miniaudio.h  tag=${MA_TAG}  sha256=${MA_SHA}
+vst3sdk      commit=${VST3_SHA}  (MIT)
+clap         commit=${CLAP_SHA}  (MIT)
+EOF
+
+verify_sha256() { # $1=file  $2=expected
+  local actual; actual=$(sha256sum "$1" | cut -d' ' -f1)
+  if [ "$actual" != "$2" ]; then
+    echo "[bootstrap] TAMPER/FAIL: $1 sha256 $actual != expected $2" >&2
+    return 1
+  fi
+  echo "[bootstrap] OK $1 sha256 $actual"
+}
+
+# ---------- miniaudio (single header, pinned tag + sha256) ----------
+echo "[bootstrap] miniaudio tag ${MA_TAG} (MIT-0 / public domain)"
+need_ma=1
+if [ -f miniaudio.h ] && verify_sha256 miniaudio.h "$MA_SHA" >/dev/null 2>&1; then
+  need_ma=0; echo "[bootstrap] miniaudio: cached copy verified"
+fi
+if [ "$need_ma" = "1" ]; then
+  curl -sS --fail --retry 2 -o miniaudio.h "$MA_URL"
+  verify_sha256 miniaudio.h "$MA_SHA" || { echo "[bootstrap] miniaudio hash mismatch — REJECT" >&2; exit 1; }
+fi
+
+# ---------- VST3 SDK (exact commit, verified) ----------
+echo "[bootstrap] VST3 SDK commit ${VST3_SHA} (MIT)"
+if [ ! -d vst3sdk/.git ]; then
+  rm -rf vst3sdk
+  mkdir vst3sdk && cd vst3sdk
+  git init -q
+  git remote add origin https://github.com/steinbergmedia/vst3sdk.git
+  git fetch -q --depth 1 origin "${VST3_SHA}"
+  git checkout -q FETCH_HEAD
+  git submodule update --init --recursive --depth 1 -q
+  cd ..
+fi
+VST3_GOT=$(git -C vst3sdk rev-parse HEAD)
+if [ "$VST3_GOT" != "$VST3_SHA" ]; then
+  echo "[bootstrap] TAMPER/FAIL: vst3sdk HEAD $VST3_GOT != $VST3_SHA" >&2; exit 1
+fi
+echo "[bootstrap] OK vst3sdk commit $VST3_GOT"
+# patch: skip X11-needing hosting samples (we build our own host). Keep
+# vst-utilities (moduleinfotool + validator are headless). Idempotent.
+python3 - << 'PYEOF'
+p = "vst3sdk/CMakeLists.txt"
+import os
+if os.path.exists(p):
+    s = open(p).read()
+    if "DKP-AS: skip hosting samples" not in s:
+        s = s.replace("add_subdirectory(public.sdk/samples/vst-hosting)",
+            "# DKP-AS: skip hosting samples (need X11) — build own host\n# add_subdirectory(public.sdk/samples/vst-hosting)")
+        s = s.replace("add_subdirectory(public.sdk/source/vst/interappaudio)",
+            "# DKP-AS: skip interappaudio (macOS)\n# add_subdirectory(public.sdk/source/vst/interappaudio)")
+        open(p,"w").write(s); print("[bootstrap] patched vst3sdk CMakeLists (skip X11 samples, keep utilities)")
+PYEOF
+
+# ---------- CLAP (exact commit, verified) ----------
+echo "[bootstrap] CLAP commit ${CLAP_SHA} (MIT)"
+if [ ! -d clap/.git ]; then
+  rm -rf clap
+  mkdir clap && cd clap
+  git init -q
+  git remote add origin https://github.com/free-audio/clap.git
+  git fetch -q --depth 1 origin "${CLAP_SHA}"
+  git checkout -q FETCH_HEAD
+  cd ..
+fi
+CLAP_GOT=$(git -C clap rev-parse HEAD)
+if [ "$CLAP_GOT" != "$CLAP_SHA" ]; then
+  echo "[bootstrap] TAMPER/FAIL: clap HEAD $CLAP_GOT != $CLAP_SHA" >&2; exit 1
+fi
+echo "[bootstrap] OK clap commit $CLAP_GOT"
+
+# ---------- build VST3 SDK core libs (moduleinfotool + sdk) ----------
+echo "[bootstrap] build VST3 SDK core libs"
+cmake -S vst3sdk -B vst3sdk/build -G "Unix Makefiles" \
+  -DCMAKE_BUILD_TYPE=Release -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF \
+  -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF >/dev/null 2>&1
+cmake --build vst3sdk/build -j 2 --target moduleinfotool sdk base pluginterfaces sdk_common >/dev/null 2>&1
+echo "[bootstrap] done. third_party ready (all deps SHA-verified)."

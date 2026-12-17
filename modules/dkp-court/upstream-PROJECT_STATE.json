@@ -1,0 +1,44 @@
+{
+  "project": "DKP Court",
+  "spec": "DKP-COURT-002",
+  "version": "0.2.0",
+  "state": "development complete; public launch NOT authorized; real-case corpus still required",
+  "generated_at": "2026-12-04",
+  "vcs": {"baseline": "tag v0.1.0 (immutable)", "branch": "v0.2.0-dev", "remote": "none (local only)"},
+  "security": {
+    "authentication": "PBKDF2-HMAC-SHA256 (310k) sessions + API keys; tokens stored hashed only",
+    "authorization": "membership-derived party roles; single enforcement point for REST+MCP+CLI; admin has no case powers",
+    "case_isolation": "per-case authorize() on every access; per-case HKDF storage keys; IDOR covered by tests",
+    "encryption_by_default": true,
+    "key_rotation": "decrypt->rotate->re-encrypt->verify->drop (tested)",
+    "tokens": "invitations single-use + TTL (atomic claim), sessions TTL, api keys revocable",
+    "bind": "loopback default; non-loopback requires DKP_COURT_ALLOW_REMOTE=1"
+  },
+  "legal_engine": {
+    "semantic_assertions": "subject/action/negation/modality/partial/quoted, HE+RU+EN; promise != payment; per-clause negation scope",
+    "article_verification": "ladder DOCUMENT_FOUND..CONCLUSION_SUPPORTED/UNVERIFIED/CONTRADICTED; 155 articles of the Courts Law segmented; s.60 full ladder OK",
+    "burden_of_proof": "elements with burden_on/standard/state; UNPROVEN vs REFUTED vs ESTABLISHED",
+    "damages": "norm+evidence+causation+liability+verifiable computation; partial performance and counterclaim offsets; caps only from verified norms",
+    "limitation": "calendar anniversaries (Feb 29 -> Feb 28)",
+    "coverage_gating": "reliable_forecast blocked when category coverage insufficient"
+  },
+  "llm": {
+    "providers": "zai-cli (LIVE-tested, glm-4-plus), anthropic (documented, not live-tested), openai-compat (documented), rule-based default",
+    "privacy_gate": "external providers require explicit per-user consent",
+    "structured_outputs": "schema-validated; invalid rejected"
+  },
+  "dkp": {
+    "protocol_conformance": "core formulas audited; deviation fixed: IL small-claims limit removed as DKP threshold; experimental civil mapping explicitly separated",
+    "cross_engine": "xoshiro256** bit-identical with dkp-l8-simulation-engine on 7/7 golden seeds",
+    "dkpos": "BLOCKED_ON_COORDINATOR (ADR-0017 contracts not provided/not public)"
+  },
+  "validation": {
+    "levels": 6, "levels_with_real_data": [1, 2],
+    "l2_metrics": {"accuracy": 1.0, "ci95": [0.757, 1.0], "brier": 0.13, "ece": 0.189, "award_mae_ils": 0.0, "rephrasing_stability": 1.0, "party_symmetry": 1.0, "refusal_rate": 0.25},
+    "real_cases": 0, "blind_vault": "implemented and tested"
+  },
+  "tests": {"total": 331, "passing": 331, "skipped": 2, "live_e2e_checks": 31, "red_team_v2_scenarios": 26},
+  "benchmarks_ms": {"justice_compute": 0.1, "corpus_build": 406.3, "simulation_100_runs": 31.5, "reliable_forecast": 2.35, "adversarial_round": 1.49, "article_citation_verify": 1.58, "export_report": 2.12, "batch_30_cases": 28.0},
+  "corpus": {"documents": 2070, "official_full_texts": 2, "open_consolidated_texts": 0, "court_decisions": 0, "verified_articles": "155+ (Courts Law s.1-67)"},
+  "pending_founder_actions": ["provide DKP OS ADR-0017 contracts", "court-decision corpus access (>=100 cases)", "download 16 priority law texts (LEGAL_DATA_ACQUISITION_PLAN.md)", "external security audit + deployment permission", "independent lawyer review (LEGAL_COMPLIANCE_REPORT.md)"]
+}

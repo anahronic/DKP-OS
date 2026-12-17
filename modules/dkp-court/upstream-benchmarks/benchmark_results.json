@@ -1,0 +1,30 @@
+{
+  "suite": "dkp-court-benchmarks",
+  "version": "0.2.0",
+  "ts": "2026-12-04T11:17:16Z",
+  "benchmarks": {
+    "justice_determinism_100x": {
+      "identical": true,
+      "distinct_results": 1
+    },
+    "justice_compute_ms": 0.1,
+    "corpus_build_ms": 406.34,
+    "corpus_documents": 2070,
+    "case_create_ms": 0.55,
+    "simulation_1_runs_ms": 0.82,
+    "simulation_10_runs_ms": 3.58,
+    "simulation_100_runs_ms": 31.47,
+    "simulation_reproducibility_10x": {
+      "identical": true
+    },
+    "fts_search_ms": 0.22,
+    "reliable_forecast_ms": 2.35,
+    "adversarial_round_ms": 1.49,
+    "reference_search_ms": 1.01,
+    "citation_verify_ms": 1.58,
+    "strategy_report_ms": 0.2,
+    "settlement_options_ms": 0.7,
+    "export_report_ms": 2.12,
+    "batch_30_cases_ms": 28.01
+  }
+}

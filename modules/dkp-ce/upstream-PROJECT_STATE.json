@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "updated_at": "2026-12-02",
+  "project": {
+    "name": "DKP-CE (Community Engine)",
+    "parent_project": "DKP OS",
+    "repository": "https://github.com/anahronic/DKP-OS",
+    "mission": "https://dikenocracy.com",
+    "license": "AGPL-3.0-or-later",
+    "task": "DKP-CE-DEV-001 + DKP-CE-DEV-002 (standalone CE module functional completion)"
+  },
+  "module_version": "0.2.0",
+  "dev_task": "DKP-CE-DEV-002 (functional completion of standalone CE module; integration tasks deferred — see CLAUDE_PENDING_TASKS.md)",
+  "host_baseline": {
+    "commit": "c8a488adbe0675187affa7bfb1ab1df026f92c7f",
+    "tag": "v1.5.0",
+    "host_modified": false,
+    "note": "DKP-OS проанализирован только для чтения; интеграция не выполнялась в стабильную установку"
+  },
+  "stage_status": {
+    "CE-0": "VERIFIED (owner-gated items documented)",
+    "CE-1": "VERIFIED",
+    "CE-2": "VERIFIED",
+    "CE-3": "VERIFIED (contract; real ACE pending)",
+    "CE-4": "PARTIAL (sandbox backends implemented; isolated run NOT RUN in this env)",
+    "CE-5": "VERIFIED",
+    "CE-6": "PARTIAL (local git cycle verified; GitHub adapter NOT STARTED)",
+    "CE-7": "VERIFIED (local loop)",
+    "CE-8": "VERIFIED (full GUI hub screen: 8 tabs, login, notifications, history, moderation queue, review queue, skills catalog; backup/restore, migrations, reconnect)",
+    "CE-9": "VERIFIED (hub exchange: catalog/search/tags, versions+lineage, dependencies, compatibility, metadata, origin, package download/import, revoke; signatures pending — integrator)",
+    "CE-10": "NOT STARTED (requires humans/owner)",
+    "CE-11": "NOT STARTED (release is owner decision)"
+  },
+  "test_summary": {
+    "date": "2026-12-02",
+    "environment": "Linux x86_64, Python 3.12.16, PySide6 6.12.1, pytest 9.0.2 (QT_QPA_PLATFORM=offscreen)",
+    "total": 296,
+    "passed": 296,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "skipped_note": "PLATFORM skips are designed for envs without git/unshare; in this environment all ran",
+    "coverage_domain_application_policy": "87%",
+    "evidence": "evidence/test-logs/, evidence/coverage/coverage.json"
+  },
+  "normative_base": {
+    "ai_subject_revision": "2026-10-04",
+    "sha256": "see docs/NORMATIVE_BASE.md",
+    "policy_version": "ce-1.1.0"
+  },
+  "known_limitations": "docs/KNOWN_LIMITATIONS.md",
+  "integration_guide_for_claude": "docs/CLAUDE_INTEGRATION.md",
+  "report": "docs/IMPLEMENTATION_REPORT.md",
+  "pending_integrator_tasks": "CLAUDE_PENDING_TASKS.md"
+}

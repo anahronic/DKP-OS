@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dkp-os.github.io/dkp-ce/contracts/v1/lifecycle.schema.json",
+  "title": "DKP-CE Lifecycle v1",
+  "description": "Матрица переходов жизненного цикла вклада (ТЗ §4). Единый источник переходов — dkp_ce/domain/lifecycle.py; этот контракт описывает модель данных.",
+  "type": "object",
+  "definitions": {
+    "ContributionState": {
+      "enum": ["draft", "spec_approved", "sandbox", "tested", "submitted",
+               "reviewed", "merged", "released", "needs_changes", "rejected",
+               "withdrawn", "quarantined", "rolled_back"]
+    },
+    "Actor": {"enum": ["author", "reviewer", "moderator", "system"]},
+    "Transition": {
+      "type": "object",
+      "required": ["action", "source", "target", "actors"],
+      "properties": {
+        "action": {"type": "string"},
+        "source": {"$ref": "#/definitions/ContributionState"},
+        "target": {"$ref": "#/definitions/ContributionState"},
+        "actors": {"type": "array", "items": {"$ref": "#/definitions/Actor"}}
+      }
+    }
+  },
+  "type": "object",
+  "required": ["transitions"],
+  "properties": {
+    "transitions": {"type": "array", "items": {"$ref": "#/definitions/Transition"}}
+  }
+}

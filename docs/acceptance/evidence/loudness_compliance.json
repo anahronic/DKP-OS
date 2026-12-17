@@ -1,0 +1,921 @@
+{
+ "generated": "2026-12-16T00:39:09",
+ "signals": "synthesised from the published definitions of EBU Tech 3341/3342 (not the EBU files)",
+ "not_reproducible_without_official_files": [
+  "3341-7",
+  "3341-8",
+  "3342-5",
+  "3342-6"
+ ],
+ "results": [
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 1,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "M": -23.0,
+    "S": -23.0,
+    "I": -23.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -22.993,
+    "maxM": -22.993,
+    "maxS": -22.993,
+    "TP": -23.0
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 2,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "M": -33.0,
+    "S": -33.0,
+    "I": -33.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -32.993,
+    "maxM": -32.993,
+    "maxS": -32.993,
+    "TP": -33.0
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 3,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "I": -23.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -23.014,
+    "maxM": -22.993,
+    "maxS": -22.993,
+    "TP": -23.0
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 4,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "I": -23.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -23.014,
+    "maxM": -22.993,
+    "maxS": -22.993,
+    "TP": -23.0
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 5,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "I": -23.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -22.979,
+    "maxM": -19.993,
+    "maxS": -19.993,
+    "TP": -20.0
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 6,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "I": -23.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -23.016,
+    "maxM": -23.016,
+    "maxS": -23.016,
+    "TP": -24.0
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 9,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "S": -23.0,
+    "after_s": 3.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -22.995,
+    "maxM": -19.993,
+    "maxS": -22.986,
+    "TP": -20.0
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 10,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "maxS": -23.0,
+    "tol": 0.1
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 11,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "maxS_successive": [
+     -38.0,
+     -37.0,
+     -36.0,
+     -35.0,
+     -34.0,
+     -33.0,
+     -32.0,
+     -31.0,
+     -30.0,
+     -29.0,
+     -28.0,
+     -27.0,
+     -26.0,
+     -25.0,
+     -24.0,
+     -23.0,
+     -22.0,
+     -21.0,
+     -20.0,
+     -19.0
+    ],
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -24.821,
+    "maxM": -18.993,
+    "maxS": -18.993,
+    "TP": -19.0
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 12,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "M": -23.0,
+    "after_s": 1.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -22.96,
+    "maxM": -22.96,
+    "maxS": -22.734,
+    "TP": -20.0
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 13,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "maxM": -23.0,
+    "tol": 0.1
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 14,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "maxM_successive": [
+     -38.0,
+     -37.0,
+     -36.0,
+     -35.0,
+     -34.0,
+     -33.0,
+     -32.0,
+     -31.0,
+     -30.0,
+     -29.0,
+     -28.0,
+     -27.0,
+     -26.0,
+     -25.0,
+     -24.0,
+     -23.0,
+     -22.0,
+     -21.0,
+     -20.0,
+     -19.0
+    ],
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -27.342,
+    "maxM": -18.994,
+    "maxS": -23.081,
+    "TP": -19.0
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 15,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": -6.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.69,
+    "maxM": -2.669,
+    "maxS": -Infinity,
+    "TP": -6.021
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 16,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": -6.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.69,
+    "maxM": -2.669,
+    "maxS": -Infinity,
+    "TP": -6.188
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 17,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": -6.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.693,
+    "maxM": -2.672,
+    "maxS": -Infinity,
+    "TP": -6.095
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 18,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": -6.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.703,
+    "maxM": -2.682,
+    "maxS": -Infinity,
+    "TP": -6.062
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 19,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": 3.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": 6.315,
+    "maxM": 6.336,
+    "maxS": -Infinity,
+    "TP": 2.817
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 20,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": 0.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.706,
+    "maxM": -2.67,
+    "maxS": -Infinity,
+    "TP": 0.03
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 21,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": 0.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.706,
+    "maxM": -2.669,
+    "maxS": -Infinity,
+    "TP": -0.114
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 22,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": 0.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.706,
+    "maxM": -2.669,
+    "maxS": -Infinity,
+    "TP": -0.124
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 23,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": 0.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.706,
+    "maxM": -2.669,
+    "maxS": -Infinity,
+    "TP": -0.122
+   }
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3342 (2023)",
+   "case": 1,
+   "expected": {
+    "LRA": 10.0,
+    "tol": 1.0
+   },
+   "measured": {
+    "LRA": 10.0
+   },
+   "pass": true
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3342 (2023)",
+   "case": 2,
+   "expected": {
+    "LRA": 5.0,
+    "tol": 1.0
+   },
+   "measured": {
+    "LRA": 5.0
+   },
+   "pass": true
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3342 (2023)",
+   "case": 3,
+   "expected": {
+    "LRA": 20.0,
+    "tol": 1.0
+   },
+   "measured": {
+    "LRA": 20.0
+   },
+   "pass": true
+  },
+  {
+   "meter": "file meter (dkpas.mastering.loudness)",
+   "document": "EBU Tech 3342 (2023)",
+   "case": 4,
+   "expected": {
+    "LRA": 15.0,
+    "tol": 1.0
+   },
+   "measured": {
+    "LRA": 15.0
+   },
+   "pass": true
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 1,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "M": -23.0,
+    "S": -23.0,
+    "I": -23.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -22.999,
+    "maxM": -22.993,
+    "maxS": -22.993,
+    "TP": -23.0
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 2,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "M": -33.0,
+    "S": -33.0,
+    "I": -33.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -32.999,
+    "maxM": -32.993,
+    "maxS": -32.993,
+    "TP": -33.0
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 3,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "I": -23.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -23.014,
+    "maxM": -22.993,
+    "maxS": -22.993,
+    "TP": -23.0
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 4,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "I": -23.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -23.014,
+    "maxM": -22.993,
+    "maxS": -22.993,
+    "TP": -23.0
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 5,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "I": -23.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -22.983,
+    "maxM": -19.993,
+    "maxS": -19.993,
+    "TP": -20.0
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 6,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "I": -23.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -23.022,
+    "maxM": -23.016,
+    "maxS": -23.016,
+    "TP": -24.0
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 9,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "S": -23.0,
+    "after_s": 3.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -23.02,
+    "maxM": -19.993,
+    "maxS": -22.986,
+    "TP": -20.0
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 10,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "maxS": -23.0,
+    "tol": 0.1
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 11,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "maxS_successive": [
+     -38.0,
+     -37.0,
+     -36.0,
+     -35.0,
+     -34.0,
+     -33.0,
+     -32.0,
+     -31.0,
+     -30.0,
+     -29.0,
+     -28.0,
+     -27.0,
+     -26.0,
+     -25.0,
+     -24.0,
+     -23.0,
+     -22.0,
+     -21.0,
+     -20.0,
+     -19.0
+    ],
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -24.818,
+    "maxM": -18.993,
+    "maxS": -18.993,
+    "TP": -19.0
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 12,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "M": -23.0,
+    "after_s": 1.0,
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -22.982,
+    "maxM": -22.96,
+    "maxS": -22.734,
+    "TP": -20.0
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 13,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "maxM": -23.0,
+    "tol": 0.1
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 14,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "maxM_successive": [
+     -38.0,
+     -37.0,
+     -36.0,
+     -35.0,
+     -34.0,
+     -33.0,
+     -32.0,
+     -31.0,
+     -30.0,
+     -29.0,
+     -28.0,
+     -27.0,
+     -26.0,
+     -25.0,
+     -24.0,
+     -23.0,
+     -22.0,
+     -21.0,
+     -20.0,
+     -19.0
+    ],
+    "tol": 0.1
+   },
+   "measured": {
+    "I": -27.143,
+    "maxM": -18.994,
+    "maxS": -23.081,
+    "TP": -19.0
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 15,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": -6.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.835,
+    "maxM": -2.669,
+    "maxS": -Infinity,
+    "TP": -6.021
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 16,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": -6.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.835,
+    "maxM": -2.669,
+    "maxS": -Infinity,
+    "TP": -6.019
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 17,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": -6.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.838,
+    "maxM": -2.672,
+    "maxS": -Infinity,
+    "TP": -6.02
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 18,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": -6.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -2.848,
+    "maxM": -2.682,
+    "maxS": -Infinity,
+    "TP": -6.02
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 19,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": 3.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": 6.17,
+    "maxM": 6.336,
+    "maxS": -Infinity,
+    "TP": 2.986
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 20,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": 0.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -3.087,
+    "maxM": -2.67,
+    "maxS": -Infinity,
+    "TP": 0.03
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 21,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": 0.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -3.087,
+    "maxM": -2.669,
+    "maxS": -Infinity,
+    "TP": 0.035
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 22,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": 0.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -3.087,
+    "maxM": -2.669,
+    "maxS": -Infinity,
+    "TP": 0.009
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3341 (2023)",
+   "case": 23,
+   "pass": true,
+   "failures": [],
+   "expected": {
+    "TP": 0.0,
+    "tol_hi": 0.2,
+    "tol_lo": 0.4
+   },
+   "measured": {
+    "I": -3.087,
+    "maxM": -2.669,
+    "maxS": -Infinity,
+    "TP": 0.004
+   }
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3342 (2023)",
+   "case": 1,
+   "expected": {
+    "LRA": 10.0,
+    "tol": 1.0
+   },
+   "measured": {
+    "LRA": 10.0
+   },
+   "pass": true
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3342 (2023)",
+   "case": 2,
+   "expected": {
+    "LRA": 5.0,
+    "tol": 1.0
+   },
+   "measured": {
+    "LRA": 5.0
+   },
+   "pass": true
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3342 (2023)",
+   "case": 3,
+   "expected": {
+    "LRA": 20.0,
+    "tol": 1.0
+   },
+   "measured": {
+    "LRA": 20.0
+   },
+   "pass": true
+  },
+  {
+   "meter": "live engine meter (fx.loudness)",
+   "document": "EBU Tech 3342 (2023)",
+   "case": 4,
+   "expected": {
+    "LRA": 15.0,
+    "tol": 1.0
+   },
+   "measured": {
+    "LRA": 15.0
+   },
+   "pass": true
+  }
+ ],
+ "all_pass": true
+}

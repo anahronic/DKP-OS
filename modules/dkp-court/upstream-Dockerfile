@@ -1,0 +1,33 @@
+# syntax=docker/dockerfile:1
+# DKP Court — production image (python:3.12-slim)
+FROM python:3.12-slim AS base
+
+# poppler-utils for PDF text extraction (official Reshumot PDFs)
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends poppler-utils \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY pyproject.toml README.md ./
+COPY dkp_court ./dkp_court
+COPY data ./data
+COPY tests ./tests
+COPY benchmarks ./benchmarks
+
+RUN pip install --no-cache-dir . && pip install --no-cache-dir pytest httpx
+
+# non-root runtime user
+RUN useradd -m -u 10001 dkp && mkdir -p /app/data && chown -R dkp:dkp /app
+USER dkp
+
+ENV DKP_COURT_DATA=/app/data \
+    DKP_COURT_HOST=0.0.0.0 \
+    DKP_COURT_PORT=8600
+
+EXPOSE 8600
+
+HEALTHCHECK --interval=60s --timeout=10s --start-period=30s --retries=3 \
+  CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8600/api/v1/system/health').read()" || exit 1
+
+CMD ["python", "-m", "dkp_court.cli", "serve", "--port", "8600"]

@@ -2,16 +2,16 @@
 
 # Состояние проекта DKP OS
 
-**Обновлено:** 2026-12-02 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
+**Обновлено:** 2026-12-17 · **Версия:** 1.5.0 · **Стабильный тег:** `v1.5.0` (e2c9c29, 2026-12-02) — Phase 1 ACCEPTED by the founder and the coordinator (S-14, D-048); docs/acceptance/PHASE_1_ACCEPTANCE.md
 
-**Текущий этап:** Phase 1 — Universal Foundation — задача `DKP-DEV-001`, ветка `phase-1-foundation`.
-Предыдущий: `DKP-DEV-000` — **ACCEPTED** (передача: [docs/handoffs/DKP-DEV-000_HANDOFF.md](docs/handoffs/DKP-DEV-000_HANDOFF.md)).
+**Текущий этап:** Phase 2 — Code Studio and AI Hub — задача `DKP-DEV-002`, ветка `phase-2-code-studio`.
+Предыдущий: `DKP-DEV-001` — **ACCEPTED** (передача: [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md)).
 
-**Следующее действие:** Phase 2 (DKP-DEV-002, APPROVED, S-14 §2) on branch phase-2-code-studio: Intelligent AutoSave (S-15), code editor and project tree, terminal, Claude Code, Codex, Git/LSP/debugging, self-development.
+**Следующее действие:** Owner: acceptance of 1.6.0-rc.1 (PR to main open, not merged); EBU official set terms; RTL cable for AT-07; render throughput on an idle machine
 
 **Baseline:** `919c38a924e8522b1c3af16be878c2cddff850f1` · **Последний проверенный коммит:** `e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4`
 
-Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP_GPT.md](docs/specifications/MASTER_ROADMAP_GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.5. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
+Миссия — [MANIFESTO.md](MANIFESTO.md). Долгосрочный план — [MASTER_ROADMAP_GPT.md](docs/specifications/MASTER_ROADMAP_GPT.md) v1.0; рабочая редакция — [MASTER_ROADMAP.md](MASTER_ROADMAP.md) v1.13. Все задачи — [docs/governance/TASK_REGISTRY.md](docs/governance/TASK_REGISTRY.md). Восстановление — [RECOVERY.md](RECOVERY.md). Источник данных — `PROJECT_STATE.json`.
 
 ## Последний прогон тестов
 
@@ -22,7 +22,7 @@
 
 | ID | Задача | Исполнитель | Приоритет | Статус |
 |----|--------|-------------|-----------|--------|
-| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **APPROVED** |
+| `DKP-DEV-002` | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **IN_PROGRESS** |
 | `DKP-DEV-003` | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-004` | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** |
 | `DKP-DEV-005` | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** |
@@ -49,30 +49,38 @@
 | `DKP-DOC-003` | Specifications archive: originals of founder and coordinator tasks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-INFRA-006` | Main branch protection beyond local hooks | Claude Code | HIGH | **UNDER_REVIEW** |
 | `DKP-QA-002` | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** |
+| `DKP-BUG-015` | A module could claim a DKP OS data namespace (modules, signing, sandbox, deps) | Claude Code | HIGH | **IMPLEMENTED** |
+| `DKP-BUG-016` | Agent approval request could hang: the bridge missed the incoming-connection notification | Claude Code | HIGH | **IMPLEMENTED** |
+| `DKP-DEV-011` | Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30) | Claude Code | HIGH | **UNDER_REVIEW** |
 
-### Подзадачи `DKP-DEV-001`
+### Подзадачи `DKP-DEV-002`
 
 | ID | Подзадача | Статус |
 |----|-----------|--------|
-| `DKP-DEV-001.01` | Event bus (core/events.py) | UNDER_REVIEW |
-| `DKP-DEV-001.02` | Command registry (core/commands.py) | UNDER_REVIEW |
-| `DKP-DEV-001.03` | Format registry with signature detection (core/formats.py) | UNDER_REVIEW |
-| `DKP-DEV-001.04` | Handler registry; open_path via registry (core/handlers.py) | UNDER_REVIEW |
-| `DKP-DEV-001.05` | Unified tab protocol (core/tabs.py) | UNDER_REVIEW |
-| `DKP-DEV-001.06` | Commands for existing File/Edit/View/PDF actions | UNDER_REVIEW |
-| `DKP-DEV-001.07` | Split MainWindow; PDF operations into studios/pdf | UNDER_REVIEW |
-| `DKP-DEV-001.08` | Contextual toolbars declared by studios | UNDER_REVIEW |
-| `DKP-DEV-001.09` | Command palette | UNDER_REVIEW |
-| `DKP-DEV-001.10` | Platform layer (core/platform.py), Linux CI | UNDER_REVIEW |
-| `DKP-DEV-001.11` | RTL and Hebrew: bidi in DOCX/ODT (KL-001), RTL UI | UNDER_REVIEW |
-| `DKP-DEV-001.12` | Universal workspace prototype (docks, file tree, log, session restore) | UNDER_REVIEW |
-| `DKP-DEV-001.13` | AI readiness: command JSON schemas, permission model, agent filter | UNDER_REVIEW |
-| `DKP-DEV-001.14` | PDF backend facade, import pymupdf (KL-011) | UNDER_REVIEW |
-| `DKP-DEV-001.15` | Full regression, docs, release tag, DKP-QA-001 package | UNDER_REVIEW |
-| `DKP-DEV-001.16` | Versioned resource model and project manifest (minimal, schema-versioned) | UNDER_REVIEW |
-| `DKP-DEV-001.17` | Handler isolation: a failing studio/handler cannot crash the shell | UNDER_REVIEW |
-| `DKP-DEV-001.18` | Safe (atomic) saving audit for every writer; crash/state recovery checks | UNDER_REVIEW |
-| `DKP-DEV-001.19` | Dikenocracy protocol documents: compatibility check and regression tests (Q-002) | UNDER_REVIEW |
+| `DKP-DEV-002.01` | 2A IDE architecture research and editor ADR | IMPLEMENTED |
+| `DKP-DEV-002.02` | 2B Code Studio MVP | IMPLEMENTED |
+| `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | IMPLEMENTED |
+| `DKP-DEV-002.04` | 2D Language Intelligence (LSP; DAP design; Python debugging) | IMPLEMENTED |
+| `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | IMPLEMENTED |
+| `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | IMPLEMENTED |
+| `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | IMPLEMENTED |
+| `DKP-DEV-002.08` | 2H MCP over the Command Registry | IMPLEMENTED |
+| `DKP-DEV-002.09` | 2I Agent security | IMPLEMENTED |
+| `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | IMPLEMENTED |
+| `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | IMPLEMENTED |
+| `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | APPROVED |
+| `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
+| `DKP-DEV-002.14` | External changes of open files (coordinator decision D-051) | IMPLEMENTED |
+| `DKP-DEV-002.15` | 2M Core contracts v1 (A1-A9, HostServices) | IMPLEMENTED |
+| `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | ACCEPTED |
+| `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | ACCEPTED |
+| `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | ACCEPTED |
+| `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | ACCEPTED |
+| `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IMPLEMENTED |
+| `DKP-DEV-002.21` | 2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel | IMPLEMENTED |
+| `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | IMPLEMENTED |
+| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | IN_PROGRESS |
+| `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | IN_PROGRESS |
 
 ## Блокирующие проблемы
 
@@ -89,6 +97,7 @@
 * `DKP-QA-001 iteration 1 response (R1)` — [docs/reviews/DKP-QA-001/HANDOFF.md](docs/reviews/DKP-QA-001/HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-QA-001-R1.zip (local, not in git; built from the handoff commit)
 * `DKP-PRE-PHASE-2` — [docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md](docs/handoffs/DKP-PRE-PHASE-2_HANDOFF.md), проверенный коммит `09df3f46ee`; пакет: dist/DKP-PRE-PHASE-2.zip (local, not in git)
 * `Release v1.5.0` — [docs/acceptance/PHASE_1_ACCEPTANCE.md](docs/acceptance/PHASE_1_ACCEPTANCE.md), проверенный коммит `e2c9c29acc`; пакет: https://github.com/anahronic/DKP-OS/releases/tag/v1.5.0
+* `DKP-DEV-002` — [docs/handoffs/DKP-DEV-002_HANDOFF.md](docs/handoffs/DKP-DEV-002_HANDOFF.md), проверенный коммит `858d6a5772`; пакет: dist/DKP-DEV-002.zip, dist/DKP-QA-002-R1*.zip, dist/DKP-QA-002-R1.bundle, dist/DKP-QA-002-R1-fixes.diff, dist/DKP-CONTRACTS-1.1.zip (local, not in git)
 
 ## Ожидаемые результаты исследований
 
@@ -103,6 +112,8 @@
 | M-2 | Phase 1 complete: release v1.5.0 (rc.1 -> rc.2 -> 1.5.0) | MASTER_ROADMAP Phase 1 criteria | ACCEPTED |
 | M-3 | Independent audit DKP-QA-001 and architectural acceptance DKP-ARCH-001 | no open CRITICAL/HIGH findings — final check docs/acceptance/PHASE_1_ACCEPTANCE.md | CLOSED |
 | M-4 | Founder final approval of Phase 1 (merge PR #1) and start of Phase 2 | founder approved Phase 1 and Phase 2 (S-14) | CLOSED |
+| M-5 | Extended Phase 2: Gate 2 in the S-25 scope | accepted by the coordinator for b7543a4 (S-28 §0, D-087): docs/acceptance/PHASE_2_EXTENDED_GATE2.md; owner confirmation of merge and release still required | ACCEPTED |
+| M-6 | Pre-release stage 2R and Gate 2R, release candidate 1.6.0-rc.1 | S-28 §5: WS-01..08, AI-01..12, GS-01..10 mandatory items closed; full suites Windows and Linux green on one commit; docs/acceptance/RELEASE_1_6_GATE2R.md; PR to main only after the owner's approval | IN_PROGRESS |
 
 ## Контуры
 

@@ -8,7 +8,7 @@
 |----|--------|-------------|-----------|--------|------------|
 | [`DKP-DEV-000`](#dkp-dev-000) | Phase 0 — Architecture & Audit | Claude Code | HIGH | **ACCEPTED** | — |
 | [`DKP-DEV-001`](#dkp-dev-001) | Phase 1 — Universal Foundation | Claude Code | HIGH | **ACCEPTED** | `DKP-DEV-000` |
-| [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **APPROVED** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
+| [`DKP-DEV-002`](#dkp-dev-002) | Phase 2 — Code Studio and AI Hub | Claude Code | HIGH | **IN_PROGRESS** | `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001` |
 | [`DKP-DEV-003`](#dkp-dev-003) | Phase 3 — Universal Media Reader | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-001`, `DKP-DEV-002` |
 | [`DKP-DEV-004`](#dkp-dev-004) | Phase 4 — Professional Audio and Video (4A-4D) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-003`, `DKP-RD-001` |
 | [`DKP-DEV-005`](#dkp-dev-005) | Phase 5 — Graphics and Animation (5A-5C) | Claude Code | MEDIUM | **PROPOSED** | `DKP-DEV-003` |
@@ -47,6 +47,11 @@
 | [`DKP-BUG-013`](#dkp-bug-013) | QA-001-005: shared mutable defaults and mutable command contracts | Claude Code | MEDIUM | **ACCEPTED** | `DKP-QA-001` |
 | [`DKP-QA-002`](#dkp-qa-002) | Claude Code verification of research archive DKP-RD-001-R2 (Windows) | Claude Code | MEDIUM | **IMPLEMENTED** | `DKP-RD-001` |
 | [`DKP-BUG-014`](#dkp-bug-014) | Autosave overwrote a DOCX with Word formulas (OMML) without confirmation | Claude Code | HIGH | **ACCEPTED** | `DKP-BUG-006` |
+| [`DKP-ARCH-002`](#dkp-arch-002) | Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS | Claude Code | HIGH | **ACCEPTED** | `DKP-DEV-002` |
+| [`DKP-ARCH-003`](#dkp-arch-003) | DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues | Claude Code | HIGH | **ACCEPTED** | `DKP-ARCH-002` |
+| [`DKP-BUG-015`](#dkp-bug-015) | A module could claim a DKP OS data namespace (modules, signing, sandbox, deps) | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-002` |
+| [`DKP-BUG-016`](#dkp-bug-016) | Agent approval request could hang: the bridge missed the incoming-connection notification | Claude Code | HIGH | **IMPLEMENTED** | `DKP-DEV-002` |
+| [`DKP-DEV-011`](#dkp-dev-011) | Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30) | Claude Code | HIGH | **UNDER_REVIEW** | `DKP-DEV-002` |
 
 ## DKP-DEV-000
 
@@ -102,30 +107,42 @@
 
 **Phase 2 — Code Studio and AI Hub**
 
-* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** APPROVED
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IN_PROGRESS
 * **Описание:** Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).
 * **Зависимости:** `DKP-DEV-001`, `DKP-QA-001`, `DKP-ARCH-001`
-* **Критерии приёмки:** Functional completion S-13 §14; Gate 2 mandatory items (S-11 §27, MASTER_ROADMAP v1.5 §4); Full independent audit of Phase 2 after functional completion
+* **Критерии приёмки:** Functional completion S-13 §14; Gate 2 mandatory items (S-11 §27, MASTER_ROADMAP v1.5 §4); Full independent audit of Phase 2 after functional completion; Extended Gate 2 (S-25 §14) — ACCEPTED by the coordinator for b7543a4 (S-28 §0, D-087); Pre-release Gate 2R (S-28 §5) before 1.6.0
 * **Компоненты:** —
 * **Коммиты:** —
 * **Тесты:** —
 * **Результаты проверки:** —
-* **Известные ограничения:** Blocked: explicit founder approval required (BLK-002)
+* **Известные ограничения:** —
 
 | Подзадача | Название | Статус |
 |-----------|----------|--------|
-| `DKP-DEV-002.01` | 2A IDE architecture research and editor ADR | BLOCKED |
-| `DKP-DEV-002.02` | 2B Code Studio MVP | BLOCKED |
-| `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | BLOCKED |
-| `DKP-DEV-002.04` | 2D Language Intelligence (LSP; DAP design; Python debugging) | BLOCKED |
-| `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | BLOCKED |
-| `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | BLOCKED |
-| `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | BLOCKED |
-| `DKP-DEV-002.08` | 2H MCP over the Command Registry | BLOCKED |
-| `DKP-DEV-002.09` | 2I Agent security | BLOCKED |
-| `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | BLOCKED |
-| `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | BLOCKED |
-| `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | BLOCKED |
+| `DKP-DEV-002.01` | 2A IDE architecture research and editor ADR | IMPLEMENTED |
+| `DKP-DEV-002.02` | 2B Code Studio MVP | IMPLEMENTED |
+| `DKP-DEV-002.03` | 2C Terminal (ConPTY/PTY) and Git | IMPLEMENTED |
+| `DKP-DEV-002.04` | 2D Language Intelligence (LSP; DAP design; Python debugging) | IMPLEMENTED |
+| `DKP-DEV-002.05` | 2E AI Provider Adapter (vendor-neutral) | IMPLEMENTED |
+| `DKP-DEV-002.06` | 2F Claude Code integration (official CLI/Agent SDK) | IMPLEMENTED |
+| `DKP-DEV-002.07` | 2G OpenAI Codex integration (App Server/CLI/SDK) | IMPLEMENTED |
+| `DKP-DEV-002.08` | 2H MCP over the Command Registry | IMPLEMENTED |
+| `DKP-DEV-002.09` | 2I Agent security | IMPLEMENTED |
+| `DKP-DEV-002.10` | 2J Self-development: Stable edits Development | IMPLEMENTED |
+| `DKP-DEV-002.11` | 2K Development coordination panel (PROJECT_STATE) | IMPLEMENTED |
+| `DKP-DEV-002.12` | 2L Professional IDE extensions (DAP, build, Jupyter, SSH...) | APPROVED |
+| `DKP-DEV-002.13` | Intelligent AutoSave and crash recovery (S-15) | IMPLEMENTED |
+| `DKP-DEV-002.14` | External changes of open files (coordinator decision D-051) | IMPLEMENTED |
+| `DKP-DEV-002.15` | 2M Core contracts v1 (A1-A9, HostServices) | IMPLEMENTED |
+| `DKP-DEV-002.16` | 2N Sandbox Manager (S-25 §5) | ACCEPTED |
+| `DKP-DEV-002.17` | 2O DKP-ACE integration and completion (S-25 §6) | ACCEPTED |
+| `DKP-DEV-002.18` | 2P DKP-CE integration and completion (S-25 §7) | ACCEPTED |
+| `DKP-DEV-002.19` | 2Q DKP Court integration and completion (S-25 §8) | ACCEPTED |
+| `DKP-DEV-002.20` | 2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check | IMPLEMENTED |
+| `DKP-DEV-002.21` | 2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel | IMPLEMENTED |
+| `DKP-DEV-002.22` | 2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen | IMPLEMENTED |
+| `DKP-DEV-002.23` | 2R-D DKP Graphics Studio provenance, completion and integration | IN_PROGRESS |
+| `DKP-DEV-002.24` | 2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate | IN_PROGRESS |
 
 ## DKP-DEV-003
 
@@ -182,7 +199,7 @@
 **Phase 5 — Graphics and Animation (5A-5C)**
 
 * **Исполнитель:** Claude Code · **Приоритет:** MEDIUM · **Статус:** PROPOSED
-* **Описание:** Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).
+* **Описание:** Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010). S-28 (D-088): DKP Graphics Studio completion and functional integration moved to the pre-release stage 2R (DKP-DEV-002.23); Phase 5 remains for the professional extension of graphics features.
 * **Зависимости:** `DKP-DEV-003`
 * **Критерии приёмки:** Gate defined in MASTER_ROADMAP_GPT.md §4
 * **Компоненты:** —
@@ -688,3 +705,85 @@
 * **Тесты:** `tests/test_kl002_kl003.py::test_kl002_autosave_never_overwrites_formulas`
 * **Результаты проверки:** Level 1: verify.py full on 1b4209e passed; CI Windows+Linux success; Accepted: founder + coordinator, S-14 (docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md), D-048
 * **Известные ограничения:** —
+
+## DKP-ARCH-002
+
+**Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** ACCEPTED
+* **Описание:** Coordinator task S-18. Static analysis of the DKP-CE v0.1.0 implementation from Z.ai (untrusted code, not executed or installed) and of the DKP-CE and DKP-ACE roadmaps against MASTER_ROADMAP and the DKP-OS code. Contracts for 17 core services with contract test IDs; integration matrix; CE and ACE integration plans; roadmap changes A/B/C; requirements for Z.ai. Nothing integrated; MASTER_ROADMAP unchanged until the coordinator decides (D-058).
+* **Зависимости:** `DKP-DEV-002`
+* **Критерии приёмки:** Seven documents of S-18 §5 in docs/architecture/integration/; Each significant contract has a verifiable compatibility criterion and a future contract test ID; DKP-OS remains fully functional without DKP-CE and DKP-ACE; Coordinator decision on ROADMAP_ADJUSTMENTS (A1-A9)
+* **Компоненты:** `docs/architecture/integration/DKP_CE_ARCHITECTURE_REVIEW.md`, `docs/architecture/integration/DKP_CORE_CONTRACTS.md`, `docs/architecture/integration/DKP_INTEGRATION_MATRIX.md`, `docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md`, `docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md`, `docs/architecture/integration/ROADMAP_ADJUSTMENTS.md`, `docs/architecture/integration/ZAI_COMPATIBILITY_REQUIREMENTS.md`
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** Static analysis only (S-18 §1). S-19 (D-061): HostServices and 2M approved. S-21 (D-062): D1-D6 approved (D4 with the coordinator's correction, applied to all documents), HostServices and the 17-service split approved as the basis; contracts not frozen until contract tests pass. Accepted: coordinator, S-21
+* **Известные ограничения:** Contract tests CT-* are specified, not implemented (category A after approval); DKP-CE archive was not executed; runtime findings require the isolated check CE-I2
+
+## DKP-ARCH-003
+
+**DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** ACCEPTED
+* **Описание:** Coordinator decision S-19. Static diff analysis of DKP-CE v0.2.0 against v0.1.0 and its impact on HostServices, core contracts, integration matrix and plan, security model, skill exchange and Community Hub; v0.2.0 fixed as an immutable artifact outside the working copy; register of open issues (CE-F01..F24, coordinator audit notes, CLAUDE_PENDING_TASKS). CE work is transferred to Claude; integration after the main roadmap and the owner's decision.
+* **Зависимости:** `DKP-ARCH-002`
+* **Критерии приёмки:** Changes v0.1.0 -> v0.2.0 analysed without repeating the full review; All earlier security findings stay open until a test confirms the fix; Archive, documentation, checksum and open issue list stored separately from DKP-OS source code; Coordinator review
+* **Компоненты:** `docs/architecture/integration/DKP_CE_V020_DELTA_REVIEW.md`, `docs/architecture/integration/DKP_CE_SOURCE_ARTIFACTS.md`, `docs/architecture/integration/DKP_CE_OPEN_ISSUES.md`, `docs/architecture/integration/DKP_CORE_CONTRACTS.md`, `docs/architecture/integration/DKP_INTEGRATION_MATRIX.md`, `docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md`, `docs/specifications/2026-12-02_DKP-CE_v0.2.0_CLAUDE_PENDING_TASKS.md`
+* **Коммиты:** —
+* **Тесты:** —
+* **Результаты проверки:** Static analysis only. S-21: package DKP-ARCH-003.zip verified by the coordinator (14 files match FILE_MANIFEST.json); artifact v0.2.0 stays frozen; CE-F01..F24 kept in the open issue register. Accepted: coordinator, S-21
+* **Известные ограничения:** PostgreSQL and Dockerfile.hub not verified: requires the isolated check CE-I2
+
+## DKP-BUG-015
+
+**A module could claim a DKP OS data namespace (modules, signing, sandbox, deps)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Описание:** Found in the extended Gate 2 evidence review. HOST_NAMESPACES listed only part of the namespaces the core uses: a manifest with namespaces.data = modules, signing, sandbox or deps passed check_manifest, and the module's storage port pointed at the host directory (module state with grants, trusted publishers, sandbox sessions, dependency records). An untrusted module could grant itself permissions at the next start. Fix: every namespace the core opens is reserved; a static test compares HOST_NAMESPACES with data_dir() calls of the core.
+* **Зависимости:** `DKP-DEV-002`
+* **Критерии приёмки:** Manifests claiming a core namespace are rejected; Static test: every data_dir literal of the core is reserved; Host namespaces cannot be erased through StorageService.erase
+* **Компоненты:** `dkpreadeditor/core/storage.py`
+* **Коммиты:** `d6ed764d458a641cfeca1e052f5d4f01700d3f8b`
+* **Тесты:** `tests/contracts/test_ct_storage.py::test_every_core_namespace_is_reserved_for_the_host`, `tests/contracts/test_ct_host.py::test_bad_manifests_are_rejected`
+* **Результаты проверки:** Level 1: verify.py full on d6ed764 passed (1591 passed, 9 skipped PLATFORM); published; CI Windows+Linux
+* **Известные ограничения:** —
+
+## DKP-BUG-016
+
+**Agent approval request could hang: the bridge missed the incoming-connection notification**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** IMPLEMENTED
+* **Описание:** Root cause of the Linux CI timeout on b172fa7 (test_unsaved_editor_changes_block_auto_approval) and of the full-suite failure of test_ws05 on Windows: the MCP approval server connected to the ApprovalBridge port (accepted by the OS), but Qt never emitted QTcpServer.newConnection, and the bridge's own QTimer did not fire either, so the request never reached the agent panel and the turn waited until stopped. Found with diagnostics (panel state, journal) and bridge traces in suite order; the failure is sensitive to Qt event-loop state (extra probes made it pass). Why Qt stopped delivering these notifications is not established. Fix: the bridge accepts and reads connections in its own thread (select) and hands complete requests to the GUI through a queued signal; Qt socket notifiers and timers are no longer involved.
+* **Зависимости:** `DKP-DEV-002`
+* **Критерии приёмки:** Approval request reaches the panel even if the Qt connection notification is lost; Agent safety test repeat series (S-28 §5) on Windows and Linux
+* **Компоненты:** `dkpreadeditor/agents/bridge.py`
+* **Коммиты:** `4202ee599982baad2458e9b193aef1d675c3591d`
+* **Тесты:** `tests/test_agents.py::test_bridge_does_not_depend_on_a_single_socket_notification`, `tests/test_devspace.py::test_ws05_two_projects_do_not_share_terminal_git_agent_or_tab`
+* **Результаты проверки:** regression test (requests arrive while the event loop excludes socket notifiers) fails with the previous bridge and passes; suite-order reproduction (tests/contracts, core, scenarios, test_[a-d]*) failed 5 of 5 times before and passes after
+* **Известные ограничения:** Root cause inside the Qt socket notification is not established
+
+## DKP-DEV-011
+
+**Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30)**
+
+* **Исполнитель:** Claude Code · **Приоритет:** HIGH · **Статус:** UNDER_REVIEW
+* **Описание:** S-30/S-31: one working DKP-OS application with Code Studio, DKP-ACE services, DKP-CE, DKP Court, Graphics Studio and Audio Studio; stages A..H; unified gates U01..U26; Gate 2R (GS-01..10) closes inside stage C; release candidate 1.6.0-rc.1 only if all mandatory software gates pass; final report docs/acceptance/DKP-DEV-011_FINAL_REPORT.txt. Local code agent stays frozen.
+* **Зависимости:** `DKP-DEV-002`
+* **Критерии приёмки:** S-30 §9.1 U01..U26; S-28 Gate 2R (WS, AI, GS); Audio DEV-001..007 AT/AS criteria
+* **Компоненты:** `modules/dkp-graphics`, `tools/vendor_import.py`, `modules/dkp-as`, `requirements-audio.txt`, `dkpreadeditor/shell/audio_panel.py`, `dkpreadeditor/core/audio_broker.py`, `dkpreadeditor/native/audio_broker`
+* **Коммиты:** —
+* **Тесты:** `modules/dkp-graphics/dkpgraphics_tests`, `tests/test_graphics_studio.py`, `tests/test_vendor_import.py`, `modules/dkp-as/dkpas_tests`, `tests/test_audio_studio.py`, `tests/test_audio_panel.py`, `tests/test_audio_plugins_sandbox.py`, `tests/test_audio_live.py`, `tests/test_audio_broker.py`, `tests/test_audio_panel_dpi.py`, `tests/test_audio_broker_tamper.py`, `tests/test_safefile_inside.py`, `tests/test_module_error_codes.py`, `tests/test_audio_service_sweep.py`, `tests/test_audit2_dkp.py`, `tests/test_audio_physical.py`
+* **Результаты проверки:** —
+* **Известные ограничения:** —
+
+| Подзадача | Название | Статус |
+|-----------|----------|--------|
+| `DKP-DEV-011.01` | Stage A: Supplier archives, provenance, backup | IMPLEMENTED |
+| `DKP-DEV-011.02` | Stage B: Targeted check of Phase 2/2R (IDE, external models, Git trust, BUG-015, Court key, backups) | IMPLEMENTED |
+| `DKP-DEV-011.03` | Stage C: Graphics Studio GS-01..10, Gate 2R checkpoint | IMPLEMENTED |
+| `DKP-DEV-011.04` | Stage D: Audio Studio AS8R-01..09 (P0), D10..D13 | IMPLEMENTED |
+| `DKP-DEV-011.05` | Stage E: Targeted stabilization of ACE, CE, Court and earlier modules | IMPLEMENTED |
+| `DKP-DEV-011.06` | Stage F: Unified product shell | IMPLEMENTED |
+| `DKP-DEV-011.07` | Stage G: Final verification and self red-team | IMPLEMENTED |
+| `DKP-DEV-011.08` | Stage H: Release candidate 1.6.0-rc.1, PR, final TXT report | UNDER_REVIEW |
+| `DKP-DEV-011.09` | R1 (coordinator decision DKP-DEV-011-R1): Audio Studio completed — stages A..G, audit, rc | UNDER_REVIEW |

@@ -1,0 +1,39 @@
+{
+  "id": "dkp-ace",
+  "name": "DKP Adaptive Compute Engine",
+  "version": "0.2.0",
+  "license": "AGPL-3.0-or-later",
+  "description": "Локальная вычислительная и обучающаяся среда: инференс, память, сон, навыки, контролируемые эксперименты",
+  "requires": {
+    "python": ">=3.12",
+    "dkp_api": {
+      "commands": ">=1.0,<2",
+      "events": ">=1.1,<2",
+      "storage": ">=1.0,<2",
+      "audit": ">=1.0,<2",
+      "permissions": ">=1.0,<2"
+    }
+  },
+  "optional": {
+    "sandbox": ">=1.0,<2",
+    "agents": ">=1.0,<2",
+    "tasks": ">=1.0,<2",
+    "network": ">=1.0,<2",
+    "ui": ">=1.0,<2"
+  },
+  "entry": "dkp_ace.adapters.host_embedded:activate",
+  "entry_widget": "dkp_ace.adapters.host_embedded:create_embedded_widget",
+  "namespaces": {
+    "commands": "ace",
+    "events": "ace",
+    "data": "ace"
+  },
+  "permissions": [
+    "inference.generate",
+    "memory.read:ace",
+    "memory.write:ace",
+    "net.connect:127.0.0.1 (явное включение LLM-бэкенда)"
+  ],
+  "isolation": "in-process-ui",
+  "default_enabled": false
+}

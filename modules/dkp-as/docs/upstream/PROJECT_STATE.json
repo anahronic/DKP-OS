@@ -1,0 +1,21 @@
+{
+  "version": "0.7.0",
+  "schema_version": 2,
+  "status": "UNDER_REVIEW",
+  "self_acceptance": "NOT_APPLICABLE (coordinator/owner assigns ACCEPTED; this executor does NOT self-assign ACCEPTED)",
+  "delivery_date": "2026-12-10",
+  "baseline": "v0.6.0 SHA f741b3adb2d2ec31332b637a6849363fb1190f14e1a7ad89118abf2981571a4b (CHANGES_REQUIRED -> v0.7.0)",
+  "engine": "python-offline-reference (oracle) + native C++20 core (cmake); production transport via StudioController -> NativeEngine -> C++ device callback",
+  "native_rt_engine": "BUILT (SDK-free Release+Debug + SDK-enabled Release; 17/17 ctest each; coordinator probe_capture_io GREEN rc=-4)",
+  "gui": "PySide6 Qt6 desktop (offscreen tested); GUI/CLI/host all route through StudioController",
+  "application_layer": "src/dkpas/application/{studio_controller,render_plan}.py — single orchestration: Session=truth, native graph=derived, offline export from immutable snapshot",
+  "tests": {"python_pytest": "full suite PASS incl. test_as7_integration", "native_ctest": "17/17", "status": "all green"},
+  "acceptance": {"matrix_schema": "ACCEPTANCE_MATRIX/4.0", "AS7_pass": 11, "AS7_partial": 3, "AS7_not_run": 1, "AS7_not_implemented": 3, "note": "honest; see docs/ACCEPTANCE_MATRIX.json"},
+  "checkpoints": {
+    "Gate7A": "65d0c8e8...", "Gate7BCF": "753b65ed...", "Gate7E": "3db67233...", "Gate7I": "1cb6ad27..."
+  },
+  "blocked": ["AT-06/AT-07 (physical hw)", "AS3-15 (Windows runner)", "AS3-17/AS3-12 (real SandboxManager isolated run)"],
+  "honest_not_implemented": ["AS7-13/14/15 (VST3 graph-node + broker + CLAP)", "AS7-17 (live scenes)"],
+  "v0_1_0_baseline_sha256": "65b91271492b3c3106b0df07aa9a864b28adaefa2cb0087013ef5594bb1300ec",
+  "v0_6_0_baseline_sha256": "f741b3adb2d2ec31332b637a6849363fb1190f14e1a7ad89118abf2981571a4b"
+}

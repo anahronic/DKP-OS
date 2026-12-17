@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dkp-os.org/contracts/dkp-plugin/1.0",
+  "title": "DKP OS plugin manifest (dkp-plugin.json) 1.0",
+  "description": "Manifest of a DKP OS subsystem or plugin (contract 14, A9). Describes required contract versions, namespaces, requested permissions and isolation. Enabling is a user decision: default_enabled must be false. The authoritative check is dkpreadeditor/core/plugins.py.",
+  "type": "object",
+  "required": ["id", "name", "version", "license", "requires", "entry", "namespaces", "permissions", "isolation", "default_enabled"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$"},
+    "name": {"type": "string", "minLength": 1},
+    "version": {"type": "string", "minLength": 1},
+    "license": {"type": "string", "minLength": 1},
+    "requires": {
+      "type": "object",
+      "required": ["dkp_api"],
+      "properties": {
+        "python": {"type": "string"},
+        "dkp_api": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"}}
+      }
+    },
+    "optional": {"type": "object", "additionalProperties": {"type": "string"}},
+    "entry": {"type": "string", "pattern": "^[A-Za-z_][\\w.]*:[A-Za-z_]\\w*$"},
+    "namespaces": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "commands": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+        "events": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+        "data": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"}
+      },
+      "additionalProperties": false
+    },
+    "permissions": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*(:[\\w.*/-]+)?$"}},
+    "isolation": {"enum": ["in-process-ui", "out-of-process"]},
+    "default_enabled": {"const": false}
+  }
+}

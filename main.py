@@ -57,7 +57,10 @@ def main():
     files = [a for a in sys.argv[1:] if os.path.exists(a)]
     if files:
         w.open_files(files)
-    sys.exit(app.exec())
+    code = app.exec()
+    from dkpreadeditor.shell.host import shutdown_core_services
+    shutdown_core_services(timeout=5)  # фоновые задачи и их процессы — до разрушения Qt (KL-035)
+    sys.exit(code)
 
 
 if __name__ == "__main__":

@@ -24,7 +24,11 @@ def main():
     print("записано:", out.relative_to(ROOT))
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    os.environ["DKP_PROFILE_DIR"] = tempfile.mkdtemp(prefix="dkp-gen-docs-")
+    profile = tempfile.mkdtemp(prefix="dkp-gen-docs-")
+    os.environ["DKP_PROFILE_DIR"] = profile
+    import atexit
+    import shutil
+    atexit.register(shutil.rmtree, profile, True)   # временный профиль не остаётся после генерации
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
     from dkpreadeditor.core.commands import REGISTRY as COMMANDS

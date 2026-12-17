@@ -19,7 +19,7 @@ jobs:
   test:
     name: ${{ matrix.os }} / Python 3.12
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -27,6 +27,9 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: "1"
+      # 2N: уровни isolated (Windows — AppContainer, Linux — bubblewrap) и restricted-process (Windows —
+      # ограниченный токен, Linux — Landlock) обязательны: их отсутствие проваливает тесты, а не пропускает
+      DKP_REQUIRE_SANDBOX: isolated restricted-process
     steps:
       - uses: actions/checkout@v7
 
@@ -41,18 +44,95 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 \
-            libdbus-1-3 libglib2.0-0 fonts-dejavu-core fonts-liberation
+            libdbus-1-3 libglib2.0-0 fonts-dejavu-core fonts-liberation bubblewrap
 
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt -c constraints.txt
+
+      - name: Optional graphics group for DKP Graphics Studio
+        # S-30 C3: SciPy, psd-tools, OpenCV headless — тесты подсистемы dkp-graphics требуют их в CI
+        run: python -m pip install -r requirements-graphics.txt -c constraints.txt
+
+      - name: Optional audio group for DKP Audio Studio
+        # S-30 этап D: python-soundfile (BSD-3-Clause, libsndfile LGPL-2.1+)
+        run: python -m pip install -r requirements-audio.txt -c constraints.txt
+
+      - name: Native engine of DKP Audio Studio (CMake, CTest)
+        # Windows — MSVC, Linux — GCC; miniaudio 0.11.26 скачивается с проверкой SHA-256. Библиотека — в
+        # modules/dkp-as/native/build, её находит dkpas.native_bridge; без неё тесты dkp-as пропускаются не по
+        # причине PLATFORM, и проверка проваливается (движок обязателен)
+        run: python modules/dkp-as/tools/build_native.py
+
+      - name: Native engine under AddressSanitizer + UBSan (Linux)
+        # AS8R-01: владение графом и устройствами без use-after-free и утечек
+        if: runner.os == 'Linux'
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: python modules/dkp-as/tools/build_native.py --build-dir modules/dkp-as/native/build/asan --config Debug --sanitize asan
+
+      - name: Native engine, Debug build and CTest (Windows, MSVC)
+        # AS3-14 / AS7-01: тесты движка с активными проверками Debug и на Windows (Linux — Debug под ASan выше)
+        if: runner.os == 'Windows'
+        run: python modules/dkp-as/tools/build_native.py --build-dir modules/dkp-as/native/build/debug --config Debug
+
+      - name: Optional learning engine (torch CPU) for DKP-ACE
+        # нейротренер DKP-ACE (S-25 §6.4); без torch обучение отключено, тесты требуют его в CI
+        run: python -m pip install -r requirements-learning.txt --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Week of the DKP Court legal corpus
+        id: corpus-week
+        shell: bash
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache of the DKP Court legal corpus
+        uses: actions/cache@v6
+        with:
+          path: .court-data
+          key: court-corpus-${{ runner.os }}-${{ steps.corpus-week.outputs.week }}
+          restore-keys: court-corpus-${{ runner.os }}-
+
+      - name: Legal corpus for DKP Court (official sources)
+        # 2Q, S-26: данные законодательства — не в коде. Реестр — Knesset ODATA, протоколы — anahronic/World на
+        # закреплённом коммите с проверкой SHA256SUMS; раз в неделю заново, при недоступности источника —
+        # прежняя проверенная версия из кеша. Тесты Court идут в изолированной среде (tests/test_court_module.py)
+        run: python tools/court_corpus.py prepare
 
       - name: Run tests (без сетевых)
         # успех = код pytest 0 + отчёт без failures/errors/xpassed/пропусков (DKP-INFRA-005)
         run: python tools/verify.py tests --scope ci --junit test-results.xml
 
+      - name: Clean source archive builds and passes the Audio Studio tests (Linux)
+        # AT-31 / AS3-17 / AS4-01 / AS6-12: git archive коммита -> распаковка в пустой каталог -> сверка всех файлов
+        # с коммитом -> сборка с проверенными по SHA-256 зависимостями, CTest, тесты dkpas_tests из распакованного
+        # дерева; отчёт — артефакт
+        if: runner.os == 'Linux'
+        run: python modules/dkp-as/tools/clean_archive_check.py --work "${{ runner.temp }}/clean" --report clean-archive.json
+
       - name: Report test summary and failing tests as annotations
         if: always()
         run: python tools/ci_annotate.py test-results.xml
+
+      - name: Agent approval repeat series (S-28 §5)
+        # 20 повторов тестов подтверждения действий агента (DKP-BUG-016) — каждый отдельным процессом; итог и
+        # нагрузка — аннотацией; нестабильность не скрывается (любой неуспех — ошибка шага)
+        if: always()
+        run: >-
+          python tools/repeat_test.py --count 20 --annotate
+          tests/test_agent_safety.py::test_unsaved_editor_changes_block_auto_approval
+          tests/test_api_models.py::test_ai05_tool_call_needs_approval_and_runs_exactly_once
+          tests/test_agent_safety.py::test_codex_app_session_rule_uses_accept_for_session
+
+      - name: Secret store with a real Secret Service (Linux)
+        # 2I: системное хранилище секретов проверяется настоящим GNOME Keyring (libsecret, secret-tool);
+        # DKP_REQUIRE_SECRET_BACKEND — без хранилища тесты падают, а не пропускаются
+        if: runner.os == 'Linux'
+        env:
+          DKP_REQUIRE_SECRET_BACKEND: "1"
+        run: |
+          sudo apt-get install -y --no-install-recommends gnome-keyring libsecret-tools dbus-x11
+          dbus-run-session -- sh -c 'printf "ci-keyring" | gnome-keyring-daemon --unlock --components=secrets >/dev/null; \
+            python -m pytest tests/contracts/test_ct_secrets.py -q -p no:cacheprovider -k "real_os_backend"'
 
       - name: License inventory
         if: always() && runner.os == 'Windows'
@@ -65,4 +145,5 @@ jobs:
           path: |
             test-results.xml
             licenses.md
+            clean-archive.json
           if-no-files-found: ignore

@@ -5,11 +5,12 @@
 > практический шаг к Дикенократии (см. [MANIFESTO.md](MANIFESTO.md)). Принципы манифеста —
 > обязательные ограничения каждого решения ([ADR 0009](docs/architecture/adr/0009-mission-constraints.md)).
 
-Документ состоит из трёх частей:
+Документ состоит из четырёх частей:
 * **Часть A** — исходная архитектура DKPReadEditor 1.4.1 (аудит Phase 0, baseline); сохраняется как
   историческая точка отсчёта;
 * **Часть B** — целевая архитектура, утверждённая в ТЗ и ADR;
-* **Часть C** — фактическая архитектура после Phase 1 (на проверке, DKP-QA-001 / DKP-ARCH-001).
+* **Часть C** — фактическая архитектура после Phase 1 (на проверке, DKP-QA-001 / DKP-ARCH-001);
+* **Часть D** — подключаемые подсистемы DKP-CE и DKP-ACE (предложение, DKP-ARCH-002).
 
 Статус реализации частей B: [PROJECT_STATE.md](PROJECT_STATE.md), [MASTER_ROADMAP.md](MASTER_ROADMAP.md).
 
@@ -156,11 +157,28 @@ dkpreadeditor/
 ```
 dkpreadeditor/
   core/         без Qt: events · commands (+schema) · formats · handlers · tabs · permissions ·
-                platform · project
+                platform · project · safefile · autosave (сроки, S-15) · recovery (черновики) ·
+                diskstate (версия файла на диске: внешние изменения) · jsonframes (кадры Content-Length для LSP и DAP) · components (внешние компоненты отдельного процесса) ·
+                контракты ядра v1 (2M, ADR-0017): api (версии контрактов) · storage (пространства имён данных) ·
+                audit (журнал аудита с цепочкой хешей) · grants (гранты: ресурс, срок, отзыв) · tasks (планировщик
+                задач) · processes (деревья дочерних процессов, восстановление после аварии) · git (служба Git,
+                worktree) · workspaces (рабочие области) · plugins (манифест модуля) · host (HostServices) ·
+                redaction (скрытие секретов и содержимого) · secrets (хранилище секретов ОС — 2I) · devtask (задача разработки: ветка, задание агенту,
+                тесты — 2J) · devstate (состояние разработки из PROJECT_STATE.json, ADR, передач, проверок — 2K)
   shell/        commands_ui (меню ↔ команды) · palette · workspace (панели, журнал, сеанс) ·
-                contextual (контекстные панели студий)
+                contextual (контекстные панели студий) · autosave_ui (счётчик, автосохранение, восстановление) ·
+                diskwatch (сверка открытых файлов с диском) · host (подключение служб ядра: диспетчер в поток
+                интерфейса, аудит, рабочие области, учёт процессов QProcess)
   studios/      __init__ (регистрация встроенных обработчиков) · pdf/ (files, pages, signing,
-                annotations, export, toolbars)
+                annotations, export, toolbars) · code/ (Code Studio: tab, editor, highlighter,
+                languages, diff, search — ADR-0013; lsp — клиент языковых серверов, problems — панель; folding и editing —
+                сворачивание блоков и мультикурсор) · terminal/ (pty, vt, view, панель — ADR-0014) ·
+                git/ (repo — совместимость, служба перенесена в core/git.py; panel — панель «Git») · debug/ (dap — сеанс DAP, адаптер — отдельный процесс; panel — панель «Отладка») ·
+                devtask/ (задача разработки в отдельной рабочей копии — 2J, docs/SELF_DEVELOPMENT.md;
+                panel — панель управления разработкой, 2K)
+  agents/       ИИ-агенты (ADR-0015): events (события без поставщика) · claude (адаптер CLI) ·
+                approval_server (MCP-сервер подтверждений, отдельный процесс) · bridge (локальный мост) ·
+                run (ход агента, QProcess) · changes (предпросмотр, изменения, отмена) · panel · mcp_server (MCP-сервер инструментов DKP OS, отдельный процесс) · tools (исполнение инструментов: права, подтверждение, аудит — ADR-0016)
   pdfengine.py  фасад PyMuPDF (ADR-0007)
   mainwindow.py оболочка: окно, меню, общая панель, вкладки, история/автосохранение, справка (~1600 строк)
   doctab, canvas, dialogs, digsig — вкладка и холст PDF; texttab, officeio — документы и текст;
@@ -206,6 +224,10 @@ MainWindow.open_path(path)
 * Манифест проекта `dkp-project.json` (схема 1, миграции, хеш целостности) — `core/project.py`,
   `docs/PROJECT_FORMAT.md`; в интерфейсе пока не используется.
 * История версий — `.dkp-history.sqlite` в папке проекта, создаётся при первом сохранении.
+* Автосохранение (S-15): раз в секунду читаются только флаги «изменён»; срок — от первого изменения;
+  как сохранить, решает студия (`MainWindow.autosave_result`). Черновики восстановления —
+  `<данные>/recovery/<сеанс>/`; сеанс держит `QLockFile`, каталоги неработающих сеансов предлагаются к
+  восстановлению; при нормальном выходе каталог удаляется.
 
 ### Что осталось от ограничений части A
 | Ограничение 1.4.1 | Состояние |
@@ -216,3 +238,22 @@ MainWindow.open_path(path)
 | 4. Нет шины событий | есть (1.1) |
 | 5. Зависимость от Windows | слой платформы (1.10), CI на Linux |
 | 6. PyMuPDF в 9 модулях | фасад и проверяемая граница (1.14, 1.7) |
+
+## Часть D. Подключаемые подсистемы DKP-CE и DKP-ACE (предложение, DKP-ARCH-002)
+
+Архитектурное согласование по заданию координатора S-18 (D-058). Статус — **PROPOSED**: до решения
+координатора ничего не интегрировано и дорожная карта не изменена. DKP-OS полностью работает без CE
+и ACE; подсистемы получают инфраструктуру хоста через `HostServices`.
+
+* [Обзор реализации DKP-CE v0.1.0](docs/architecture/integration/DKP_CE_ARCHITECTURE_REVIEW.md)
+* [Контракты служб ядра (17 служб, тесты CT-*)](docs/architecture/integration/DKP_CORE_CONTRACTS.md)
+* [Матрица интеграции](docs/architecture/integration/DKP_INTEGRATION_MATRIX.md)
+* DKP Court (2Q): [открытые задачи и порядок выполнения](docs/architecture/integration/DKP_COURT_OPEN_ISSUES.md) — код поставщика и его тесты только в изолированной среде, данные законодательства отдельно от кода
+* [План интеграции CE](docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md),
+  [план интеграции ACE](docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md)
+* [Изменения дорожной карты A/B/C](docs/architecture/integration/ROADMAP_ADJUSTMENTS.md)
+* [Требования совместимости к DKP-CE — основа интеграционного чек-листа](docs/architecture/integration/ZAI_COMPATIBILITY_REQUIREMENTS.md)
+* DKP-CE v0.2.0 (S-19, D-061): [изменения и их влияние](docs/architecture/integration/DKP_CE_V020_DELTA_REVIEW.md),
+  [исходный артефакт](docs/architecture/integration/DKP_CE_SOURCE_ARTIFACTS.md),
+  [открытые задачи](docs/architecture/integration/DKP_CE_OPEN_ISSUES.md). Фасад `HostServices` и подфаза 2M
+  одобрены координатором; интеграция CE — после основной дорожной карты и решения владельца.

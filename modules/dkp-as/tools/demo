@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# tools/demo — build the demo project, render it, analyze the output.
+# Reproducible end-to-end: E2E-A songwriter-style mini project.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+cd "$ROOT"
+DEMO="$ROOT/examples/demo"
+
+echo "[demo] building demo project from script..."
+python3 "$HERE/build_demo_project.py" --out "$DEMO" >/dev/null
+
+echo "[demo] project created at examples/demo"
+PROJECT="$DEMO/demo.dkpas"
+echo "[demo] validating..."
+python3 "$ROOT/dkp-as" validate --project "$PROJECT"
+
+echo "[demo] rendering master..."
+python3 "$ROOT/dkp-as" render --project "$PROJECT" \
+    --output "$DEMO/master.wav" --force --tail 1.0
+
+echo "[demo] analyzing master..."
+python3 "$ROOT/dkp-as" analyze --input "$DEMO/master.wav" --json | tee "$DEMO/master_analysis.json"
+
+echo "[demo] done. Outputs in examples/demo/"
+ls -la "$DEMO"

@@ -1,0 +1,30 @@
+{
+ "protocol": {
+  "facts": 30,
+  "queries": 20,
+  "budget_s": 45,
+  "same_engine": true
+ },
+ "before_sleep": {
+  "retained": 14,
+  "of": 20,
+  "median_latency_ms": 0.332
+ },
+ "after_sleep": {
+  "retained": 14,
+  "of": 20,
+  "median_latency_ms": 0.304
+ },
+ "sleep_wall_seconds": 0.151,
+ "dedup_removed": 30,
+ "hypotheses_created": 0,
+ "memory_volume": {
+  "before": 101,
+  "after": 71
+ },
+ "false_memories_confirmed": 0,
+ "note": "Удержание измеряется ТОЛЬКО на verified-записях; синтетические гипотезы DREAM не учитываются как знание и не возвращаются verified-поиском",
+ "experiment": "E4",
+ "wall_seconds": 0.217,
+ "ts": "2026-12-02T20:25:49.268770Z"
+}

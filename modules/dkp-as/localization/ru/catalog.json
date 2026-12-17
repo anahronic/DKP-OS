@@ -1,0 +1,26 @@
+{
+  "locale": "ru",
+  "direction": "ltr",
+  "strings": {
+    "app.name": "DKP Audio Studio",
+    "menu.file": "Файл",
+    "menu.edit": "Правка",
+    "menu.view": "Вид",
+    "menu.transport": "Транспорт",
+    "menu.help": "Справка",
+    "transport.play": "Воспроизвести",
+    "transport.stop": "Стоп",
+    "transport.record": "Запись",
+    "track.add": "Добавить дорожку",
+    "render.title": "Рендер",
+    "render.start": "Рендер",
+    "render.cancel": "Отмена",
+    "project.new": "Новый проект",
+    "project.open": "Открыть проект",
+    "project.save": "Сохранить",
+    "project.export": "Экспорт",
+    "error.xrun": "Обнаружена потеря аудиобуфера",
+    "error.device_lost": "Аудиоустройство потеряно",
+    "error.disk_full": "Диск заполнен — запись завершена как частичная"
+  }
+}

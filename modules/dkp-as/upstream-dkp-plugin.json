@@ -1,0 +1,43 @@
+{
+  "id": "dkp-as",
+  "name": "DKP Audio Studio",
+  "version": "0.7.0+dkp1",
+  "license": "AGPL-3.0-or-later",
+  "description": "DKP-AS audio studio as an out-of-process DKP-OS module. Control plane only (JSON Lines dkp-module-rpc/1); RT audio stays on native local shared memory, never in the RPC stream. Standalone GUI fully usable without the host.",
+  "requires": {
+    "python": ">=3.12",
+    "dkp_api": {
+      "commands": ">=1.0,<2",
+      "events": ">=1.1,<2",
+      "storage": ">=1.0,<2"
+    }
+  },
+  "optional": {
+    "audit": ">=1.0,<2",
+    "identity": ">=1.2,<2",
+    "ai": ">=1.0,<2"
+  },
+  "entry": "worker:entry",
+  "namespaces": {
+    "commands": "as",
+    "events": "as",
+    "data": "as"
+  },
+  "permissions": [],
+  "isolation": "out-of-process",
+  "default_enabled": false,
+  "dependencies": {
+    "required": ["core"],
+    "optional": []
+  },
+  "as_commands": [
+    {"id": "as.status", "shared": true, "permissions": ["read"], "description": "read-only engine/device status"},
+    {"id": "as.transport.play", "shared": false, "permissions": ["write"], "description": "start transport (user action)"},
+    {"id": "as.transport.stop", "shared": false, "permissions": ["write"], "description": "stop transport (user action)"},
+    {"id": "as.render", "shared": false, "permissions": ["write"], "description": "render to a WAV file"},
+    {"id": "as.project.open", "shared": false, "permissions": ["read"], "description": "open a project (validated scope)"},
+    {"id": "as.ai.preview", "shared": false, "permissions": ["ai.generate"], "description": "AI proposal preview (confidential; via host ai.generate->ace.generate)"},
+    {"id": "as.ai.apply", "shared": false, "permissions": ["write", "ai.generate"], "description": "apply an AI proposal (EXPLICIT user approval)"}
+  ],
+  "as_rt_audio_note": "JSON Lines (dkp-module-rpc/1) carries ONLY control/status metadata. Audio buffers, waveforms and plugin data use native local shared memory + bounded channels, separate from the RPC stream."
+}

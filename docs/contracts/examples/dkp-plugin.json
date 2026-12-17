@@ -1,0 +1,16 @@
+{
+  "id": "example-module",
+  "name": "Example DKP OS module",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "requires": {
+    "python": ">=3.12",
+    "dkp_api": {"commands": ">=1.1,<2", "events": ">=1.1,<2", "storage": ">=1.0,<2"}
+  },
+  "optional": {"tasks": ">=1.0,<2", "audit": ">=1.0,<2", "permissions": ">=1.0,<2", "identity": ">=1.0,<2"},
+  "entry": "example_module.host:activate",
+  "namespaces": {"commands": "example", "events": "example", "data": "example"},
+  "permissions": ["command.read", "secret.read"],
+  "isolation": "out-of-process",
+  "default_enabled": false
+}

@@ -1,0 +1,12 @@
+{
+ "prompt": "Name one benefit of sleep for memory.",
+ "answer": "Sleep is a crucial component of memory consolidation. It allows the brain to process and store new information, such as new memories, in a structured and organized manner.",
+ "provenance": {
+  "provider": "llamacpp",
+  "model": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+  "engine_kind": "gguf_llm",
+  "deterministic": false,
+  "memory_used": false,
+  "note": "Вывод движка — предложенные данные, не факт; применение — отдельное решение человека"
+ }
+}

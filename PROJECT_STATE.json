@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-02",
+  "updated_at": "2026-12-17",
   "project": {
     "name": "DKP OS",
     "application": "DKPReadEditor",
@@ -11,24 +11,19 @@
   },
   "project_version": "1.5.0",
   "active_phase": {
-    "id": "phase-1",
-    "title": "Phase 1 — Universal Foundation",
-    "task": "DKP-DEV-001",
-    "branch": "phase-1-foundation",
-    "status": "ACCEPTED",
-    "release_candidate": "v1.5.0 released (e2c9c29)",
-    "previous_candidates": [
-      "v1.5.0-rc.1 (3e22995b4f90ce5ad8ceed25f4d2b3d7ac23f51d) — CHANGES_REQUIRED by DKP-QA-001 iteration 1",
-      "v1.5.0-rc.2 (09df3f46eed63f52fcd9089484a565a720675f53) — findings fixed; coordinator: no full re-audit (S-13 §3)"
-    ],
-    "final_check": "docs/acceptance/PHASE_1_ACCEPTANCE.md",
-    "merged": "PR #1 -> main, merge commit e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4"
+    "id": "phase-2",
+    "title": "Phase 2 — Code Studio and AI Hub",
+    "task": "DKP-DEV-002",
+    "branch": "phase-2-code-studio",
+    "status": "IN_PROGRESS",
+    "approved": "S-14 (docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md), D-048"
   },
   "previous_phase": {
-    "id": "phase-0",
-    "task": "DKP-DEV-000",
+    "id": "phase-1",
+    "task": "DKP-DEV-001",
     "status": "ACCEPTED",
-    "handoff": "docs/handoffs/DKP-DEV-000_HANDOFF.md"
+    "release": "v1.5.0",
+    "handoff": "docs/acceptance/PHASE_1_ACCEPTANCE.md"
   },
   "stable_tag": {
     "tag": "v1.5.0",
@@ -73,7 +68,7 @@
       "status_note": "Deferred; does not block Phase 2. Code stays AGPL-3.0-or-later; documentation license unchanged without founder approval (S-13 §5, D-046). Proposal: docs/governance/Q-004_PROPOSAL.md"
     }
   ],
-  "next_action": "Phase 2 (DKP-DEV-002, APPROVED, S-14 §2) on branch phase-2-code-studio: Intelligent AutoSave (S-15), code editor and project tree, terminal, Claude Code, Codex, Git/LSP/debugging, self-development.",
+  "next_action": "Owner: acceptance of 1.6.0-rc.1 (PR to main open, not merged); EBU official set terms; RTL cable for AT-07; render throughput on an idle machine",
   "handoffs": [
     {
       "task": "DKP-DEV-000",
@@ -108,13 +103,19 @@
       "file": "docs/acceptance/PHASE_1_ACCEPTANCE.md",
       "sha": "e2c9c29acc99c19d9fefea7c12a2b021f70ed2c4",
       "package": "https://github.com/anahronic/DKP-OS/releases/tag/v1.5.0"
+    },
+    {
+      "task": "DKP-DEV-002",
+      "file": "docs/handoffs/DKP-DEV-002_HANDOFF.md",
+      "sha": "858d6a57729282e316484ea33259565aff8366c1",
+      "package": "dist/DKP-DEV-002.zip, dist/DKP-QA-002-R1*.zip, dist/DKP-QA-002-R1.bundle, dist/DKP-QA-002-R1-fixes.diff, dist/DKP-CONTRACTS-1.1.zip (local, not in git)"
     }
   ],
   "roadmap": {
     "baseline": "docs/specifications/MASTER_ROADMAP_GPT.md",
     "baseline_version": "1.0",
     "working_edition": "MASTER_ROADMAP.md",
-    "working_version": "1.5"
+    "working_version": "1.13"
   },
   "contours": [
     {
@@ -195,6 +196,18 @@
       "title": "Founder final approval of Phase 1 (merge PR #1) and start of Phase 2",
       "status": "CLOSED",
       "criteria": "founder approved Phase 1 and Phase 2 (S-14)"
+    },
+    {
+      "id": "M-5",
+      "title": "Extended Phase 2: Gate 2 in the S-25 scope",
+      "status": "ACCEPTED",
+      "criteria": "accepted by the coordinator for b7543a4 (S-28 §0, D-087): docs/acceptance/PHASE_2_EXTENDED_GATE2.md; owner confirmation of merge and release still required"
+    },
+    {
+      "id": "M-6",
+      "title": "Pre-release stage 2R and Gate 2R, release candidate 1.6.0-rc.1",
+      "status": "IN_PROGRESS",
+      "criteria": "S-28 §5: WS-01..08, AI-01..12, GS-01..10 mandatory items closed; full suites Windows and Linux green on one commit; docs/acceptance/RELEASE_1_6_GATE2R.md; PR to main only after the owner's approval"
     }
   ],
   "tasks": [
@@ -384,7 +397,7 @@
       "title": "Phase 2 — Code Studio and AI Hub",
       "assignee": "Claude Code",
       "priority": "HIGH",
-      "status": "APPROVED",
+      "status": "IN_PROGRESS",
       "description": "Specification S-11 §14–§27 (MASTER_ROADMAP v1.4 §4): IDE research and ADR, Code Studio MVP, terminal and Git, LSP/DAP, AI Provider Adapter, Claude Code and Codex via official interfaces, MCP over the Command Registry, agent security, self-development (Stable edits Development), coordination panel, professional IDE extensions. Order by S-13 §7 (D-047): code editor -> terminal -> Claude Code -> Codex -> Git/LSP/debugging -> self-development. Starts after the founder's final approval of Phase 1 (merge of PR #1).",
       "depends_on": [
         "DKP-DEV-001",
@@ -394,75 +407,157 @@
       "acceptance": [
         "Functional completion S-13 §14",
         "Gate 2 mandatory items (S-11 §27, MASTER_ROADMAP v1.5 §4)",
-        "Full independent audit of Phase 2 after functional completion"
+        "Full independent audit of Phase 2 after functional completion",
+        "Extended Gate 2 (S-25 §14) — ACCEPTED by the coordinator for b7543a4 (S-28 §0, D-087)",
+        "Pre-release Gate 2R (S-28 §5) before 1.6.0"
       ],
       "components": [],
       "commits": [],
       "tests": [],
       "verification": "",
-      "limitations": [
-        "Blocked: explicit founder approval required (BLK-002)"
-      ],
+      "limitations": [],
       "subtasks": [
         {
           "id": "DKP-DEV-002.01",
           "title": "2A IDE architecture research and editor ADR",
-          "status": "BLOCKED"
+          "status": "IMPLEMENTED",
+          "note": "ADR-0013: QPlainTextEdit + Pygments"
         },
         {
           "id": "DKP-DEV-002.02",
           "title": "2B Code Studio MVP",
-          "status": "BLOCKED"
+          "status": "IMPLEMENTED",
+          "note": "Code Studio: highlighting, indent, brackets, comments, completion (words and LSP), encodings/EOL, project tree, find in project, diff with saved, autosave/recovery; S-23 §2: block folding (brackets, indentation, Markdown headings; nested; text unchanged) and multi-cursor / multiple selection (Alt+click, Ctrl+Alt+Up/Down, Ctrl+D, Ctrl+Shift+L; one undo step per edit of all cursors), compatible with autosave, LSP and highlighting (tests/test_code_editing.py). Limits: KL-028"
         },
         {
           "id": "DKP-DEV-002.03",
           "title": "2C Terminal (ConPTY/PTY) and Git",
-          "status": "BLOCKED"
+          "status": "IMPLEMENTED",
+          "note": "Terminal (ADR-0014) and Git panel: status, diff, stage/unstage, discard with snapshot, commit/amend with hooks, branches, history, fetch/pull --ff-only/push (verify.py pre-push hook), conflicts; git.* registry commands. Limits KL-029, KL-032"
         },
         {
           "id": "DKP-DEV-002.04",
           "title": "2D Language Intelligence (LSP; DAP design; Python debugging)",
-          "status": "BLOCKED"
+          "status": "IMPLEMENTED",
+          "note": "LSP (D-059): python-lsp-server bundled (Jedi, pyflakes), diagnostics and Problems panel, hover, go to definition, server completion, code.diagnostics. DAP (D-060): debugpy as a separate process (EPL-1.0 pydevd never imported), breakpoints, F5/F10/F11/Shift+F11, call stack, variables, evaluate, uncaught exceptions, debug.* commands. Limits: KL-033, KL-034. Preliminarily accepted by the coordinator (S-21 §1, CI ff9d0f4 Windows+Linux); unexplained Linux SIGSEGV tracked as KL-035; D-060 (debugpy as a separate-process component) approved by the owner 2026-12-03 (D-069)"
         },
         {
           "id": "DKP-DEV-002.05",
           "title": "2E AI Provider Adapter (vendor-neutral)",
-          "status": "BLOCKED"
+          "status": "IMPLEMENTED",
+          "note": "Provider-neutral events and run options (agents/events.py); Claude Code and Codex adapters behind one panel (ADR-0015)"
         },
         {
           "id": "DKP-DEV-002.06",
           "title": "2F Claude Code integration (official CLI/Agent SDK)",
-          "status": "BLOCKED"
+          "status": "IMPLEMENTED",
+          "note": "ADR-0015: official CLI stream-json, sessions (--resume), tool stream, approval/denial with diff before applying (MCP approval server), changes list and revert, stop, model, mode, limits, project cwd; Claude Code in terminal. Limits KL-031"
         },
         {
           "id": "DKP-DEV-002.07",
           "title": "2G OpenAI Codex integration (App Server/CLI/SDK)",
-          "status": "BLOCKED"
+          "status": "IMPLEMENTED",
+          "note": "Agent panel via codex app-server with per-step approvals (commands, file changes with diffs), interrupt, resume; codex exec adapter kept for unattended runs; Codex in terminal"
         },
         {
           "id": "DKP-DEV-002.08",
           "title": "2H MCP over the Command Registry",
-          "status": "BLOCKED"
+          "status": "IMPLEMENTED",
+          "note": "MCP over the Command Registry (ADR-0016, D-063): stdio server dkp_os forwards to DKP OS; ToolHost executes registered commands only; levels off (default) / read / full; permission re-checked right before execution; write/exec/net/dangerous confirmed per call; schema validation; cancellation; 64k result limit; secrets redacted; audit in the agent journal; debug.evaluate = exec+dangerous. Verified with the real Claude Code (haiku). Codex path tested for format only (KL-036); S-22 (DKP-ARCH-005): CI ccdaaa2 independently confirmed, MCP preliminarily accepted; long operations moved to the shared Task Scheduler (2M)"
         },
         {
           "id": "DKP-DEV-002.09",
           "title": "2I Agent security",
-          "status": "BLOCKED"
+          "status": "IMPLEMENTED",
+          "note": "Workspace snapshots before every agent turn (rollback without Git), agent operations journal, dangerous command and outside-workspace detection (explicit approval only), unsaved-editor and concurrent-agent warnings (SECURITY_MODEL). MCP permissions (2H, 2M grants). S-23 §3: OS secret store (D-070): Windows Credential Manager, Secret Service, Keychain, no plaintext fallback, store/get/delete/revoke/rotate, provider and profile isolation, audit without values, scrubbing; HostServices identity port. 2J threat analysis: docs/SELF_DEVELOPMENT_THREATS.md. Limits: KL-040"
         },
         {
           "id": "DKP-DEV-002.10",
           "title": "2J Self-development: Stable edits Development",
-          "status": "BLOCKED"
+          "status": "IMPLEMENTED",
+          "note": "Self-development (D-066, docs/SELF_DEVELOPMENT.md): development task = git worktree on dev/<name> in data_dir(workspaces); agent brief (AGENTS.md, PROJECT_STATE.json); task tests in the shared scheduler (dev.run_tests for agents, confirmed); built-in Git commit; finish keeps the branch, cancel removes copy and branch; running DKP OS files protected. Reproducible scenario tests/test_selfdev.py (fake CLI); real agents tests/real (DKP_REAL_AGENTS=1). Limits: KL-038; S-23: preliminarily accepted by the coordinator"
         },
         {
           "id": "DKP-DEV-002.11",
           "title": "2K Development coordination panel (PROJECT_STATE)",
-          "status": "BLOCKED"
+          "status": "IMPLEMENTED",
+          "note": "Development panel (D-067): tasks, subtasks, statuses, assignees, dependencies and next action from PROJECT_STATE.json; ADRs and handoffs (open on double click); verify.py record for HEAD and task tests; PRs and CI via gh in the background; workspaces (task worktrees), AI processes and background tasks; dev.project_state for agents. Read-only (KL-039). Tests: tests/test_devpanel.py; S-23: preliminarily accepted by the coordinator"
         },
         {
           "id": "DKP-DEV-002.12",
           "title": "2L Professional IDE extensions (DAP, build, Jupyter, SSH...)",
-          "status": "BLOCKED"
+          "status": "APPROVED"
+        },
+        {
+          "id": "DKP-DEV-002.13",
+          "title": "Intelligent AutoSave and crash recovery (S-15)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "id": "DKP-DEV-002.14",
+          "title": "External changes of open files (coordinator decision D-051)",
+          "status": "IMPLEMENTED",
+          "note": "Reload when unmodified; conflict bar (compare / load / keep mine); autosave never overwrites external changes; LaTeX per file (KL-030)"
+        },
+        {
+          "id": "DKP-DEV-002.15",
+          "title": "2M Core contracts v1 (A1-A9, HostServices)",
+          "status": "IMPLEMENTED",
+          "note": "Core contracts v1 (ADR-0017, D-065): core/api (versions, signature snapshot), storage (namespaces), events 1.1 (correlation_id, cross-thread delivery), audit (SHA-256 chain, fail-closed, crash recovery), grants (resource/expiry/revocation), git + workspaces (worktree without hooks), tasks + processes (Job Objects / process groups, memory and CPU limits, crash recovery ledger), agent.stop_all, plugin manifest, HostServices per module. MCP runs through the shared scheduler (S-22 §2). Contract tests tests/contracts/ (CT-2/7/8/9/10/12/17, CT-HST, CT-PRM, CT-AGT-003/006). Limits: KL-037; S-23: preliminarily accepted by the coordinator"
+        },
+        {
+          "id": "DKP-DEV-002.16",
+          "title": "2N Sandbox Manager (S-25 §5)",
+          "status": "ACCEPTED",
+          "note": "Sandbox Manager (ADR-0018, contract sandbox 1.0): levels trusted-native, restricted-process (Windows restricted low-integrity token, Linux Landlock), isolated (Windows AppContainer, Linux bubblewrap), vm (discovery only); guarantees confirmed by probes; no downgrade; requested vs enforced limits; sandbox panel; dev task tests and CE contributions run in it; HostServices.sandbox port. CI Windows and Linux green. Limits: KL-041 (VM execution, Linux process/CPU limits, AppContainer devnull).; Gate 2 accepted (S-28 §0, D-087)"
+        },
+        {
+          "id": "DKP-DEV-002.17",
+          "title": "2O DKP-ACE integration and completion (S-25 §6)",
+          "status": "ACCEPTED",
+          "note": "DKP-ACE v0.2.0 imported to modules/dkp-ace (PROVENANCE.md) and integrated: ACE-C01..C07, S01, U01 closed, host-issued grants, panel in the main window; 216 ACE tests in the common suite (torch CPU learning engine). Next: managed service processes via host (P01), lab and executable skills in the Sandbox Manager (P02), compute/memory/sleep/learning completion checks (S-25 §6.2-6.5).; Gate 2 accepted (S-28 §0, D-087)"
+        },
+        {
+          "id": "DKP-DEV-002.18",
+          "title": "2P DKP-CE integration and completion (S-25 §7)",
+          "status": "ACCEPTED",
+          "note": "DKP-CE v0.2.0 imported to modules/dkp-ce and integrated: host permissions and audit, contributions in the DKP OS Sandbox Manager (CE-F01..F04, F09 closed), panel; 296 CE tests and ACE<->CE interop in the common suite. Next: remaining CE-F findings (F05 evidence, F06 tokens via Secret Store, F10 reviewer independence...), GitHub adapter, Hub (PostgreSQL, migrations, backup), skill exchange.; Gate 2 accepted (S-28 §0, D-087)"
+        },
+        {
+          "id": "DKP-DEV-002.19",
+          "title": "2Q DKP Court integration and completion (S-25 §8)",
+          "status": "ACCEPTED",
+          "note": "Court v0.2.0 as a separate pluggable application on HostServices: security, legal core, ACE interaction, legal validation infrastructure; experimental status until legal validation.; Gate 2 accepted (S-28 §0, D-087)"
+        },
+        {
+          "id": "DKP-DEV-002.20",
+          "title": "2R-A Gate 2 decision recorded, checkpoint, DKP-GS provenance check",
+          "status": "IMPLEMENTED",
+          "note": "S-28 §0, §4.1; backup E:/DKP-OS-backups e9f4a8b verified; GS archive 855d513d... not found, only 50e0ee20... (BLK-GS-001)"
+        },
+        {
+          "id": "DKP-DEV-002.21",
+          "title": "2R-B Development workspace: open project folder shows terminal, Git, agent and a new code tab; About shows version, commit, channel",
+          "status": "IMPLEMENTED",
+          "note": "S-28 §1-§2, D-089, D-091, WS-01..08 (tests/test_devspace.py): Code -> Open project folder shows the terminal in the project folder, the Git panel, the agent panel and a new unsaved code tab in one transaction; cancel/error changes nothing; nothing runs or is written on open (no agent, no network Git, no git init, no terminal command; GIT_OPTIONAL_LOCKS=0); repository config programs (filters, external diff, fsmonitor) never run without the user's trust (git 1.2, C-022); no duplicates on reopen; running agent turn stays in its folder; layout per project; view.dev_workspace; About shows version, channel, commit; Development launch: DKPReadEditor-dev.bat. Limits KL-045"
+        },
+        {
+          "id": "DKP-DEV-002.22",
+          "title": "2R-C External model profiles (provider and model registry, API adapters, custom model ID); local code agent frozen",
+          "status": "IMPLEMENTED",
+          "note": "S-28 §3, D-090, D-092, AI-01..AI-11 (tests/test_api_models.py, contract fixtures on a local server): provider registry (Claude Code, Codex, API profiles, frozen local agent shown disabled); adapters OpenAI Responses, OpenAI-compatible Chat Completions, Anthropic Messages (2026-10-21), Gemini; Connect a model dialog (key in the Secret Store, any model ID, paged model lists, connection check without generation, test request only after confirmation); model actions only through DKP OS (project files with panel approval, DKP OS commands through ToolHost); core/egress.py (approved origin, pinned DNS, no private addresses for remote profiles, no redirects, TLS always, cancellable reads); limits, budget, unknown price, provenance. Local code agent frozen (DKP-ACE LLM lab analysis refused in DKP OS). AI-12 real provider test: NOT_RUN (needs the owner's profile and key). Limits KL-046"
+        },
+        {
+          "id": "DKP-DEV-002.23",
+          "title": "2R-D DKP Graphics Studio provenance, completion and integration",
+          "status": "IN_PROGRESS",
+          "note": "BLK-GS-001 removed by the owner (D-094, S-31): archive 50e0ee20... is the authorized source base (not accepted quality). Integration continues as DKP-DEV-011 stage C (GS-01..10)"
+        },
+        {
+          "id": "DKP-DEV-002.24",
+          "title": "2R-E End-to-end check, agent safety repeat series, Gate 2R, release candidate",
+          "status": "IN_PROGRESS",
+          "note": "S-28 §5: docs/acceptance/RELEASE_1_6_GATE2R.md (verified code d34fe4a): WS-01..08 PASS, AI-01..11 PASS (contract), AI-12 NOT_RUN (owner's key), GS BLOCKED/FAIL (BLK-GS-001); repeat series 20/20 Windows and Linux after DKP-BUG-016; backup without key files, Court refuses a lost key; Stable preserved. Gate 2R NOT closed until the GS provenance decision"
         }
       ]
     },
@@ -613,7 +708,7 @@
       "assignee": "Claude Code",
       "priority": "MEDIUM",
       "status": "PROPOSED",
-      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010).",
+      "description": "Planned by the master roadmap (MASTER_ROADMAP_GPT.md §4). Detailed only after the previous phase; implementation requires founder approval (ADR-0011, D-010). S-28 (D-088): DKP Graphics Studio completion and functional integration moved to the pre-release stage 2R (DKP-DEV-002.23); Phase 5 remains for the professional extension of graphics features.",
       "depends_on": [
         "DKP-DEV-003"
       ],
@@ -1515,6 +1610,230 @@
       ],
       "verification": "Level 1: verify.py full on 1b4209e passed; CI Windows+Linux success; Accepted: founder + coordinator, S-14 (docs/specifications/2026-12-02_PHASE-1-FINAL-ACCEPTANCE.md), D-048",
       "limitations": []
+    },
+    {
+      "id": "DKP-ARCH-002",
+      "title": "Preliminary architectural alignment of DKP-CE and DKP-ACE with DKP-OS",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "ACCEPTED",
+      "description": "Coordinator task S-18. Static analysis of the DKP-CE v0.1.0 implementation from Z.ai (untrusted code, not executed or installed) and of the DKP-CE and DKP-ACE roadmaps against MASTER_ROADMAP and the DKP-OS code. Contracts for 17 core services with contract test IDs; integration matrix; CE and ACE integration plans; roadmap changes A/B/C; requirements for Z.ai. Nothing integrated; MASTER_ROADMAP unchanged until the coordinator decides (D-058).",
+      "depends_on": [
+        "DKP-DEV-002"
+      ],
+      "acceptance": [
+        "Seven documents of S-18 §5 in docs/architecture/integration/",
+        "Each significant contract has a verifiable compatibility criterion and a future contract test ID",
+        "DKP-OS remains fully functional without DKP-CE and DKP-ACE",
+        "Coordinator decision on ROADMAP_ADJUSTMENTS (A1-A9)"
+      ],
+      "components": [
+        "docs/architecture/integration/DKP_CE_ARCHITECTURE_REVIEW.md",
+        "docs/architecture/integration/DKP_CORE_CONTRACTS.md",
+        "docs/architecture/integration/DKP_INTEGRATION_MATRIX.md",
+        "docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md",
+        "docs/architecture/integration/DKP_ACE_INTEGRATION_PLAN.md",
+        "docs/architecture/integration/ROADMAP_ADJUSTMENTS.md",
+        "docs/architecture/integration/ZAI_COMPATIBILITY_REQUIREMENTS.md"
+      ],
+      "commits": [],
+      "tests": [],
+      "verification": "Static analysis only (S-18 §1). S-19 (D-061): HostServices and 2M approved. S-21 (D-062): D1-D6 approved (D4 with the coordinator's correction, applied to all documents), HostServices and the 17-service split approved as the basis; contracts not frozen until contract tests pass. Accepted: coordinator, S-21",
+      "limitations": [
+        "Contract tests CT-* are specified, not implemented (category A after approval)",
+        "DKP-CE archive was not executed; runtime findings require the isolated check CE-I2"
+      ]
+    },
+    {
+      "id": "DKP-ARCH-003",
+      "title": "DKP-CE v0.2.0: updated architectural analysis, source artifact and open issues",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "ACCEPTED",
+      "description": "Coordinator decision S-19. Static diff analysis of DKP-CE v0.2.0 against v0.1.0 and its impact on HostServices, core contracts, integration matrix and plan, security model, skill exchange and Community Hub; v0.2.0 fixed as an immutable artifact outside the working copy; register of open issues (CE-F01..F24, coordinator audit notes, CLAUDE_PENDING_TASKS). CE work is transferred to Claude; integration after the main roadmap and the owner's decision.",
+      "depends_on": [
+        "DKP-ARCH-002"
+      ],
+      "acceptance": [
+        "Changes v0.1.0 -> v0.2.0 analysed without repeating the full review",
+        "All earlier security findings stay open until a test confirms the fix",
+        "Archive, documentation, checksum and open issue list stored separately from DKP-OS source code",
+        "Coordinator review"
+      ],
+      "components": [
+        "docs/architecture/integration/DKP_CE_V020_DELTA_REVIEW.md",
+        "docs/architecture/integration/DKP_CE_SOURCE_ARTIFACTS.md",
+        "docs/architecture/integration/DKP_CE_OPEN_ISSUES.md",
+        "docs/architecture/integration/DKP_CORE_CONTRACTS.md",
+        "docs/architecture/integration/DKP_INTEGRATION_MATRIX.md",
+        "docs/architecture/integration/DKP_CE_INTEGRATION_PLAN.md",
+        "docs/specifications/2026-12-02_DKP-CE_v0.2.0_CLAUDE_PENDING_TASKS.md"
+      ],
+      "commits": [],
+      "tests": [],
+      "verification": "Static analysis only. S-21: package DKP-ARCH-003.zip verified by the coordinator (14 files match FILE_MANIFEST.json); artifact v0.2.0 stays frozen; CE-F01..F24 kept in the open issue register. Accepted: coordinator, S-21",
+      "limitations": [
+        "PostgreSQL and Dockerfile.hub not verified: requires the isolated check CE-I2"
+      ]
+    },
+    {
+      "id": "DKP-BUG-015",
+      "title": "A module could claim a DKP OS data namespace (modules, signing, sandbox, deps)",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "IMPLEMENTED",
+      "description": "Found in the extended Gate 2 evidence review. HOST_NAMESPACES listed only part of the namespaces the core uses: a manifest with namespaces.data = modules, signing, sandbox or deps passed check_manifest, and the module's storage port pointed at the host directory (module state with grants, trusted publishers, sandbox sessions, dependency records). An untrusted module could grant itself permissions at the next start. Fix: every namespace the core opens is reserved; a static test compares HOST_NAMESPACES with data_dir() calls of the core.",
+      "depends_on": [
+        "DKP-DEV-002"
+      ],
+      "acceptance": [
+        "Manifests claiming a core namespace are rejected",
+        "Static test: every data_dir literal of the core is reserved",
+        "Host namespaces cannot be erased through StorageService.erase"
+      ],
+      "components": [
+        "dkpreadeditor/core/storage.py"
+      ],
+      "commits": [
+        "d6ed764d458a641cfeca1e052f5d4f01700d3f8b"
+      ],
+      "tests": [
+        "tests/contracts/test_ct_storage.py::test_every_core_namespace_is_reserved_for_the_host",
+        "tests/contracts/test_ct_host.py::test_bad_manifests_are_rejected"
+      ],
+      "verification": "Level 1: verify.py full on d6ed764 passed (1591 passed, 9 skipped PLATFORM); published; CI Windows+Linux",
+      "limitations": []
+    },
+    {
+      "id": "DKP-BUG-016",
+      "title": "Agent approval request could hang: the bridge missed the incoming-connection notification",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "IMPLEMENTED",
+      "description": "Root cause of the Linux CI timeout on b172fa7 (test_unsaved_editor_changes_block_auto_approval) and of the full-suite failure of test_ws05 on Windows: the MCP approval server connected to the ApprovalBridge port (accepted by the OS), but Qt never emitted QTcpServer.newConnection, and the bridge's own QTimer did not fire either, so the request never reached the agent panel and the turn waited until stopped. Found with diagnostics (panel state, journal) and bridge traces in suite order; the failure is sensitive to Qt event-loop state (extra probes made it pass). Why Qt stopped delivering these notifications is not established. Fix: the bridge accepts and reads connections in its own thread (select) and hands complete requests to the GUI through a queued signal; Qt socket notifiers and timers are no longer involved.",
+      "depends_on": [
+        "DKP-DEV-002"
+      ],
+      "acceptance": [
+        "Approval request reaches the panel even if the Qt connection notification is lost",
+        "Agent safety test repeat series (S-28 §5) on Windows and Linux"
+      ],
+      "components": [
+        "dkpreadeditor/agents/bridge.py"
+      ],
+      "commits": [
+        "4202ee599982baad2458e9b193aef1d675c3591d"
+      ],
+      "tests": [
+        "tests/test_agents.py::test_bridge_does_not_depend_on_a_single_socket_notification",
+        "tests/test_devspace.py::test_ws05_two_projects_do_not_share_terminal_git_agent_or_tab"
+      ],
+      "verification": "regression test (requests arrive while the event loop excludes socket notifiers) fails with the previous bridge and passes; suite-order reproduction (tests/contracts, core, scenarios, test_[a-d]*) failed 5 of 5 times before and passes after",
+      "limitations": [
+        "Root cause inside the Qt socket notification is not established"
+      ]
+    },
+    {
+      "id": "DKP-DEV-011",
+      "title": "Unified product integration and stabilization (coordinator's DKP-DEV-003, S-30)",
+      "assignee": "Claude Code",
+      "priority": "HIGH",
+      "status": "UNDER_REVIEW",
+      "description": "S-30/S-31: one working DKP-OS application with Code Studio, DKP-ACE services, DKP-CE, DKP Court, Graphics Studio and Audio Studio; stages A..H; unified gates U01..U26; Gate 2R (GS-01..10) closes inside stage C; release candidate 1.6.0-rc.1 only if all mandatory software gates pass; final report docs/acceptance/DKP-DEV-011_FINAL_REPORT.txt. Local code agent stays frozen.",
+      "depends_on": [
+        "DKP-DEV-002"
+      ],
+      "acceptance": [
+        "S-30 §9.1 U01..U26",
+        "S-28 Gate 2R (WS, AI, GS)",
+        "Audio DEV-001..007 AT/AS criteria"
+      ],
+      "components": [
+        "modules/dkp-graphics",
+        "tools/vendor_import.py",
+        "modules/dkp-as",
+        "requirements-audio.txt",
+        "dkpreadeditor/shell/audio_panel.py",
+        "dkpreadeditor/core/audio_broker.py",
+        "dkpreadeditor/native/audio_broker"
+      ],
+      "commits": [],
+      "tests": [
+        "modules/dkp-graphics/dkpgraphics_tests",
+        "tests/test_graphics_studio.py",
+        "tests/test_vendor_import.py",
+        "modules/dkp-as/dkpas_tests",
+        "tests/test_audio_studio.py",
+        "tests/test_audio_panel.py",
+        "tests/test_audio_plugins_sandbox.py",
+        "tests/test_audio_live.py",
+        "tests/test_audio_broker.py",
+        "tests/test_audio_panel_dpi.py",
+        "tests/test_audio_broker_tamper.py",
+        "tests/test_safefile_inside.py",
+        "tests/test_module_error_codes.py",
+        "tests/test_audio_service_sweep.py",
+        "tests/test_audit2_dkp.py",
+        "tests/test_audio_physical.py"
+      ],
+      "verification": "",
+      "limitations": [],
+      "subtasks": [
+        {
+          "id": "DKP-DEV-011.01",
+          "title": "Stage A: Supplier archives, provenance, backup",
+          "status": "IMPLEMENTED",
+          "note": "SHA verified: GS 50e0ee20..., AS v0.7.0 7b5fd4c3..., AS input f6fcd94f...; tools/vendor_import.py (hash, paths, duplicates, case collisions, symlinks, limits, CRC; dumps/binaries excluded by signature); repository bundle E:/DKP-OS-backups/DKP-OS-20261213T174033Z-1e40d284fa.bundle verified and restored; Development data backup DKP-OS-dev-data-20261213T174121Z.zip (no key files)"
+        },
+        {
+          "id": "DKP-DEV-011.02",
+          "title": "Stage B: Targeted check of Phase 2/2R (IDE, external models, Git trust, BUG-015, Court key, backups)",
+          "status": "IMPLEMENTED",
+          "note": "Targeted Phase 2/2R check: DKP-BUG-017 (stop_all grace kill hit later agent runs) and DKP-BUG-018 (sandbox process registered before its session stop) fixed with negative controls; module sandbox runtime restricted to the Python runtime and module code (C-024)"
+        },
+        {
+          "id": "DKP-DEV-011.03",
+          "title": "Stage C: Graphics Studio GS-01..10, Gate 2R checkpoint",
+          "status": "IMPLEMENTED",
+          "note": "GATE2R_READY_FOR_FINAL_ACCEPTANCE (docs/acceptance/RELEASE_1_6_GATE2R.md §3): GS-01..10 PASS with tests on Windows and Linux CI; module 173 + integration 12 tests; fuzzing of the in-process .dkpg v4 parser (1000+ mutations) found and fixed 3 defect classes; decode worker crash/hang contained; denied write keeps data; RU/EN/HE interface with RTL; closed tabs release memory at once; GS-05 measured vs supplier (2048^2: 2972 MB -> 376 MB, stroke p50 34.7 -> 3.7 ms; 20000^2 supplier > 9 GB, DKP OS 383 MB). Owner demo and GPU/VRAM: NOT_RUN"
+        },
+        {
+          "id": "DKP-DEV-011.04",
+          "title": "Stage D: Audio Studio AS8R-01..09 (P0), D10..D13",
+          "status": "IMPLEMENTED",
+          "note": "modules/dkp-as from v0.7.0 (7b5fd4c3...). D1/AS8R-01: graph ownership registry, engine-device registry, ordered idempotent shutdown, revisions (negative control: ASan heap-use-after-free on the supplier engine). D9: tools/build_native.py (pinned miniaudio + SHA-256), Windows (clang locally, MSVC step in CI) and Linux; ASan+UBSan 16/16, TSan 16/16 after fixing a MetricRing data race; regular CTest 18/18 Windows and Linux; tests in the common run and CI; requirements-audio.txt. D2/AS8R-02: application/project_store.py — transactional Save/Save As with staging, intent file, rollback and crash recovery, replaced project kept; safe asset paths (links/reparse points refused), SHA-256 on open/save/load; GUI open/save through the controller; 35 tests, negative control 9 fail on the supplier controller; Python suite 290/290 Windows. D3/AS8R-03: stable device ids that really select the device, default/backend flags, miniaudio null backend excluded, system default output instead of test drivers, [TEST] marking, typed errors, one producer per engine, device-lost state, Audio Settings dialog; tests never open physical devices (conftest guard); CTest 19/19 Windows/Linux, Python 296/296. D4/AS8R-04: bounded RT parameter queue with per-block ramp and ack, mute/solo/gain/pan/master as parameters (no graph swap), revisions applied only on ack, monotonic undo revisions, all GUI edits through the controller, FIX-08 track pan law. D5/AS8R-05: application/render_service.py — one streaming export for GUI, CLI and host, start offset with preroll, exact frames, WAV/AIFF/FLAC, typed unsupported, native = Python reference <= 1e-5 (reference mono/last-sample bugs fixed), AS7-04 15 s + 2 s GUI export restored. D6/AS8R-06: whole-block capture overflow (L/R shift fixed), start frame, complete frames, RIFF limit, take inside the project, typed overflow; 30/60-min runs NOT_RUN. D7/AS8R-07: validate_for_compile (typed errors, unsupported routing/master inserts refused), sample-timebase clips placed at their frame (were at 300 s). Windows 314/314, Linux 313/314 outside the repository, CTest 21/21 both. D8/AS8R-08 (D-100): dkp-plugin.json, real load through ModuleManager -> ProcessModuleHost -> SandboxManager (isolated), command permissions from the host dictionary, AI commands not offered, scope-bound files, crash contained and recovered (tests/test_audio_studio.py); no physical audio inside the sandbox (KL-048). D9/AS8R-09: acceptance catalog from DEV-001..007 + S-30 (152 criteria: 10 PASS, 9 PARTIAL, 1 FAIL, 6 NOT_IMPLEMENTED, 1 NOT_RUN, 125 NOT_REVERIFIED) with a checker test. D10-D12 NOT_IMPLEMENTED, D13 FAIL (checkpoint not passed) — recorded honestly in the catalog and KL-048, D5 render plan, D6 capture, D7 compiler, D8 out-of-process module"
+        },
+        {
+          "id": "DKP-DEV-011.05",
+          "title": "Stage E: Targeted stabilization of ACE, CE, Court and earlier modules",
+          "status": "IMPLEMENTED",
+          "note": "Targeted: CE-F21 fixed (separate source checkbox, test); CE-F22/CE-A01 closed as not applicable (supplier manifest not imported); COURT-F08/F11/F12 confirmed standalone-only (module worker has no network and no z-ai CLI); ACE-T01..T05 remain hardware/research (not software defects); no new reproducible defects found in the open registers"
+        },
+        {
+          "id": "DKP-DEV-011.06",
+          "title": "Stage F: Unified product shell",
+          "status": "IMPLEMENTED",
+          "note": "tests/test_unified_product.py: all five subsystems (Graphics, Audio, Court, CE, ACE) enabled together with their declared permissions, disjoint command namespaces, Graphics tab + Audio isolated process at once, one disabled without affecting others, core works without optional subsystems; user documentation RU §23/EN §22 for Audio Studio; standalone window entry python -m dkpas.gui"
+        },
+        {
+          "id": "DKP-DEV-011.07",
+          "title": "Stage G: Final verification and self red-team",
+          "status": "IMPLEMENTED",
+          "note": "Full verify and CI on 0d00bc4 (see RELEASE_1_6_GATE2R.md §5); red-team: .dkpg and .dkpas fuzzing, path/permission/namespace attacks, interrupted transactions, RT/sanitizers; findings fixed with regression tests (final report §6)"
+        },
+        {
+          "id": "DKP-DEV-011.08",
+          "title": "Stage H: Release candidate 1.6.0-rc.1, PR, final TXT report",
+          "status": "UNDER_REVIEW",
+          "note": "CHANGES_REQUIRED (D-101): no rc, no PR to main; final report docs/acceptance/DKP-DEV-011_FINAL_REPORT.txt (+ copy in the project folder)"
+        },
+        {
+          "id": "DKP-DEV-011.09",
+          "title": "R1 (coordinator decision DKP-DEV-011-R1): Audio Studio completed — stages A..G, audit, rc",
+          "status": "UNDER_REVIEW",
+          "note": "Coordinator decisions DKP-DEV-011-R1 and \"continuation after the independent audit\" (2026-12-17). Audio Studio completed (stages A-G); independent audit 1 — 13 findings, all confirmed and fixed with regression tests (critical #1: the trusted audio broker took ring geometry from module-writable memory — fixed in b3f5fcb); repeated independent audit 2 — H1 (a crafted Save-As record could delete the studio folder, pre-existing), M1-M4 (regressions of the fixes), L1-L6 — all fixed (08e0cb7). Fuzzing methodology corrected twice (2: parsers without catch-alls + the studio's use; 3: hidden defects behind typed refusals, hang watchdog, targets marker/note/registry/commands); earlier results void; the new methodology found and fixed real defects (import of a crafted rate allocated up to 284 GiB, clip frames taken from the record, damaged plugins.json, MIDI slot beyond the engine limit). Long runs repeated on 08e0cb7 under concurrent user load (~50 % CPU): Live 60 min 0 deadline misses / 0 grid errors; capture 30 min 0 dropped; physical loopback 30 min at 128 frames (AT-06 p99 85.6 us vs 1866.7 us) and 60 min, input 30/60 min without loss; render throughput 1.80x under load (AT-29 B2 open: idle-machine measurement). Final fuzzing: 8 targets x 30 min, 0 findings. Catalog 152: 120 PASS, 27 PARTIAL, 1 FAIL (AT-17 pending Linux CI), 4 NOT_TESTED. Data safety verified for crash, normal close (incl. closing DKP OS), permission revocation, subsystem restart, recovery. Version 1.6.0rc1. Owner actions: acceptance; EBU official test set terms; physical RTL cable (AT-07); render throughput on an idle machine."
+        }
+      ]
     }
   ],
   "closed_questions": [
@@ -1558,6 +1877,33 @@
       "file": "DKP-OS-20261202T074600Z-e2c9c29acc.bundle",
       "sha256": "8af0b1f3c057eaf80d7bffdd3f229eea4e30c0d763521c9a651950b005927ba0",
       "verified": "tools/backup.py verify: OK"
+    },
+    {
+      "date": "2026-12-10",
+      "commit": "e9f4a8b067369fd65d709b636b318e78e2f1200d",
+      "reason": "checkpoint before the pre-release stage 2R (S-28 §0.6); baseline: verify.py full 1613 passed, 9 skipped PLATFORM; CI run 48423241838 green on Windows and Linux",
+      "location": "local, outside the repository (E:/DKP-OS-backups)",
+      "file": "DKP-OS-20261210T101945Z-e9f4a8b067.bundle",
+      "sha256": "ff85581cd1749ae19a91c3eee683ff53432bc5b58990c6e364c2e2377dc1cd63",
+      "verified": "tools/backup.py verify: OK"
+    },
+    {
+      "date": "2026-12-13",
+      "commit": "1e40d284fa389cf5ff8f458886693e34236278fd",
+      "reason": "checkpoint before DKP-DEV-011 (S-30 §2 stage A); uncommitted DKP-BUG-017 fix in the patch",
+      "location": "local, outside the repository (E:/DKP-OS-backups)",
+      "file": "DKP-OS-20261213T174033Z-1e40d284fa.bundle",
+      "sha256": "fc1e754e09e5201bd0d1ebbf3a0c8ed0a9ad763d47bbd52ffc3c8f679085a163",
+      "verified": "tools/backup.py verify: OK; restore-test: fsck OK, refs match"
+    },
+    {
+      "date": "2026-12-13",
+      "commit": "1e40d284fa389cf5ff8f458886693e34236278fd",
+      "reason": "Development profile data (.dkp-profile/dev) through StorageService.export_backup; no key files; stage_restore into a new root checked",
+      "location": "local, outside the repository (E:/DKP-OS-backups)",
+      "file": "DKP-OS-dev-data-20261213T174121Z.zip",
+      "sha256": "c69f9614c4c7f250dc7dd9e929fdd8071d8d4f052f968c56838b218a263ee274",
+      "verified": "manifest SHA-256; stage_restore OK"
     }
   ],
   "backup_policy": "RECOVERY.md §2 (D-029): local checkpoints before major reorganisation or irreversible operations, after each phase, after stable acceptance; storage = local working copy + GitHub"

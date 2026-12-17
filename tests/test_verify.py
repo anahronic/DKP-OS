@@ -81,6 +81,9 @@ def test_summary_parsing_and_verdict():
     assert any("код завершения" in p for p in V.verdict(1, ok, clean, False))
     assert any("xpassed" in p for p in V.verdict(0, V.parse_summary("3 passed, 1 xpassed"), clean, False))
     assert any("ни одного" in p for p in V.verdict(0, V.parse_summary("no tests ran"), clean, False))
+    # итог не теряется, если после него при завершении процесса печатаются сообщения фоновых потоков
+    noisy = V.parse_summary("== 1472 passed, 10 skipped in 600.1s ==\n" + "\n".join(f"thread {i}" for i in range(9)))
+    assert noisy["passed"] == 1472 and noisy["skipped"] == 10
     skipped = dict(clean, skipped=1, skip_reasons=["t::a: no tool"])
     assert any("пропуск" in p for p in V.verdict(0, ok, skipped, False))
     assert V.verdict(0, ok, skipped, True) == []

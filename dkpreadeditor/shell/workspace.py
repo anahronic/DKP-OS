@@ -14,7 +14,7 @@
 """
 import os
 
-from PySide6.QtCore import QDir, Qt, Signal
+from PySide6.QtCore import QDir, QSortFilterProxyModel, Qt, Signal
 from PySide6.QtWidgets import QDockWidget, QFileSystemModel, QListWidget, QTreeView
 
 from ..core.commands import REGISTRY, CommandError
@@ -25,6 +25,17 @@ from ..utils import settings
 from .commands_ui import ensure_command
 
 LOG_EVENTS = ("document.", "command.", "tab.")
+HIDDEN_DIRS = {"__pycache__", ".git", ".hg", ".svn", "node_modules", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+               ".tox", ".venv", "venv", ".idea", ".vs"}
+
+
+class _HideServiceDirs(QSortFilterProxyModel):
+    """Служебные каталоги (кэши, системы контроля версий, окружения) в дереве не показываются."""
+
+    def filterAcceptsRow(self, row, parent):
+        src = self.sourceModel()
+        idx = src.index(row, 0, parent)
+        return not (src.isDir(idx) and src.fileName(idx) in HIDDEN_DIRS)
 
 
 class FilesDock(QDockWidget):
@@ -33,23 +44,57 @@ class FilesDock(QDockWidget):
         self.setObjectName("dock.files")
         self.model = QFileSystemModel(self)
         self.model.setFilter(QDir.AllDirs | QDir.Files | QDir.NoDotAndDotDot)
+        self.proxy = _HideServiceDirs(self)
+        self.proxy.setSourceModel(self.model)
         self.tree = QTreeView()
-        self.tree.setModel(self.model)
+        self.tree.setModel(self.proxy)
         for col in (1, 2, 3):
             self.tree.hideColumn(col)
         self.tree.setHeaderHidden(True)
         self.tree.doubleClicked.connect(self.open_index)
+        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._context_menu)
         self.setWidget(self.tree)
+        self.window_ = window
         self.root = None
+        self.pinned = None  # папка проекта Code Studio: панель не следует за активной вкладкой
 
     def set_root(self, folder):
+        if self.pinned and folder != self.pinned:
+            return
         if folder and os.path.isdir(folder) and folder != self.root:
             self.root = folder
             self.model.setRootPath(folder)
-            self.tree.setRootIndex(self.model.index(folder))
+            self.tree.setRootIndex(self.proxy.mapFromSource(self.model.index(folder)))
+
+    def source_index(self, index):
+        """Индекс модели файлов для индекса дерева (дерево показывает фильтрующую модель)."""
+        return self.proxy.mapToSource(index) if index.isValid() and index.model() is self.proxy else index
+
+    def pin_root(self, folder):
+        """Закрепить панель на папке проекта (None — снова следовать за активной вкладкой)."""
+        self.pinned = None
+        if folder:
+            self.set_root(folder)
+            self.pinned = folder
+            self.setWindowTitle(_t("Проект: ") + os.path.basename(os.path.normpath(folder)))
+        else:
+            self.setWindowTitle(_t("Файлы"))
+
+    def _context_menu(self, pos):
+        code = getattr(self.window_, "code", None)
+        if code is not None:
+            code.files_menu(self, pos)
 
     def open_index(self, index):
-        path = self.model.filePath(index)
+        path = self.model.filePath(self.source_index(index))
+        code = getattr(self.window_, "code", None)
+        if path and os.path.isfile(path) and self.pinned and code is not None:
+            from ..core.formats import REGISTRY as FORMATS
+            det = FORMATS.detect(path)
+            if det is not None and det.format.id in ("source", "text", "markdown", "html"):
+                code.open_file(path)  # в папке проекта текстовые файлы открываются как код
+                return
         if path and os.path.isfile(path):
             try:
                 REGISTRY.execute("file.open_path", {"path": path})
@@ -164,5 +209,9 @@ class Workspace:
         state = settings().value("workspace/state")
         if state is not None:
             self.w.restoreState(state)
+        root = settings().value("code/project_root", "")
+        if root and os.path.isdir(root) and getattr(self.w, "code", None) is not None:
+            self.w.code.project_root = root
+            self.files.pin_root(root)  # папка проекта Code Studio — как в прошлый раз
         if settings().value("session/restore", False, type=bool):
             self.restore_session()

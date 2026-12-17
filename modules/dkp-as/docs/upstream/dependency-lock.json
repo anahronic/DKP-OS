@@ -1,0 +1,48 @@
+{
+  "generated": "2026-12-10T11:36:26Z",
+  "python": "3.12.16",
+  "packages": {
+    "numpy": {
+      "version": "2.1.3",
+      "license": "BSD-3-Clause",
+      "source_url": "https://github.com/numpy/numpy",
+      "version_sha256": "06e19dead69dcc16bc573cc9f24b68b69907f4cfd4afb9d70372cc6b462a9862",
+      "runtime": true
+    },
+    "scipy": {
+      "version": "1.14.1",
+      "license": "BSD-3-Clause",
+      "source_url": "https://github.com/scipy/scipy",
+      "version_sha256": "680fc277cb9b2ccc469b1d3a0dc91586f0ca74d9aba5d855f332cbdafed8d3d1",
+      "runtime": true
+    },
+    "soundfile": {
+      "version": "0.13.1",
+      "license": "BSD-3-Clause",
+      "source_url": "https://github.com/bastibe/python-soundfile",
+      "version_sha256": "069cc8563e34a217fd5e41b8b6311eb15fa17fd5fdab8a2d352260f297f6d8d1",
+      "runtime": true
+    },
+    "pytest": {
+      "version": "9.0.2",
+      "license": "MIT",
+      "source_url": "https://github.com/pytest-dev/pytest",
+      "version_sha256": "db66e3af23c516e1c8fb65c65efaff2e346761f99121c8d3db1dd009d3d406e4",
+      "runtime": false
+    },
+    "matplotlib": {
+      "version": "3.9.2",
+      "license": "PSF-2.0",
+      "source_url": "https://github.com/matplotlib/matplotlib",
+      "version_sha256": "3bb442ce069faa29121f36902061d02bfc376a236d1602f12f525a6589e26042",
+      "runtime": false
+    },
+    "PIL": {
+      "version": "11.3.0",
+      "license": "HPND",
+      "source_url": "https://github.com/python-pillow/Pillow",
+      "version_sha256": "4f75fd777340a03eb6ab0aba43937cf5df1643ea18af325a276177c477974c0c",
+      "runtime": false
+    }
+  }
+}

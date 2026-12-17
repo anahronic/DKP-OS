@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+data/corpus.db
+data/.master_key
+data/master_key_history/
+data/access_log.jsonl
+data/corpus_report.json
+data/corpus/files/
+data/users.db
+nohup.out
+backups/

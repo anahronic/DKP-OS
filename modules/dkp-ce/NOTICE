@@ -1,0 +1,21 @@
+DKP-CE (Community Engine) — подсистема добровольных вкладов DKP OS
+Copyright (C) 2026 DKP OS contributors
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+Эта программа — свободное ПО (GNU Affero General Public License v3 или новее).
+Полный текст: файл LICENSE и https://www.gnu.org/licenses/agpl-3.0.html.
+Исходники DKP-OS: https://github.com/anahronic/DKP-OS; миссия: https://dikenocracy.com.
+
+Сторонние компоненты (устанавливаются отдельно через pip, не включены в архив):
+  * PySide6 / Qt 6 ..................... LGPL-3.0 (с исключениями Qt)
+  * fastapi ............................. MIT
+  * uvicorn ............................. BSD-3-Clause
+  * SQLAlchemy 2.x ...................... MIT
+  * PyJWT ............................... MIT
+  * pytest / pytest-qt / pytest-cov ...... MIT
+  * httpx ............................... BSD-3-Clause
+  * jsonschema .........................: MIT
+  * Pillow (только тесты) ............... MIT-CMU
+Несовместимых с AGPL-3.0-or-later зависимостей нет (см. docs/DEPENDENCIES.md,
+sbom/). Политика лицензий DKP-OS (docs/LICENSE_MATRIX.md репозитория DKP-OS)
+соблюдена: ядро без GPL-несовместимых компонентов.

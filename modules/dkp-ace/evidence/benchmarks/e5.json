@@ -1,0 +1,80 @@
+{
+ "protocol": {
+  "candidates": [
+   "linked_cache",
+   "stale_scan_cache"
+  ],
+  "evaluator": "fixed-evaluator/1 (independent)",
+  "workload": "stand.py: 20000 ops, seed=42",
+  "thresholds": "correct=1.0, speed>=0.5*baseline"
+ },
+ "baseline_ops_per_ms": 255.781,
+ "decisions": {
+  "linked_cache": "eligible_for_human_review",
+  "stale_scan_cache": "rejected"
+ },
+ "reports": [
+  {
+   "report_id": "a1edf7baa37b4dc3adbde80a0dae02f9",
+   "run_id": "1d32735e0c5a4d0d958e3ff1ef2a405b",
+   "candidate_id": "linked_cache",
+   "metrics": {
+    "stand": {
+     "ops": 20000,
+     "checks": 8948,
+     "correct_ratio": 1.0,
+     "ops_per_ms": 1087.778,
+     "elapsed_ms": 18.386,
+     "target": "linked_cache"
+    },
+    "baseline": {
+     "ops": 20000,
+     "checks": 8948,
+     "correct_ratio": 1.0,
+     "ops_per_ms": 255.781,
+     "elapsed_ms": 78.192,
+     "target": "baseline_naive"
+    },
+    "exit_code": 0,
+    "wall_ms": 40.1
+   },
+   "decision": "eligible_for_human_review",
+   "evaluator": "fixed-evaluator/1 (independent)",
+   "notes": "Хеш+двусвязный список: O(1) put/get, честный LRU. Ожидание: корректен, быстрее baseline.",
+   "created_at": "2026-12-02T20:25:49.627516Z"
+  },
+  {
+   "report_id": "7e33c79f139e4c2980d3e7bdda9f6f3f",
+   "run_id": "1d32735e0c5a4d0d958e3ff1ef2a405b",
+   "candidate_id": "stale_scan_cache",
+   "metrics": {
+    "stand": {
+     "ops": 20000,
+     "checks": 8948,
+     "correct_ratio": 0.050626,
+     "ops_per_ms": 253.346,
+     "elapsed_ms": 78.943,
+     "target": "stale_scan_cache"
+    },
+    "baseline": {
+     "ops": 20000,
+     "checks": 8948,
+     "correct_ratio": 1.0,
+     "ops_per_ms": 255.781,
+     "elapsed_ms": 78.192,
+     "target": "baseline_naive"
+    },
+    "exit_code": 0,
+    "wall_ms": 100.4
+   },
+   "decision": "rejected",
+   "evaluator": "fixed-evaluator/1 (independent)",
+   "notes": "Наивный сканируемый кеш с ДЕФЕКТОМ: при коллизии ёмкости не вытесняет, а затирает запись — возвращает устаревшие значения. Ожидание: rejected по корректности.",
+   "created_at": "2026-12-02T20:25:49.728180Z"
+  }
+ ],
+ "auto_activation": "невозможна: решение только eligible_for_human_review; активация — человек (ACE-7G)",
+ "experiment": "E5",
+ "wall_seconds": 0.243,
+ "ts": "2026-12-02T20:25:49.728587Z"
+}

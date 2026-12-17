@@ -1,0 +1,39 @@
+{
+  "id": "dkp-graphics",
+  "name": "DKP Graphics Studio",
+  "version": "0.1.1+dkp1",
+  "license": "AGPL-3.0-or-later",
+  "description": "Растровая и векторная графика: слои, маски, кисти, выделение, трансформации, текст, история правок, PSD и OpenRaster послойно, экспорт PNG/JPEG/TIFF/WebP/SVG/PDF. Тайловое ядро для больших холстов. Недоверенные файлы разбираются в изолированной среде DKP OS. Исходная реализация Z.ai (v0.1.1, SHA-256 50e0ee20…), доработка и интеграция — DKP OS.",
+  "requires": {
+    "python": ">=3.12",
+    "dkp_api": {
+      "commands": ">=1.0,<2",
+      "storage": ">=1.0,<2",
+      "ui": ">=1.1,<2"
+    }
+  },
+  "optional": {
+    "sandbox": ">=1.1,<2",
+    "events": ">=1.1,<2",
+    "audit": ">=1.0,<2"
+  },
+  "entry": "dkpgraphics.adapters.host_embedded:activate",
+  "namespaces": {
+    "commands": "graphics",
+    "events": "graphics",
+    "data": "graphics"
+  },
+  "permissions": [
+    "sandbox.run:isolated"
+  ],
+  "isolation": "in-process-ui",
+  "default_enabled": false,
+  "dependencies": {
+    "required": [
+      "core"
+    ],
+    "optional": [
+      "graphics"
+    ]
+  }
+}

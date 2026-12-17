@@ -120,6 +120,7 @@ def _spawn(main_py: Path, files, env):
 def cmd_stable_run(a):
     env = dict(os.environ)
     env.pop("DKP_PROFILE_DIR", None)  # Stable всегда работает с обычным профилем пользователя
+    env["DKP_CHANNEL"] = "Stable"      # канал установки — в «О программе» (S-28 §1)
     main_py = STABLE / "main.py" if (STABLE / "main.py").exists() else ROOT / "main.py"
     _spawn(main_py, a.files, env)
 
@@ -128,6 +129,7 @@ def cmd_dev_run(a):
     env = dict(os.environ)
     DEV_PROFILE.mkdir(parents=True, exist_ok=True)
     env["DKP_PROFILE_DIR"] = str(DEV_PROFILE)
+    env["DKP_CHANNEL"] = "Development"
     _spawn(ROOT / "main.py", a.files, env)
 
 

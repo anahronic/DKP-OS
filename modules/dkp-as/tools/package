@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# tools/package v0.5.0 — reproducible, complete source ZIP from TRACKED inventory.
+#
+# Gate A / R02: staging is built from `git ls-files` (exactly the tracked source
+# tree), NOT from rsync excludes. A mandatory-path check verifies native/core,
+# headers, CMake, plugins, bridge, GUI, launcher, tests, bootstrap, verify and
+# pyproject are all present BEFORE zipping. Magic-bytes scan rejects any ELF/PE
+# object, core dump or cache. third_party/ (fetched by bootstrap) is excluded —
+# it is reproducibly regenerated from pinned hashes, never shipped as a blob.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/.." && pwd)"
+VERSION="0.6.0"
+STAGE="$(mktemp -d)"; DEST="$STAGE/DKP-AS"; mkdir -p "$DEST"
+
+# 1. Stage exactly the git-tracked files (tracked inventory, not excludes).
+cd "$ROOT"
+while IFS= read -r f; do
+  mkdir -p "$DEST/$(dirname "$f")"
+  cp -a "$f" "$DEST/$f"
+done < <(git ls-files)
+
+# 2. Mandatory-path completeness check (R02: native/core + launcher present).
+MISSING=0
+check() { [ -e "$DEST/$1" ] && return 0 || { echo "[package] MISSING: $1" >&2; MISSING=1; return 1; }; }
+check native/core/engine.cpp
+check native/core/graph.cpp
+check native/core/rt_guard.cpp
+check native/core/spsc.h
+check native/include/dkpas/engine.h
+check native/include/dkpas/graph.h
+check native/include/dkpas/rt_guard.h
+check native/CMakeLists.txt
+check native/plugins/vst3/dkpas_gain.cpp
+check native/plugins/vst3/host.cpp
+check src/dkpas/native_bridge.py
+check src/dkpas/gui/app.py
+check dkp-as
+check tools/bootstrap_third_party
+check tools/package
+check tools/verify
+check tools/run_acceptance.py
+check pyproject.toml
+check INPUT_ACK.json
+if [ "$MISSING" = "1" ]; then echo "[package] FAIL: mandatory paths missing" >&2; exit 1; fi
+
+# 3. MANIFEST.sha256 (every file except itself).
+( cd "$DEST" && find . -type f ! -name MANIFEST.sha256 | sed 's|^\./||' | sort | xargs sha256sum > MANIFEST.sha256 )
+
+# 4. zip (no self-referential hash inside; RELEASE_VERIFICATION.json is external).
+OUT="/home/z/my-project/download/DKP-AS_IMPLEMENTATION_v${VERSION}.zip"
+rm -f "$OUT" "/home/z/my-project/download/DKP-AS_IMPLEMENTATION_v${VERSION}.sha256.txt"
+( cd "$STAGE" && zip -rq "$OUT" DKP-AS )
+SHA=$(sha256sum "$OUT" | cut -d' ' -f1)
+echo "$SHA  DKP-AS_IMPLEMENTATION_v${VERSION}.zip" > "/home/z/my-project/download/DKP-AS_IMPLEMENTATION_v${VERSION}.sha256.txt"
+echo "[package] $OUT ($(stat -c%s "$OUT") bytes)"
+echo "[package] SHA $SHA"
+
+# 5. Post-package verification: native/core present, magic-bytes clean, manifest count.
+python3 - "$OUT" << 'PYEOF'
+import zipfile, sys
+z=zipfile.ZipFile(sys.argv[1]); names=z.namelist()
+core=[n for n in names if n.startswith('DKP-AS/native/core/') and n.endswith('.cpp')]
+bad=[n for n in names if not n.endswith('/') and (z.read(n)[:4]==b'\x7fELF' or n.endswith(('.so','.o','.a','.deb','.dll','.obj','.pyc')))]
+print(f"[package] entries={len(names)} native_core_cpp={len(core)} bad_elf_so_o={len(bad)}")
+assert len(core)==3, f"native/core .cpp missing (got {len(core)})"
+assert not bad, f"forbidden binaries: {bad[:5]}"
+print("[package] native/core OK; magic-bytes CLEAN")
+PYEOF
+echo "[package] done."

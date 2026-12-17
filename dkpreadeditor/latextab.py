@@ -23,7 +23,8 @@ from PySide6.QtWidgets import (
     QDialogButtonBox, QFormLayout, QLineEdit)
 
 from . import officeio
-from .texttab import TextDocTab, PlainEdit
+from .texttab import TextDocTab, PlainEdit, replace_text_minimal
+from .core.diskstate import CHANGED, SAME, DiskVersion
 from .core import platform
 from .utils import APP_NAME, settings, data_dir
 from . import theme
@@ -995,7 +996,8 @@ class LatexTab(TextDocTab):
         doc.setModified(False)
         LatexHighlighter(doc)
         doc.modificationChanged.connect(self._recompute_modified)
-        info = {"path": os.path.abspath(path), "doc": doc, "newline": nl}
+        info = {"path": os.path.abspath(path), "doc": doc, "newline": nl, "disk": DiskVersion()}
+        info["disk"].remember(path)
         self.files[key] = info
         return info
 
@@ -1005,6 +1007,8 @@ class LatexTab(TextDocTab):
         self.editor.setDocument(info["doc"])
         self.editor._update_width()
         self.path = info["path"]
+        self.disk = info["disk"]  # сверка с диском и полоса предупреждения — для текущего файла
+        TextDocTab.sync_with_disk(self)
         self.modifiedChanged.emit(self.modified)
         self._mark_current()
         self.statusChanged.emit()
@@ -1159,18 +1163,61 @@ class LatexTab(TextDocTab):
         name = os.path.basename(self.main_file or self.path or _t("Новый.tex"))
         return ("*" if self.modified else "") + name
 
-    def save(self):
+    def save(self, auto=False):
+        """Сохранить изменённые файлы проекта. Файл, изменённый на диске другой программой, при
+        автосохранении не перезаписывается, при ручном сохранении — только с подтверждения."""
         ok = True
+        conflicts = [i for i in self.files.values() if i["doc"].isModified() and i["disk"].check() != SAME]
+        if conflicts and not auto:
+            names = ", ".join(os.path.basename(i["path"]) for i in conflicts)
+            r = QMessageBox.question(self, APP_NAME, _t(f"Файлы изменены на диске другой программой: {names}.\n\n"
+                                                         "Да — сохранить ваши версии поверх них; "
+                                                         "Нет — эти файлы не сохранять."))
+            if r == QMessageBox.Yes:
+                for i in conflicts:
+                    i["disk"].acknowledge()
+                conflicts = []
+        skip = {id(i) for i in conflicts}
         for info in self.files.values():
-            if info["doc"].isModified():
+            if info["doc"].isModified() and id(info) not in skip:
                 try:
                     officeio.write_text(info["path"], info["doc"].toPlainText(), "utf-8", info["newline"])
                     info["doc"].setModified(False)
+                    info["disk"].remember(info["path"])
                 except OSError as e:
                     QMessageBox.critical(self, APP_NAME, _t(f"Ошибка сохранения {info['path']}:\n{e}"))
                     ok = False
         self._recompute_modified()
-        return ok
+        return ok and not conflicts
+
+    def disk_conflict(self):
+        return any(i["doc"].isModified() and i["disk"].check() != SAME for i in self.files.values())
+
+    def sync_with_disk(self):
+        """Файлы проекта без правок, изменённые на диске, перечитываются; для текущего файла при
+        конфликте показывается предупреждение."""
+        reloaded = False
+        for info in list(self.files.values()):
+            if info["path"] == self.current or info["doc"].isModified():
+                continue
+            if info["disk"].check() == CHANGED:
+                try:
+                    text, _enc, nl = officeio.read_text(info["path"])
+                except OSError:
+                    continue
+                replace_text_minimal(info["doc"], text)
+                info["newline"] = nl
+                info["doc"].setModified(False)
+                info["disk"].remember(info["path"])
+                reloaded = True
+        state = TextDocTab.sync_with_disk(self)
+        return "reloaded" if reloaded and state == SAME else state
+
+    def reload_from_disk(self):
+        super().reload_from_disk()
+        cur = self.files.get(self._key(self.current)) if self.current else None
+        if cur is not None:
+            cur["newline"] = self.newline
 
     def save_as(self):
         cur = self.files.get(self._key(self.current)) if self.current else None
@@ -1195,7 +1242,7 @@ class LatexTab(TextDocTab):
             return
         if not self.main_file:
             return
-        self.save()
+        self.save(auto=auto)  # автокомпиляция не спрашивает: изменённые на диске файлы не перезаписываются
         self.main.record_history(self, "auto")
         engine = self.engine.currentData()
         main = self.main_file

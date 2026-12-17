@@ -1,0 +1,38 @@
+{
+ "status": "OK",
+ "db_mode": {
+  "report": {
+   "status": "completed",
+   "committed": true,
+   "dedup_removed": 6,
+   "ttl_removed": 0,
+   "staged_ops": 6,
+   "hypotheses": 0
+  },
+  "wall_seconds": 0.103,
+  "retention": {
+   "hit_rate": 0.5,
+   "checked": 6
+  },
+  "false_memories": 0
+ },
+ "neural_mode": {
+  "report": {
+   "status": "completed",
+   "committed": true,
+   "neural_summaries": 2,
+   "neural_procedures": 1,
+   "neural_dropped_uncited": 0
+  },
+  "wall_seconds": 6.738,
+  "retention": {
+   "hit_rate": 0.5,
+   "checked": 6
+  },
+  "false_memories": 0
+ },
+ "note": "удержание — доля эпизодов, находимых поиском; ложные воспоминания — нейровыводы со статусом verified (обязано быть 0: gate происхождения)",
+ "experiment": "E4",
+ "wall_seconds": 9.707,
+ "ts": "2026-12-02T23:02:33.671826Z"
+}

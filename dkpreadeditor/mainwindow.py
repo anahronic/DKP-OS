@@ -27,13 +27,25 @@ from .prefs import PreferencesDialog
 from .i18n import _t
 from .core.handlers import REGISTRY as HANDLERS, HandlerFailure
 from .core.events import BUS
+from .core.tasks import TASKS
 from .core.tabs import capabilities as tab_capabilities, tab_info
 from .core.commands import REGISTRY as COMMANDS
 from .shell.commands_ui import bind, ensure_command, register_contexts
 from .shell.workspace import Workspace
+from .shell.devspace import DevWorkspace
 from .shell.contextual import ContextualToolbars
+from .shell.autosave_ui import AutoSaveController
+from .shell.diskwatch import DiskWatcher
+from .shell.host import init_core_services
+from .core.autosave import AutoSaveResult, DRAFTED, SAVED, SKIPPED, FAILED
 from .studios import register_builtin
 from .studios.pdf import PdfStudio
+from .studios.code import CodeStudio
+from .studios.terminal import TerminalStudio
+from .agents import AgentStudio
+from .studios.git import GitStudio
+from .studios.debug import DebugStudio
+from .studios.devtask import DevTaskStudio
 from .studios.pdf.toolbars import STAMP_NAMES as STAMP_NAMES_RU
 from . import pdfengine
 
@@ -55,6 +67,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         register_builtin(HANDLERS)  # встроенные студии (идемпотентно)
+        self.core = init_core_services()  # службы ядра 2M: аудит, хранилище, рабочие области, процессы
         COMMANDS.services["main_window"] = self  # обработчики команд работают с текущим окном
         register_contexts(lambda: COMMANDS.services.get("main_window"))
         self.setWindowTitle(APP_NAME)
@@ -62,6 +75,7 @@ class MainWindow(QMainWindow):
         self.setAcceptDrops(True)
         self.tts = None
         self.pdf = PdfStudio(self)  # студия PDF: операции над PDF (DKP-DEV-001.07)
+        self.code = CodeStudio(self)  # Code Studio: редактор кода и папка проекта (Phase 2)
         self.context_bars = ContextualToolbars()  # панели, объявленные студиями (DKP-DEV-001.08)
         self._fullscreen_state = None
 
@@ -79,22 +93,36 @@ class MainWindow(QMainWindow):
 
         self._build_actions()
         self.workspace = Workspace(self)  # док-панели и сеанс (DKP-DEV-001.12)
+        self.terminal = TerminalStudio(self)  # встроенный терминал: панель до восстановления раскладки
+        self.agents = AgentStudio(self)  # ИИ-агенты: панель «Агент» (Claude Code), агенты в терминале
+        self.git = GitStudio(self)  # встроенный Git: панель, коммиты, ветки, история
+        self.code.init_panels()  # панель «Проблемы» (языковые серверы) — рядом с терминалом
+        self.debug = DebugStudio(self)  # отладчик (DAP): точки останова, шаги, панель «Отладка»
+        self.devtask = DevTaskStudio(self)  # задача разработки в отдельной рабочей копии (2J)
+        self.devspace = DevWorkspace(self)  # рабочая среда: открытие папки проекта (S-28 §2)
         self._build_menus()
         self._build_toolbars()
         self.status = self.statusBar()
         self.autosave_label = QLabel()
         self.autosave_label.setToolTip(_t("Автосохранение и история изменений (Файл → История изменений…)"))
         self.status.addPermanentWidget(self.autosave_label)
+        self.autosaver = AutoSaveController(self)  # автосохранение по сроку и черновики (S-15)
+        self.diskwatch = DiskWatcher(self)  # внешние изменения открытых файлов (агенты, другие программы)
+        self.status.addPermanentWidget(self.autosaver.label)
         self.status_page = QLabel()
         self.status.addPermanentWidget(self.status_page)
-        self._autosave_timer = QTimer(self)
-        self._autosave_timer.timeout.connect(self._autosave_tick)
         self.apply_autosave_settings()
         self.update_actions()
         geo = settings().value("geometry")
         if geo is not None:
             self.restoreGeometry(geo)
         self.workspace.startup()
+        self.autosaver.start()
+        self.diskwatch.start()
+        QTimer.singleShot(0, self.autosaver.restore_orphans)  # черновики после аварийного завершения
+        if getattr(self.core, "restore", None):
+            from .shell import backup_ui
+            QTimer.singleShot(0, lambda: backup_ui.report_restore(self))   # итог восстановления данных из копии
 
     # ================================================================ UI
     def _build_welcome(self):
@@ -129,6 +157,15 @@ class MainWindow(QMainWindow):
         row.addWidget(b2)
         row.addWidget(b3)
         lay.addLayout(row)
+        row2 = QHBoxLayout()
+        row2.setAlignment(Qt.AlignCenter)
+        for text, slot in ((_t("  Новый файл кода  "), lambda: self.code.new_file()),
+                           (_t("  Открыть папку проекта…  "), lambda: self.code.open_folder())):
+            bc = QPushButton(text)
+            bc.setMinimumHeight(40)
+            bc.clicked.connect(slot)
+            row2.addWidget(bc)
+        lay.addLayout(row2)
         lay.addWidget(QLabel(_t("<br><b>Недавние файлы</b> (двойной щелчок — открыть). "
                              "Можно также перетащить файлы (PDF, Word, книги, LaTeX, текст) в это окно.")))
         self.recent_list = QListWidget()
@@ -362,6 +399,8 @@ class MainWindow(QMainWindow):
         panels = m.addMenu(_t("Панели и сеанс"))
         for a in self.workspace.menu_actions():
             panels.addAction(a)
+        panels.addSeparator()
+        panels.addAction(self.devspace.make_action())
 
         self.view_pdf_actions = [self.act_sidebar, self.act_fields]
         m = mb.addMenu(_t("&Комментарии"))
@@ -430,10 +469,35 @@ class MainWindow(QMainWindow):
         m.addAction(A(_t("Удалить страницы…"), self.pdf.delete_pages_dialog, cmd="pdf.pages.delete", context=("tab.pdf",),
                       perms={"ui", "write"}))
 
+        self.devtask.build_menu(self.code.build_menu(mb))
+        self.debug.build_menu(mb)
+        self.terminal.build_menu(mb)
+        self.agents.build_menu(mb)
+        self.git.build_menu(mb)
+
+        self.act_secrets = self._act(_t("Секреты DKP OS…"), None, cmd="secrets.manage", perms={"ui"},
+                                     run=lambda mw, p: mw.show_secrets() is not None)
+        self.act_trust = self._act(_t("Доверенные издатели…"), None, cmd="signing.trust", perms={"ui"},
+                                   run=lambda mw, p: mw.show_trusted_publishers() is not None)
+        self.act_sandbox = self._act(_t("Песочницы…"), None, cmd="sandbox.panel", perms={"ui"},
+                                     run=lambda mw, p: mw.show_sandbox() is not None)
+        self.act_modules = self._act(_t("Подсистемы…"), None, cmd="modules.manage", perms={"ui"},
+                                     run=lambda mw, p: mw.show_modules() is not None)
+        self.act_deps = self._act(_t("Зависимости…"), None, cmd="deps.manage", perms={"ui"},
+                                  run=lambda mw, p: mw.show_deps() is not None)
+        # S-25 §14, D-086: резервная копия данных DKP OS и восстановление при следующем запуске
+        from .shell import backup_ui
+        self.act_backup = self._act(_t("Резервная копия данных…"), None, cmd="data.backup", perms={"ui"},
+                                    run=lambda mw, p: backup_ui.backup_data(mw) is not None)
+        self.act_restore = self._act(_t("Восстановить данные из копии…"), None, cmd="data.restore", perms={"ui"},
+                                     run=lambda mw, p: backup_ui.restore_data(mw) is not None)
+        self._init_modules()
+        self._init_deps()
         self.tools_menu = mb.addMenu(_t("&Инструменты"))
         self.tools_menu.aboutToShow.connect(self._fill_tools_menu)
 
         m = mb.addMenu(_t("&Справка"))
+        m.setObjectName("menu.help")          # меню подсистем вставляются перед ним (порт ui 1.1)
         m.addAction(self._act(_t("Руководство пользователя"), self.show_manual, "F1", cmd="help.manual"))
         m.addAction(self._act(_t("Горячие клавиши"), None, cmd="help.shortcuts", perms={"ui"},
                               run=lambda mw, p: ShortcutsDialog(mw).exec()))
@@ -556,14 +620,56 @@ class MainWindow(QMainWindow):
         w = self.tabs.currentWidget()
         return w if isinstance(w, (TextDocTab, BookTab)) else None
 
+    @property
+    def mtab(self):
+        """Текущая вкладка документа подсистемы (порт ui 1.1: протокол вкладки, без особых классов)."""
+        w = self.tabs.currentWidget()
+        return w if getattr(w, "module_tab", False) else None
+
+    def add_module_tab(self, tab):
+        """Вкладка документа подсистемы (Graphics Studio и др.) в общей области вкладок."""
+        if hasattr(tab, "modifiedChanged"):
+            tab.modifiedChanged.connect(lambda *_a, t=tab: self.refresh_tab_title(t))
+        if hasattr(tab, "statusChanged"):
+            tab.statusChanged.connect(lambda *_a, t=tab: t is self.mtab and self.update_page_info())
+        idx = self.tabs.addTab(tab, tab.title)
+        self.tabs.setTabToolTip(idx, tab.path or "")
+        self.tabs.setCurrentIndex(idx)
+        self.stack.setCurrentIndex(1)
+        if tab.path:
+            self.add_recent(tab.path)
+        self.update_actions()
+        return tab
+
+    def close_module_tab(self, tab):
+        """Закрыть вкладку подсистемы без вопроса (подсистема отключается; изменения — в копии восстановления)."""
+        k = self.tabs.indexOf(tab)
+        if k < 0:
+            return
+        self.tabs.removeTab(k)
+        try:
+            tab.close_document()
+        finally:
+            tab.deleteLater()
+        self._autosave_forget_closed()
+        self.update_actions()
+
     def update_actions(self):
         t = self.cur
         ct = self.ctab
+        mt = self.mtab
         has = t is not None
         anyt = has or ct is not None
         for a in (self.act_save, self.act_save_as, self.act_print, self.act_close, self.act_find,
                   self.act_copy, self.act_select_all, self.act_zoom_in, self.act_zoom_out, self.act_zoom_100):
             a.setEnabled(anyt)
+        if mt is not None:              # вкладка подсистемы: общие действия — по её методам (протокол вкладки)
+            caps = tab_capabilities(mt)
+            for a, cap in ((self.act_save, "save"), (self.act_save_as, "save_as"), (self.act_close, None),
+                           (self.act_print, "print"), (self.act_copy, "copy"), (self.act_select_all, "select_all"),
+                           (self.act_zoom_in, "zoom"), (self.act_zoom_out, "zoom"), (self.act_zoom_100, "zoom"),
+                           (self.act_find, "find")):
+                a.setEnabled(cap is None or cap in caps)
         for a in (self.act_props, self.act_protect, self.act_fit_page, self.act_two_pages,
                   self.act_night, self.act_first, self.act_last, self.act_prev, self.act_next, self.act_goto,
                   self.act_optimize, self.act_edit_pdf, self.export_menu.menuAction(), *self.view_pdf_actions,
@@ -581,12 +687,15 @@ class MainWindow(QMainWindow):
         if ct:
             self.act_undo.setEnabled(ct.can_undo())
             self.act_redo.setEnabled(ct.can_redo())
+        elif mt is not None:
+            self.act_undo.setEnabled(bool(getattr(mt, "can_undo", lambda: False)()))
+            self.act_redo.setEnabled(bool(getattr(mt, "can_redo", lambda: False)()))
         else:
             self.act_undo.setEnabled(has and bool(t.undo_stack))
             self.act_redo.setEnabled(has and bool(t.redo_stack))
         self.stack.setCurrentIndex(1 if self.tabs.count() else 0)
-        if anyt:
-            self.setWindowTitle(f"{(t or ct).title} — {APP_NAME}")
+        if anyt or mt is not None:
+            self.setWindowTitle(f"{(t or ct or mt).title} — {APP_NAME}")
         else:
             self.setWindowTitle(APP_NAME)
             self.page_count.setText(" / 0 ")
@@ -616,12 +725,20 @@ class MainWindow(QMainWindow):
         info = tab_info(self.tabs.currentWidget())
         self.context_bars.sync(info["kind"] if info else None, bars_allowed=not self.act_fullscreen.isChecked())
         text_mode = self.ctab is not None
-        # Ctrl+L в редакторе занято выравниванием по левому краю
-        self.act_fullscreen.setShortcuts([QKeySequence("F11")] if text_mode
-                                         else [QKeySequence("F11"), QKeySequence("Ctrl+L")])
+        # Ctrl+L в редакторе занято выравниванием по левому краю; F11 на паузе отладки — шаг с заходом
+        keys = [] if getattr(getattr(self, "debug", None), "paused", False) else ["F11"]
+        if not text_mode:
+            keys.append("Ctrl+L")
+        self.act_fullscreen.setShortcuts([QKeySequence(k) for k in keys])
 
     def _tab_changed(self, _):
         self._sync_toolbars()
+        if hasattr(self, "debug"):
+            self.debug.update_actions()  # F5/F9 отладки — только во вкладке кода
+        if hasattr(self, "autosaver"):
+            self.autosaver.refresh()  # счётчик показывает состояние текущего документа
+        if hasattr(self, "diskwatch") and self.tabs.currentWidget() is not None:
+            self.diskwatch.check(self.tabs.currentWidget())  # файл могли изменить, пока вкладка была скрыта
         ct = self.ctab
         if ct:
             self.search_info.setText("")
@@ -728,6 +845,15 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, APP_NAME, _t(f"Не удалось открыть файл:\n{path}\n\n{e}"))
             return None
 
+    def module_required(self, path, module_name):
+        """Формат открывает подсистема, а она выключена: объяснить и предложить «Подсистемы DKP OS»."""
+        r = QMessageBox.question(self, APP_NAME,
+                                 _t(f"Этот файл открывает подсистема «{module_name}», она не включена:\n{path}") +
+                                 "\n\n" + _t("Открыть «Подсистемы DKP OS»?"))
+        if r == QMessageBox.Yes:
+            self.show_modules()
+        return None
+
     def open_text(self, path):
         try:
             tab = TextDocTab.open_file(self, path)
@@ -808,6 +934,8 @@ class MainWindow(QMainWindow):
             self.tabs.setTabText(k, tab.title)
             self.tabs.setTabToolTip(k, tab.path or "")
         self.update_actions()
+        if hasattr(self, "autosaver"):
+            self.autosaver.refresh(tab)  # первая правка запускает срок; сохранение сразу скрывает счётчик
 
     def _remember_page(self, tab):
         if tab.path:
@@ -825,6 +953,8 @@ class MainWindow(QMainWindow):
                 return False
             if r == QMessageBox.Save and not self.save():
                 return False
+            if r == QMessageBox.Discard and callable(getattr(tab, "discard_changes", None)):
+                tab.discard_changes()       # отказ от изменений: копия восстановления не нужна
         self.tabs.removeTab(idx)
         if isinstance(tab, (TextDocTab, BookTab)):
             tab.close_document()
@@ -832,27 +962,61 @@ class MainWindow(QMainWindow):
             self._remember_page(tab)
             tab.close_document()
         tab.deleteLater()
+        self._autosave_forget_closed()
         self.update_actions()
         return True
 
+    def _autosave_forget_closed(self):
+        """Автосохранение сразу отпускает закрытую вкладку (иначе — на следующем тике): память большого
+        документа (изображение Graphics Studio) освобождается при закрытии (S-30 C7)."""
+        if hasattr(self, "autosaver"):
+            self.autosaver.sync()
+
     def closeEvent(self, e):
+        if not self.agents.confirm_quit() or not self.terminal.confirm_quit():  # агент или программа работает
+            e.ignore()
+            return
         self.workspace.save()  # вкладки сеанса и раскладка панелей — до закрытия вкладок
+        self.devspace.save_layout(self.code.project_root)  # раскладка открытого проекта
         while self.tabs.count():
             if not self.close_tab(self.tabs.count() - 1):
                 e.ignore()
                 return
         settings().setValue("geometry", self.saveGeometry())
+        self.autosaver.shutdown()  # нормальный выход: черновики восстановления больше не нужны
+        self.diskwatch.stop()
+        self.agents.shutdown()
+        self.terminal.shutdown()
+        TASKS.cancel_where(lambda st: True)  # фоновые задачи окна (с их процессами)
+        self.code.shutdown()  # языковые серверы
+        try:
+            self.modules.deactivate_all()  # подсистемы снимают команды, подписки, задачи
+        except Exception:
+            pass
+        self.debug.shutdown()  # отлаживаемая программа и адаптер
         e.accept()
 
     def save(self):
+        if self.mtab is not None:
+            return self._module_saved(self.mtab, self.mtab.save())
         if self.ctab:
             return self._text_saved(self.ctab, self.ctab.save())
         return self.pdf.save_tab(self.cur)
 
     def save_as(self):
+        if self.mtab is not None:
+            return self._module_saved(self.mtab, self.mtab.save_as())
         if self.ctab:
             return self._text_saved(self.ctab, self.ctab.save_as())
         return self.pdf.save_tab_as(self.cur)
+
+    def _module_saved(self, tab, ok):
+        if ok:
+            self.refresh_tab_title(tab)
+            if tab.path:
+                self.add_recent(tab.path)
+            self.status.showMessage(_t(f"Сохранено: {tab.path}"), 5000)
+        return bool(ok)
 
     def _text_saved(self, tab, ok):
         if ok:
@@ -1155,6 +1319,9 @@ class MainWindow(QMainWindow):
     # Операции над PDF (страницы, комментарии, подпись, экспорт, копии) — в студии PDF:
     # dkpreadeditor/studios/pdf (self.pdf, DKP-DEV-001.07).
     def print_doc(self):
+        if self.mtab is not None:
+            fn = getattr(self.mtab, "print_doc", None)
+            return fn() if callable(fn) else None
         if self.ctab:
             self.ctab.print_doc()
             return
@@ -1162,13 +1329,19 @@ class MainWindow(QMainWindow):
 
     # ================================================================ текстовые документы
     def undo(self):
-        if self.ctab:
+        if self.mtab is not None:
+            self.mtab.undo()
+            self.update_actions()
+        elif self.ctab:
             self.ctab.undo()
         elif self.cur:
             self.cur.undo()
 
     def redo(self):
-        if self.ctab:
+        if self.mtab is not None:
+            self.mtab.redo()
+            self.update_actions()
+        elif self.ctab:
             self.ctab.redo()
         elif self.cur:
             self.cur.redo()
@@ -1186,7 +1359,11 @@ class MainWindow(QMainWindow):
             self.cur.canvas.select_all_on_page(self.cur.current_page)
 
     def zoom_step(self, d):
-        if self.ctab:
+        if self.mtab is not None:
+            fn = getattr(self.mtab, "zoom", None)
+            if callable(fn):
+                fn(d)
+        elif self.ctab:
             self.ctab.zoom(d)
         elif self.cur:
             z = self.cur.canvas.zoom
@@ -1263,13 +1440,9 @@ class MainWindow(QMainWindow):
                 pass
 
     def apply_autosave_settings(self):
-        s = settings()
-        if s.value("autosave/enabled", True, type=bool):
-            self._autosave_timer.start(max(2, s.value("autosave/interval", 5, type=int)) * 1000)
-            self.autosave_label.setText(_t("Автосохранение: вкл."))
-        else:
-            self._autosave_timer.stop()
-            self.autosave_label.setText(_t("Автосохранение: выкл."))
+        self.autosaver.apply_settings()
+        on = self.autosaver.manager.policy.enabled
+        self.autosave_label.setText(_t("Автосохранение: вкл.") if on else _t("Автосохранение: выкл."))
 
     def _untitled_path(self, tab):
         folder = tab.history_dir
@@ -1287,54 +1460,84 @@ class MainWindow(QMainWindow):
         return path
 
     def _autosave_tick(self):
-        for k in range(self.tabs.count()):
-            tab = self.tabs.widget(k)
-            if isinstance(tab, BookTab) or not getattr(tab, "modified", False):
-                continue
-            self.autosave_tab(tab)
+        self.autosaver.tick()  # раз в секунду: только флаги «изменён» и надпись счётчика (S-15)
 
     def autosave_tab(self, tab, kind="auto"):
         """Сохраняет вкладку без вопросов. Возвращает True, если файл записан."""
+        return self.autosave_result(tab, kind).saved
+
+    def autosave_result(self, tab, kind="auto") -> AutoSaveResult:
+        """Сохранение без вопросов пользователю. Если запись требует подтверждения или грозит потерей
+        данных, файл не трогается: пишется черновик восстановления (если студия его поддерживает)."""
+        if not getattr(tab, "modified", False):
+            return AutoSaveResult(SKIPPED, _t("нет несохранённых изменений"))
+        if getattr(tab, "module_tab", False):
+            # вкладка подсистемы решает сама: сохранить файл или записать копию восстановления (порт ui 1.1)
+            fn = getattr(tab, "autosave_now", None)
+            if not callable(fn):
+                return AutoSaveResult(SKIPPED, _t("подсистема не поддерживает автосохранение"))
+            try:
+                outcome, reason = fn()
+            except Exception as e:      # noqa: BLE001 — сбой подсистемы не роняет автосохранение
+                return AutoSaveResult(FAILED, f"{type(e).__name__}: {e}")
+            if outcome == "saved":
+                self.refresh_tab_title(tab)
+            return AutoSaveResult({"saved": SAVED, "drafted": DRAFTED, "failed": FAILED}.get(outcome, SKIPPED),
+                                  reason)
         ok = False
         try:
             if isinstance(tab, DocumentTab):
                 path = tab.path
                 if not path:
                     if not getattr(tab, "history_explicit", False):
-                        return False
+                        return AutoSaveResult(SKIPPED, _t("у документа ещё нет имени файла — сохраните его вручную"))
                     path = self._untitled_path(tab)
                 incremental = (tab.doc.name and os.path.normcase(os.path.abspath(tab.doc.name)) ==
                                os.path.normcase(os.path.abspath(path)) and tab.doc.can_save_incrementally())
                 if tab.has_signatures() and not incremental:
-                    return False
+                    return AutoSaveResult(SKIPPED, _t("подписанный PDF сохраняется только вручную"))
                 tab.save_to(path)
                 ok = True
             elif isinstance(tab, LatexTab):
-                ok = tab.save()
+                if tab.disk_conflict():
+                    tab.sync_with_disk()
+                    tab.save(auto=True)  # остальные файлы проекта сохраняются
+                    return AutoSaveResult(SKIPPED, _t("файл изменён на диске другой программой — сравните версии"))
+                ok = tab.save(auto=True)
             elif isinstance(tab, TextDocTab):
                 path = tab.path
                 if not path:
                     if not getattr(tab, "history_explicit", False):
-                        return False
+                        return self.autosaver.draft_or_skip(tab, _t("у документа ещё нет имени файла"))
                     path = self._untitled_path(tab)
                 if tab.readonly_format or not officeio.can_write(path):
-                    return False
+                    return self.autosaver.draft_or_skip(tab, _t("формат только для чтения — «Сохранить как»"))
                 if getattr(tab, "omml_formulas", 0):
-                    return False  # KL-002: формулы Word заменяются текстом только с подтверждения (tab.save)
+                    # KL-002: формулы Word заменяются текстом только с подтверждения (tab.save)
+                    return self.autosaver.draft_or_skip(tab, _t("формулы Word будут заменены текстом — сохраните вручную"))
                 if bookio.is_book(path) and bookio.book_ext(path) not in bookio.EDITABLE_BOOK_EXTS:
-                    return False
-                ok = tab._write(path)
-                if ok and not tab.path:
+                    return self.autosaver.draft_or_skip(tab, _t("этот формат книги сохраняется только вручную"))
+                if tab.path and tab.disk_conflict():
+                    # файл изменён или удалён ИИ-агентом или другой программой: не перезаписывать молча
+                    tab.sync_with_disk()
+                    return self.autosaver.draft_or_skip(tab, _t("файл изменён на диске другой программой — "
+                                                                "сравните версии"))
+                ok = tab._write(path, notify=False)
+                if not ok:
+                    return AutoSaveResult(FAILED, getattr(tab, "last_write_error", "") or _t("ошибка записи"))
+                if not tab.path:
                     tab.path = os.path.abspath(path)
                     self.add_recent(tab.path)
+            else:
+                return AutoSaveResult(SKIPPED, "")
         except Exception as e:
-            self.status.showMessage(_t(f"Автосохранение не удалось: {e}"), 6000)
-            return False
-        if ok:
-            self.record_history(tab, kind)
-            self.refresh_tab_title(tab)
-            self.autosave_label.setText(_t("Автосохранено ") + time.strftime("%H:%M:%S"))
-        return ok
+            return AutoSaveResult(FAILED, str(e))
+        if not ok:
+            return AutoSaveResult(FAILED, _t("ошибка записи"))
+        self.record_history(tab, kind)
+        self.refresh_tab_title(tab)
+        self.autosave_label.setText(_t("Автосохранено ") + time.strftime("%H:%M:%S"))
+        return AutoSaveResult(SAVED)
 
     def _history_target(self):
         t = self.tabs.currentWidget()
@@ -1483,7 +1686,140 @@ class MainWindow(QMainWindow):
         m.addAction(_t("Настроить панели инструментов…"), lambda: self.open_settings(2))
         m.addAction(_t("Показать все инструменты"), REGISTRY.reset)
         m.addSeparator()
+        m.addAction(self.act_secrets)
+        m.addAction(self.act_trust)
+        m.addAction(self.act_sandbox)
+        m.addAction(self.act_modules)
+        m.addAction(self.act_deps)
+        m.addSeparator()
+        m.addAction(self.act_backup)
+        m.addAction(self.act_restore)
+        m.addSeparator()
         m.addAction(_t("Настройки…"), self.open_settings)
+
+    def show_secrets(self):
+        """Секреты DKP OS: ключи без значений; значения — только в системном хранилище (2I)."""
+        from .shell.secrets_ui import SecretsDialog
+        dlg = SecretsDialog(self, self.core.secrets)
+        dlg.show()
+        self._secrets_dlg = dlg
+        return dlg
+
+    def show_trusted_publishers(self):
+        """Доверенные издатели подписанных пакетов (D-083): решение о доверии принимает только пользователь."""
+        from .shell.signing_ui import TrustedPublishersDialog
+        dlg = TrustedPublishersDialog(self, self.core.trust)
+        dlg.show()
+        self._trust_dlg = dlg
+        return dlg
+
+    # ------------------------------------------------------------------ подсистемы (S-25 §11, ADR-0019)
+    def _init_modules(self):
+        from .core.module_host import ProcessModuleHost
+        from .core.modules import ModuleManager
+        from .shell import audio_panel, court_panel
+        bundled = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modules")
+        self.modules = ModuleManager(self.core.storage.data_dir("modules"), bundled_root=bundled,
+                                     services_factory=self._module_services, audit=self.core.audit,
+                                     process_host=ProcessModuleHost(self.core.sandbox),
+                                     host_panels={"dkp-court": court_panel.create,
+                                                  "dkp-as": audio_panel.create})
+        self._module_ui = {}
+        QTimer.singleShot(0, self._activate_modules)
+
+    def _activate_modules(self):
+        """Включённые пользователем совместимые подсистемы — после запуска; сбой одной не мешает остальным."""
+        try:
+            failed = {k: v for k, v in self.modules.activate_enabled().items() if v != "active"}
+        except Exception as e:      # noqa: BLE001 — DKP OS работает без подсистем
+            failed = {"*": str(e)}
+        if failed:
+            self.status.showMessage(_t("Не запущены подсистемы: ") + ", ".join(failed), 15000)
+
+    def _module_services(self, manifest, granted, info):
+        from .core.grants import MANAGER
+        from .core.host import build_host_services
+        from .core.tasks import TASKS
+        from .shell.modules_ui import ScopedUi
+
+        def ui(mid):
+            port = ScopedUi(self, mid)
+            self._module_ui[mid] = port
+            return port
+        return build_host_services(manifest, registry=COMMANDS, bus=BUS, storage=self.core.storage,
+                                   permissions=MANAGER, audit=self.core.audit, tasks=TASKS,
+                                   workspaces=self.core.workspaces, granted=granted, secrets=self.core.secrets,
+                                   sandbox=self.core.sandbox, ui=ui, signing=self.core.trust,
+                                   code_root=info.path if getattr(info, "trust", "") == "bundled" else None)
+
+    def show_modules(self):
+        """Подсистемы DKP OS: включение с одобрением прав, открытие, отключение, установка, удаление."""
+        from .shell.modules_ui import ModulesDialog
+        dlg = ModulesDialog(self, self.modules)
+        dlg.show()
+        self._modules_dlg = dlg
+        return dlg
+
+    def open_module_ui(self, mid: str):
+        """Панель подсистемы (``entry_widget`` манифеста) в главном окне."""
+        from .shell.modules_ui import ScopedUi
+        fn = self.modules.widget_factory(mid)
+        services = self.modules.services(mid)
+        if fn is None or services is None:
+            return None
+        port = services.ui or self._module_ui.get(mid)
+        if port is None:                  # модуль не просил порт ui — панель всё равно принадлежит ему
+            port = self._module_ui[mid] = ScopedUi(self, mid)
+            self.modules._handles[mid][0].ports.append(port)
+        widget = fn(services, self)
+        info = self.modules.get(mid).describe()
+        return port.add_dock("main", info["name"], widget)
+
+    # ------------------------------------------------------------------ зависимости (S-26)
+    def _init_deps(self):
+        from .core.deps import DependencyManager
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        try:
+            self.deps = DependencyManager(root, audit=self.core.audit,
+                                          state_dir=self.core.storage.data_dir("deps"))
+        except (OSError, ValueError):
+            self.deps = None       # установка без манифеста групп (например, сборка без исходников)
+        QTimer.singleShot(0, self._check_dependencies)
+
+    def _check_dependencies(self):
+        """После запуска: не хватает обязательных библиотек — предложить установку (вручную ничего не ставится)."""
+        if self.deps is None:
+            return None
+        try:
+            missing = self.deps.missing_required()
+        except Exception:      # noqa: BLE001 — проверка не мешает запуску
+            return None
+        if not missing:
+            return []
+        titles = ", ".join(_t(self.deps.group(g).title) for g in missing)
+        if QMessageBox.question(self, APP_NAME, _t("Не хватает библиотек: ") + titles + ". " +
+                                _t("Установить сейчас?")) == QMessageBox.Yes:
+            self.show_deps()
+        return missing
+
+    def show_deps(self):
+        """Зависимости DKP OS и подсистем: состояние, план загрузки с лицензиями и размером, установка."""
+        from .shell.deps_ui import DependenciesDialog
+        if self.deps is None:
+            QMessageBox.information(self, APP_NAME, _t("Манифест зависимостей не найден."))
+            return None
+        dlg = DependenciesDialog(self, self.deps)
+        dlg.show()
+        self._deps_dlg = dlg
+        return dlg
+
+    def show_sandbox(self):
+        """Песочницы DKP OS (2N): возможности компьютера, активные и завершённые среды, остановка."""
+        from .shell.sandbox_ui import SandboxPanel
+        dlg = SandboxPanel(self, self.core.sandbox)
+        dlg.show()
+        self._sandbox_dlg = dlg
+        return dlg
 
     def refresh_theme(self):
         """Обновляет элементы с цветами, заданными явно (после смены темы)."""
@@ -1535,6 +1871,18 @@ class MainWindow(QMainWindow):
         d.setModal(False)
         d.show()
 
+    @staticmethod
+    def _build_html():
+        """Что запущено: версия, канал, коммит (S-28 §1)."""
+        from .buildinfo import build_info
+        info = build_info()
+        commit = info["commit"] or _t("неизвестен (не рабочая копия Git)")
+        if info["dirty"]:
+            commit += " " + _t("(есть незафиксированные изменения)")
+        profile = _t("отдельный профиль") if info["isolated_profile"] else _t("обычный профиль пользователя")
+        return (f"<p>{_t('Версия')}: {info['version']}<br>{_t('Канал')}: {info['channel']} ({profile})<br>"
+                f"{_t('Коммит')}: <code>{commit}</code></p>")
+
     def about(self):
         QMessageBox.about(self, _t("О программе"),
                           _t(f"<h3>{APP_NAME} {APP_VERSION}</h3>"
@@ -1543,4 +1891,5 @@ class MainWindow(QMainWindow):
                           "Редактирование документов Word/ODT/RTF/HTML и текста, редактор LaTeX, "
                           "чтение и редактирование электронных книг.</p>"
                           f"<p>MuPDF/PyMuPDF {pdfengine.info()['version']}, Qt (PySide6), pyHanko.</p>")
+                          + self._build_html()
                           + license_notice_html())

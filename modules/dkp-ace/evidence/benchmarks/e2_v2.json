@@ -1,0 +1,58 @@
+{
+ "status": "OK",
+ "engine": "llamacpp",
+ "questions": 8,
+ "modes": [
+  {
+   "mode": "none",
+   "grounded_hit_rate": 0.0,
+   "hits": 0,
+   "of": 8,
+   "median_latency_s": 0.881,
+   "miss_examples": {
+    "хранение": "The Alpha server keeps its database in a separate, secure, and isolated location.",
+    "ускоритель": "Compute node Beta uses NVIDIA Tesla K80 hardware.",
+    "протокол": "The internal gateway uses version 4 of the Internet Protocol (IP).",
+    "расписание": "The backup job runs automatically when the system is powered on.",
+    "лимит": "The maximum queue size for jobs is 100.",
+    "место": "The experiment archive is stored on the hard disk.",
+    "шифрование": "The answer to the question \"Which cipher protects the transport channel?\" is the Caesar cipher.",
+    "срок": "An issued access token is valid for a specific period, typically 24 hours."
+   }
+  },
+  {
+   "mode": "lexical",
+   "grounded_hit_rate": 0.0,
+   "hits": 0,
+   "of": 8,
+   "median_latency_s": 0.84,
+   "miss_examples": {
+    "хранение": "The Alpha server keeps its database on a separate server.",
+    "ускоритель": "Compute node Beta uses the NVIDIA Tesla K80 hardware.",
+    "протокол": "The internal gateway uses version 4 of the Internet Protocol (IP).",
+    "расписание": "The backup job runs at the scheduled time specified in the configuration file.",
+    "лимит": "The maximum queue size for jobs is typically 100.",
+    "место": "The experiment archive is stored on the hard disk.",
+    "шифрование": "The answer is the Caesar cipher.",
+    "срок": "An issued access token is valid for a specified period, typically 24 hours."
+   }
+  },
+  {
+   "mode": "hybrid",
+   "grounded_hit_rate": 0.625,
+   "hits": 5,
+   "of": 8,
+   "median_latency_s": 3.398,
+   "miss_examples": {
+    "расписание": "The backup job runs in four hours at dawn.",
+    "лимит": "The maximum queue size for jobs is two million elements.",
+    "срок": "The issued access token is valid for twelve hours."
+   }
+  }
+ ],
+ "hybrid_note": "embedding: llama:qwen3-embedding-0.6b:1024d",
+ "note": "ответы известны только из verified-памяти; hit rate оценивается по маркерам истины (скрытым от модели)",
+ "experiment": "E2",
+ "wall_seconds": 45.796,
+ "ts": "2026-12-02T23:02:19.167831Z"
+}

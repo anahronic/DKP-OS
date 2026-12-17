@@ -1,0 +1,82 @@
+{
+ "status": "OK",
+ "protocol": {
+  "base_task": "A (150 примеров)",
+  "adapter_task": "B (150 примеров)",
+  "holdout": "сплиты по независимым источникам; числа примеров различны",
+  "splits_a": {
+   "train": 105,
+   "validation": 15,
+   "holdout": 30,
+   "duplicates_removed": 0,
+   "cross_split_duplicates": 0,
+   "leak_sources": []
+  },
+  "splits_b": {
+   "train": 105,
+   "validation": 15,
+   "holdout": 30,
+   "duplicates_removed": 0,
+   "cross_split_duplicates": 0,
+   "leak_sources": []
+  }
+ },
+ "base_training": {
+  "status": "completed",
+  "steps": 250,
+  "wall_seconds": 2.5,
+  "metrics": {
+   "train_loss_step_50": 0.984,
+   "train_loss_step_100": 0.8227,
+   "train_loss_step_150": 0.5449,
+   "train_loss_step_200": 0.5032,
+   "train_loss_step_250": 0.4861
+  },
+  "checkpoint": "",
+  "note": ""
+ },
+ "lora_training": {
+  "status": "completed",
+  "steps": 250,
+  "wall_seconds": 1.43,
+  "metrics": {
+   "train_loss_step_50": 1.0864,
+   "train_loss_step_100": 0.7367,
+   "train_loss_step_150": 0.6582,
+   "train_loss_step_200": 0.5394,
+   "train_loss_step_250": 0.6146
+  },
+  "checkpoint": "",
+  "note": ""
+ },
+ "before": {
+  "old_task": {
+   "loss": 0.4813,
+   "perplexity": 1.618,
+   "samples": 2
+  },
+  "new_task": {
+   "loss": 7.8089,
+   "perplexity": 2462.402,
+   "samples": 2
+  }
+ },
+ "after": {
+  "old_task": {
+   "loss": 4.7177,
+   "perplexity": 111.908,
+   "samples": 2
+  },
+  "new_task": {
+   "loss": 0.8804,
+   "perplexity": 2.412,
+   "samples": 2
+  }
+ },
+ "improvement_new_task": 6.9285,
+ "forgetting_old_task": 4.2364,
+ "note": "все числа — фактические измерения; отрицательный результат записывается как есть",
+ "experiment": "E3",
+ "wall_seconds": 4.796,
+ "ts": "2026-12-02T23:02:23.964563Z"
+}

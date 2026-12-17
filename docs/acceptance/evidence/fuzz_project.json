@@ -1,0 +1,31 @@
+{
+ "criterion": "AT-27",
+ "tool": "modules/dkp-as/tools/fuzz_parsers.py",
+ "revision": "08e0cb7",
+ "methodology": 3,
+ "target": "project",
+ "minutes": 30.0,
+ "seed": 3030,
+ "workers": 1,
+ "iterations": 25191,
+ "accepted_by_parser": 2196,
+ "passed_every_use": 2110,
+ "refusals": {
+  "parse:StoreError:invalid_project": 22990,
+  "use:CompileError:unsupported": 11,
+  "parse:StoreError:unsafe_path": 5,
+  "use:ControllerError:missing_asset": 18,
+  "use:CompileError:missing_take": 12,
+  "use:ControllerError:hash_mismatch": 24,
+  "use:ControllerError:io": 5,
+  "use:CompileError:routing": 12,
+  "use:CompileError:invalid": 4
+ },
+ "n_findings": 0,
+ "findings": [],
+ "machine": {
+  "platform": "Windows-10-10.0.19045-SP0",
+  "python": "3.12.10"
+ },
+ "notes": "Methodology 3 (audit R1-11 and R1-2, L2): the parser without catch-alls, then the studio's use of every accepted input; a typed refusal that wraps a defect is a finding; a supervisor records native crashes and hangs (60 s watchdog). Earlier runs (methodology 1 and 2) are void."
+}

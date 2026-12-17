@@ -273,10 +273,17 @@ RICH = {"detect": "tested", "read": "tested", "preview": "tested", "edit": "test
         "convert": ("tested", "→ DOCX, ODT, RTF, HTML, TXT, PDF, EPUB, FB2"), "export": ("tested", "→ PDF")}
 
 PLAIN_TEXT_EXTS = (
-    ".txt", ".text", ".log", ".csv", ".tsv", ".ini", ".cfg", ".conf", ".json", ".xml", ".yaml", ".yml", ".toml",
-    ".properties", ".reg", ".nfo", ".srt", ".sub", ".bat", ".cmd", ".ps1", ".sh", ".vbs", ".py", ".pyw", ".js",
-    ".ts", ".css", ".scss", ".php", ".c", ".h", ".cpp", ".hpp", ".cs", ".java", ".kt", ".go", ".rs", ".sql",
-    ".lua", ".pl", ".rb", ".swift", ".m3u", ".cue", ".env", ".gitignore", ".diff", ".patch", ".rst", ".asc")
+    ".txt", ".text", ".log", ".csv", ".tsv", ".nfo", ".srt", ".sub", ".m3u", ".cue", ".rst", ".asc")
+# исходный код и конфигурация открываются в Code Studio (Phase 2); список — studios/code/languages.py
+SOURCE_EXTS = (
+    ".bash", ".bat", ".c", ".cc", ".cfg", ".cjs", ".cmake", ".cmd", ".code-workspace", ".conf", ".cpp", ".cs",
+    ".csproj", ".css", ".cts", ".csx", ".cxx", ".dart", ".desktop", ".diff", ".dockerfile", ".env",
+    ".gemspec", ".gitignore", ".go", ".gradle", ".h", ".hh",
+    ".hpp", ".hxx", ".ini", ".ino", ".ipp", ".java", ".js", ".json", ".jsonc", ".jsx", ".kt", ".kts", ".ksh",
+    ".less", ".lua", ".mak", ".mjs", ".mk", ".mts", ".patch", ".php", ".pl", ".plist", ".pm", ".properties",
+    ".props", ".ps1", ".psd1", ".psm1", ".py", ".pyi", ".pyw", ".qrc", ".r", ".rake", ".rb", ".reg", ".resx",
+    ".rs", ".sass", ".scss", ".sh", ".sql", ".svelte", ".swift", ".targets", ".toml", ".ts", ".tsx", ".ui",
+    ".vbs", ".vcxproj", ".vue", ".xaml", ".xml", ".xsd", ".xsl", ".xslt", ".yaml", ".yml", ".zsh")
 LATEX_EXTS = (".tex", ".latex", ".ltx", ".sty", ".cls", ".bib", ".bbl", ".dtx", ".ins")
 
 BUILTIN = [
@@ -343,6 +350,24 @@ BUILTIN = [
                {"detect": "tested", "read": ("tested", "растеризация через MuPDF"), "preview": "tested",
                 "convert": ("implemented", "→ PDF")},
                sniff=lambda p: p.xml_root == "svg", textual=True, priority=30),
+    # DKP Graphics Studio (подсистема dkp-graphics, S-30 C4): без включённой подсистемы эти файлы не открываются
+    FormatInfo("dkpg", "Проект DKP Graphics Studio", "image", (".dkpg",), "application/x-dkp-graphics",
+               {"detect": "tested", "read": ("tested", "DKP Graphics Studio"), "preview": "tested",
+                "edit": ("tested", "слои, маски, история правок"), "create": "tested", "lossless": "tested",
+                "export": ("tested", "PNG, JPEG, TIFF, WebP, PSD, ORA, SVG, PDF")},
+               sniff=lambda p: "manifest.json" in p.zip_names and any(
+                   n.startswith(("tiles/", "layers/")) for n in p.zip_names), priority=55,
+               notes="разбор файла — изолированный процесс или строгий разборщик формата v4 без pickle"),
+    FormatInfo("psd", "Photoshop (PSD)", "image", (".psd",), "image/vnd.adobe.photoshop",
+               {"detect": "tested", "read": ("tested", "слои — DKP Graphics Studio в изолированном процессе"),
+                "preview": "tested", "edit": ("partial", "растровые слои, маски, прозрачность, режимы"),
+                "export": ("tested", "послойная запись"), "lossless": ("partial", "эффекты, смарт-объекты, текст Photoshop — "
+                                                                       "растром")},
+               sniff=lambda p: p.head[:4] == b"8BPS" and p.head[4:6] == b"\x00\x01", priority=80),
+    FormatInfo("ora", "OpenRaster", "image", (".ora",), "image/openraster",
+               {"detect": "tested", "read": ("tested", "DKP Graphics Studio в изолированном процессе"),
+                "preview": "tested", "edit": "tested", "export": "tested", "lossless": "partial"},
+               sniff=_zip_mime("image/openraster"), priority=56),
     FormatInfo("rtf", "RTF", "document", (".rtf",), "application/rtf",
                {**RICH, "read": ("tested", "включая \\uN и суррогатные пары"), "lossless": "partial"},
                sniff=lambda p: p.head.lstrip()[:5] == b"{\\rtf", textual=True, priority=40),
@@ -363,6 +388,12 @@ BUILTIN = [
     FormatInfo("markdown", "Markdown", "text", (".md", ".markdown"), "text/markdown",
                {"detect": "tested", "read": ("tested", "как текст"), "preview": ("partial", "исходный текст, без отрисовки"),
                 "edit": ("tested", "как текст"), "create": "tested", "lossless": "tested"}),
+    FormatInfo("source", "Исходный код и конфигурация", "code", SOURCE_EXTS, "text/plain",
+               {"detect": ("tested", "по расширению и имени файла"),
+                "read": ("tested", "UTF-8, UTF-8-BOM, UTF-16, CP1251"), "preview": "tested",
+                "edit": ("tested", "Code Studio: подсветка, отступы, автодополнение, сравнение"), "create": "tested",
+                "lossless": ("tested", "кодировка и переводы строк сохраняются")},
+               notes="подсветка ≠ поддержка языка; анализ кода — через LSP (Phase 2)"),
     FormatInfo("text", "Простой текст", "text", PLAIN_TEXT_EXTS, "text/plain",
                {"detect": ("tested", "расширение и эвристика содержимого"),
                 "read": ("tested", "UTF-8, UTF-8-BOM, UTF-16, CP1251; UTF-16 без BOM с кириллицей — KL-003"),
