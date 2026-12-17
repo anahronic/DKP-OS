@@ -150,7 +150,9 @@ def test_vst3_plugin_in_a_project_saved_reopened_and_exported(ids, tmp_path):
             src = str(tmp_path / "t.wav")
             sf.write(src, np.stack([sine(440, SR, 0.4)] * 2, axis=1), SR, subtype="FLOAT")
             ops.import_audio(c, src, tid)
-            ops.scan_plugins(c, [os.path.dirname(BUNDLE)])
+            # exactly the trusted bundle: a recursive scan of the build folder may find another copy of the same plugin
+            # (the CI build has one), registered at a path the user did not trust
+            ops.scan_plugins(c, [BUNDLE])
             key = f"vst3:{ids['DKP Test Gain VST3']['id']}"
             dev = ops.add_plugin(c, tid, key)["device_id"]
             c.set_plugin_param(dev, 1, 0.125)                           # x0.5, stored in the project

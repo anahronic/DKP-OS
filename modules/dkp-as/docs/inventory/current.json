@@ -285,16 +285,20 @@
    "work_package": "—"
   },
   "AT-17": {
-   "status": "FAIL",
-   "implementation": "тестовый VST3-хост только для собственного плагина усиления, только Linux, вне графа",
+   "status": "PASS",
+   "implementation": "собственные тестовые VST3 (усиление, задержка 100 кадров, синус-инструмент) из исходников VST3 SDK на обеих заявленных платформах: создаются, обрабатывают звук и MIDI (численная проверка), состояние восстанавливается, автоматизация, отсутствующий плагин — тихая заглушка; поиск с тайм-аутом в отдельном процессе, вне интерфейса",
    "location": [
-    "native/plugins/vst3/host.cpp"
+    "native/plugins/host",
+    "dkpas/plugins/host.py"
    ],
-   "verification": "чтение кода",
-   "defects": "VST3 в графе нет",
-   "fixes": "этап D",
-   "evidence": [],
-   "work_package": "D"
+   "verification": "Linux — CI (CI run 50162268948 (64e4c6c), тесты VST3 выполнены и прошли); Windows — полная проверка 64e4c6c и CI после исправления теста (он сканировал копию сборки Debug)",
+   "defects": "—",
+   "fixes": "R1-D",
+   "evidence": [
+    "dkpas_tests/test_r1_plugins_vst3.py",
+    "CI ubuntu-latest / Run tests: test_r1_plugins_vst3 — CI run 50162268948 (64e4c6c)"
+   ],
+   "work_package": "R1"
   },
   "AT-18": {
    "status": "PASS",
@@ -1014,18 +1018,20 @@
    "work_package": "R1"
   },
   "AS3-14": {
-   "status": "PARTIAL",
-   "implementation": "ASan+UBSan, TSan (Linux)",
+   "status": "PASS",
+   "implementation": "отладочная сборка нативного движка и CTest в CI (Windows, MSVC); сборка под AddressSanitizer + UBSan (Linux)",
    "location": [
+    "native/CMakeLists.txt",
     ".github/workflows/tests.yml"
    ],
-   "verification": "CI",
-   "defects": "Debug-сборка в CI не запускается",
-   "fixes": "QA",
+   "verification": "CI: шаги «Native engine, Debug build and CTest (Windows, MSVC)» и «Native engine under AddressSanitizer + UBSan (Linux)» — успешно, CI run 50162268948 (64e4c6c)",
+   "defects": "—",
+   "fixes": "R1-G",
    "evidence": [
-    "native/tests/test_lifecycle_stress.cpp"
+    "native/tests/test_engine.cpp",
+    "CI windows-latest / Native engine, Debug build and CTest — CI run 50162268948 (64e4c6c)"
    ],
-   "work_package": "QA"
+   "work_package": "R1"
   },
   "AS3-15": {
    "status": "PASS",
@@ -1931,19 +1937,21 @@
    "work_package": "QA"
   },
   "AS7-01": {
-   "status": "PARTIAL",
-   "implementation": "сборка без SDK Release (Win/Linux)",
+   "status": "PASS",
+   "implementation": "сборка с VST3 SDK и CLAP (проверенный кэш сторонних исходников), Release и Debug; CTest",
    "location": [
+    "tools/build_native.py",
     "native/CMakeLists.txt"
    ],
-   "verification": "CI",
-   "defects": "сборка с SDK и Debug не проверены",
-   "fixes": "этап D/QA",
+   "verification": "CI Windows (MSVC, Release и Debug) и Linux (GCC, ASan/UBSan) — CI run 50162268948 (64e4c6c); локально llvm-mingw",
+   "defects": "—",
+   "fixes": "R1",
    "evidence": [
     "native/tests/test_engine.cpp",
-    "CI 49502586304"
+    "dkpas_tests/test_r1_bootstrap.py",
+    "CI windows-latest / ubuntu-latest native steps — CI run 50162268948 (64e4c6c)"
    ],
-   "work_package": "D"
+   "work_package": "R1"
   },
   "AS7-09": {
    "status": "PASS",

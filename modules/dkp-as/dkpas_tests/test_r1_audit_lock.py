@@ -105,5 +105,7 @@ def test_two_processes_racing_never_both_win(bundle):
 def test_a_lock_file_that_is_a_symbolic_link_is_not_followed(bundle, tmp_path):
     os.remove(os.path.join(bundle, pio.LOCK_NAME)) if os.path.exists(os.path.join(bundle, pio.LOCK_NAME)) else None
     os.symlink(str(tmp_path / "victim"), os.path.join(bundle, pio.LOCK_NAME))
-    assert not pio.acquire_lock(bundle, wait=0)
+    # refused outright and named as such (audit 2, L6 — the same as a Windows junction), never followed
+    with pytest.raises(pio.ProjectIOError, match="is a link"):
+        pio.acquire_lock(bundle, wait=0)
     assert not os.path.exists(tmp_path / "victim")
