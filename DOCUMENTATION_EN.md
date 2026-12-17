@@ -889,7 +889,7 @@ mastering, restoration, export, recording. Enable it in "Tools → DKP OS Subsys
 "Enable…"); the permissions are granted there:
 * "playback" and "record" (`audio.playback`, `audio.record`) — the sound card is reached only through the trusted
   DKP OS audio broker; without them only the marked test device is available;
-* "read plugin folders" (`plugins.read`) — the standard CLAP and VST3 folders are opened to the studio read-only.
+* "read plugin folders" (`plugins.read`) — the standard CLAP and VST3 folders are opened to the studio read-only. Only a plugin found by the scan in such a folder and unchanged since runs (a changed file must be scanned again); a plugin shipped inside a project never runs. Without this permission the studio neither scans nor runs plugins. Windows opens the system folders (`Program Files\Common Files\CLAP`, `VST3`) to every application, the sandbox included — they cannot be hidden, the studio itself keeps the permission; user folders stay closed by the sandbox without it.
 
 The studio runs in a separate isolated process — no network, no access to your files outside its data folder.
 Changing its permissions (revoking included) takes effect at once: the studio restarts with the new ones.

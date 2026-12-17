@@ -350,3 +350,46 @@ def test_after_revoking_plugins_read_the_studio_runs_no_plugin_of_a_folder_it_ca
         _stop(w)
         if W is not None:
             W.acl_revoke(str(tmp_path / "System"), W.ALL_APP_PACKAGES)
+
+
+def test_closing_dkp_os_during_a_recording_loses_nothing(main_window, qtbot, dialogs):
+    """Audit R1-3 / decision point 8: DKP OS is closed normally (the main window) while the studio records and has
+    unsaved edits. The take is finished into the project folder and the edits go to the autosave before the studio
+    process ends; the next DKP OS session offers them and restores the take."""
+    from PySide6.QtWidgets import QMessageBox
+    from dkpreadeditor.core.commands import REGISTRY
+    from dkpreadeditor.mainwindow import MainWindow
+    w = main_window
+    _need_isolated(w)
+    handle = _activate(w, [])
+    shutil.rmtree(os.path.join(str(handle.state_dir), "Closed.dkpas"), ignore_errors=True)
+    REGISTRY.execute("as.project.new", {"name": "Closed"})
+    tid = REGISTRY.execute("as.track.add", {"kind": "audio", "name": "Take here"})["track_id"]
+    REGISTRY.execute("as.track.set", {"track_id": tid, "name": "Unsaved at close"})
+    REGISTRY.execute("as.track.arm", {"track_id": tid, "armed": True})
+    REGISTRY.execute("as.record.start", {})
+    time.sleep(1.0)
+    dialogs.answer = QMessageBox.Discard
+    assert w.close()                                     # the user closes DKP OS
+    assert MID not in w.modules._handles and not handle.service.alive
+    w2 = MainWindow()                                    # the next session of DKP OS
+    qtbot.addWidget(w2)
+    try:
+        _activate(w2, [])
+        r = REGISTRY.execute("as.project.open", {"path": "Closed.dkpas"})
+        assert r["recovery"]["autosave"] and not r["recovery"]["autosave"].get("damaged"), r
+        REGISTRY.execute("as.project.recover", {"action": "autosave"})
+        st = REGISTRY.execute("as.project.state")
+        assert any(t["name"] == "Unsaved at close" for t in st["tracks"])
+        takes = [c for c in st["clips"] if c["track_id"] == tid]
+        assert len(takes) == 1 and takes[0]["length_s"] > 0.5, takes
+    finally:
+        try:
+            _stop(w2)
+        finally:
+            w2.autosaver.shutdown()
+            w2.agents.shutdown()
+            w2.terminal.shutdown()
+            w2.code.shutdown()
+            w2.debug.shutdown()
+            w2.diskwatch.stop()
