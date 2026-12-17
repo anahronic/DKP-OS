@@ -23,6 +23,18 @@ from ..domain.model import (ASSET_KIND_AUDIO, ASSET_KIND_MIDI, Asset, Clip, Live
 from ..domain.undo import Command, cmd_composite
 
 
+
+def _now(eng) -> int:
+    """The transport position now. ``NativeEngine.position`` is refreshed only when the meters are polled (or a block
+    is processed offline); while a device drives the engine, read the engine's own sample clock (audit R1-3: a slot
+    recording finished at a normal stop used a stale position and was not committed)."""
+    if getattr(eng, "_device", None) is not None and getattr(eng, "_playing", False):
+        try:
+            return int(eng.poll_meter()[2])
+        except Exception:                                   # noqa: BLE001
+            pass
+    return int(eng.position)
+
 class LiveError(Exception):
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -326,7 +338,7 @@ class LiveSession:
                 raise LiveError("unsupported", "switch the transport loop off to record the performance "
                                                "(the arrangement is linear)")
             eng = self._engine()
-            pos = int(eng.position)
+            pos = _now(eng)
             self.poll()
             self._capture = {"t0": pos, "open": {}, "intervals": [], "back": []}
             for tid, st in self.tracks.items():          # clips already playing are captured from now on
@@ -344,7 +356,7 @@ class LiveSession:
             self.poll()
             cap, self._capture = self._capture, None
             eng = self.ctrl._engine
-            end = int(eng.position) if eng is not None else cap["t0"]
+            end = _now(eng) if eng is not None else cap["t0"]
             for tid, o in cap["open"].items():
                 cap["intervals"].append(dict(o, track_id=tid, end=end, fade=0))
             intervals = [iv for iv in cap["intervals"] if iv["end"] > max(iv["from"], cap["t0"])]
@@ -524,6 +536,8 @@ class LiveSession:
             tr = self._track(track_id)
             if self._record is not None:
                 raise LiveError("state", "a slot is already recording")
+            if getattr(self.ctrl, "_capturing", False):     # audit R1-8: one capture at a time
+                raise LiveError("state", "a recording is running: stop it first")
             if self.slot(track_id, scene) is not None:
                 raise LiveError("state", f"scene {scene} of {track_id} is not empty")
             if not self.ctrl.project_root:
@@ -531,7 +545,7 @@ class LiveSession:
             eng = self._engine()
             q = self._quant(None, quant)
             tempo = EngineTempo(self._session())
-            pos = int(eng.position)
+            pos = _now(eng)
             q_start = tempo.next_boundary(pos, q if q != 0.0 else 0.0)
             rec = {"track_id": track_id, "scene": int(scene), "q_start": int(q_start), "stop_at": None, "quant": q}
             if tr.kind == TRACK_AUDIO:
@@ -546,6 +560,13 @@ class LiveSession:
                 if eng.start_capture_bridge(dest) != 0:
                     raise LiveError("failed", "the input capture could not start")
                 rec.update(kind="audio", key=key, rel=rel, path=dest)
+                # audit R1-3: like a normal take, a note next to the file — after a crash it is found and restored
+                from .autosave import write_rec_note
+                try:
+                    write_rec_note(dest, {"track_id": track_id, "sample_rate": int(eng.sr), "channels": int(eng.ch),
+                                          "start_frame": -1, "position": int(pos), "scene": int(scene)})
+                except OSError:
+                    pass
             elif tr.kind in (TRACK_INSTRUMENT, TRACK_MIDI):
                 eng.live_capture_midi(True)
                 rec.update(kind="midi", midi=[])
@@ -554,6 +575,22 @@ class LiveSession:
             self._record = rec
             return {"recording": True, "track_id": track_id, "scene": int(scene), "starts_at": int(q_start)}
 
+    def recording_slot(self) -> bool:
+        return self._record is not None
+
+    def finish_recording_on_shutdown(self) -> Optional[Dict[str, Any]]:
+        """Audit R1-3: a normal stop finishes a slot recording into the project (what was recorded up to now)
+        instead of leaving a file no asset refers to."""
+        with self._lock:
+            rec = self._record
+            eng = self.ctrl._engine
+            if rec is None or eng is None:
+                return None
+            pos = _now(eng)
+            rec["stop_at"] = max(int(rec["q_start"]) + 1, pos)
+            self._record = None
+            return self._finish_record(rec)
+
     def record_slot_stop(self, quant=None) -> Dict[str, Any]:
         with self._lock:
             rec = self._record
@@ -561,7 +598,7 @@ class LiveSession:
                 raise LiveError("state", "no slot is recording")
             eng = self.ctrl._engine
             q = rec["quant"] if quant is None else self._quant(None, quant)
-            pos = int(eng.position) if eng is not None else rec["q_start"]
+            pos = _now(eng) if eng is not None else rec["q_start"]
             tempo = EngineTempo(self._session())
             stop_at = tempo.next_boundary(max(pos, rec["q_start"] + 1), q if q != 0.0 else 0.0)
             rec["stop_at"] = int(stop_at)
@@ -573,7 +610,7 @@ class LiveSession:
         eng = self.ctrl._engine
         if rec is None or rec["stop_at"] is None or eng is None:
             return None
-        if int(eng.position) < rec["stop_at"] + 2 * self.ctrl._block_size and getattr(eng, "_playing", False):
+        if _now(eng) < rec["stop_at"] + 2 * self.ctrl._block_size and getattr(eng, "_playing", False):
             return None
         self._record = None
         return self._finish_record(rec)
@@ -589,6 +626,9 @@ class LiveSession:
             if rc != 0 or dropped:
                 self.errors.append(f"slot recording failed (rc={rc}, dropped={dropped}); nothing committed")
                 return {"committed": False}
+            if not rec["quant"] and int(start_frame) > q_start:
+                # an immediate start: the capture begins with the next engine block, the take with its first frame
+                q_start = int(start_frame)
             off = q_start - int(start_frame)
             length = min(stop_at, int(start_frame) + int(frames)) - q_start
             if off < 0 or length <= 0:
@@ -652,6 +692,8 @@ class LiveSession:
                 sess.assets = [a for a in sess.assets if a.id != ids[0]]
                 sess.slots = [x for x in sess.slots if x.id != ids[1]]
         rev = self.ctrl.execute_edit(Command("record_slot", apply, undo))
+        if rec["kind"] == "audio":
+            self.ctrl._notes_pending.append(rec["path"])
         try:                                             # the new clip plays from the next boundary
             self._cmd("launch", rec["track_id"], rec["scene"], rec["quant"] or -1.0, start=False)
         except LiveError:

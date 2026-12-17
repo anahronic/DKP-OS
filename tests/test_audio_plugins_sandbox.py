@@ -12,6 +12,7 @@
 import os
 import shutil
 import sys
+import time
 
 import numpy as np
 import pytest
@@ -171,4 +172,38 @@ def test_revoking_a_grant_of_a_running_module_takes_effect_at_once(main_window, 
         w.modules.enable(MID, [])                           # the same grants again: the module keeps running
         assert MID in w.modules._handles and second.service.alive
     finally:
+        _stop(w)
+
+
+def test_a_permission_change_during_a_recording_loses_nothing(main_window):
+    """Audit R1-3: changing the permissions of the running studio restarts it. The recording in progress is finished
+    into the project and the unsaved edits go to the autosave before the process ends; reopening the project offers
+    them and restores the take."""
+    from dkpreadeditor.core.commands import REGISTRY
+    w = main_window
+    _need_isolated(w)
+    handle = _activate(w, [])
+    try:
+        shutil.rmtree(os.path.join(str(handle.state_dir), "Restart.dkpas"), ignore_errors=True)
+        REGISTRY.execute("as.project.new", {"name": "Restart"})
+        tid = REGISTRY.execute("as.track.add", {"kind": "audio", "name": "Take here"})["track_id"]
+        REGISTRY.execute("as.track.set", {"track_id": tid, "name": "Renamed, unsaved"})
+        REGISTRY.execute("as.track.arm", {"track_id": tid, "armed": True})
+        REGISTRY.execute("as.record.start", {})
+        time.sleep(1.0)
+        w.modules.enable(MID, ["plugins.read"])            # the user changes a permission while recording
+        assert MID not in w.modules._handles
+        w.modules.activate(MID)
+        r = REGISTRY.execute("as.project.open", {"path": "Restart.dkpas"})
+        assert r["recovery"]["autosave"] and not r["recovery"]["autosave"].get("damaged"), r
+        REGISTRY.execute("as.project.recover", {"action": "autosave"})
+        st = REGISTRY.execute("as.project.state")
+        assert any(t["name"] == "Renamed, unsaved" for t in st["tracks"])
+        takes = [c for c in st["clips"] if c["track_id"] == tid]
+        assert len(takes) == 1 and takes[0]["length_s"] > 0.5
+    finally:
+        try:
+            REGISTRY.execute("as.transport.stop")
+        except Exception:                                   # noqa: BLE001
+            pass
         _stop(w)

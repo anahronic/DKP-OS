@@ -46,7 +46,12 @@ def test_punch_take_is_exactly_the_range(tmp_path):
             c.stop_recording()
         assert e.value.code == "invalid" and len(c.session.clips) == n_clips
         rec = os.path.join(bundle, "assets", "rec")
-        assert any(f.endswith(".outside-punch.wav") for f in os.listdir(rec))
+        aside = [f for f in os.listdir(rec) if f.endswith(".outside-punch.wav")]
+        assert len(aside) == 1
+        notes = [f for f in os.listdir(rec) if f.endswith(".rec.json")]
+        # the refused pass has no note; the committed take keeps its note until a save or autosave holds it (R1-3)
+        assert notes == [os.path.basename(r["path"]) + ".rec.json"]
+        c.save_project()
         assert not any(f.endswith(".rec.json") for f in os.listdir(rec))
     finally:
         c.shutdown()

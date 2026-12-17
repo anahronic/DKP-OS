@@ -165,12 +165,21 @@ def test_kill_while_recording_finds_the_exact_partial_take(tmp_path):
         assert not os.path.exists(wav + ".rec.json")
         assert c.undo() and not any(x.id == res["clip_id"] for x in c.session.clips)
     finally:
-        c.shutdown()
+        c.shutdown()                                        # a normal stop autosaves the unsaved undo (audit R1-3)
     c2 = StudioController()
     try:
-        assert "recovery" not in c2.open_project(bundle)    # restored and saved: nothing left to recover
+        r2 = c2.open_project(bundle)
+        assert r2["recovery"]["takes"] == [] and r2["recovery"]["autosave"]     # the take is saved, the undo autosaved
+        c2.restore_autosave()
+        assert not any(x.id == res["clip_id"] for x in c2.session.clips)
+        c2.save_project()
     finally:
         c2.shutdown()
+    c3 = StudioController()
+    try:
+        assert "recovery" not in c3.open_project(bundle)    # everything saved: nothing left to recover
+    finally:
+        c3.shutdown()
 
 
 def test_kill_after_autosave_restores_the_session_before_the_crash(tmp_path):

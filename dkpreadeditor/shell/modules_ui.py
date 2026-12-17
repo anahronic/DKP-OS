@@ -308,6 +308,14 @@ class ModulesDialog(QDialog):
         granted = ask_permissions(self, d)
         if granted is None:
             return
+        # аудит DKP-DEV-011-R1, замечание 3: смена прав работающей подсистемы её перезапускает — пользователь
+        # узнаёт об этом заранее (подсистема при штатной остановке дописывает запись и автосохранение)
+        if d.get("state") == "active" and sorted(granted) != sorted(d.get("granted", [])):
+            ans = QMessageBox.question(self, APP_NAME, _t("Подсистема работает. Чтобы изменить права, она будет "
+                                                          "перезапущена: идущая запись завершится, несохранённые "
+                                                          "изменения сохранятся в автосохранение. Продолжить?"))
+            if ans != QMessageBox.Yes:
+                return
         if self._run(self.manager.enable, d["id"], granted) is not None:
             self._run(self.manager.activate, d["id"])
 

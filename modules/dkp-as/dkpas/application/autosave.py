@@ -124,7 +124,11 @@ def find_interrupted_takes(root: str, session) -> List[Dict[str, Any]]:
         if not name.endswith(".wav" + REC_NOTE):
             continue
         rel = "assets/rec/" + name[:-len(REC_NOTE)]
-        if rel in used:
+        if rel in used:                              # the project already holds the take: the note is stale
+            try:
+                os.remove(os.path.join(rec_dir, name))
+            except OSError:
+                pass
             continue
         try:
             wav = resolve(root, rel)
